@@ -86,7 +86,11 @@ function reconcile(state: DraftState): DraftState {
 export function reduceDraft(state: DraftState, action: DraftAction): DraftState {
   switch (action.type) {
     case "edit":
-      return { ...state, draft: { ...state.draft, [action.field]: action.value } };
+      // Typing the text that is saved now ends the difference (transition 7 also on a keystroke).
+      return reconcile({
+        ...state,
+        draft: { ...state.draft, [action.field]: action.value },
+      });
 
     case "server": {
       if (!isDirty(state)) {

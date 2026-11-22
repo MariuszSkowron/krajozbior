@@ -135,4 +135,22 @@ describe("the draft of the collection form", () => {
     expect(isDirty(kept)).toBe(false);
     expect(kept.baselineVersion).toBe(2);
   });
+
+  it("7. typing the text that the server has now (after staying) also ends the difference", () => {
+    const conflicted = reduceDraft(
+      reduceDraft(typed(initialDraftState(saved, 1), "Inna"), {
+        type: "server",
+        values: theirs,
+        version: 2,
+      }),
+      { type: "keep", values: theirs, version: 2 },
+    );
+
+    expect(isDirty(conflicted)).toBe(true);
+
+    const state = typed(conflicted, "Zamki Pomorza");
+
+    expect(isDirty(state)).toBe(false);
+    expect(state.baselineVersion).toBe(2);
+  });
 });

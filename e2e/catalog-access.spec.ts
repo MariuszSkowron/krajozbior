@@ -63,7 +63,10 @@ async function createDraft(page: Page, title: string): Promise<string> {
   await waitForHydration(page);
   await page.getByLabel("Nazwa", { exact: true }).fill(title);
   await page.getByLabel("Krótki opis").fill("Kolekcja z testu przeglądarkowego.");
-  await page.getByRole("button", { name: "Utwórz szkic kolekcji" }).click();
+  await page
+    .locator("#collection-form")
+    .getByRole("button", { name: "Utwórz szkic kolekcji" })
+    .click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 
   return new URL(page.url()).pathname;

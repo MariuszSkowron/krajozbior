@@ -108,7 +108,10 @@ test.describe("the competition path", () => {
     await waitForHydration(curatorA);
     await curatorA.getByLabel("Nazwa", { exact: true }).fill(title);
     await curatorA.getByLabel("Krótki opis").fill("Kolekcja z testu całej ścieżki.");
-    await curatorA.getByRole("button", { name: "Utwórz szkic kolekcji" }).click();
+    await curatorA
+      .locator("#collection-form")
+      .getByRole("button", { name: "Utwórz szkic kolekcji" })
+      .click();
     await expect(curatorA.getByRole("heading", { level: 1, name: title })).toBeVisible();
 
     const editorPath = new URL(curatorA.url()).pathname;

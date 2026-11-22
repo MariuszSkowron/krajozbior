@@ -186,14 +186,23 @@ test.describe("pasek niezapisanych zmian w edytorze kolekcji", () => {
 
     // The status region is in the page from the start; count its changes while typing.
     await curator.evaluate(() => {
-      const regions = document.querySelectorAll("main [role=status]");
-      const region = regions[regions.length - 1]!;
       const counter = { changes: 0 };
+      const said = () =>
+        [...document.querySelectorAll("[role=status]")].filter(
+          (region) => region.textContent === "Masz niezapisane zmiany",
+        ).length;
+      let before = said();
 
       (window as unknown as { __statusChanges: typeof counter }).__statusChanges = counter;
-      new MutationObserver((records) => {
-        counter.changes += records.length;
-      }).observe(region, { childList: true, characterData: true, subtree: true });
+      new MutationObserver(() => {
+        const now = said();
+
+        if (now > before) {
+          counter.changes += now - before;
+        }
+
+        before = now;
+      }).observe(document.body, { childList: true, characterData: true, subtree: true });
     });
 
     await curator.getByLabel("Nazwa").click();
