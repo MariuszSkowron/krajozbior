@@ -39,21 +39,7 @@ export function focusSaveButton() {
 const UNSAVED_RELOAD_QUESTION =
   "Niezapisany tekst zniknie po wczytaniu aktualnej wersji. Wczytać mimo to?";
 
-const lines = (text: string) => text.replace(/\r\n?/g, "\n");
-
-type Fields = Readonly<{ title: string; summary: string; region: string }>;
-
-/**
- * True when the fields differ from the saved values. Line breaks are compared as
- * `\n` and the text without spaces at the ends, as the server trims it.
- */
-export function differsFromSaved(fields: Fields, saved: Fields): boolean {
-  return (
-    fields.title.trim() !== saved.title.trim() ||
-    lines(fields.summary).trim() !== lines(saved.summary).trim() ||
-    fields.region !== saved.region
-  );
-}
+export { differsFromSaved } from "./collection-draft";
 
 /** Asks before unsaved text is thrown away; no question when there is none. */
 export function confirmDiscard(dirty: boolean): boolean {
