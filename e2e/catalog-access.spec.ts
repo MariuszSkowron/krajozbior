@@ -152,8 +152,15 @@ test.describe("curator panel", () => {
 
     // Editing the collection data keeps the other fields and says it was saved.
     await curator.getByLabel("Krótki opis").fill("Nowy opis.");
-    await curator.getByRole("button", { name: "Zapisz zmiany" }).click();
-    await expect(curator.getByRole("status").filter({ hasText: "Zapisano zmiany." })).toBeVisible();
+    await curator
+      .locator("#collection-form")
+      .getByRole("button", { name: "Zapisz zmiany" })
+      .click();
+    await expect(
+      curator
+        .getByRole("status")
+        .filter({ hasText: "Zapisano. To szkic, odkrywcy go jeszcze nie" }),
+    ).toBeVisible();
 
     await expectNoAccessibilityViolations(curator);
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
   COLLECTION_SUMMARY_MAX_LENGTH,
@@ -18,8 +18,9 @@ import styles from "./curator.module.css";
 import { fieldHints } from "./failure-message";
 import {
   confirmDiscard,
+  DETAILS_HEADING_ID,
+  FORM_ID,
   SAVE_BUTTON_ID,
-  UNSAVED_BADGE,
   useUnsavedChanges,
 } from "./unsaved-changes";
 import { useCollectionDraft } from "./use-collection-draft";
@@ -31,6 +32,7 @@ type CollectionFormProps = Readonly<
       collection: { title: string; summary: string; region: Region } & {
         id: string;
         version: number;
+        status: "draft" | "published";
       };
     }
 >;
@@ -41,6 +43,8 @@ const FIELDS = {
   region: ["collection-region", "Województwo"],
 } as const;
 
+const NO_CHANGES_ID = "collection-no-changes";
+
 const EMPTY: CollectionValues = { title: "", summary: "", region: "pomorskie" };
 
 // Name, short description and voivodeship of a collection. The fields keep
@@ -50,7 +54,10 @@ export function CollectionForm(props: CollectionFormProps) {
   const router = useRouter();
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [pending, setPending] = useState(false);
-  const { setDirty } = useUnsavedChanges();
+  const { setDirty, setPending: shareHold, registerActions } = useUnsavedChanges();
+  const formRef = useRef<HTMLFormElement>(null);
+  // Who waits for the result of the save (the "Zapisz i wyjdź" of the guard).
+  const waiting = useRef<((saved: boolean) => void) | null>(null);
   const saved: CollectionValues =
     props.mode === "edit"
       ? {
@@ -66,12 +73,35 @@ export function CollectionForm(props: CollectionFormProps) {
     edit,
     saved: markSaved,
     resolveConflict,
+    discard,
   } = useCollectionDraft(saved, version);
   const { draft } = state;
 
   useEffect(() => setDirty(dirty), [dirty, setDirty]);
   useEffect(() => () => setDirty(false), [setDirty]);
+  useEffect(() => shareHold(pending), [pending, shareHold]);
+  useEffect(() => {
+    registerActions({
+      save: () =>
+        new Promise<boolean>((resolve) => {
+          waiting.current = resolve;
+          formRef.current?.requestSubmit();
+        }),
+      discard,
+    });
 
+    return () => registerActions(null);
+  }, [registerActions, discard]);
+
+  // The answer to whoever waits for the save.
+  function settle(saved: boolean) {
+    waiting.current?.(saved);
+    waiting.current = null;
+  }
+
+  // Nothing to save: the button says so (an existing collection only; a new one
+  // may be created from the defaults).
+  const unchanged = props.mode === "edit" && !dirty;
   const refused = feedback?.kind === "error" ? feedback.fields : [];
   const hint = (name: keyof typeof FIELDS) =>
     refused.includes(name) ? fieldHints[name] : undefined;
@@ -80,6 +110,8 @@ export function CollectionForm(props: CollectionFormProps) {
     event.preventDefault();
 
     if (pending) {
+      settle(false);
+
       return;
     }
 
@@ -96,6 +128,7 @@ export function CollectionForm(props: CollectionFormProps) {
       );
 
       if (result.ok) {
+        settle(true);
         router.push(`/curator/collections/${result.value.id}`);
 
         return;
@@ -103,6 +136,7 @@ export function CollectionForm(props: CollectionFormProps) {
 
       setFeedback(failed(result.failure));
       setPending(false);
+      settle(false);
 
       return;
     }
@@ -123,10 +157,21 @@ export function CollectionForm(props: CollectionFormProps) {
       const next = result.value?.version;
 
       markSaved(sent, typeof next === "number" ? next : baselineVersion + 1);
-      setFeedback({ kind: "success", message: "Zapisano zmiany." });
+      setFeedback({
+        kind: "success",
+        message:
+          props.collection.status === "published"
+            ? "Zapisano. Zmiany już widzą odkrywcy."
+            : "Zapisano. To szkic, odkrywcy go jeszcze nie widzą.",
+      });
       router.refresh();
+      // The button of the bar that had the focus is gone: the focus goes to the
+      // heading of the section instead of falling to the page.
+      document.getElementById(DETAILS_HEADING_ID)?.focus();
+      settle(true);
     } else {
       setFeedback(failed(result.failure));
+      settle(false);
     }
   }
 
@@ -144,7 +189,7 @@ export function CollectionForm(props: CollectionFormProps) {
           resolveConflict("load", () => router.refresh());
         }}
       />
-      <form className={styles.form} onSubmit={submit} noValidate>
+      <form id={FORM_ID} ref={formRef} className={styles.form} onSubmit={submit} noValidate>
         <Field
           id={FIELDS.title[0]}
           label="Nazwa"
@@ -202,9 +247,10 @@ export function CollectionForm(props: CollectionFormProps) {
             id={props.mode === "edit" ? SAVE_BUTTON_ID : undefined}
             type="submit"
             className={`button button--primary ${styles.pending}`}
-            aria-disabled={pending}
+            aria-disabled={pending || unchanged}
+            aria-describedby={unchanged ? NO_CHANGES_ID : undefined}
             onClick={(event) => {
-              if (pending) {
+              if (pending || unchanged) {
                 event.preventDefault();
               }
             }}
@@ -217,10 +263,10 @@ export function CollectionForm(props: CollectionFormProps) {
                 ? "Zapisywanie…"
                 : "Zapisz zmiany"}
           </button>
-          {props.mode === "edit" && dirty ? (
-            <p role="status" className={styles.notice}>
-              {UNSAVED_BADGE}
-            </p>
+          {unchanged ? (
+            <span id={NO_CHANGES_ID} className={styles.visuallyHidden}>
+              Brak zmian do zapisania
+            </span>
           ) : null}
         </div>
       </form>

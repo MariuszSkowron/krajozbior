@@ -4,6 +4,8 @@ import Link from "next/link";
 import { CollectionForm } from "../../collection-form";
 import styles from "../../curator.module.css";
 import { firstParam, requireCurator } from "../../curator-session";
+import { UnsavedBar } from "../../unsaved-bar";
+import { UnsavedChangesProvider } from "../../unsaved-changes";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +24,7 @@ export default async function NewCollectionPage({
   const organization = organizations.find((item) => item.id === requested) ?? organizations[0];
 
   return (
-    <>
+    <UnsavedChangesProvider mode="create">
       <nav className={styles.breadcrumb} aria-label="Ścieżka">
         <ol>
           <li>
@@ -42,6 +44,7 @@ export default async function NewCollectionPage({
         </div>
       </header>
       <CollectionForm mode="create" organizationId={organization.id} />
-    </>
+      <UnsavedBar />
+    </UnsavedChangesProvider>
   );
 }

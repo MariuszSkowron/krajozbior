@@ -13,7 +13,9 @@ import { pageValue, requireCurator } from "../../curator-session";
 import { placeNotice } from "../../place-notice";
 import { PlaceList } from "../../place-list";
 import { PublicationControls } from "../../publication-controls";
+import { UnsavedBar } from "../../unsaved-bar";
 import { UnsavedChangesProvider } from "../../unsaved-changes";
+import { DETAILS_HEADING_ID } from "../../unsaved-ids";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +67,9 @@ export default async function CollectionEditorPage({
       </header>
 
       <section aria-labelledby="details-heading" className={styles.section}>
-        <h2 id="details-heading">Dane kolekcji</h2>
+        <h2 id={DETAILS_HEADING_ID} tabIndex={-1}>
+          Dane kolekcji
+        </h2>
         <CollectionForm
           mode="edit"
           collection={{
@@ -74,6 +78,7 @@ export default async function CollectionEditorPage({
             summary: collection.summary,
             region: collection.region,
             version: collection.version,
+            status: collection.status,
           }}
         />
       </section>
@@ -103,6 +108,8 @@ export default async function CollectionEditorPage({
           wasPublished: collection.firstPublishedAt !== null,
         }}
       />
+
+      <UnsavedBar />
     </UnsavedChangesProvider>
   );
 }
