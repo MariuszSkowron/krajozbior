@@ -15,6 +15,7 @@ import { PlaceList } from "../../place-list";
 import { PublicationControls } from "../../publication-controls";
 import { UnsavedBar } from "../../unsaved-bar";
 import { UnsavedChangesProvider } from "../../unsaved-changes";
+import { UnsavedGuard } from "../../unsaved-guard";
 import { DETAILS_HEADING_ID } from "../../unsaved-ids";
 
 export const dynamic = "force-dynamic";
@@ -110,6 +111,7 @@ export default async function CollectionEditorPage({
       />
 
       <UnsavedBar />
+      <UnsavedGuard />
     </UnsavedChangesProvider>
   );
 }

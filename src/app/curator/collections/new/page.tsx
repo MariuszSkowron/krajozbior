@@ -6,6 +6,7 @@ import styles from "../../curator.module.css";
 import { firstParam, requireCurator } from "../../curator-session";
 import { UnsavedBar } from "../../unsaved-bar";
 import { UnsavedChangesProvider } from "../../unsaved-changes";
+import { UnsavedGuard } from "../../unsaved-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,7 @@ export default async function NewCollectionPage({
       </header>
       <CollectionForm mode="create" organizationId={organization.id} />
       <UnsavedBar />
+      <UnsavedGuard />
     </UnsavedChangesProvider>
   );
 }
