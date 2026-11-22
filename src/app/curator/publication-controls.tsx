@@ -6,13 +6,8 @@ import { useRef, useState } from "react";
 import { callApi } from "./curator-api";
 import { failed, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
-import {
-  confirmDiscard,
-  focusSaveButton,
-  GO_TO_SAVE_LABEL,
-  UNSAVED_FIRST_MESSAGE,
-  useUnsavedChanges,
-} from "./unsaved-changes";
+import { confirmDiscard, UNSAVED_FIRST_MESSAGE, useUnsavedChanges } from "./unsaved-changes";
+import { BAR_SAVE_BUTTON_ID } from "./unsaved-ids";
 
 type PublicationControlsProps = Readonly<{
   collection: Readonly<{
@@ -33,7 +28,7 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
   const router = useRouter();
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [pending, setPending] = useState(false);
-  // Clicks on publish while the form has unsaved text. The "save first" notice
+  // Clicks on an action while the form has unsaved text. The "save first" notice
   // lasts only as long as the text is unsaved, so it is derived, not stored.
   const [unsavedClicks, setUnsavedClicks] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -46,16 +41,22 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
       : feedback;
   const canDelete = collection.status === "draft" && !collection.wasPublished;
 
-  async function change(path: "publish" | "unpublish", doneMessage: string) {
-    if (pending) {
-      return;
+  // Publishing, withdrawing and deleting do not touch the typed text, but they would
+  // act on the saved version while the curator may think they act on the typed one.
+  // So they ask to save or discard first, and the focus goes to the bar.
+  function blockedByUnsaved(): boolean {
+    if (!dirty) {
+      return false;
     }
 
-    // Publishing sends only the version and reloads the page: the form would
-    // start over and drop the text. Save first (and the saved text is published).
-    if (dirty) {
-      setUnsavedClicks(unsavedClicks + 1);
+    setUnsavedClicks(unsavedClicks + 1);
+    document.getElementById(BAR_SAVE_BUTTON_ID)?.focus();
 
+    return true;
+  }
+
+  async function change(path: "publish" | "unpublish", doneMessage: string) {
+    if (pending || blockedByUnsaved()) {
       return;
     }
 
@@ -120,11 +121,6 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
       <FeedbackRegion
         feedback={shown}
         announceKey={unsavedClicks}
-        action={
-          unsavedClicks > 0 && dirty
-            ? { label: GO_TO_SAVE_LABEL, onClick: focusSaveButton }
-            : undefined
-        }
         onReload={() => {
           if (!confirmDiscard(dirty)) {
             return;
@@ -159,7 +155,11 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
           <button
             type="button"
             className="button button--danger"
-            onClick={() => dialogRef.current?.showModal()}
+            onClick={() => {
+              if (!blockedByUnsaved()) {
+                dialogRef.current?.showModal();
+              }
+            }}
           >
             Usuń szkic
           </button>

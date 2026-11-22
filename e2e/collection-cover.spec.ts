@@ -414,10 +414,11 @@ test.describe("collection cover", () => {
     await summary.fill("Tekst, którego jeszcze nie zapisano.");
     await curator.getByRole("button", { name: "Publikuj" }).click();
 
-    await expect(curator.getByText("Najpierw zapisz zmiany w danych kolekcji.")).toBeVisible();
-    await expect(curator.getByText("Masz niezapisane zmiany")).toBeVisible();
-    await curator.getByRole("button", { name: "Przejdź do zapisu" }).click();
-    await expect(curator.getByRole("button", { name: "Zapisz zmiany" })).toBeFocused();
+    await expect(
+      curator.getByText("Najpierw zapisz albo odrzuć zmiany w danych kolekcji."),
+    ).toBeVisible();
+    // The focus goes to "Zapisz zmiany" of the bar (E1-S8).
+    await expect(curator.locator("#collection-bar-save")).toBeFocused();
     await expect(summary).toHaveValue("Tekst, którego jeszcze nie zapisano.");
     // Still a draft: nothing was published.
     await expect(curator.getByRole("button", { name: "Publikuj" })).toBeVisible();

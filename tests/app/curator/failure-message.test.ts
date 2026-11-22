@@ -26,7 +26,7 @@ describe("describeFailure", () => {
     const place = describeFailure(409, { reason: "stale_version" }, "place");
 
     expect(collection).toMatchObject({
-      message: "Ktoś zmienił tę kolekcję, odśwież.",
+      message: "Ktoś zmienił tę kolekcję w międzyczasie.",
       stale: true,
     });
     expect(place).toMatchObject({ message: "Ktoś zmienił to miejsce, odśwież.", stale: true });

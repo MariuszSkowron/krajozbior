@@ -10,8 +10,6 @@ import {
   type ReactNode,
 } from "react";
 
-import { SAVE_BUTTON_ID } from "./unsaved-ids";
-
 // The editor of a collection keeps its text in the form fields. The form tells
 // the rest of the screen (the bar, the guard of leaving, the publication
 // section) whether the fields differ from what is saved, and hands over the two
@@ -71,9 +69,8 @@ export function UnsavedChangesProvider({
 
 export const useUnsavedChanges = () => useContext(UnsavedChangesContext);
 
-export const UNSAVED_FIRST_MESSAGE = "Najpierw zapisz zmiany w danych kolekcji.";
+export const UNSAVED_FIRST_MESSAGE = "Najpierw zapisz albo odrzuć zmiany w danych kolekcji.";
 
-export const GO_TO_SAVE_LABEL = "Przejdź do zapisu";
 export const UNSAVED_BADGE = "Masz niezapisane zmiany";
 export const RESTORED_MESSAGE = "Przywrócono zapisaną wersję.";
 
@@ -84,11 +81,6 @@ export {
   FORM_ID,
   SAVE_BUTTON_ID,
 } from "./unsaved-ids";
-
-/** Moves the focus to the save button of the form (the browser scrolls it into view). */
-export function focusSaveButton() {
-  document.getElementById(SAVE_BUTTON_ID)?.focus();
-}
 
 export { differsFromSaved } from "./collection-draft";
 

@@ -27,6 +27,11 @@ type FeedbackRegionProps = Readonly<{
   announceKey?: number;
   /** A button after an info message, e.g. a way to the place where the message points. */
   action?: Readonly<{ label: string; onClick: () => void }>;
+  /**
+   * What follows a message about a stale version instead of the single reload button, for a
+   * form that has its own way to settle the conflict (it keeps the typed text).
+   */
+  staleExtra?: ReactNode;
 }>;
 
 export function FeedbackRegion({
@@ -35,6 +40,7 @@ export function FeedbackRegion({
   onReload,
   announceKey,
   action,
+  staleExtra,
 }: FeedbackRegionProps) {
   const alertRef = useRef<HTMLDivElement>(null);
   const isError = feedback?.kind === "error";
@@ -83,7 +89,8 @@ export function FeedbackRegion({
               ))}
             </ul>
           ) : null}
-          {feedback.stale && onReload !== undefined ? (
+          {feedback.stale && staleExtra !== undefined ? staleExtra : null}
+          {feedback.stale && staleExtra === undefined && onReload !== undefined ? (
             <button type="button" className="button button--outline" onClick={onReload}>
               Wczytaj aktualną wersję
             </button>
@@ -106,13 +113,16 @@ type FieldProps = Readonly<{
   help?: string;
   /** Set when the server refused this field. */
   invalidHint?: string;
+  /** The value saved by someone else in the meantime, shown when it differs from the typed one. */
+  savedVersion?: string;
   children: (aria: ControlAria) => ReactNode;
 }>;
 
-export function Field({ id, label, help, invalidHint, children }: FieldProps) {
+export function Field({ id, label, help, invalidHint, savedVersion, children }: FieldProps) {
   const helpId = help === undefined ? undefined : `${id}-help`;
   const errorId = invalidHint === undefined ? undefined : `${id}-error`;
-  const describedBy = [helpId, errorId].filter(Boolean).join(" ") || undefined;
+  const savedId = savedVersion === undefined ? undefined : `${id}-saved`;
+  const describedBy = [helpId, savedId, errorId].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className={styles.field}>
@@ -125,6 +135,11 @@ export function Field({ id, label, help, invalidHint, children }: FieldProps) {
       {help === undefined ? null : (
         <p id={helpId} className={styles.help}>
           {help}
+        </p>
+      )}
+      {savedVersion === undefined ? null : (
+        <p id={savedId} className={styles.help}>
+          Zapisana wersja: {savedVersion === "" ? "(puste)" : savedVersion}
         </p>
       )}
       {invalidHint === undefined ? null : (

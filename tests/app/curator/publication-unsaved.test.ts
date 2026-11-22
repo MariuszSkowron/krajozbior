@@ -47,17 +47,25 @@ function walk(node: unknown, visit: (n: Node) => void) {
   }
 }
 
+const focus = vi.fn();
+const getElementById = vi.fn(() => ({ focus }));
+
 function render() {
   store.cursor = 0;
 
   const root = PublicationControls({
     collection: { id: "c1", title: "T", version: 3, status: "draft", wasPublished: false },
   }) as ReactElement;
-  const found: { publish?: Node; feedback?: Node } = {};
+  const found: { publish?: Node; remove?: Node; feedback?: Node } = {};
 
   walk(root, (node) => {
     if (node.props.children === "Publikuj") {
       found.publish = node;
+    }
+
+    // The first one is the button in the row of actions (the second is inside the dialog).
+    if (node.props.children === "Usuń szkic" && found.remove === undefined) {
+      found.remove = node;
     }
 
     if (node.props.feedback !== undefined) {
@@ -78,6 +86,9 @@ beforeEach(() => {
   store.cursor = 0;
   store.dirty = false;
   store.refresh.mockReset();
+  focus.mockReset();
+  getElementById.mockClear();
+  vi.stubGlobal("document", { getElementById });
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) }),
@@ -94,7 +105,7 @@ describe("PublicationControls with unsaved text in the form", () => {
     expect(store.refresh).not.toHaveBeenCalled();
     expect(render().feedback?.props.feedback).toEqual({
       kind: "info",
-      message: "Najpierw zapisz zmiany w danych kolekcji.",
+      message: "Najpierw zapisz albo odrzuć zmiany w danych kolekcji.",
     });
   });
 
@@ -111,28 +122,28 @@ describe("PublicationControls with unsaved text in the form", () => {
     await clickPublish();
     expect(render().feedback?.props.feedback).toEqual({
       kind: "info",
-      message: "Najpierw zapisz zmiany w danych kolekcji.",
+      message: "Najpierw zapisz albo odrzuć zmiany w danych kolekcji.",
     });
     expect(render().feedback?.props.announceKey).toBe(2);
   });
 
-  it("offers a way to the save button, and that moves the focus there", async () => {
+  it("moves the focus to the save button of the bar", async () => {
     store.dirty = true;
     await clickPublish();
 
-    const action = render().feedback?.props.action as
-      { label: string; onClick: () => void } | undefined;
+    expect(getElementById).toHaveBeenCalledWith("collection-bar-save");
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
 
-    expect(action?.label).toBe("Przejdź do zapisu");
+  it("does not open the question about deleting the draft, and asks to save first", () => {
+    store.dirty = true;
 
-    const focus = vi.fn();
-    const getElementById = vi.fn().mockReturnValue({ focus });
+    (render().remove?.props.onClick as () => void)();
 
-    vi.stubGlobal("document", { getElementById });
-    action?.onClick();
-    vi.unstubAllGlobals();
-
-    expect(getElementById).toHaveBeenCalledWith("collection-save");
+    expect(render().feedback?.props.feedback).toEqual({
+      kind: "info",
+      message: "Najpierw zapisz albo odrzuć zmiany w danych kolekcji.",
+    });
     expect(focus).toHaveBeenCalledTimes(1);
   });
 

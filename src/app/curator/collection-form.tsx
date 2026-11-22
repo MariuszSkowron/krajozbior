@@ -11,7 +11,7 @@ import {
   type Region,
 } from "@/features/catalog/domain/collection";
 
-import type { CollectionValues } from "./collection-draft";
+import { differingFields, type CollectionField, type CollectionValues } from "./collection-draft";
 import { callApi } from "./curator-api";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
@@ -19,6 +19,7 @@ import { fieldHints } from "./failure-message";
 import {
   confirmDiscard,
   DETAILS_HEADING_ID,
+  FIRST_FIELD_ID,
   FORM_ID,
   SAVE_BUTTON_ID,
   useUnsavedChanges,
@@ -102,6 +103,16 @@ export function CollectionForm(props: CollectionFormProps) {
   // Nothing to save: the button says so (an existing collection only; a new one
   // may be created from the defaults).
   const unchanged = props.mode === "edit" && !dirty;
+  // A field that someone else changed in the meantime and that differs from the typed
+  // text shows the saved value under it (text, not only colour).
+  const savedByOthers = differingFields(state.serverValues, state.baseline);
+  const unlike = differingFields(state.serverValues, draft);
+  const savedBy = (name: CollectionField) =>
+    savedByOthers.includes(name) && unlike.includes(name)
+      ? name === "region"
+        ? (REGION_LABELS[state.serverValues.region as Region] ?? state.serverValues.region)
+        : state.serverValues[name]
+      : undefined;
   const refused = feedback?.kind === "error" ? feedback.fields : [];
   const hint = (name: keyof typeof FIELDS) =>
     refused.includes(name) ? fieldHints[name] : undefined;
@@ -188,6 +199,40 @@ export function CollectionForm(props: CollectionFormProps) {
           setFeedback({ kind: "info", message: "Wczytano aktualną wersję kolekcji." });
           resolveConflict("load", () => router.refresh());
         }}
+        staleExtra={
+          props.mode === "edit" ? (
+            <>
+              <p>Twoje zmiany są nadal w formularzu.</p>
+              <div className={styles.actions}>
+                <button
+                  type="button"
+                  className="button button--outline"
+                  onClick={() => {
+                    if (!confirmDiscard(dirty)) {
+                      return;
+                    }
+
+                    setFeedback({ kind: "info", message: "Wczytano zapisaną wersję kolekcji." });
+                    resolveConflict("load", () => router.refresh());
+                  }}
+                >
+                  Wczytaj zapisaną wersję
+                </button>
+                <button
+                  type="button"
+                  className="button button--outline"
+                  onClick={() => {
+                    setFeedback(null);
+                    resolveConflict("keep", () => router.refresh());
+                    document.getElementById(FIRST_FIELD_ID)?.focus();
+                  }}
+                >
+                  Zostań przy moich zmianach
+                </button>
+              </div>
+            </>
+          ) : undefined
+        }
       />
       <form id={FORM_ID} ref={formRef} className={styles.form} onSubmit={submit} noValidate>
         <Field
@@ -195,6 +240,7 @@ export function CollectionForm(props: CollectionFormProps) {
           label="Nazwa"
           help={`Do ${COLLECTION_TITLE_MAX_LENGTH} znaków.`}
           invalidHint={hint("title")}
+          savedVersion={savedBy("title")}
         >
           {(aria) => (
             <input
@@ -214,6 +260,7 @@ export function CollectionForm(props: CollectionFormProps) {
           label="Krótki opis"
           help={`${draft.summary.replace(/\r\n?/g, "\n").length} / ${COLLECTION_SUMMARY_MAX_LENGTH} znaków`}
           invalidHint={hint("summary")}
+          savedVersion={savedBy("summary")}
         >
           {(aria) => (
             <textarea
@@ -225,7 +272,12 @@ export function CollectionForm(props: CollectionFormProps) {
             />
           )}
         </Field>
-        <Field id={FIELDS.region[0]} label="Województwo" invalidHint={hint("region")}>
+        <Field
+          id={FIELDS.region[0]}
+          label="Województwo"
+          invalidHint={hint("region")}
+          savedVersion={savedBy("region")}
+        >
           {(aria) => (
             <select
               {...aria}
