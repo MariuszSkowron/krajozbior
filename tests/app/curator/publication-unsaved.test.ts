@@ -8,6 +8,7 @@ const store = vi.hoisted(() => ({
   cursor: 0,
   refresh: vi.fn(),
   dirty: false,
+  knownVersion: null as number | null,
 }));
 
 vi.mock("react", async (importOriginal) => ({
@@ -27,7 +28,11 @@ vi.mock("react", async (importOriginal) => ({
     ];
   },
   useRef: () => ({ current: null }),
-  useContext: () => ({ dirty: store.dirty, setDirty: () => undefined }),
+  useContext: () => ({
+    dirty: store.dirty,
+    setDirty: () => undefined,
+    knownVersion: store.knownVersion,
+  }),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: store.refresh, push: vi.fn() }),
@@ -85,6 +90,7 @@ beforeEach(() => {
   store.values = [];
   store.cursor = 0;
   store.dirty = false;
+  store.knownVersion = null;
   store.refresh.mockReset();
   focus.mockReset();
   getElementById.mockClear();
@@ -152,5 +158,30 @@ describe("PublicationControls with unsaved text in the form", () => {
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(store.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  const sentVersion = () =>
+    JSON.parse(vi.mocked(fetch).mock.calls[0]![1]!.body as string) as { version: number };
+
+  it("sends the version of the page when the form knows no newer one", async () => {
+    await clickPublish();
+
+    expect(sentVersion().version).toBe(3);
+  });
+
+  it("sends the newer version the form got from a save (the page is still refreshing)", async () => {
+    store.knownVersion = 4;
+
+    await clickPublish();
+
+    expect(sentVersion().version).toBe(4);
+  });
+
+  it("does not send an older version than the page has", async () => {
+    store.knownVersion = 2;
+
+    await clickPublish();
+
+    expect(sentVersion().version).toBe(3);
   });
 });

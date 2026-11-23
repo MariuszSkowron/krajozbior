@@ -154,3 +154,62 @@ describe("the draft of the collection form", () => {
     expect(state.baselineVersion).toBe(2);
   });
 });
+
+describe("the wish after a conflict (awaiting)", () => {
+  const waitingToLoad = () =>
+    reduceDraft(typed(initialDraftState(saved, 1), "Moja nazwa"), {
+      type: "await",
+      kind: "load",
+      version: 1,
+    });
+
+  it("is fulfilled by the first delivery with another version", () => {
+    const state = reduceDraft(waitingToLoad(), { type: "server", values: theirs, version: 2 });
+
+    expect(state).toEqual(initialDraftState(theirs, 2));
+  });
+
+  it("stays when the delivery has the version the page held at the click", () => {
+    const state = reduceDraft(waitingToLoad(), { type: "server", values: saved, version: 1 });
+
+    expect(state.awaiting).toEqual({ kind: "load", version: 1 });
+    expect(state.draft.title).toBe("Moja nazwa");
+  });
+
+  it("does not fire on a later, unrelated delivery once the curator typed again", () => {
+    const state = reduceDraft(typed(waitingToLoad(), "Dalsze pisanie"), {
+      type: "server",
+      values: theirs,
+      version: 2,
+    });
+
+    expect(state.awaiting).toBeNull();
+    expect(state.draft.title).toBe("Dalsze pisanie");
+    expect(state.baselineVersion).toBe(1);
+  });
+
+  it("does not fire after a discard or a save", () => {
+    const discarded = reduceDraft(waitingToLoad(), { type: "discard" });
+    const savedState = reduceDraft(waitingToLoad(), {
+      type: "saved",
+      sent: { ...saved, title: "Moja nazwa" },
+      version: 2,
+    });
+
+    expect(discarded.awaiting).toBeNull();
+    expect(savedState.awaiting).toBeNull();
+  });
+
+  it("keep moves the version saves are sent with when the delivery arrives", () => {
+    const start = reduceDraft(typed(initialDraftState(saved, 1), "Moja nazwa"), {
+      type: "await",
+      kind: "keep",
+      version: 1,
+    });
+    const state = reduceDraft(start, { type: "server", values: theirs, version: 2 });
+
+    expect(state.draft.title).toBe("Moja nazwa");
+    expect(state.baselineVersion).toBe(2);
+    expect(state.awaiting).toBeNull();
+  });
+});

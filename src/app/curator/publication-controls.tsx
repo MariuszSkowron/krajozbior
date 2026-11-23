@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { callApi } from "./curator-api";
 import { failed, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
-import { confirmDiscard, UNSAVED_FIRST_MESSAGE, useUnsavedChanges } from "./unsaved-changes";
+import { LoadSavedDialog, UNSAVED_FIRST_MESSAGE, useUnsavedChanges } from "./unsaved-changes";
 import { BAR_SAVE_BUTTON_ID } from "./unsaved-ids";
 
 type PublicationControlsProps = Readonly<{
@@ -31,8 +31,9 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
   // Clicks on an action while the form has unsaved text. The "save first" notice
   // lasts only as long as the text is unsaved, so it is derived, not stored.
   const [unsavedClicks, setUnsavedClicks] = useState(0);
+  const [confirmingLoad, setConfirmingLoad] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const { dirty } = useUnsavedChanges();
+  const { dirty, knownVersion } = useUnsavedChanges();
   const shown: Feedback | null =
     unsavedClicks > 0
       ? dirty
@@ -55,6 +56,12 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
     return true;
   }
 
+  function reload() {
+    setUnsavedClicks(0);
+    setFeedback({ kind: "info", message: "Wczytano aktualny stan kolekcji." });
+    router.refresh();
+  }
+
   async function change(path: "publish" | "unpublish", doneMessage: string) {
     if (pending || blockedByUnsaved()) {
       return;
@@ -67,7 +74,9 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
       "POST",
       `/api/curator/collections/${collection.id}/${path}`,
       "collection",
-      { version: collection.version },
+      // A save answers with the new version before the page is refreshed; sending the page's
+      // own, older one would end in a conflict nobody caused.
+      { version: Math.max(collection.version, knownVersion ?? 0) },
     );
 
     setPending(false);
@@ -121,15 +130,12 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
       <FeedbackRegion
         feedback={shown}
         announceKey={unsavedClicks}
-        onReload={() => {
-          if (!confirmDiscard(dirty)) {
-            return;
-          }
-
-          setUnsavedClicks(0);
-          setFeedback({ kind: "info", message: "Wczytano aktualny stan kolekcji." });
-          router.refresh();
-        }}
+        onReload={() => (dirty ? setConfirmingLoad(true) : reload())}
+      />
+      <LoadSavedDialog
+        open={confirmingLoad}
+        onClose={() => setConfirmingLoad(false)}
+        onConfirm={reload}
       />
       <div className={styles.actions}>
         {collection.status === "draft" ? (

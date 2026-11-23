@@ -18,10 +18,18 @@ export type DraftState = Readonly<{
   serverValues: CollectionValues;
   serverVersion: number | null;
   draft: CollectionValues;
+  /**
+   * After a conflict: the wish to adopt what the server delivers next, tied to the version the
+   * page held when the curator chose. Only a delivery with another version fulfils it, and
+   * typing, saving or discarding drops it, so it cannot fire on an unrelated delivery later.
+   */
+  awaiting: Readonly<{ kind: "keep" | "load"; version: number }> | null;
 }>;
 
 export type DraftAction =
   | Readonly<{ type: "edit"; field: CollectionField; value: string }>
+  /** Conflict choice made before the refresh brought the new data (`version`: the one held now). */
+  | Readonly<{ type: "await"; kind: "keep" | "load"; version: number }>
   /** New data from the server (props after `router.refresh()`): transitions 1, 2 and 7. */
   | Readonly<{ type: "server"; values: CollectionValues; version: number }>
   /** A save succeeded (transition 3): `sent` are the values that went out. */
@@ -69,6 +77,7 @@ export function initialDraftState(values: CollectionValues, version: number | nu
     serverValues: values,
     serverVersion: version,
     draft: values,
+    awaiting: null,
   };
 }
 
@@ -83,23 +92,49 @@ function reconcile(state: DraftState): DraftState {
     : state;
 }
 
+const keep = (state: DraftState, values: CollectionValues, version: number): DraftState =>
+  reconcile({
+    ...state,
+    serverValues: values,
+    serverVersion: version,
+    baselineVersion: version,
+    awaiting: null,
+  });
+
 export function reduceDraft(state: DraftState, action: DraftAction): DraftState {
   switch (action.type) {
     case "edit":
       // Typing the text that is saved now ends the difference (transition 7 also on a keystroke).
+      // Typing also ends the wish to load the saved text: it would throw the new text away.
       return reconcile({
         ...state,
         draft: { ...state.draft, [action.field]: action.value },
+        awaiting: state.awaiting?.kind === "load" ? null : state.awaiting,
       });
 
+    case "await":
+      return { ...state, awaiting: { kind: action.kind, version: action.version } };
+
     case "server": {
-      if (!isDirty(state)) {
-        return initialDraftState(action.values, action.version);
+      const next: DraftState = isDirty(state)
+        ? // Unsaved changes stay; `baseline` and `baselineVersion` do not move, so
+          // the next save is checked against the version the curator started from.
+          reconcile({ ...state, serverValues: action.values, serverVersion: action.version })
+        : initialDraftState(action.values, action.version);
+      const waiting = state.awaiting;
+
+      if (waiting === null) {
+        return next;
       }
 
-      // Unsaved changes stay; `baseline` and `baselineVersion` do not move, so
-      // the next save is checked against the version the curator started from.
-      return reconcile({ ...state, serverValues: action.values, serverVersion: action.version });
+      // The wish after a conflict is fulfilled by the first delivery with another version.
+      if (waiting.version === action.version) {
+        return { ...next, awaiting: waiting };
+      }
+
+      return waiting.kind === "load"
+        ? initialDraftState(action.values, action.version)
+        : keep(next, action.values, action.version);
     }
 
     case "saved":
@@ -109,20 +144,16 @@ export function reduceDraft(state: DraftState, action: DraftAction): DraftState 
         baselineVersion: action.version,
         serverValues: action.sent,
         serverVersion: action.version,
+        awaiting: null,
       };
 
     case "keep":
-      return reconcile({
-        ...state,
-        serverValues: action.values,
-        serverVersion: action.version,
-        baselineVersion: action.version,
-      });
+      return keep(state, action.values, action.version);
 
     case "load":
       return initialDraftState(action.values, action.version);
 
     case "discard":
-      return { ...state, draft: state.baseline };
+      return { ...state, draft: state.baseline, awaiting: null };
   }
 }

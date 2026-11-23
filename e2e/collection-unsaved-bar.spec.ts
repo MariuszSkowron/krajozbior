@@ -294,7 +294,7 @@ test.describe("pasek niezapisanych zmian w edytorze kolekcji", () => {
     await expect(curator.getByLabel("Nazwa")).toBeFocused();
     await expect(bar(curator)).toHaveCount(0);
     await expect(
-      curator.getByRole("status").filter({ hasText: "Przywrócono zapisaną wersję." }),
+      curator.getByRole("status").filter({ hasText: "Przywrócono ostatnio zapisaną treść." }),
     ).toHaveCount(1);
     expect(writes).toEqual([]);
 
@@ -489,6 +489,44 @@ test.describe("pasek niezapisanych zmian w edytorze kolekcji", () => {
     await curator.context().close();
   });
 
+  // The refresh of the page after a save is held back, so the publication controls still hold
+  // the version from before the save when the click comes: they must send the saved one.
+  for (const action of ["publish", "unpublish"] as const) {
+    test(`${action === "publish" ? "publishing" : "withdrawing"} right after a save does not end in a false conflict (saveact)`, async ({
+      browser,
+    }) => {
+      const { id } = await seed({ published: action === "unpublish" });
+      const curator = await signedInCurator(browser);
+
+      await openEditor(curator, id);
+      await curator.route(`**/curator/collections/${id}*`, async (route) => {
+        if (route.request().headers()["rsc"] === "1") {
+          await new Promise((resolve) => setTimeout(resolve, 4000));
+        }
+
+        await route.continue();
+      });
+      await type(curator, "Nazwa", `Zapisana tuż przed: ${action}`);
+      await barSave(curator).click();
+      await expect(curator.getByRole("status").filter({ hasText: "Zapisano." })).toBeVisible();
+
+      await curator
+        .getByRole("button", { name: action === "publish" ? "Publikuj" : "Wycofaj publikację" })
+        .click();
+      await expect(
+        curator.getByRole("status").filter({
+          hasText:
+            action === "publish"
+              ? "Kolekcja jest opublikowana."
+              : "Publikacja wycofana. Kolekcja wróciła do szkiców.",
+        }),
+      ).toBeVisible();
+      await expect(curator.locator("main [role=alert]")).toHaveCount(0);
+
+      await curator.context().close();
+    });
+  }
+
   test("changing the order of places keeps the typed text", async ({ browser }) => {
     const { id, places } = await seed();
     const curator = await signedInCurator(browser);
@@ -583,20 +621,37 @@ test.describe("pasek niezapisanych zmian w edytorze kolekcji", () => {
 
     await barSave(mine).click();
 
-    const messages: string[] = [];
+    const browserDialogs: string[] = [];
 
     mine.on("dialog", (dialog) => {
-      messages.push(dialog.message());
-      void dialog.accept();
+      browserDialogs.push(dialog.type());
+      void dialog.dismiss();
     });
     await mine
       .locator("main [role=alert]")
       .getByRole("button", { name: "Wczytaj zapisaną wersję" })
       .click();
 
+    const question = mine.getByRole("dialog", { name: "Wczytać zapisaną wersję?" });
+
+    await expect(question).toBeVisible();
+    await expect(question).toContainText("Wpisane zmiany przepadną.");
+    await expect(question.getByRole("button", { name: "Wróć do edycji" })).toBeFocused();
+
+    // "Wróć do edycji" keeps the typed text.
+    await question.getByRole("button", { name: "Wróć do edycji" }).click();
+    await expect(question).toBeHidden();
+    await expect(mine.getByLabel("Nazwa")).toHaveValue("Nazwa Ani");
+
+    await mine
+      .locator("main [role=alert]")
+      .getByRole("button", { name: "Wczytaj zapisaną wersję" })
+      .click();
+    await question.getByRole("button", { name: "Wczytaj zapisaną wersję" }).click();
+
     await expect(mine.getByLabel("Nazwa")).toHaveValue("Nazwa Bartka");
     await expect(bar(mine)).toHaveCount(0);
-    expect(messages).toHaveLength(1);
+    expect(browserDialogs).toEqual([]);
 
     await mine.context().close();
     await theirs.context().close();

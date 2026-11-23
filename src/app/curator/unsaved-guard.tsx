@@ -108,9 +108,14 @@ export function UnsavedGuard() {
           onClick: () => {
             const destination = leaving?.destination;
 
+            // The dialog closes now but the curator goes on: the focus is not given back
+            // to the link first (it would jump twice). A refused save takes this back.
+            going.current = true;
             void save().then((saved) => {
               if (saved && destination !== undefined) {
                 go(destination);
+              } else {
+                going.current = false;
               }
             });
           },

@@ -17,10 +17,10 @@ import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
 import { fieldHints } from "./failure-message";
 import {
-  confirmDiscard,
   DETAILS_HEADING_ID,
   FIRST_FIELD_ID,
   FORM_ID,
+  LoadSavedDialog,
   SAVE_BUTTON_ID,
   useUnsavedChanges,
 } from "./unsaved-changes";
@@ -46,6 +46,8 @@ const FIELDS = {
 
 const NO_CHANGES_ID = "collection-no-changes";
 
+const LOADED_MESSAGE = "Wczytano zapisaną wersję kolekcji.";
+
 const EMPTY: CollectionValues = { title: "", summary: "", region: "pomorskie" };
 
 // Name, short description and voivodeship of a collection. The fields keep
@@ -55,8 +57,11 @@ export function CollectionForm(props: CollectionFormProps) {
   const router = useRouter();
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [pending, setPending] = useState(false);
-  const { setDirty, setPending: shareHold, registerActions } = useUnsavedChanges();
+  const [confirmingLoad, setConfirmingLoad] = useState(false);
+  const { setDirty, setKnownVersion, setPending: shareHold, registerActions } = useUnsavedChanges();
   const formRef = useRef<HTMLFormElement>(null);
+  // Mirrors `pending` for the actions handed to the rest of the screen.
+  const running = useRef(false);
   // Who waits for the result of the save (the "Zapisz i wyjdź" of the guard).
   const waiting = useRef<((saved: boolean) => void) | null>(null);
   const saved: CollectionValues =
@@ -81,13 +86,20 @@ export function CollectionForm(props: CollectionFormProps) {
   useEffect(() => setDirty(dirty), [dirty, setDirty]);
   useEffect(() => () => setDirty(false), [setDirty]);
   useEffect(() => shareHold(pending), [pending, shareHold]);
+  // The newest version the server told the form about (a save answers with it before
+  // the page is refreshed): publication sends it instead of the page's older one.
+  useEffect(() => setKnownVersion(state.serverVersion), [state.serverVersion, setKnownVersion]);
+  useEffect(() => () => setKnownVersion(null), [setKnownVersion]);
   useEffect(() => {
     registerActions({
       save: () =>
-        new Promise<boolean>((resolve) => {
-          waiting.current = resolve;
-          formRef.current?.requestSubmit();
-        }),
+        // A save is already running: no second one, and no one left waiting for an answer.
+        running.current
+          ? Promise.resolve(false)
+          : new Promise<boolean>((resolve) => {
+              waiting.current = resolve;
+              formRef.current?.requestSubmit();
+            }),
       discard,
     });
 
@@ -117,6 +129,12 @@ export function CollectionForm(props: CollectionFormProps) {
   const hint = (name: keyof typeof FIELDS) =>
     refused.includes(name) ? fieldHints[name] : undefined;
 
+  // After a conflict: take what the server has now instead of the typed text.
+  function loadSaved(message: string) {
+    setFeedback({ kind: "info", message });
+    resolveConflict("load", () => router.refresh());
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -128,6 +146,7 @@ export function CollectionForm(props: CollectionFormProps) {
 
     const sent = draft;
 
+    running.current = true;
     setPending(true);
 
     if (props.mode === "create") {
@@ -139,13 +158,20 @@ export function CollectionForm(props: CollectionFormProps) {
       );
 
       if (result.ok) {
+        // Someone waits for the save ("Zapisz i wyjdź"): they go to their own address.
+        const awaited = waiting.current !== null;
+
         settle(true);
-        router.push(`/curator/collections/${result.value.id}`);
+
+        if (!awaited) {
+          router.push(`/curator/collections/${result.value.id}`);
+        }
 
         return;
       }
 
       setFeedback(failed(result.failure));
+      running.current = false;
       setPending(false);
       settle(false);
 
@@ -162,6 +188,7 @@ export function CollectionForm(props: CollectionFormProps) {
       { version: baselineVersion, ...sent },
     );
 
+    running.current = false;
     setPending(false);
 
     if (result.ok) {
@@ -191,14 +218,9 @@ export function CollectionForm(props: CollectionFormProps) {
       <FeedbackRegion
         feedback={feedback}
         fields={FIELDS}
-        onReload={() => {
-          if (!confirmDiscard(dirty)) {
-            return;
-          }
-
-          setFeedback({ kind: "info", message: "Wczytano aktualną wersję kolekcji." });
-          resolveConflict("load", () => router.refresh());
-        }}
+        onReload={() =>
+          dirty ? setConfirmingLoad(true) : loadSaved("Wczytano aktualną wersję kolekcji.")
+        }
         staleExtra={
           props.mode === "edit" ? (
             <>
@@ -207,14 +229,7 @@ export function CollectionForm(props: CollectionFormProps) {
                 <button
                   type="button"
                   className="button button--outline"
-                  onClick={() => {
-                    if (!confirmDiscard(dirty)) {
-                      return;
-                    }
-
-                    setFeedback({ kind: "info", message: "Wczytano zapisaną wersję kolekcji." });
-                    resolveConflict("load", () => router.refresh());
-                  }}
+                  onClick={() => (dirty ? setConfirmingLoad(true) : loadSaved(LOADED_MESSAGE))}
                 >
                   Wczytaj zapisaną wersję
                 </button>
@@ -233,6 +248,11 @@ export function CollectionForm(props: CollectionFormProps) {
             </>
           ) : undefined
         }
+      />
+      <LoadSavedDialog
+        open={confirmingLoad}
+        onClose={() => setConfirmingLoad(false)}
+        onConfirm={() => loadSaved(LOADED_MESSAGE)}
       />
       <form id={FORM_ID} ref={formRef} className={styles.form} onSubmit={submit} noValidate>
         <Field

@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { confirmDiscard, differsFromSaved } from "@/app/curator/unsaved-changes";
+import { ConfirmDialog } from "@/app/curator/confirm-dialog";
+import { differsFromSaved, LoadSavedDialog } from "@/app/curator/unsaved-changes";
 
 const saved = { title: "Zamki", summary: "Linia 1\nLinia 2", region: "pomorskie" };
 
@@ -27,23 +28,39 @@ describe("differsFromSaved", () => {
   });
 });
 
-describe("confirmDiscard", () => {
-  afterEach(() => vi.unstubAllGlobals());
+describe("LoadSavedDialog (the question before the saved text replaces the typed one)", () => {
+  type Node = { type: unknown; props: Record<string, unknown> };
 
-  it("does not ask when nothing is unsaved", () => {
-    const confirm = vi.fn();
-    vi.stubGlobal("window", { confirm });
+  const question = (onConfirm = vi.fn()) =>
+    LoadSavedDialog({ open: true, onClose: vi.fn(), onConfirm }) as unknown as Node;
 
-    expect(confirmDiscard(false)).toBe(true);
-    expect(confirm).not.toHaveBeenCalled();
+  it("is the shared ConfirmDialog, not window.confirm, with the safe choice first", () => {
+    const element = question();
+    const actions = element.props.actions as { label: string; variant: string }[];
+
+    expect(element.type).toBe(ConfirmDialog);
+    expect(element.props.title).toBe("Wczytać zapisaną wersję?");
+    expect(actions.map((action) => action.label)).toEqual([
+      "Wróć do edycji",
+      "Wczytaj zapisaną wersję",
+    ]);
+    expect(actions[1]!.variant).toBe("danger");
   });
 
-  it("asks when text is unsaved and follows the answer", () => {
-    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
-    vi.stubGlobal("window", { confirm });
+  it("loads only through the second button", () => {
+    const onConfirm = vi.fn();
+    const actions = question(onConfirm).props.actions as { onClick: () => void }[];
 
-    expect(confirmDiscard(true)).toBe(false);
-    expect(confirmDiscard(true)).toBe(true);
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("zniknie"));
+    actions[0]!.onClick();
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    actions[1]!.onClick();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("says what is lost", () => {
+    expect(question().props.children).toEqual(
+      expect.objectContaining({ props: { children: "Wpisane zmiany przepadną." } }),
+    );
   });
 });

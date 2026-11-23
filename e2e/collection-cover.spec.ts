@@ -418,6 +418,7 @@ test.describe("collection cover", () => {
       curator.getByText("Najpierw zapisz albo odrzuć zmiany w danych kolekcji."),
     ).toBeVisible();
     // The focus goes to "Zapisz zmiany" of the bar (E1-S8).
+    await expect(curator.locator("#collection-bar-save")).toBeVisible();
     await expect(curator.locator("#collection-bar-save")).toBeFocused();
     await expect(summary).toHaveValue("Tekst, którego jeszcze nie zapisano.");
     // Still a draft: nothing was published.

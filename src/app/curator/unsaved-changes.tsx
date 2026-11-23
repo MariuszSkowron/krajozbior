@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { ConfirmDialog } from "./confirm-dialog";
+
 // The editor of a collection keeps its text in the form fields. The form tells
 // the rest of the screen (the bar, the guard of leaving, the publication
 // section) whether the fields differ from what is saved, and hands over the two
@@ -24,6 +26,13 @@ export type FormActions = Readonly<{
 type UnsavedChanges = Readonly<{
   dirty: boolean;
   setDirty: (dirty: boolean) => void;
+  /**
+   * The newest version of the collection the form got from the server (a save answers with it
+   * before the page is refreshed); null until the form says. Publication sends the larger of
+   * this and the version of the page.
+   */
+  knownVersion: number | null;
+  setKnownVersion: (version: number | null) => void;
   /** A save is running (the buttons of the bar wait). */
   pending: boolean;
   setPending: (pending: boolean) => void;
@@ -37,6 +46,8 @@ type UnsavedChanges = Readonly<{
 const UnsavedChangesContext = createContext<UnsavedChanges>({
   dirty: false,
   setDirty: () => undefined,
+  knownVersion: null,
+  setKnownVersion: () => undefined,
   pending: false,
   setPending: () => undefined,
   mode: "edit",
@@ -51,6 +62,7 @@ export function UnsavedChangesProvider({
 }: Readonly<{ mode?: "create" | "edit"; children: ReactNode }>) {
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(false);
+  const [knownVersion, setKnownVersion] = useState<number | null>(null);
   const actions = useRef<FormActions | null>(null);
 
   const registerActions = useCallback((next: FormActions | null) => {
@@ -60,8 +72,19 @@ export function UnsavedChangesProvider({
   const discard = useCallback(() => actions.current?.discard(), []);
 
   const value = useMemo(
-    () => ({ dirty, setDirty, pending, setPending, mode, registerActions, save, discard }),
-    [dirty, pending, mode, registerActions, save, discard],
+    () => ({
+      dirty,
+      setDirty,
+      knownVersion,
+      setKnownVersion,
+      pending,
+      setPending,
+      mode,
+      registerActions,
+      save,
+      discard,
+    }),
+    [dirty, knownVersion, pending, mode, registerActions, save, discard],
   );
 
   return <UnsavedChangesContext value={value}>{children}</UnsavedChangesContext>;
@@ -72,7 +95,7 @@ export const useUnsavedChanges = () => useContext(UnsavedChangesContext);
 export const UNSAVED_FIRST_MESSAGE = "Najpierw zapisz albo odrzuć zmiany w danych kolekcji.";
 
 export const UNSAVED_BADGE = "Masz niezapisane zmiany";
-export const RESTORED_MESSAGE = "Przywrócono zapisaną wersję.";
+export const RESTORED_MESSAGE = "Przywrócono ostatnio zapisaną treść.";
 
 export {
   BAR_SAVE_BUTTON_ID,
@@ -84,10 +107,23 @@ export {
 
 export { differsFromSaved } from "./collection-draft";
 
-const UNSAVED_RELOAD_QUESTION =
-  "Niezapisany tekst zniknie po wczytaniu aktualnej wersji. Wczytać mimo to?";
-
-/** Asks before unsaved text is thrown away; no question when there is none. */
-export function confirmDiscard(dirty: boolean): boolean {
-  return !dirty || window.confirm(UNSAVED_RELOAD_QUESTION);
+/** The question before the typed text is replaced by the saved one (DT-S8-4). */
+export function LoadSavedDialog({
+  open,
+  onClose,
+  onConfirm,
+}: Readonly<{ open: boolean; onClose: () => void; onConfirm: () => void }>) {
+  return (
+    <ConfirmDialog
+      open={open}
+      title="Wczytać zapisaną wersję?"
+      onClose={onClose}
+      actions={[
+        { label: "Wróć do edycji", variant: "outline", onClick: () => undefined },
+        { label: "Wczytaj zapisaną wersję", variant: "danger", onClick: onConfirm },
+      ]}
+    >
+      <p>Wpisane zmiany przepadną.</p>
+    </ConfirmDialog>
+  );
 }

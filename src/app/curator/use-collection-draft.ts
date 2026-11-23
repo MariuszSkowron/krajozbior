@@ -19,9 +19,8 @@ export function useCollectionDraft(values: CollectionValues, version: number | n
   const [state, dispatch] = useReducer(reduceDraft, undefined, () =>
     initialDraftState(values, version),
   );
-  // What the server delivered last, and the wish to adopt it once it arrives.
+  // What the server delivered last.
   const latest = useRef({ values, version });
-  const intent = useRef<Intent | null>(null);
 
   useEffect(() => {
     latest.current = { values, version };
@@ -31,11 +30,6 @@ export function useCollectionDraft(values: CollectionValues, version: number | n
     }
 
     dispatch({ type: "server", values, version });
-
-    if (intent.current !== null) {
-      dispatch({ type: intent.current, values, version });
-      intent.current = null;
-    }
     // The three fields are read as separate primitives on purpose: a new object
     // with the same text is not a new delivery.
   }, [values.title, values.summary, values.region, version]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,8 +55,9 @@ export function useCollectionDraft(values: CollectionValues, version: number | n
 
       if (known.version !== null && known.version !== state.baselineVersion) {
         dispatch({ type: kind, values: known.values, version: known.version });
-      } else {
-        intent.current = kind;
+      } else if (known.version !== null) {
+        // The wish waits in the state, tied to this version (see `awaiting`).
+        dispatch({ type: "await", kind, version: known.version });
       }
 
       refresh();

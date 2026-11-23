@@ -139,7 +139,7 @@ export function Field({ id, label, help, invalidHint, savedVersion, children }: 
       )}
       {savedVersion === undefined ? null : (
         <p id={savedId} className={styles.help}>
-          Zapisana wersja: {savedVersion === "" ? "(puste)" : savedVersion}
+          Zapisana wersja: {savedVersion === "" ? "brak tekstu" : savedVersion}
         </p>
       )}
       {invalidHint === undefined ? null : (
