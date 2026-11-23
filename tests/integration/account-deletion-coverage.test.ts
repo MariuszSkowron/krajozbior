@@ -42,6 +42,10 @@ const foreignKeys: Record<string, { behaviour: Behaviour; why: string }> = {
     behaviour: "set null",
     why: "who of the team filed the rights statement of an official photo; the photo and its signature stay without the person (E4-2a, spec 5.1)",
   },
+  "public.place_changes.author_user_id": {
+    behaviour: "set null",
+    why: "the entry belongs to the history of the place; the author becomes \"Usunięte konto\", the change stays (E1-S10, D-50)",
+  },
   "public.organization_members.user_id": {
     behaviour: "cascade",
     why: "the membership goes; the organization and its content stay (Q8)",
