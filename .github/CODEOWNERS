@@ -169,6 +169,10 @@
 /src/app/curator/                  @MariuszSkowron
 /src/app/request-organizations.ts  @MariuszSkowron
 /e2e/catalog-access.spec.ts        @MariuszSkowron
+# Historia zmian miejsca (E1-S10, dane SYS z autorem zmiany): strona w /src/app/curator/, moduł
+# w /src/features/catalog/, migracje w /src/lib/db/migrations/, testy dostępu w /tests/integration/;
+# test przeglądarki: kurator innej organizacji dostaje „Nie znaleziono”
+/e2e/place-history.spec.ts         @MariuszSkowron
 /e2e/competition-path.spec.ts      @MariuszSkowron
 /e2e/on-site-visit.spec.ts         @MariuszSkowron
 # Wizyty z przeszłości (dane PRIV; trasy w /src/app/api/me/visits/ mają właściciela
