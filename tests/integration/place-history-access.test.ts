@@ -1,8 +1,14 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 
+import { MikroORM } from "@mikro-orm/postgresql";
 import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import type { CatalogDeps } from "@/features/catalog/application/catalog-types";
+import { getPlaceHistory } from "@/features/catalog/application/place-history";
+import { postgresCatalogRepository } from "@/features/catalog/infrastructure/postgres-catalog-repository";
+import { createOrmConfig } from "@/lib/db/config";
+import { runInGuestContext, runInUserContext } from "@/lib/db/user-context";
 import {
   createScratchDatabase,
   withClient,
@@ -479,5 +485,287 @@ describe("place history: the writing side", () => {
     // The explorer cannot create a place at all.
     await expect(newPlace(explorer, orgA)).rejects.toMatchObject({ code: "42501" });
     expect(orgB).not.toBe(orgA);
+  });
+});
+
+// Reading (step 3): `app_place_history` is the only way to the history.
+describe("place history: the reading function", () => {
+  let app: MikroORM;
+  let placeId = "";
+  let otherPlaceId = "";
+  let curSuspended = "";
+  let orgSuspended = "";
+
+  const history = (
+    actorId: string | null,
+    place: string | null,
+    before: string | null = null,
+    limit: number | null = 50,
+  ) =>
+    asApp(actorId, async (client) =>
+      (
+        await client.query(`select * from public.app_place_history($1, $2, $3)`, [
+          place,
+          before,
+          limit,
+        ])
+      ).rows.map((row) => ({
+        id: String(row.entry_id),
+        kind: row.entry_kind as string,
+        source: row.entry_source as string,
+        sourceRef: row.entry_source_ref as string | null,
+        author: row.entry_author_label as string,
+        changes: row.entry_changes as Record<string, unknown>,
+        changedAt: row.entry_changed_at as Date,
+      })),
+    );
+  const rename = (actorId: string, place: string, name: string, settings = {}) =>
+    asApp(
+      actorId,
+      (client) => client.query(`update public.places set name = $2 where id = $1`, [place, name]),
+      settings,
+    );
+
+  beforeAll(async () => {
+    db = await createScratchDatabase("krajozbior_integration_place_history_read");
+    await db.migrate();
+    curA = await newUser("cur-a");
+    curA2 = await newUser("cur-a2");
+    curB = await newUser("cur-b");
+    explorer = await newUser("explorer");
+    curSuspended = await newUser("cur-s");
+    orgA = await newOrganization("gmina-a", [curA, curA2]);
+    orgB = await newOrganization("gmina-b", [curB]);
+    orgSuspended = await newOrganization("gmina-s", [curSuspended]);
+    app = await MikroORM.init({
+      ...createOrmConfig(db.urls.krajozbior_app),
+      pool: { min: 1, max: 1 },
+    });
+    placeId = await newPlace(curA, orgA);
+    otherPlaceId = await newPlace(curB, orgB);
+    // 120 entries on the place of A: 1 'create' + 119 changes by A and A2.
+    await asApp(curA, async (client) => {
+      for (let i = 0; i < 119; i += 1) {
+        await client.query(`update public.places set name = $2 where id = $1`, [
+          placeId,
+          `Nazwa ${i}`,
+        ]);
+      }
+    });
+    await rename(curB, otherPlaceId, "Zmiana B");
+  }, 60_000);
+
+  afterAll(async () => {
+    await app?.close(true);
+    await db?.drop();
+  });
+
+  it("gives the team of the place the entries newest first, with an author label and no account id", async () => {
+    await admin$(
+      `insert into public.profiles (user_id, first_name, family_initial, visibility)
+       values ($1, 'Anna', 'K', 'private')`,
+      [curA2],
+    );
+    const place = await newPlace(curA, orgA);
+
+    await rename(curA2, place, "Od Anny");
+    await rename(curA, place, "Od A");
+    const rows = await history(curA, place);
+
+    expect(rows.map((row) => row.author)).toEqual([
+      "Członek zespołu",
+      "Anna K.",
+      "Członek zespołu",
+    ]);
+    expect(rows.map((row) => row.kind)).toEqual(["update", "update", "create"]);
+    expect(rows[0]!.changes).toEqual({ name: { before: "Od Anny", after: "Od A" } });
+    expect(JSON.stringify(rows)).not.toContain(curA);
+    expect(JSON.stringify(rows)).not.toContain(curA2);
+    // A private profile of the author does not hide the name from the team.
+    expect((await history(curA2, place))[1]!.author).toBe("Anna K.");
+  });
+
+  it("labels a change without an actor 'System' and a deleted account 'Usunięte konto'", async () => {
+    const leaver = await newUser("leaver");
+    const org = await newOrganization(`gmina-${randomUUID().slice(0, 8)}`, [leaver, curA]);
+    const place = await newPlace(leaver, org);
+
+    await admin$(`update public.places set name = 'Zmiana operatora' where id = $1`, [place]);
+    expect((await history(curA, place)).map((row) => row.author)).toEqual([
+      "System",
+      "Członek zespołu",
+    ]);
+
+    await admin$(`delete from auth.users where id = $1`, [leaver]);
+    expect((await history(curA, place)).map((row) => row.author)).toEqual([
+      "System",
+      "Usunięte konto",
+    ]);
+  });
+
+  it("gives the same not_found to a curator of another organization, an explorer, a guest, a missing place and a null place", async () => {
+    const outcomes = [
+      [curB, placeId],
+      [explorer, placeId],
+      [null, placeId],
+      [curA, randomUUID()],
+      [curA, null],
+      [curA, otherPlaceId],
+    ] as const;
+
+    for (const [actor, place] of outcomes) {
+      await expect(history(actor, place), `${actor}: ${place}`).rejects.toMatchObject({
+        code: "P0002",
+        message: "not_found",
+      });
+    }
+  });
+
+  it("gives not_found to a member of a suspended organization", async () => {
+    const place = await newPlace(curSuspended, orgSuspended);
+
+    expect(await history(curSuspended, place)).toHaveLength(1);
+    await admin$(`update public.organizations set status = 'suspended' where id = $1`, [
+      orgSuspended,
+    ]);
+    await expect(history(curSuspended, place)).rejects.toMatchObject({ code: "P0002" });
+  });
+
+  it("returns at most 100 entries however much is asked, and the cursor stays inside the one place", async () => {
+    expect(await history(curA, placeId, null, 1000)).toHaveLength(100);
+    expect(await history(curA, placeId, null, 0)).toHaveLength(1);
+    expect(await history(curA, placeId, null, null)).toHaveLength(50);
+
+    const [{ id: foreignEntry }] = await admin$<{ id: string }>(
+      `select max(id)::text as id from public.place_changes where place_id = $1`,
+      [otherPlaceId],
+    );
+    // A cursor taken from the other place cannot show the entries of that place.
+    const rows = await history(curA, placeId, String(Number(foreignEntry) + 1), 100);
+
+    expect(rows.length).toBeLessThanOrEqual(100);
+    expect(rows.every((row) => row.author !== undefined)).toBe(true);
+    const own = new Set((await entries(placeId)).map((entry) => entry.id));
+
+    expect(rows.every((row) => own.has(row.id))).toBe(true);
+  });
+
+  it("does not return an entry past the retention period, though the cleanup has not removed it", async () => {
+    const place = await newPlace(curA, orgA);
+
+    await rename(curA, place, "Nowa");
+    await withClient(db.adminUrl, async (client) => {
+      await client.query("begin");
+      await client.query(`set local session_replication_role = replica`);
+      await client.query(
+        `update public.place_changes set changed_at = now() - interval '25 months'
+          where place_id = $1 and kind = 'create'`,
+        [place],
+      );
+      await client.query("commit");
+    });
+
+    expect((await history(curA, place)).map((row) => row.kind)).toEqual(["update"]);
+  });
+
+  it("returns a source reference only for 'import' and 'restore'", async () => {
+    const place = await newPlace(curA, orgA);
+    const reportId = randomUUID();
+
+    await rename(curA, place, "z pliku", {
+      "krajozbior.change_source": "import",
+      "krajozbior.change_ref": "paczka-1",
+    });
+    await rename(curA, place, "z poprawki", {
+      "krajozbior.change_source": "report",
+      "krajozbior.change_ref": reportId,
+    });
+    expect((await history(curA, place)).map((row) => [row.source, row.sourceRef])).toEqual([
+      ["report", null],
+      ["import", "paczka-1"],
+      ["editor", null],
+    ]);
+    expect(JSON.stringify(await history(curA, place))).not.toContain(reportId);
+  });
+
+  it("is executable only for krajozbior_app", async () => {
+    for (const role of ["krajozbior_auth", "krajozbior_ops"] as const) {
+      await expect(
+        as$(role, `select * from public.app_place_history($1, null, 50)`, [placeId]),
+        role,
+      ).rejects.toMatchObject(denied);
+    }
+    const [{ allowed }] = await admin$<{ allowed: boolean }>(
+      `select has_function_privilege('public', 'public.app_place_history(uuid, bigint, integer)', 'execute') as allowed`,
+    );
+
+    expect(allowed).toBe(false);
+  });
+
+  it("owns the three narrow policies of the owner, by name, command and condition", async () => {
+    const rows = await admin$<{ tablename: string; policyname: string; cmd: string; qual: string }>(
+      `select tablename, policyname, cmd, qual from pg_policies
+        where schemaname = 'public' and 'krajozbior_owner' = any (roles)
+          and policyname in ('place_changes_function_select', 'places_history_function_select',
+                             'profiles_history_function_select')
+        order by policyname`,
+    );
+
+    expect(rows.map((row) => [row.tablename, row.policyname, row.cmd])).toEqual([
+      ["place_changes", "place_changes_function_select", "SELECT"],
+      ["places", "places_history_function_select", "SELECT"],
+      ["profiles", "profiles_history_function_select", "SELECT"],
+    ]);
+    expect(rows[0]!.qual).toContain("app_org_permission(organization_id)");
+    expect(rows[1]!.qual).toContain("app_org_permission(organization_id)");
+    expect(rows[2]!.qual).toContain("place_changes");
+    expect(rows[2]!.qual).toContain("app_org_permission");
+  });
+
+  it("serves the use case: 50 entries a page, 'next' until the 120th entry, nothing for a stranger", async () => {
+    const deps = {
+      withUserContext: (actor, work) => runInUserContext(app.em, actor, work),
+      withGuestContext: (work) => runInGuestContext(app.em, work),
+      limiter: { reserve: async () => ({ allowed: true }) },
+      repository: postgresCatalogRepository,
+      random: (max: number) => randomInt(max),
+    } satisfies CatalogDeps;
+    const actor = (id: string) => ({ id, role: "user" as const, email: `${id}@example.com` });
+    const page = async (cursor: string | null) => {
+      const outcome = await getPlaceHistory(actor(curA), placeId, cursor, deps);
+
+      if (outcome.status !== "ok") {
+        throw new Error(`expected ok, got ${outcome.status}`);
+      }
+
+      return outcome.value;
+    };
+
+    const first = await page(null);
+    const second = await page(first.nextCursor);
+    const third = await page(second.nextCursor);
+
+    expect([first.entries.length, second.entries.length, third.entries.length]).toEqual([
+      50, 50, 20,
+    ]);
+    expect([first.nextCursor === null, second.nextCursor === null, third.nextCursor]).toEqual([
+      false,
+      false,
+      null,
+    ]);
+    expect(third.entries.at(-1)!.kind).toBe("create");
+    expect(
+      new Set([...first.entries, ...second.entries, ...third.entries].map((e) => e.id)).size,
+    ).toBe(120);
+
+    for (const stranger of [curB, explorer]) {
+      expect(
+        (await getPlaceHistory(actor(stranger), placeId, null, deps)).status,
+        stranger,
+      ).toMatch(/^(not_found|forbidden)$/);
+    }
+    expect((await getPlaceHistory(null, placeId, null, deps)).status).toBe("unauthenticated");
+    expect((await getPlaceHistory(actor(curA), placeId, "1; drop", deps)).status).toBe("invalid");
+    expect((await getPlaceHistory(actor(curA), "nie-uuid", null, deps)).status).toBe("not_found");
   });
 });

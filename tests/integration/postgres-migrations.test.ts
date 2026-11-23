@@ -197,7 +197,10 @@ describe("PostgreSQL migrations and transactions", () => {
         want: "want_to_see_places",
         visits: "visits",
         fn: "record_on_site_visit(uuid,double precision,double precision,double precision,uuid)",
-        ownerPolicies: "3",
+        // places_owner_select, collections and collection_places SELECT, and
+        // places_history_function_select (E1-S10; the exact policies are pinned in
+        // place-history-access.test.ts).
+        ownerPolicies: "4",
       });
     } finally {
       await owner.close(true);

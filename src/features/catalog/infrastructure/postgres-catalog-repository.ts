@@ -10,6 +10,7 @@ import type {
   CuratorCollectionSummary,
   CuratorOwnPlace,
   CuratorPlaceItem,
+  PlaceHistoryEntry,
   PlaceRow,
   PublishedCollection,
   PublishedPlace,
@@ -400,6 +401,50 @@ export const postgresCatalogRepository: CatalogRepository = {
         [id],
       ),
     );
+  },
+
+  async listPlaceHistory(tx, placeId, beforeId, limit) {
+    // The function answers `not_found` (P0002) for a place the reader has no permission on and
+    // for a missing one alike. A savepoint keeps that error from aborting the transaction of the use case.
+    await tx.em.execute(`savepoint place_history`, [], "run");
+    try {
+      const rows = await tx.em.execute<
+        {
+          id: string;
+          changed_at: Date;
+          kind: "create" | "update";
+          source: PlaceHistoryEntry["source"];
+          source_ref: string | null;
+          author_label: string;
+          changes: PlaceHistoryEntry["changes"];
+        }[]
+      >(
+        `select entry_id::text as id, entry_changed_at as changed_at, entry_kind as kind,
+                entry_source as source, entry_source_ref as source_ref,
+                entry_author_label as author_label, entry_changes as changes
+           from public.app_place_history(?::uuid, ?::bigint, ?::integer)`,
+        [placeId, beforeId, limit],
+      );
+
+      await tx.em.execute(`release savepoint place_history`, [], "run");
+
+      return rows.map((row) => ({
+        id: row.id,
+        changedAt: new Date(row.changed_at),
+        kind: row.kind,
+        source: row.source,
+        sourceRef: row.source_ref,
+        authorLabel: row.author_label,
+        changes: row.changes,
+      }));
+    } catch (error) {
+      if ((error as { code?: unknown }).code === "P0002") {
+        await tx.em.execute(`rollback to savepoint place_history`, [], "run");
+
+        return null;
+      }
+      throw error;
+    }
   },
 
   async placeInOrganization(tx, placeId, organizationId) {

@@ -23,6 +23,22 @@ export type PlaceRow = Readonly<
   PlaceInput & { id: string; organizationId: string; version: number }
 >;
 
+// History of changes of a place (E1-S10): one entry of `app_place_history`. The author is a
+// label made by the database ("Anna K.", "Członek zespołu", "Usunięte konto", "System"), never
+// an account id; `changes` holds only the changed fields (`after` is missing in a removal entry).
+export type PlaceChangeSource = "editor" | "import" | "report" | "restore" | "system";
+
+export type PlaceHistoryEntry = Readonly<{
+  id: string;
+  changedAt: Date;
+  kind: "create" | "update";
+  source: PlaceChangeSource;
+  /** `batchId` of an import or the id of an entry of a restore; `null` otherwise. */
+  sourceRef: string | null;
+  authorLabel: string;
+  changes: Readonly<Record<string, Readonly<{ before: unknown; after?: unknown }>>>;
+}>;
+
 // Panel read models (PR3): a list row, and an editor with the places in order.
 export type CuratorCollectionSummary = Readonly<{
   id: string;
@@ -265,6 +281,16 @@ export interface CatalogRepository {
     values: PlaceInput,
   ): Promise<PlaceRow>;
   findEditablePlace(tx: TransactionContext, id: string): Promise<PlaceRow | null>;
+  /**
+   * History of the place, newest first, at most `limit` entries older than `beforeId`
+   * (`app_place_history`, E1-S10). `null` when the database answers `not_found`.
+   */
+  listPlaceHistory(
+    tx: TransactionContext,
+    placeId: string,
+    beforeId: string | null,
+    limit: number,
+  ): Promise<readonly PlaceHistoryEntry[] | null>;
   /** True when the place exists in the organization and the actor may edit it. */
   placeInOrganization(
     tx: TransactionContext,

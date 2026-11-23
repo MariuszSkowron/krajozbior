@@ -44,7 +44,7 @@ const foreignKeys: Record<string, { behaviour: Behaviour; why: string }> = {
   },
   "public.place_changes.author_user_id": {
     behaviour: "set null",
-    why: "the entry belongs to the history of the place; the author becomes \"Usunięte konto\", the change stays (E1-S10, D-50)",
+    why: 'the entry belongs to the history of the place; the author becomes "Usunięte konto", the change stays (E1-S10, D-50)',
   },
   "public.organization_members.user_id": {
     behaviour: "cascade",
