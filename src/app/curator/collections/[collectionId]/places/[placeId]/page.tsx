@@ -45,6 +45,12 @@ export default async function PlaceEditorPage({
           </p>
           <h1>{place.name}</h1>
         </div>
+        <Link
+          className="button button--outline"
+          href={`/curator/collections/${collection.id}/places/${place.id}/history`}
+        >
+          Historia zmian
+        </Link>
       </header>
       <PlaceForm
         mode="edit"

@@ -1,0 +1,69 @@
+/*
+ * Ekran „Historia zmian” miejsca (E1-S10). Tylko tokeny z src/design-system/tokens/tokens.css.
+ * Różnica „Było” / „Jest” jest zapisana słowem, nie samym kolorem (WCAG 1.4.1).
+ */
+
+.list {
+  display: grid;
+  gap: var(--space-md);
+  max-inline-size: 48rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+}
+
+.entryHead {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.meta {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.changes {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.change {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.change dt {
+  font-weight: var(--font-weight-strong);
+}
+
+.change dd {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.value summary {
+  cursor: pointer;
+  color: var(--color-text-accent);
+}
+
+.whole {
+  display: block;
+  margin-block-start: var(--space-xs);
+  white-space: pre-wrap;
+}

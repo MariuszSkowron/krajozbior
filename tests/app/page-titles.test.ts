@@ -39,6 +39,10 @@ describe("tab titles", () => {
       "@/app/curator/collections/[collectionId]/places/[placeId]/page",
       "Edycja miejsca — Krajozbiór",
     ],
+    [
+      "@/app/curator/collections/[collectionId]/places/[placeId]/history/page",
+      "Historia zmian miejsca — Krajozbiór",
+    ],
   ])(
     "%s has the title „%s”",
     async (path, title) => {
