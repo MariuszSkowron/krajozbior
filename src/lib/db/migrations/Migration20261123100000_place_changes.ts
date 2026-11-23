@@ -277,9 +277,7 @@ export class Migration20261123100000_place_changes extends Migration {
            author_kind, changes)
         values
           (null, old.id, old.organization_id, old.organization_id, 'delete',
-           case when public.app_current_user_id() is null
-                     and pg_catalog.current_setting('krajozbior.change_source', true) = 'system'
-                then 'system' else 'editor' end,
+           case when public.app_current_user_id() is null then 'system' else 'editor' end,
            'system', jsonb_build_object('name', jsonb_build_object('before', old.name)));
 
         return old;

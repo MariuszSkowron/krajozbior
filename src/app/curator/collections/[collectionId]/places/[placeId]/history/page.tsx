@@ -71,7 +71,7 @@ export default async function PlaceHistoryPage({
         </div>
       </header>
       {entries.length === 0 ? (
-        <p>{before === null ? "Brak zapisanych zmian." : "To są wszystkie zapisane zmiany."}</p>
+        <p>{before === null ? "Brak zapisanych zmian." : "Nie ma starszych zmian."}</p>
       ) : (
         <ol className={historyStyles.list} aria-label="Zmiany miejsca, od najnowszej">
           {entries.map((entry) => {
@@ -85,7 +85,9 @@ export default async function PlaceHistoryPage({
                   </time>
                 </h2>
                 <p className={historyStyles.meta}>
-                  {KIND_LABELS[entry.kind]}: {entry.authorLabel}, {SOURCE_LABELS[entry.source]}
+                  {entry.source === "system"
+                    ? `${KIND_LABELS[entry.kind]} ${SOURCE_LABELS.system}`
+                    : `${KIND_LABELS[entry.kind]}: ${entry.authorLabel}, ${SOURCE_LABELS[entry.source]}`}
                   {entry.sourceRef === null ? "" : ` (${entry.sourceRef})`}
                 </p>
                 <dl className={historyStyles.changes}>

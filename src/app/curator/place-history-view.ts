@@ -27,7 +27,7 @@ export const SOURCE_LABELS: Readonly<Record<PlaceChangeSource, string>> = {
   import: "z pliku kolekcji",
   report: "z przyjętej poprawki",
   restore: "przywrócenie",
-  system: "przez system",
+  system: "automatycznie",
 };
 
 export const KIND_LABELS: Readonly<Record<PlaceHistoryEntry["kind"], string>> = {
@@ -38,7 +38,7 @@ export const KIND_LABELS: Readonly<Record<PlaceHistoryEntry["kind"], string>> = 
 /** A longer text is cut at this many characters and the whole of it goes under "Pokaż całość". */
 export const PREVIEW_LENGTH = 200;
 
-export const EMPTY_VALUE = "(puste)";
+export const EMPTY_VALUE = "brak wartości";
 
 /** The text of one stored value of a field: an empty one is named, numbers and kinds as the form. */
 export function valueText(field: string, value: unknown): string {

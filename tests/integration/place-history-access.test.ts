@@ -300,6 +300,18 @@ describe("place history: the writing side", () => {
     });
   }, 60_000);
 
+  it("writes the 'delete' entry of a cascade without an actor with the source 'system'", async () => {
+    const placeId = await newPlace(curA, orgA);
+
+    await admin$(`delete from public.places where id = $1`, [placeId]);
+    const [left] = await admin$<Entry>(
+      `select * from public.place_changes where deleted_place_id = $1`,
+      [placeId],
+    );
+
+    expect(left).toMatchObject({ kind: "delete", author_user_id: null, source: "system" });
+  });
+
   it("sets the author to null when the account is deleted, and the entry stays 'user'", async () => {
     const leaver = await newUser("leaver");
     const org = await newOrganization(`gmina-${randomUUID().slice(0, 8)}`, [leaver, curA]);
@@ -778,7 +790,7 @@ describe("place history: the cleanup of old entries", () => {
   const purge = (actorId: string | null, limit: number | null = 1000) =>
     asApp(actorId, async (client) =>
       Number(
-        (await client.query(`select public.app_place_history_purge($1) as removed`, [limit]))
+        (await client.query(`select public.app_job_place_history_purge($1) as removed`, [limit]))
           .rows[0].removed,
       ),
     );
@@ -884,12 +896,12 @@ describe("place history: the cleanup of old entries", () => {
   it("is executable only for krajozbior_app", async () => {
     for (const role of ["krajozbior_auth", "krajozbior_ops"] as const) {
       await expect(
-        as$(role, `select public.app_place_history_purge(10)`),
+        as$(role, `select public.app_job_place_history_purge(10)`),
         role,
       ).rejects.toMatchObject({ code: "42501" });
     }
     const [{ allowed }] = await admin$<{ allowed: boolean }>(
-      `select has_function_privilege('public', 'public.app_place_history_purge(integer)', 'execute') as allowed`,
+      `select has_function_privilege('public', 'public.app_job_place_history_purge(integer)', 'execute') as allowed`,
     );
 
     expect(allowed).toBe(false);
