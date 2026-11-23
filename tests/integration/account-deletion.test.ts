@@ -101,9 +101,12 @@ async function populate(user: { id: string; email: string }) {
 
   // An official photo whose rights statement the account filed (E4-2a): the photo stays when the
   // account goes, `created_by` is cleared (the superuser prepares it; the app role cannot name it).
-  const [{ id: photoPlaceId }] = await admin$<{ id: string }>(
+  // The place is created by the account itself, so the history of the place (E1-S10) holds an
+  // entry authored by it: the deletion clears the author and the entry stays (`place_changes`).
+  const [{ id: photoPlaceId }] = await as(
+    user,
     `insert into public.places (organization_id, name, latitude, longitude)
-     values ($1, 'Miejsce ze zdjęciem', 54.1, 18.7) returning id`,
+     values (?, 'Miejsce ze zdjęciem', 54.1, 18.7) returning id`,
     [ownOrganization],
   );
 

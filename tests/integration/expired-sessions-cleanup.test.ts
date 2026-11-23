@@ -48,7 +48,9 @@ describe("deleteExpiredSessions", () => {
   }, 60_000);
 
   beforeEach(async () => {
-    await admin$("truncate auth.users cascade");
+    // A DELETE, not `truncate ... cascade`: the cascade would reach the history of places
+    // (`place_changes`, E1-S10), which is append-only and refuses TRUNCATE for every role.
+    await admin$("delete from auth.users");
   });
 
   afterAll(async () => {
