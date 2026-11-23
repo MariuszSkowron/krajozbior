@@ -45,6 +45,12 @@ export interface CatalogImportRepository {
    * import first, collections second (no deadlock with the panel).
    */
   lockImport(tx: TransactionContext, organizationId: string): Promise<void>;
+  /**
+   * Declares for the rest of the transaction that the places it writes come from
+   * the file `batchId` (history of changes of a place, E1-S10: source `import`
+   * and its reference). A label for the history, not a guarantee.
+   */
+  declareChangeSource(tx: TransactionContext, batchId: string): Promise<void>;
   /** Makes the rest of the transaction read only (the preview). */
   setReadOnly(tx: TransactionContext): Promise<void>;
   findOrganizationIdBySlug(tx: TransactionContext, slug: string): Promise<string | null>;

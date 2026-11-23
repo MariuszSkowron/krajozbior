@@ -36,6 +36,16 @@ export const postgresCatalogImportRepository: CatalogImportRepository = {
     );
   },
 
+  async declareChangeSource(tx, batchId) {
+    // Transaction-local (`true`), like `app.user_id`: the settings end with the transaction.
+    await tx.em.execute(
+      `select set_config('krajozbior.change_source', 'import', true),
+              set_config('krajozbior.change_ref', ?, true)`,
+      [batchId],
+      "get",
+    );
+  },
+
   async setReadOnly(tx) {
     await tx.em.execute(`set transaction read only`, [], "run");
   },

@@ -1419,3 +1419,196 @@ describe("publishing and removing what a file loaded", () => {
     expect(removal(await remove(curator, "rem-f")).every((r) => r.endsWith(":noop"))).toBe(true);
   });
 });
+
+// E1-S10 (D-50): the history of the places a file writes. The loader declares the
+// source `import` and the `batchId` for the transaction; the triggers of `places`
+// write the entries. A file loaded again, and a place kept after a manual edit,
+// leave no entry. The measurement at the end compares the loading time with and
+// without the trigger (spec, section 9: at most +30%).
+describe("history of the places written by a file", () => {
+  beforeAll(async () => {
+    db = await createScratchDatabase("krajozbior_integration_catalog_history");
+    await db.migrate();
+    appOrm = await MikroORM.init(createOrmConfig(db.urls.krajozbior_app));
+  }, 60_000);
+
+  afterAll(async () => {
+    await appOrm?.close(true);
+    await db?.drop();
+  });
+
+  const newCurator = async (slug: string) => {
+    const curator = user(slug);
+
+    await admin$(`insert into auth.users (id, name, email) values ($1, $2, $3)`, [
+      curator.id,
+      slug,
+      curator.email,
+    ]);
+    const [{ id }] = await admin$<{ id: string }>(
+      `insert into public.organizations (name, slug, kind) values ($1, $1, 'municipality') returning id`,
+      [slug],
+    );
+
+    await admin$(
+      `insert into public.organization_members (organization_id, user_id) values ($1, $2)`,
+      [id, curator.id],
+    );
+
+    return { curator, organizationId: id };
+  };
+  const history = (organizationId: string) =>
+    admin$<{
+      name: string;
+      kind: string;
+      source: string;
+      source_ref: string | null;
+      author_user_id: string | null;
+      fields: string[];
+    }>(
+      `select p.name, c.kind, c.source, c.source_ref, c.author_user_id,
+              array(select jsonb_object_keys(c.changes) order by 1) as fields
+         from place_changes c join places p on p.id = c.place_id
+        where c.organization_id = $1 order by c.id`,
+      [organizationId],
+    );
+
+  it("writes 'create' entries from the file with the batch id, writes nothing on a repeat and nothing for a place kept after a manual edit", async () => {
+    const { curator, organizationId } = await newCurator("hist-a");
+
+    done(await load(curator, "hist-a"));
+    const created = await history(organizationId);
+
+    expect(created).toHaveLength(3);
+    expect(
+      created.every(
+        (row) =>
+          row.kind === "create" &&
+          row.source === "import" &&
+          row.source_ref === "test-batch-1" &&
+          row.author_user_id === curator.id,
+      ),
+    ).toBe(true);
+
+    // The same file again: no entry.
+    done(await load(curator, "hist-a"));
+    expect(await history(organizationId)).toHaveLength(3);
+
+    // An edit in the panel is an `editor` entry; the next load keeps the place
+    // (kept_manual_edit) and adds no entry for it.
+    const [place] = await admin$<{ id: string; version: number }>(
+      `select id, version from places where name = 'Miejsce testowe pierwsze'`,
+    );
+
+    expect(
+      (
+        await updatePlace(
+          curator,
+          place!.id,
+          { name: "Nazwa z panelu", version: place!.version },
+          makeDeps(appOrm).catalog,
+        )
+      ).status,
+    ).toBe("ok");
+    expect(await history(organizationId)).toHaveLength(4);
+    expect((await history(organizationId)).at(-1)).toMatchObject({
+      name: "Nazwa z panelu",
+      kind: "update",
+      source: "editor",
+      source_ref: null,
+      fields: ["name"],
+    });
+
+    const lines = fileLines();
+
+    byKey(lines, "ext:TEST-0001").name = "Nowa nazwa z pliku";
+    byKey(lines, "ext:TEST-0003").address = "Adres z nowego pliku";
+    const reports = done(await load(curator, "hist-a", fileText(lines)));
+
+    expect(reports[0]!.places.map((p) => p.result)).toContain("kept_manual_edit");
+    const after = await history(organizationId);
+
+    // One new entry only: the address of TEST-0003, from the file.
+    expect(after).toHaveLength(5);
+    expect(after.at(-1)).toMatchObject({
+      name: "Miejsce testowe trzecie",
+      kind: "update",
+      source: "import",
+      source_ref: "test-batch-1",
+      author_user_id: curator.id,
+      fields: ["address"],
+    });
+  });
+
+  it("costs at most 30% more loading time than the same load without the trigger (190 places)", async () => {
+    const big = (tag: string) => {
+      const lines = fileLines();
+      const template = JSON.stringify(byKey(lines, "ext:TEST-0003"));
+      const places = Array.from({ length: 190 }, (_, index) => {
+        const place = JSON.parse(template) as FileLine;
+
+        place.import_key = `ext:${tag}-${index}`;
+        place.name = `Miejsce ${tag} ${index}`;
+        place.source_refs = [{ source: "zrodlo_a", ref: `${tag}-${index}` }];
+
+        return place;
+      });
+      const collection = {
+        ...byKey(lines, "col:testowa-jeden"),
+        import_key: `col:${tag}`,
+        title: `Kolekcja ${tag}`,
+        places: places.map((p) => p.import_key),
+        publish: false,
+      };
+
+      return {
+        text: fileText([lines[0]!, collection, ...places]),
+        changed: fileText([
+          lines[0]!,
+          collection,
+          ...places.map((p) => ({ ...p, address: `Nowy adres ${String(p.import_key)}` })),
+        ]),
+      };
+    };
+    const time = async (slug: string, text: string, curator: { id: string; role: "user" }) => {
+      const started = performance.now();
+
+      done(await load(curator, slug, text));
+
+      return performance.now() - started;
+    };
+    const measure = async (tag: string) => {
+      const { curator } = await newCurator(`time-${tag}`);
+      const file = big(tag);
+      const first = await time(`time-${tag}`, file.text, curator);
+      const second = await time(`time-${tag}`, file.changed, curator);
+
+      return first + second;
+    };
+
+    // Warm-up (plans, connections), then with the trigger, then without it.
+    await measure("warm");
+    const withTrigger = await measure("on");
+
+    await admin$(`alter table public.places disable trigger places_record_change`);
+    let withoutTrigger: number;
+
+    try {
+      withoutTrigger = await measure("off");
+    } finally {
+      await admin$(`alter table public.places enable trigger places_record_change`);
+    }
+
+    const [{ n, size }] = await admin$<{ n: number; size: number }>(
+      `select count(*)::int as n, coalesce(sum(pg_column_size(changes)), 0)::int as size
+         from place_changes c join organizations o on o.id = c.organization_id
+        where o.slug = 'time-on'`,
+    );
+
+    // The numbers are in the message of a failing assertion.
+    const message = `[E1-S10] 190 places, create + reload with changes: with trigger ${Math.round(withTrigger)} ms, without ${Math.round(withoutTrigger)} ms (${(withTrigger / withoutTrigger).toFixed(2)}x); ${n} entries, ${size} bytes of changes`;
+
+    expect(n, message).toBe(380);
+    expect(withTrigger / withoutTrigger, message).toBeLessThanOrEqual(1.3);
+  }, 120_000);
+});

@@ -464,6 +464,8 @@ async function loadCollection(
 
   // The lock first; keys, versions and composition are read only after it.
   await deps.imports.lockImport(tx, organizationId);
+  // The history of the places written below names the file as its source (E1-S10).
+  await deps.imports.declareChangeSource(tx, batchId);
 
   const keys = indexKeys(await deps.imports.readKeys(tx, organizationId));
   const bound = bindDepsToTransaction(tx, actor, deps.catalog);
