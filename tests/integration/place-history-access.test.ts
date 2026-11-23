@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CatalogDeps } from "@/features/catalog/application/catalog-types";
 import { getPlaceHistory } from "@/features/catalog/application/place-history";
 import { postgresCatalogRepository } from "@/features/catalog/infrastructure/postgres-catalog-repository";
+import { purgePlaceHistory } from "@/features/catalog/infrastructure/postgres-place-history-purge";
 import { createOrmConfig } from "@/lib/db/config";
 import { runInGuestContext, runInUserContext } from "@/lib/db/user-context";
 import {
@@ -767,5 +768,175 @@ describe("place history: the reading function", () => {
     expect((await getPlaceHistory(null, placeId, null, deps)).status).toBe("unauthenticated");
     expect((await getPlaceHistory(actor(curA), placeId, "1; drop", deps)).status).toBe("invalid");
     expect((await getPlaceHistory(actor(curA), "nie-uuid", null, deps)).status).toBe("not_found");
+  });
+});
+
+// Cleanup (step 5, Q5): whole entries past 24 months go, nothing else.
+describe("place history: the cleanup of old entries", () => {
+  let app: MikroORM;
+
+  const purge = (actorId: string | null, limit: number | null = 1000) =>
+    asApp(actorId, async (client) =>
+      Number(
+        (await client.query(`select public.app_place_history_purge($1) as removed`, [limit]))
+          .rows[0].removed,
+      ),
+    );
+  // Ages entries the way only the superuser can (the guard names the time itself).
+  const age = (where: string, params: unknown[] = [], interval = "25 months") =>
+    withClient(db.adminUrl, async (client) => {
+      await client.query("begin");
+      await client.query(`set local session_replication_role = replica`);
+      await client.query(
+        `update public.place_changes set changed_at = now() - interval '${interval}' where ${where}`,
+        params,
+      );
+      await client.query("commit");
+    });
+  const count = async (where = "true", params: unknown[] = []) =>
+    (
+      await admin$<{ n: number }>(
+        `select count(*)::int as n from public.place_changes where ${where}`,
+        params,
+      )
+    )[0]!.n;
+
+  beforeAll(async () => {
+    db = await createScratchDatabase("krajozbior_integration_place_history_purge");
+    await db.migrate();
+    curA = await newUser("cur-a");
+    curB = await newUser("cur-b");
+    orgA = await newOrganization("gmina-a", [curA]);
+    orgB = await newOrganization("gmina-b", [curB]);
+    app = await MikroORM.init({
+      ...createOrmConfig(db.urls.krajozbior_app),
+      pool: { min: 1, max: 1 },
+    });
+  }, 60_000);
+
+  afterAll(async () => {
+    await app?.close(true);
+    await db?.drop();
+  });
+
+  it("removes the entries past the period (also 'delete' ones), keeps the fresh ones, and a second run removes nothing", async () => {
+    const kept = await newPlace(curA, orgA);
+    const old = await newPlace(curA, orgA);
+    const doomed = await newPlace(curB, orgB);
+
+    await asApp(curA, (client) =>
+      client.query(`update public.places set name = 'Zmiana' where id = $1`, [old]),
+    );
+    await asApp(curB, (client) =>
+      client.query(`delete from public.places where id = $1`, [doomed]),
+    );
+    await age(`place_id = $1 or deleted_place_id = $2`, [old, doomed]);
+    const before = await count();
+
+    expect(await purge(null)).toBe(3);
+    expect(await count()).toBe(before - 3);
+    expect(await count(`place_id = $1`, [kept])).toBe(1);
+    expect(await count(`place_id = $1`, [old])).toBe(0);
+    expect(await count(`deleted_place_id = $1`, [doomed])).toBe(0);
+    expect(await purge(null)).toBe(0);
+  });
+
+  it("removes at most the limit, the oldest first", async () => {
+    const place = await newPlace(curA, orgA);
+
+    for (const name of ["Jeden", "Dwa"]) {
+      await asApp(curA, (client) =>
+        client.query(`update public.places set name = $2 where id = $1`, [place, name]),
+      );
+    }
+    const ids = (
+      await admin$<{ id: string }>(
+        `select id::text from public.place_changes where place_id = $1 order by id`,
+        [place],
+      )
+    ).map((row) => row.id);
+
+    await age(`id = $1`, [ids[0]], "30 months");
+    await age(`id = $1`, [ids[1]], "26 months");
+    await age(`id = $1`, [ids[2]], "25 months");
+
+    expect(await purge(null, 2)).toBe(2);
+    expect(
+      (
+        await admin$<{ id: string }>(
+          `select id::text from public.place_changes where place_id = $1`,
+          [place],
+        )
+      ).map((row) => row.id),
+    ).toEqual([ids[2]]);
+    expect(await purge(null, 2)).toBe(1);
+  });
+
+  it("refuses inside the context of a signed-in person and removes nothing", async () => {
+    const place = await newPlace(curA, orgA);
+
+    await age(`place_id = $1`, [place]);
+    await expect(purge(curA)).rejects.toMatchObject({ code: "42501", message: "forbidden" });
+    expect(await count(`place_id = $1`, [place])).toBe(1);
+    expect(await purge(null)).toBeGreaterThanOrEqual(1);
+  });
+
+  it("is executable only for krajozbior_app", async () => {
+    for (const role of ["krajozbior_auth", "krajozbior_ops"] as const) {
+      await expect(
+        as$(role, `select public.app_place_history_purge(10)`),
+        role,
+      ).rejects.toMatchObject({ code: "42501" });
+    }
+    const [{ allowed }] = await admin$<{ allowed: boolean }>(
+      `select has_function_privilege('public', 'public.app_place_history_purge(integer)', 'execute') as allowed`,
+    );
+
+    expect(allowed).toBe(false);
+  });
+
+  it("lets the owner remove only an expired entry directly, and change nothing in any entry", async () => {
+    const place = await newPlace(curA, orgA);
+    const [{ id: freshId }] = await admin$<{ id: string }>(
+      `select id::text from public.place_changes where place_id = $1`,
+      [place],
+    );
+
+    // A fresh entry: the delete policy matches no row.
+    expect(
+      (await as$("krajozbior_owner", `delete from public.place_changes where id = $1`, [freshId]))
+        .rowCount,
+    ).toBe(0);
+    expect(await count(`id = $1`, [freshId])).toBe(1);
+    // An expired entry is visible to the owner (purge policy) but no policy allows an UPDATE.
+    await age(`id = $1`, [freshId]);
+    expect(
+      (
+        await as$(
+          "krajozbior_owner",
+          `update public.place_changes set source = 'import' where id = $1`,
+          [freshId],
+        )
+      ).rowCount,
+    ).toBe(0);
+    expect(
+      (
+        await admin$<{ source: string }>(`select source from public.place_changes where id = $1`, [
+          freshId,
+        ])
+      )[0]!.source,
+    ).toBe("editor");
+    expect(
+      (await as$("krajozbior_owner", `delete from public.place_changes where id = $1`, [freshId]))
+        .rowCount,
+    ).toBe(1);
+  });
+
+  it("runs through the adapter of the daily job as the application role", async () => {
+    const place = await newPlace(curA, orgA);
+
+    await age(`place_id = $1`, [place]);
+    expect(await purgePlaceHistory(app.em.fork())).toBeGreaterThanOrEqual(1);
+    expect(await count(`place_id = $1`, [place])).toBe(0);
   });
 });
