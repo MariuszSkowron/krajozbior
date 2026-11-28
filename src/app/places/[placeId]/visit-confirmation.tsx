@@ -192,6 +192,8 @@ export function VisitConfirmation({
   const pastRevealed = useRef(false);
   // Wizyta z przeszłości zapisana w tej sesji: dopiero wtedy pod przyciskiem stoi „Co dalej”.
   const [pastSaved, setPastSaved] = useState(false);
+  // The form of a visit from the past is open: only one main (orange) button at a time.
+  const [pastFormOpen, setPastFormOpen] = useState(false);
 
   // A visit from the past saved in the box below makes an old refusal of the location stale
   // ("Nie mamy zgody…", "Sprawdź ponownie"): the screen starts again from the state of the page.
@@ -398,7 +400,7 @@ export function VisitConfirmation({
       <PinnedAction>
         <button
           type="button"
-          className={`button ${past === null ? "button--primary" : "button--outline"} ${styles.action}`}
+          className={`button ${past === null && !pastFormOpen ? "button--primary" : "button--outline"} ${styles.action}`}
           disabled={busy || !hydrated}
           aria-busy={busy}
           onClick={() => void (lost ? retry() : check())}
@@ -434,6 +436,7 @@ export function VisitConfirmation({
           existing={past}
           showMark={showPastMark}
           onSaved={() => setPastSaved(true)}
+          onOpenChange={setPastFormOpen}
         />
         {past !== null && initialWanted !== true ? null : initialWanted === null ? (
           <p className={styles.feedback}>Lista „Chcę zobaczyć” jest chwilowo niedostępna.</p>

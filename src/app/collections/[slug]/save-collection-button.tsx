@@ -12,6 +12,8 @@ type Props = { collectionId: string; initialSaved: boolean };
 // Saves or unsaves the collection through the album route (PUT / DELETE, same
 // origin). The page is rendered on the server for the signed-in explorer; this
 // button only changes the save and asks the server to render the page again.
+// After a save the state "✓ Zapisana" replaces the big button, the removal is a small button
+// beside it, and the confirmation stands above them (visible without scrolling on a phone).
 export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
   const router = useRouter();
   const hydrated = useHydrated();
@@ -37,24 +39,56 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
     setPending(false);
   }
 
+  const spinner = pending ? <span className={styles.spinner} aria-hidden="true" /> : null;
+
   return (
-    <div className={styles.guestAction}>
-      <button
-        type="button"
-        className={saved ? "button button--outline" : "button button--primary"}
-        disabled={pending || !hydrated}
-        aria-busy={pending}
-        onClick={() => void toggle()}
-      >
-        {saved ? "Usuń z zapisanych" : "Zapisuję kolekcję"}
-        {pending ? <span className={styles.spinner} aria-hidden="true" /> : null}
-      </button>
-      <p className={styles.feedback} role="status">
-        {pending
-          ? "Zapisuję…"
-          : (error ??
-            (saved ? "Kolekcja jest zapisana." : removed ? "Usunięto z zapisanych." : ""))}
-      </p>
+    <div className={styles.saveAction}>
+      <div className={styles.saveStatus} role="status">
+        {pending ? (
+          "Zapisuję…"
+        ) : error !== null ? (
+          <p className={styles.saveError}>
+            <span className={styles.saveErrorPrefix}>Błąd:</span> {error}
+          </p>
+        ) : saved ? (
+          <p className={styles.saveSuccess}>
+            Kolekcja jest w „Moich kolekcjach”.{" "}
+            <a href="#miejsca">Wybierz pierwsze miejsce z listy.</a>
+          </p>
+        ) : removed ? (
+          "Usunięto z zapisanych."
+        ) : null}
+      </div>
+      <div className={styles.saveRow}>
+        {saved ? (
+          <>
+            <span className={styles.savedState}>
+              <span aria-hidden="true">✓</span> Zapisana
+            </span>
+            <button
+              type="button"
+              className={`button button--quiet ${styles.removeSaved}`}
+              disabled={pending || !hydrated}
+              aria-busy={pending}
+              onClick={() => void toggle()}
+            >
+              Usuń z zapisanych
+              {spinner}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={pending || !hydrated}
+            aria-busy={pending}
+            onClick={() => void toggle()}
+          >
+            Zapisuję kolekcję
+            {spinner}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

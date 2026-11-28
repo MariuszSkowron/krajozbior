@@ -326,6 +326,29 @@ describe("the profile", () => {
       expect(await rowsOf(explorerB.id)).toHaveLength(1);
     });
 
+    // The report form reads the own profile to say which signature the curator will see (poz. 43):
+    // the same use case, so an actor never gets the name of somebody else, a guest gets nothing.
+    it("gives the report form only the signature of the actor: never the name of A to B, nothing to a guest", async () => {
+      await saveMyProfile(explorerA, input(annaK), deps());
+
+      const forA = await getMyProfile(explorerA, deps());
+      const forB = await getMyProfile(explorerB, deps());
+
+      expect(forA).toMatchObject({
+        status: "ok",
+        value: { firstName: "Anna", familyInitial: "K" },
+      });
+      expect(forB.status).toBe("ok");
+      expect(forB).not.toMatchObject({ value: { firstName: "Anna" } });
+      expect(await getMyProfile(null, deps())).toEqual({ status: "unauthenticated" });
+      // not even with raw SQL naming the owner of A
+      expect(
+        await as(explorerB, `select first_name from public.profiles where user_id = ?`, [
+          explorerA.id,
+        ]),
+      ).toEqual([]);
+    });
+
     it("does not show profiles to a curator or an administrator (roles do not inherit)", async () => {
       await saveMyProfile(explorerA, input(annaK), deps());
       await saveMyProfile(explorerB, input(other), deps());

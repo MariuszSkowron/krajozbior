@@ -141,8 +141,8 @@ export function ProfileForm({
             className={styles.short}
           />
           <p id="profile-family-initial-hint" className={styles.hint}>
-            Nieobowiązkowa. Z imienia i tej litery powstaje podpis, np. „Anna K.”. Całego nazwiska
-            nie zapisujemy.
+            Nieobowiązkowa. Z imienia i tej litery powstaje Twój podpis przy zgłoszeniach. Całego
+            nazwiska nie zapisujemy.
           </p>
           <FieldError field="familyInitial" wrong={wrong} />
         </div>

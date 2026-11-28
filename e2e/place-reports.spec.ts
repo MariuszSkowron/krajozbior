@@ -20,8 +20,8 @@ import { waitForHydration } from "../tests/support/e2e-hydration";
 const password = process.env.DEMO_ACCOUNT_PASSWORD;
 const DEMO_SLUG = "demo-mosty-i-zamki-nad-wisla";
 const CATEGORY = "Złe położenie na mapie";
-const NOTICE =
-  "Kurator zobaczy Twoje imię i pierwszą literę nazwiska (np. Anna K.), bez adresu e-mail.";
+// The signature comes from the own profile: the demo account has a name or it says „Odkrywca”.
+const NOTICE = /Kurator zobaczy (Twój podpis „.+”|podpis „Odkrywca”), ale nie adres e-mail\./;
 
 const emailOf = (name: string) => `${name}@demo.krajozbior.local`;
 
@@ -100,9 +100,12 @@ test.describe("reports of a problem with a place: the explorer", () => {
     await expect(
       explorer.getByRole("heading", {
         level: 1,
-        name: "Co jest nie tak z miejscem Most Tczewski?",
+        name: "Zgłoś problem z miejscem",
       }),
     ).toBeVisible();
+    await expect(explorer.getByRole("complementary", { name: "Miejsce" })).toContainText(
+      "Most Tczewski",
+    );
 
     // the sentence about what the curator sees stands above the send button, before sending
     const notice = explorer.getByText(NOTICE);
@@ -138,7 +141,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
     ).toBeVisible();
 
     // a description over the limit: the counter turns to words and the error says by how much
-    await explorer.getByLabel("Co jest na miejscu inaczej?").fill("a".repeat(1001));
+    await explorer.getByLabel("Opisz, co się nie zgadza").fill("a".repeat(1001));
     await expect(explorer.getByText("1001 / 1000 — za długi o 1 znak")).toBeVisible();
     await send.click();
     await expect(explorer.getByText("Opis jest za długi o 1 znak. Skróć go.")).toBeVisible();
@@ -147,7 +150,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
     // the real report
     await explorer.getByRole("radio", { name: CATEGORY }).check();
     await explorer
-      .getByLabel("Co jest na miejscu inaczej?")
+      .getByLabel("Opisz, co się nie zgadza")
       .fill("Pinezka stoi po drugiej stronie rzeki.");
     await send.click();
 

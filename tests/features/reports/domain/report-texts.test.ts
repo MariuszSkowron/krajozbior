@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CURATOR_SEES_NOTICE,
   DAILY_LIMIT_MESSAGE,
   DUPLICATE_OPEN_MESSAGE,
   formatCharactersLeft,
   formatCounterOver,
-  formatFormHeading,
+  formatCuratorSeesNotice,
   formatMessageTooLong,
   MESSAGE_INVALID_ERROR,
+  MESSAGE_LABEL,
+  REPORT_FORM_HEADING,
   formatMyReportState,
   formatPlaceName,
   formatRejectReason,
@@ -22,9 +23,12 @@ import {
 import { OPEN_REPORTS_PER_AUTHOR_LIMIT } from "@/features/reports/domain/limits";
 
 describe("texts of reports for the explorer", () => {
-  it("says before sending what the curator sees (D-62 point 2)", () => {
-    expect(CURATOR_SEES_NOTICE).toBe(
-      "Kurator zobaczy Twoje imię i pierwszą literę nazwiska (np. Anna K.), bez adresu e-mail.",
+  it("says before sending what the curator sees: the real signature (D-62 point 2)", () => {
+    expect(formatCuratorSeesNotice("Anna K.")).toBe(
+      "Kurator zobaczy Twój podpis „Anna K.”, ale nie adres e-mail.",
+    );
+    expect(formatCuratorSeesNotice(null)).toBe(
+      "Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail. Imię dodasz w ustawieniach.",
     );
   });
 
@@ -99,8 +103,9 @@ describe("texts of reports for the explorer", () => {
     expect(formatRejectReason(null)).toBeNull();
   });
 
-  it("heads the form with the name of the place", () => {
-    expect(formatFormHeading("Most Tczewski")).toBe("Co jest nie tak z miejscem Most Tczewski?");
+  it("heads the form without the name of the place (it stands in the card under the heading)", () => {
+    expect(REPORT_FORM_HEADING).toBe("Zgłoś problem z miejscem");
+    expect(MESSAGE_LABEL).toBe("Opisz, co się nie zgadza");
   });
 
   it("says why a send failed: the sentence of the route for a limit or a duplicate, else by the status", () => {

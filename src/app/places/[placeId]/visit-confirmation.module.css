@@ -39,6 +39,22 @@
   text-wrap: balance;
 }
 
+/* Otwarty formularz daty dostaje cały wiersz (nie 12 rem), a jego przyciski własną szerokość. */
+.secondaryActions > :has(form) {
+  flex-basis: 100%;
+}
+
+.secondaryActions form :global(.button) {
+  width: auto;
+  text-wrap: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .secondaryActions form :global(.button) {
+    text-wrap: balance;
+  }
+}
+
 /*
  * Przypięty przycisk główny (telefon, poniżej 48rem): dolny pasek z samym przyciskiem (albo
  * znacznikiem „Odwiedzone”). Komunikat o lokalizacji stoi w treści sekcji i po pojawieniu się

@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getActor: vi.fn(),
   redirect: vi.fn(),
   getApprovedOrganizations: vi.fn(),
+  getProfile: vi.fn(),
   getPublishedPlace: vi.fn(),
   listMyReports: vi.fn(),
 }));
@@ -18,6 +19,7 @@ vi.mock("@/app/request-actor", () => ({
   logReadFailure: () => undefined,
   loginHref: (path: string) => `/login?returnTo=${encodeURIComponent(path)}`,
 }));
+vi.mock("@/app/request-profile", () => ({ getRequestProfile: mocks.getProfile }));
 vi.mock("@/app/request-organizations", () => ({
   getApprovedOrganizations: mocks.getApprovedOrganizations,
 }));
@@ -49,7 +51,12 @@ const place = {
   id: placeId,
   name: "Most Tczewski",
   organization: { name: "Gmina Tczew", slug: "gmina-tczew" },
-  collections: [{ id: "33333333-3333-4333-8333-333333333333" }],
+  address: "Tczew, ul. Mostowa 1",
+  collections: [{ id: "33333333-3333-4333-8333-333333333333", title: "Mosty nad Wisłą" }],
+};
+const named = {
+  status: "ok",
+  value: { firstName: "Anna", familyInitial: "K", region: null, visibility: "private" },
 };
 const params = Promise.resolve({ placeId });
 
@@ -58,6 +65,7 @@ beforeEach(() => {
   mocks.getActor.mockReset().mockResolvedValue({ id, role: "user" });
   mocks.redirect.mockReset();
   mocks.getApprovedOrganizations.mockReset().mockResolvedValue([]);
+  mocks.getProfile.mockReset().mockResolvedValue(named);
   mocks.getPublishedPlace.mockReset().mockResolvedValue({ status: "ok", value: place });
   mocks.listMyReports.mockReset().mockResolvedValue({ status: "ok", items: [] });
 });
@@ -100,7 +108,13 @@ describe("the form of a report of a problem with a place", () => {
   it("shows the kinds of problem and says before the button what the curator sees", async () => {
     const html = renderToStaticMarkup(await ReportPlacePage({ params }));
 
-    expect(html).toContain("Co jest nie tak z miejscem Most Tczewski?");
+    expect(html).toContain('<h1 id="report-title">Zgłoś problem z miejscem</h1>');
+    // the place stands in a card beside (on a phone: above) the form
+    expect(html).toMatch(
+      /<aside[^>]*aria-label="Miejsce"[^>]*>.*Most Tczewski.*Tczew, ul\. Mostowa 1.*Kolekcja: Mosty nad Wisłą/,
+    );
+    expect(html).toContain("Opisz, co się nie zgadza");
+    expect(html).toContain(">Anuluj</a>");
     expect(html).toContain("Rodzaj problemu");
     for (const label of [
       "Miejsce nie istnieje",
@@ -112,13 +126,30 @@ describe("the form of a report of a problem with a place", () => {
     ]) {
       expect(html, label).toContain(label);
     }
-    expect(html).toContain(
-      "Kurator zobaczy Twoje imię i pierwszą literę nazwiska (np. Anna K.), bez adresu e-mail.",
-    );
+    expect(html).toContain("Kurator zobaczy Twój podpis „Anna K.”, ale nie adres e-mail.");
     // the sentence stands above the send button
-    expect(html.indexOf("Kurator zobaczy Twoje imię")).toBeLessThan(
+    expect(html.indexOf("Kurator zobaczy Twój podpis")).toBeLessThan(
       html.indexOf("Wyślij zgłoszenie"),
     );
+  });
+
+  it("names the signature „Odkrywca” and points to the settings when the profile has no name", async () => {
+    mocks.getProfile.mockResolvedValue({
+      status: "ok",
+      value: { firstName: null, familyInitial: null, region: null, visibility: "private" },
+    });
+
+    const html = renderToStaticMarkup(await ReportPlacePage({ params }));
+
+    expect(html).toContain(
+      "Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail. Imię dodasz w ustawieniach.",
+    );
+  });
+
+  it("reads only the own profile and fails loudly when it cannot be read", async () => {
+    mocks.getProfile.mockResolvedValue({ status: "unauthenticated" });
+
+    await expect(ReportPlacePage({ params })).rejects.toThrow("Profile could not be read");
   });
 
   it("tells a member of the organization of the place to use the editor, and shows no form", async () => {

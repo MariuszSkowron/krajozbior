@@ -7,8 +7,11 @@ import { REJECT_REASON_LABELS, type RejectReason, type ReportStatus } from "./re
 // answers of the route and the state in "Moje zgłoszenia". Forms of address are neutral in gender.
 
 /** Above the send button: said BEFORE sending (RODO art. 13; D-62 point 2). */
-export const CURATOR_SEES_NOTICE =
-  "Kurator zobaczy Twoje imię i pierwszą literę nazwiska (np. Anna K.), bez adresu e-mail.";
+export function formatCuratorSeesNotice(signature: string | null): string {
+  return signature === null
+    ? "Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail. Imię dodasz w ustawieniach."
+    : `Kurator zobaczy Twój podpis „${signature}”, ale nie adres e-mail.`;
+}
 
 export const OWN_ORGANIZATION_NOTICE = "Prowadzisz to miejsce — popraw je w edytorze.";
 
@@ -59,7 +62,9 @@ export const SUBMIT_UNAVAILABLE_MESSAGE =
   "Nie udało się wysłać zgłoszenia. Spróbuj ponownie za chwilę.";
 
 export const LINK_REPORT_PROBLEM = "Zgłoś problem z miejscem";
-export const MESSAGE_LABEL = "Co jest na miejscu inaczej?";
+export const MESSAGE_LABEL = "Opisz, co się nie zgadza";
+export const REPORT_FORM_HEADING = "Zgłoś problem z miejscem";
+export const CANCEL_LABEL = "Anuluj";
 export const MESSAGE_HINT = "Na przykład: brama zamknięta, na tablicy przy wejściu inne godziny.";
 export const MESSAGE_REQUIRED_HINT = "Przy tym rodzaju problemu opis jest obowiązkowy.";
 export const SUBMIT_LABEL = "Wyślij zgłoszenie";
@@ -69,11 +74,6 @@ export const MY_REPORTS_EMPTY =
   "Nie masz jeszcze zgłoszeń. Jeśli coś na miejscu się nie zgadza, wybierz „Zgłoś problem z miejscem” na stronie miejsca.";
 export const DISAGREE_PROMPT = "Nie zgadzasz się?";
 export const DISAGREE_LINK = "Napisz do nas";
-
-/** The heading of the form. */
-export function formatFormHeading(placeName: string): string {
-  return `Co jest nie tak z miejscem ${placeName}?`;
-}
 
 /** What a failed send says, by the answer of the route; the route's own sentence wins when it has one. */
 export function formatSubmitFailure(status: number, message: unknown, error?: unknown): string {

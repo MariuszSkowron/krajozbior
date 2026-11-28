@@ -31,10 +31,51 @@
   align-self: stretch;
 }
 
-@media (min-width: 48rem) {
-  .form {
-    width: 100%;
-    max-width: 32rem;
+/* Telefon: karta miejsca (nazwa pod nagłówkiem) nad formularzem. Komputer: formularz w kolumnie
+   40 rem (D-53), karta miejsca obok, przyklejona u góry (DW-5). */
+.columns {
+  display: grid;
+  gap: var(--space-lg);
+  justify-self: stretch;
+  min-width: 0;
+}
+
+.main {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.placeCard {
+  display: grid;
+  gap: var(--space-xs);
+  align-content: start;
+  padding: var(--space-md);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.placeName {
+  font-weight: var(--font-weight-strong);
+}
+
+.placeLine {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+@media (min-width: 64rem) {
+  .columns {
+    grid-template-columns: minmax(0, 40rem) minmax(0, 20rem);
+    gap: var(--space-xl);
+    align-items: start;
+  }
+
+  .placeCard {
+    position: sticky;
+    top: var(--space-lg);
+    order: 2;
   }
 }
 
@@ -70,6 +111,50 @@
   display: flex;
   align-items: center;
   min-height: var(--size-touch-min);
+}
+
+/* Kółko 24 px w kolorach design systemu (obrys meta ≥ 3:1, akcent po zaznaczeniu); pole dotyku
+   to cały wiersz z etykietą (44 px). */
+.choice input[type="radio"] {
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  background: var(--color-surface-canvas);
+  border: 2px solid var(--color-text-meta);
+  border-radius: 50%;
+  appearance: none;
+  cursor: pointer;
+}
+
+.choice input[type="radio"]::before {
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--color-brand-accent);
+  border-radius: 50%;
+  transform: scale(0);
+  content: "";
+}
+
+.choice input[type="radio"]:checked {
+  border-color: var(--color-brand-accent);
+}
+
+.choice input[type="radio"]:checked::before {
+  transform: scale(1);
+}
+
+.choice input[type="radio"]:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-brand-accent);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .choice input[type="radio"]::before {
+    background: CanvasText;
+  }
 }
 
 .field {

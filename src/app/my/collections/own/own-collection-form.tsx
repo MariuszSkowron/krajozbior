@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -208,6 +209,11 @@ function Fields({
               ? "Zapisywanie…"
               : "Zapisz zmiany"}
         </button>
+        {props.mode === "create" ? (
+          <Link className="button button--outline" href="/my/collections">
+            Anuluj
+          </Link>
+        ) : null}
       </div>
     </form>
   );

@@ -192,6 +192,29 @@ describe("VisitConfirmation texts (D-49)", () => {
     expect(button.props?.className).not.toContain("button--primary");
   });
 
+  it("is not a second main button while the form of a visit from the past is open (poz. 45)", () => {
+    store.values = [{ kind: "idle" }];
+
+    const render = () => {
+      store.cursor = 0;
+      store.refCursor = 0;
+
+      return VisitConfirmation({ placeId: "p1", initialWanted: false });
+    };
+    const pastVisit = flatten(render()).find(
+      (element) => typeof element.type === "function" && "onOpenChange" in (element.props ?? {}),
+    ) as { props: { onOpenChange: (open: boolean) => void } };
+
+    expect(buttonOf(render()).props?.className).toContain("button--primary");
+
+    pastVisit.props.onOpenChange(true);
+    expect(buttonOf(render()).props?.className).toContain("button--outline");
+    expect(buttonOf(render()).props?.className).not.toContain("button--primary");
+
+    pastVisit.props.onOpenChange(false);
+    expect(buttonOf(render()).props?.className).toContain("button--primary");
+  });
+
   it("says how close to come when the place is too far", () => {
     store.values = [{ kind: "out_of_range", distanceM: 6200 }];
 

@@ -353,7 +353,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
 
     paths.place = placeHref ?? "";
     await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
-    await expect(page.getByText("Kolekcja jest zapisana.")).toBeVisible();
+    await expect(page.getByText("Kolekcja jest w „Moich kolekcjach”.")).toBeVisible();
     await page.goto(paths.place);
     await waitForHydration(page);
     await page.getByRole("button", { name: "Chcę zobaczyć", exact: true }).click();

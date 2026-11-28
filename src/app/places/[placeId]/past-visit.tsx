@@ -29,6 +29,8 @@ type Props = {
   existing: string | null;
   showMark?: boolean;
   onSaved?: () => void;
+  /** Tells the page the form is open (then "Potwierdzam wizytę" is not a second main button). */
+  onOpenChange?: (open: boolean) => void;
 };
 
 // "Zaznaczam wcześniejszą wizytę" (E2-S6): the secondary action of the place page, in the
@@ -38,10 +40,16 @@ type Props = {
 // The page is rendered again after a change (`router.refresh()`); the message
 // stays in this component and gets the focus, because the button that had it
 // disappears.
-export function PastVisit({ placeId, existing, showMark = true, onSaved }: Props) {
+export function PastVisit({ placeId, existing, showMark = true, onSaved, onOpenChange }: Props) {
   const router = useRouter();
   const hydrated = useHydrated();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+
+  function setOpen(next: boolean) {
+    setOpenState(next);
+    onOpenChange?.(next);
+  }
+
   const [form, setForm] = useState<PastVisitDateForm>(EMPTY_PAST_VISIT_DATE);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -160,6 +168,17 @@ export function PastVisit({ placeId, existing, showMark = true, onSaved }: Props
                   aria-busy={pending}
                 >
                   Zapisz wizytę z przeszłości
+                </button>
+                <button
+                  type="button"
+                  className="button button--outline"
+                  disabled={pending}
+                  onClick={() => {
+                    setForm(EMPTY_PAST_VISIT_DATE);
+                    setOpen(false);
+                  }}
+                >
+                  Anuluj
                 </button>
               </div>
             </form>
