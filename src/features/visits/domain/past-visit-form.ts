@@ -96,8 +96,8 @@ function plural(n: number, one: string, few: string, many: string): string {
 export function pastVisitSavedMessage(recorded: number, alreadyVisited: number): string {
   if (recorded === 0) {
     return alreadyVisited === 1
-      ? "Masz już zapisaną wizytę w tym miejscu, więc nic nie zmieniono."
-      : "Masz już zapisane wizyty w tych miejscach, więc nic nie zmieniono.";
+      ? "To miejsce jest już w Twoim albumie."
+      : "Te miejsca są już w Twoim albumie.";
   }
 
   const saved = `Zapisano ${recorded} ${plural(recorded, "wizytę", "wizyty", "wizyt")} z przeszłości.`;
@@ -105,6 +105,16 @@ export function pastVisitSavedMessage(recorded: number, alreadyVisited: number):
   return alreadyVisited === 0
     ? saved
     : `${saved} Pominięto ${alreadyVisited} ${plural(alreadyVisited, "miejsce", "miejsca", "miejsc")} z wcześniej zapisaną wizytą.`;
+}
+
+/**
+ * The same for the page of one place: a saved visit is „Wizyta z przeszłości jest w Twoim
+ * albumie.”; the other answers are the general ones.
+ */
+export function pastVisitPlaceSavedMessage(recorded: number, alreadyVisited: number): string {
+  return recorded === 1
+    ? "Wizyta z przeszłości jest w Twoim albumie."
+    : pastVisitSavedMessage(recorded, alreadyVisited);
 }
 
 /**

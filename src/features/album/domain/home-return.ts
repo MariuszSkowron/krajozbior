@@ -33,6 +33,8 @@ export type RemainingCollection = Readonly<{
   slug: string;
   title: string;
   remaining: number;
+  visited: number;
+  total: number;
   /** Pierwsze nieodwiedzone miejsca w kolejności listy kolekcji. */
   names: readonly string[];
 }>;
@@ -60,6 +62,8 @@ export function remainingCollections(
     slug,
     title,
     remaining: progress.total - progress.visited,
+    visited: progress.visited,
+    total: progress.total,
     names: unvisited
       .filter((place) => place.collectionId === id)
       .sort((a, b) => a.position - b.position)
@@ -68,9 +72,17 @@ export function remainingCollections(
   }));
 }
 
-/** „do odkrycia: 2”: dwukropek, żeby liczba nie zmieniała czasownika (nie ma rodzaju). */
-export function remainingLabel(remaining: number): string {
-  return `do odkrycia: ${remaining}`;
+/**
+ * „5/7 · zostały: Zamek A, Zamek B”: postęp w formacie albumu, potem nazwy; dwukropek, żeby
+ * liczba nazw nie zmieniała czasownika. Bez nazw samo „5/7”.
+ */
+export function remainingRowText(
+  row: Pick<RemainingCollection, "visited" | "total" | "names">,
+): string {
+  return [
+    `${row.visited}/${row.total}`,
+    ...(row.names.length > 0 ? [`zostały: ${row.names.join(", ")}`] : []),
+  ].join(" · ");
 }
 
 /** Kolekcja z wizytą odkrywcy, której nie zapisał. */
@@ -83,17 +95,19 @@ export type StartedUnsavedCollection = Readonly<{
 }>;
 
 /**
- * „Masz 1 z 3 miejsc kolekcji X. Zapisz ją, żeby widzieć postęp.” (po „z” zawsze „miejsc”). Przy
- * kolekcji odwiedzonej w całości postęp nie ma już czego pokazywać: „Masz wszystkie 3 miejsca
- * kolekcji X. Zapisz ją w swoich kolekcjach.”
+ * „Z kolekcji „X” masz już 1 z 3 miejsc. Zapisz ją i zbieraj dalej.” (po „z” zawsze „miejsc”).
+ * Przy kolekcji odwiedzonej w całości: „Masz wszystkie 3 miejsca kolekcji „X”. Zapisz ją w „Moich
+ * kolekcjach”.”
  */
 export function saveNudgeText(collection: StartedUnsavedCollection): string {
+  const title = `„${collection.title}”`;
+
   if (collection.total > 0 && collection.visited >= collection.total) {
     const places =
       collection.total === 1 ? "jedyne miejsce" : `wszystkie ${formatPlaceCount(collection.total)}`;
 
-    return `Masz ${places} kolekcji ${collection.title}. Zapisz ją w swoich kolekcjach.`;
+    return `Masz ${places} kolekcji ${title}. Zapisz ją w „Moich kolekcjach”.`;
   }
 
-  return `Masz ${collection.visited} z ${collection.total} miejsc kolekcji ${collection.title}. Zapisz ją, żeby widzieć postęp.`;
+  return `Z kolekcji ${title} masz już ${collection.visited} z ${collection.total} miejsc. Zapisz ją i zbieraj dalej.`;
 }

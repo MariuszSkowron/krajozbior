@@ -987,7 +987,7 @@ describe("public catalog pages", () => {
 
         const html = await render({ stan: "do-odwiedzenia" });
 
-        expect(html).toContain("Żadne miejsce nie pasuje do tego filtra.");
+        expect(html).toContain("Wszystkie miejsca tej kolekcji są w Twoim albumie.");
         expect(html).not.toContain("Zaznacz odwiedzone");
       });
 

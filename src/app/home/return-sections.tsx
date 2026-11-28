@@ -4,7 +4,7 @@ import { CollectionCard } from "@/design-system/components/collection-card";
 import type { HomeReturn } from "@/features/album/application/album-types";
 import {
   HOME_REMAINING_COLLECTIONS,
-  remainingLabel,
+  remainingRowText,
   saveNudgeText,
 } from "@/features/album/domain/home-return";
 import type { NewCollection, PlaceOfTheDay } from "@/features/catalog/application/catalog-types";
@@ -51,7 +51,7 @@ export function RemainingInCollections({
       <h2 id="zostalo-title">Do odkrycia w Twoich kolekcjach</h2>
       {remaining.length === 0 ? (
         <div className={styles.empty}>
-          <p>Wszystkie zapisane kolekcje masz ukończone. Wybierz następną.</p>
+          <p>Masz komplet we wszystkich zapisanych kolekcjach. Czas na następną.</p>
           <Link className="button button--outline" href="#do-odkrycia">
             Zobacz kolekcje
           </Link>
@@ -66,12 +66,7 @@ export function RemainingInCollections({
               >
                 {row.title}
               </Link>
-              <span className={styles.visitMeta}>
-                {[
-                  remainingLabel(row.remaining),
-                  ...(row.names.length > 0 ? [row.names.join(", ")] : []),
-                ].join(" · ")}
-              </span>
+              <span className={styles.visitMeta}>{remainingRowText(row)}</span>
             </li>
           ))}
         </ul>

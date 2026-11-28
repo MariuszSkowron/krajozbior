@@ -270,7 +270,7 @@ test.describe("the result of a visit is visible", () => {
 
       const message = page
         .getByRole("status")
-        .filter({ hasText: "Zapisano 1 wizytę z przeszłości." });
+        .filter({ hasText: "Wizyta z przeszłości jest w Twoim albumie." });
       const next = page.getByRole("list", { name: "Co dalej" });
 
       await expect(next.getByRole("link", { name: "Zamek w Malborku" })).toBeVisible();
@@ -293,8 +293,8 @@ test.describe("the result of a visit is visible", () => {
 
     const next = page.getByRole("list", { name: "Co dalej" });
 
-    await expect(next).toContainText("jest kompletna: masz wszystkie jej miejsca.");
-    await expect(next).not.toContainText("Najbliższe nieodwiedzone");
+    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
+    await expect(next).not.toContainText("Kolejny cel");
     await expectCompleteEverywhere(page);
     await page.context().close();
   });
@@ -311,8 +311,8 @@ test.describe("the result of a visit is visible", () => {
 
     const next = page.getByRole("list", { name: "Co dalej" });
 
-    await expect(next).toContainText("jest kompletna: masz wszystkie jej miejsca.");
-    await expect(next).not.toContainText("Najbliższe nieodwiedzone");
+    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
+    await expect(next).not.toContainText("Kolejny cel");
     await expectCompleteEverywhere(page);
     await page.context().close();
   });

@@ -6,7 +6,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { useHydrated } from "@/app/use-hydrated";
 import { VisitMark } from "@/design-system/components/visit-mark";
-import { remainingInCollectionText, visitRecordedText } from "@/features/album/domain/next-place";
+import {
+  collectionProgressText,
+  nextGoalParts,
+  visitRecordedText,
+} from "@/features/album/domain/next-place";
 import { progressCounts, type Progress } from "@/features/album/domain/progress";
 import {
   geolocationProblemMessage,
@@ -44,7 +48,7 @@ export type AfterVisit = Readonly<{
   title: string;
   visited: number;
   total: number;
-  next: Readonly<{ id: string; name: string }> | null;
+  next: Readonly<{ id: string; name: string; km: number | null }> | null;
 }>;
 
 type Reading = { latitude: number; longitude: number; accuracy: number };
@@ -140,13 +144,14 @@ function whatNext(items: readonly AfterVisit[]) {
     <ul className={styles.progress} aria-label="Co dalej" id={WHAT_NEXT_ID}>
       {items.map((item) => (
         <li key={item.slug}>
-          <span>{remainingInCollectionText(item, item.title)}</span>
+          <span>{collectionProgressText(item, item.title)}</span>
           {item.next === null ? null : (
             <>
               {" "}
               <span>
-                Najbliższe nieodwiedzone:{" "}
-                <Link href={`/places/${item.next.id}`}>{item.next.name}</Link>.
+                {nextGoalParts(item.next.km).lead}{" "}
+                <Link href={`/places/${item.next.id}`}>{item.next.name}</Link>
+                {nextGoalParts(item.next.km).trail}
               </span>
             </>
           )}

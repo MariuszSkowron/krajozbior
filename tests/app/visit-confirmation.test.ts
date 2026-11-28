@@ -259,7 +259,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
       title: "Mosty i zamki",
       visited: 1,
       total: 3,
-      next: { id: "p2", name: "Zamek w Gniewie" },
+      next: { id: "p2", name: "Zamek w Gniewie", km: 9.4 },
     },
   ];
 
@@ -275,8 +275,8 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     const text = textOf(root);
 
     expect(text).toContain("Most Tczewski jest w Twoim albumie.");
-    expect(text).toContain("Zostały Ci 2 miejsca w kolekcji Mosty i zamki.");
-    expect(text).toContain("Najbliższe nieodwiedzone: Zamek w Gniewie");
+    expect(text).toContain("Mosty i zamki · 1 z 3 odkrytych.");
+    expect(text).toContain("Kolejny cel jest blisko: Zamek w Gniewie");
     expect(text).toContain("Odwiedzone");
     expect(
       flatten(root).some((node) => (node.props as { href?: string })?.href === "/places/p2"),
@@ -300,8 +300,8 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     const text = textOf(VisitConfirmation({ placeId: "p1", initialWanted: false }));
 
     expect(text).toContain("To miejsce jest w Twoim albumie.");
-    expect(text).toContain("Zostały Ci 2 miejsca w kolekcji Mosty i zamki.");
-    expect(text).not.toContain("Najbliższe nieodwiedzone");
+    expect(text).toContain("Mosty i zamki · 1 z 3 odkrytych.");
+    expect(text).not.toContain("Kolejny cel");
   });
 
   it("keeps the progress and the mark after a reload, without the one-time message", () => {
@@ -311,7 +311,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     const text = textOf(root);
 
     expect(text).not.toContain("jest w Twoim albumie");
-    expect(text).toContain("Najbliższe nieodwiedzone: Zamek w Gniewie");
+    expect(text).toContain("Kolejny cel jest blisko: Zamek w Gniewie");
     expect(text).toContain("Odwiedzone");
   });
 

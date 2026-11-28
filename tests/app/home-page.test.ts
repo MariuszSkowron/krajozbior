@@ -547,7 +547,7 @@ describe("home page of a signed-in explorer", () => {
 
     expect(html).not.toContain("Twój album już się zaczął.");
     expect(html).not.toContain("Zapisz pierwszą kolekcję, którą chcesz zbierać.");
-    expect(html).toContain("Masz 1 z 3 miejsc kolekcji Nowa. Zapisz ją, żeby widzieć postęp.");
+    expect(html).toContain("Z kolekcji „Nowa” masz już 1 z 3 miejsc. Zapisz ją i zbieraj dalej.");
     expect(html).toMatch(/<a [^>]*href="#do-odkrycia"[^>]*>Zobacz kolekcje<\/a>/);
   });
 
@@ -625,7 +625,16 @@ describe("home page of a signed-in explorer", () => {
         ...album,
         homeReturn: {
           hasSaved: true,
-          remaining: [{ slug: "f-0", title: "Ulubiona 0", remaining: 3, names: ["Dwór"] }],
+          remaining: [
+            {
+              slug: "f-0",
+              title: "Ulubiona 0",
+              remaining: 3,
+              visited: 1,
+              total: 4,
+              names: ["Dwór"],
+            },
+          ],
           saveNudge: { id: "n1", slug: "nowa", title: "Nowa", visited: 1, total: 3 },
         },
       },
@@ -635,13 +644,20 @@ describe("home page of a signed-in explorer", () => {
     const html = await render();
 
     expect(html).toContain("Do odkrycia w Twoich kolekcjach");
-    expect(html).toContain("do odkrycia: 3 · Dwór");
-    expect(html).toContain("Masz 1 z 3 miejsc kolekcji Nowa.");
+    expect(html).toContain("1/4 · zostały: Dwór");
+    expect(html).toContain("Z kolekcji „Nowa” masz już 1 z 3 miejsc.");
     expect(mocks.getHomePublicReads).toHaveBeenCalledWith(expect.anything(), new Set(["wiezyce"]));
   });
 
   it("does not repeat the collection of the banner in the list of what is left (P6, C-01)", async () => {
-    const row = (slug: string, title: string) => ({ slug, title, remaining: 3, names: ["Dwór"] });
+    const row = (slug: string, title: string) => ({
+      slug,
+      title,
+      remaining: 3,
+      visited: 1,
+      total: 4,
+      names: ["Dwór"],
+    });
     const withRemaining = (remaining: ReturnType<typeof row>[]) => ({
       status: "ok",
       value: { ...album, homeReturn: { hasSaved: true, remaining, saveNudge: null } },
@@ -667,11 +683,18 @@ describe("home page of a signed-in explorer", () => {
     const alone = await render();
 
     expect(alone).not.toContain("Do odkrycia w Twoich kolekcjach");
-    expect(alone).not.toContain("Wszystkie zapisane kolekcje masz ukończone");
+    expect(alone).not.toContain("Masz komplet we wszystkich zapisanych kolekcjach");
   });
 
   it("shows up to three other collections when the banner collection is among those read (P6, m3)", async () => {
-    const row = (slug: string) => ({ slug, title: `Kol ${slug}`, remaining: 3, names: [] });
+    const row = (slug: string) => ({
+      slug,
+      title: `Kol ${slug}`,
+      remaining: 3,
+      visited: 1,
+      total: 4,
+      names: [],
+    });
 
     mocks.listSaved.mockResolvedValue({ status: "ok", value: ["wiezyce"] });
     mocks.getHomeAlbum.mockResolvedValue({

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  collectionProgressText,
+  nextGoalParts,
   nextPlaceToVisit,
-  remainingInCollectionText,
   visitRecordedText,
   type NextPlaceCandidate,
 } from "@/features/album/domain/next-place";
@@ -17,11 +18,16 @@ describe("nextPlaceToVisit", () => {
     expect(nextPlaceToVisit(PLACES, new Set(["a"]), { latitude: 54.0, longitude: 18.0 })).toEqual({
       id: "c",
       name: "Miejsce c",
+      km: expect.closeTo(1.11, 1),
     });
   });
 
   it("takes the first one of the list when the location is not known", () => {
-    expect(nextPlaceToVisit(PLACES, new Set(["a"]), null)).toEqual({ id: "b", name: "Miejsce b" });
+    expect(nextPlaceToVisit(PLACES, new Set(["a"]), null)).toEqual({
+      id: "b",
+      name: "Miejsce b",
+      km: null,
+    });
   });
 
   it("breaks a tie of distance by the number in the collection", () => {
@@ -36,25 +42,43 @@ describe("nextPlaceToVisit", () => {
   });
 });
 
-describe("remainingInCollectionText", () => {
-  // Czasownik zgadza się z liczebnikiem: 1 „Zostało”, 2–4 (poza 12–14) „Zostały”, reszta „Zostało”.
-  it.each([
-    [1, "Zostało Ci 1 miejsce w kolekcji Mosty."],
-    [2, "Zostały Ci 2 miejsca w kolekcji Mosty."],
-    [4, "Zostały Ci 4 miejsca w kolekcji Mosty."],
-    [5, "Zostało Ci 5 miejsc w kolekcji Mosty."],
-    [12, "Zostało Ci 12 miejsc w kolekcji Mosty."],
-    [14, "Zostało Ci 14 miejsc w kolekcji Mosty."],
-    [22, "Zostały Ci 22 miejsca w kolekcji Mosty."],
-    [25, "Zostało Ci 25 miejsc w kolekcji Mosty."],
-  ])("%i left", (remaining, text) => {
-    expect(remainingInCollectionText({ visited: 1, total: 1 + remaining }, "Mosty")).toBe(text);
+describe("collectionProgressText", () => {
+  it("writes the progress in the album format, with the title first", () => {
+    expect(collectionProgressText({ visited: 3, total: 14 }, "Ziemia Kłodzka")).toBe(
+      "Ziemia Kłodzka · 3 z 14 odkrytych.",
+    );
+    expect(collectionProgressText({ visited: 1, total: 2 }, "Mosty")).toBe(
+      "Mosty · 1 z 2 odkrytych.",
+    );
   });
 
   it("says the collection is complete, without hype and without gender", () => {
-    expect(remainingInCollectionText({ visited: 3, total: 3 }, "Mosty")).toBe(
-      "Kolekcja Mosty jest kompletna: masz wszystkie jej miejsca.",
+    expect(collectionProgressText({ visited: 3, total: 3 }, "Mosty")).toBe(
+      "Mosty · 3 z 3 odkrytych. Komplet: cała kolekcja jest w Twoim albumie.",
     );
+  });
+});
+
+describe("the distance of the next goal", () => {
+  const FROM = { latitude: 54, longitude: 18 };
+  // Same meridian: the distance is the radius times the difference of latitudes.
+  const kmAway = (km: number) => place("n", 1, 54 + (km / 6371.0088) * (180 / Math.PI), 18);
+
+  it("returns the distance from the visited place, null when it is not known", () => {
+    expect(nextPlaceToVisit([kmAway(14.9)], new Set(), FROM)?.km).toBeCloseTo(14.9, 3);
+    expect(nextPlaceToVisit([kmAway(15.1)], new Set(), FROM)?.km).toBeCloseTo(15.1, 3);
+    expect(nextPlaceToVisit([kmAway(15.1)], new Set(), null)?.km).toBeNull();
+  });
+
+  it("says „blisko” up to 15 km inclusive and gives the distance beyond", () => {
+    expect(nextGoalParts(14.9)).toEqual({ lead: "Kolejny cel jest blisko:", trail: "" });
+    expect(nextGoalParts(15)).toEqual({ lead: "Kolejny cel jest blisko:", trail: "" });
+    expect(nextGoalParts(15.1)).toEqual({ lead: "Kolejny cel:", trail: ", 15 km stąd" });
+    expect(nextGoalParts(42.4)).toEqual({ lead: "Kolejny cel:", trail: ", 42 km stąd" });
+  });
+
+  it("gives no distance when it is not known", () => {
+    expect(nextGoalParts(null)).toEqual({ lead: "Kolejny cel:", trail: "" });
   });
 });
 

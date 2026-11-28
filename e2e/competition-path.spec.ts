@@ -208,10 +208,9 @@ test.describe("the competition path", () => {
 
     const next = explorer.getByRole("list", { name: "Co dalej" });
 
-    await expect(next).toContainText(
-      `Kolekcja ${title} jest kompletna: masz wszystkie jej miejsca.`,
-    );
-    await expect(next).not.toContainText("Najbliższe nieodwiedzone");
+    await expect(next).toContainText(`${title} · `);
+    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
+    await expect(next).not.toContainText("Kolejny cel");
 
     await explorer.goto("/my/collections");
     await expect(explorer.getByRole("link", { name: title })).toContainText("1/1 odwiedzone");

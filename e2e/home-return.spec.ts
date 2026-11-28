@@ -304,7 +304,7 @@ test.describe("home page: reasons to return", () => {
         "href",
         `/collections/${seeded!.slug}`,
       );
-      await expect(row).toContainText("do odkrycia: 2");
+      await expect(row).toContainText("zostały:");
       await expect(row).toContainText("Miejsce powodów 2");
       await expect(row).toContainText("Miejsce powodów 3");
       // The collection is saved, so there is no nudge to save it.
@@ -330,7 +330,7 @@ test.describe("home page: reasons to return", () => {
     const left = region(page, "Do odkrycia w Twoich kolekcjach");
 
     await expect(
-      left.getByText("Wszystkie zapisane kolekcje masz ukończone. Wybierz następną."),
+      left.getByText("Masz komplet we wszystkich zapisanych kolekcjach. Czas na następną."),
     ).toBeVisible();
     await expect(left.getByRole("link", { name: "Zobacz kolekcje" })).toHaveAttribute(
       "href",
@@ -355,7 +355,7 @@ test.describe("home page: reasons to return", () => {
 
       await expect(
         nudge.getByText(
-          `Masz 1 z 3 miejsc kolekcji ${seeded!.title}. Zapisz ją, żeby widzieć postęp.`,
+          `Z kolekcji „${seeded!.title}” masz już 1 z 3 miejsc. Zapisz ją i zbieraj dalej.`,
         ),
       ).toBeVisible();
       await expect(nudge.getByRole("link", { name: "Zobacz kolekcję" })).toHaveAttribute(

@@ -15,7 +15,7 @@ import {
   INCOMPLETE_DATE_MESSAGE,
   pastVisitFailureMessage,
   pastVisitRemovalFailureMessage,
-  pastVisitSavedMessage,
+  pastVisitPlaceSavedMessage,
   toPastVisitDateBody,
   type PastVisitDateForm,
 } from "@/features/visits/domain/past-visit-form";
@@ -99,7 +99,7 @@ export function PastVisit({ placeId, existing, showMark = true, onSaved, onOpenC
         const answer = (await response.json()) as { recorded: number; alreadyVisited: number };
 
         setOpen(false);
-        finish(pastVisitSavedMessage(answer.recorded, answer.alreadyVisited), false);
+        finish(pastVisitPlaceSavedMessage(answer.recorded, answer.alreadyVisited), false);
         onSaved?.();
         router.refresh();
       } else {

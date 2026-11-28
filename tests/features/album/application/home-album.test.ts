@@ -69,7 +69,9 @@ describe("getHomeAlbum", () => {
         recentVisits: [],
         homeReturn: {
           hasSaved: true,
-          remaining: [{ slug: "a", title: "A", remaining: 3, names: ["Zamek"] }],
+          remaining: [
+            { slug: "a", title: "A", remaining: 3, visited: 1, total: 4, names: ["Zamek"] },
+          ],
           saveNudge: null,
         },
       },

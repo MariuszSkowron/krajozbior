@@ -385,7 +385,13 @@ export default async function CollectionPage({
                   </nav>
                 )}
                 {shown.length === 0 ? (
-                  <p className={panelStyles.empty}>Żadne miejsce nie pasuje do tego filtra.</p>
+                  <p className={panelStyles.empty}>
+                    {stan === "do-odwiedzenia"
+                      ? "Wszystkie miejsca tej kolekcji są w Twoim albumie."
+                      : stan === "odwiedzone"
+                        ? "Pierwsze miejsce tej kolekcji jeszcze przed Tobą. Zacznij od dowolnego z listy."
+                        : "Żadne miejsce nie pasuje do tego filtra."}
+                  </p>
                 ) : kinds !== null ? (
                   <CollectionPlaces
                     places={shown.map((place) => ({

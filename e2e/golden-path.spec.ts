@@ -245,7 +245,9 @@ test.describe("golden path of a new explorer on a phone", () => {
     // The explorer takes the other way: a visit from the past, date unknown.
     await page.getByRole("button", { name: "Zaznaczam wcześniejszą wizytę" }).click();
     await page.getByRole("button", { name: "Zapisz wizytę z przeszłości" }).click();
-    await expect(page.getByRole("status").filter({ hasText: /Zapisano 1 wizytę/ })).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: /Wizyta z przeszłości jest w Twoim albumie/ }),
+    ).toBeVisible();
 
     const main = page.getByRole("main");
     const marker = main.getByText(/^Z przeszłości/);

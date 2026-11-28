@@ -143,7 +143,9 @@ test.describe("a visit from the past", () => {
     await chooseMonth(a, "marzec", "2019");
     await a.getByRole("button", { name: "Zapisz wizytę z przeszłości" }).click();
 
-    const status = a.getByRole("status").filter({ hasText: "Zapisano 1 wizytę z przeszłości." });
+    const status = a
+      .getByRole("status")
+      .filter({ hasText: "Wizyta z przeszłości jest w Twoim albumie." });
 
     await expect(status).toBeVisible();
     await expect(status).toBeFocused();
@@ -203,7 +205,7 @@ test.describe("a visit from the past", () => {
     await page.getByRole("textbox", { name: "Rok", exact: true }).fill("2018");
     await page.getByRole("button", { name: "Zapisz wizytę z przeszłości" }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Zapisano 1 wizytę z przeszłości." }),
+      page.getByRole("status").filter({ hasText: "Wizyta z przeszłości jest w Twoim albumie." }),
     ).toBeVisible();
     expect(await visitRows(EXPLORER_A)).toEqual([
       { kind: "past", precision: "year", on: "2018-01-01" },
