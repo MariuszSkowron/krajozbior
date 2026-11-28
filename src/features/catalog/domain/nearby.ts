@@ -172,7 +172,7 @@ export function nearbyProblemMessage(problem: NearbyProblem): string {
  */
 export function nearbySortedMessage(count: number, coarse: boolean): string {
   if (count === 0) {
-    return "Bez kolejności: żadna kolekcja nie ma jeszcze miejsc na mapie.";
+    return "Żadna kolekcja nie ma jeszcze miejsc na mapie, więc nie ułożymy ich według odległości.";
   }
 
   // UX-P3-02: „9 km” na karcie to dystans do najbliższego miejsca kolekcji, nie do jej środka ani gminy.

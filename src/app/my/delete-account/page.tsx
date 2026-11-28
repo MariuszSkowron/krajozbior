@@ -131,10 +131,7 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
       ) : (
         <section aria-labelledby="deletion-signin" className={styles.form}>
           <h2 id="deletion-signin">Zaloguj się ponownie</h2>
-          <p>
-            Konto usuniesz w ciągu 15 minut od logowania. Zaloguj się ponownie, a wrócisz na ten
-            ekran.
-          </p>
+          <p>Konto usuniesz w ciągu 15 minut od logowania. Po zalogowaniu wrócisz tutaj.</p>
           <LogoutForm className="button button--outline" returnTo={SCREEN}>
             Zaloguj się ponownie
           </LogoutForm>

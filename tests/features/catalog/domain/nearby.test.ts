@@ -224,7 +224,7 @@ describe("texts of W okolicy", () => {
     );
     // Without any known distance there is nothing to sort, and no note about accuracy.
     expect(nearbySortedMessage(0, false)).toContain(
-      "żadna kolekcja nie ma jeszcze miejsc na mapie",
+      "Żadna kolekcja nie ma jeszcze miejsc na mapie",
     );
     expect(nearbySortedMessage(0, true)).not.toContain("niedokładna");
   });

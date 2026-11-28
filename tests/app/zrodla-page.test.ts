@@ -11,7 +11,7 @@ describe("strona „Źródła danych”", () => {
     const markup = html();
     const section = markup.slice(markup.indexOf('id="zdjecia"'));
 
-    expect(section).toContain("„Zmieniono” przy zdjęciu znaczy");
+    expect(section).toContain("Słowo „zmieniono” przy zdjęciu znaczy");
     expect(section).toContain("zmniejszyliśmy je i zapisaliśmy w formacie WebP");
     expect(section).toContain("Licencja zostaje ta sama.");
   });

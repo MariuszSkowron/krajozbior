@@ -46,7 +46,7 @@ describe("describeFailure", () => {
       "To miejsce jest już w kolekcji.",
     );
     expect(describeFailure(409, { reason: "too_many_places" }, "place").message).toBe(
-      "Kolekcja ma już 500 miejsc. Usuń któreś, by dodać nowe.",
+      "Kolekcja ma już 500 miejsc. Usuń któreś, żeby dodać nowe.",
     );
     expect(describeFailure(409, { reason: "too_many_collections" }, "collection").message).toBe(
       "Organizacja ma już 200 kolekcji. Kolejnej nie utworzysz.",

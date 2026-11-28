@@ -270,7 +270,7 @@ test.describe("the result of a visit is visible", () => {
 
       const message = page
         .getByRole("status")
-        .filter({ hasText: "Wizyta z przeszłości jest w Twoim albumie." });
+        .filter({ hasText: "Dawna wizyta jest w Twoim albumie." });
       const next = page.getByRole("list", { name: "Co dalej" });
 
       await expect(next.getByRole("link", { name: "Zamek w Malborku" })).toBeVisible();

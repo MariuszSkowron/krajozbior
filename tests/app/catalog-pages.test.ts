@@ -350,7 +350,7 @@ describe("public catalog pages", () => {
       expect(headingId).toBeTruthy();
       expect(html).toContain(`aria-labelledby="${headingId}"`);
       expect(html).toMatch(new RegExp(`<strong[^>]*>${title}</strong>`));
-      expect(html).toMatch(/nie wchodź|wejście bywa niebezpieczne lub zabronione/);
+      expect(html).toMatch(/nie wchodź|wejście bywa niebezpieczne lub zabronione/i);
     });
   });
 
@@ -987,7 +987,7 @@ describe("public catalog pages", () => {
 
         const html = await render({ stan: "do-odwiedzenia" });
 
-        expect(html).toContain("Wszystkie miejsca tej kolekcji są w Twoim albumie.");
+        expect(html).toContain("Komplet: wszystkie miejsca tej kolekcji są w Twoim albumie.");
         expect(html).not.toContain("Zaznacz odwiedzone");
       });
 
@@ -1053,8 +1053,8 @@ describe("public catalog pages", () => {
         expect(html).toContain("Brama");
         expect(html).toContain(">Załóż konto</a>");
         expect(html).toContain(">Zaloguj się</a>");
-        expect(html).toMatch(
-          /Z kontem ta kolekcja trafi do Twojego albumu jako 0\/\d+\. Wrócisz na tę stronę\./,
+        expect(html).toContain(
+          "Z kontem zapiszesz tę kolekcję i zaczniesz zbierać jej miejsca. Wrócisz na tę stronę.",
         );
       });
     });

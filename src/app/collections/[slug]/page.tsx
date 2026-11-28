@@ -289,7 +289,7 @@ export default async function CollectionPage({
               Zaloguj się
             </Link>
             <p className={albumStyles.feedback}>
-              {`Z kontem ta kolekcja trafi do Twojego albumu jako 0/${collection.placeCount}. Wrócisz na tę stronę.`}
+              Z kontem zapiszesz tę kolekcję i zaczniesz zbierać jej miejsca. Wrócisz na tę stronę.
             </p>
           </div>
         ) : album.kind === "explorer" ? (
@@ -386,9 +386,9 @@ export default async function CollectionPage({
                 {shown.length === 0 ? (
                   <p className={panelStyles.empty}>
                     {stan === "do-odwiedzenia"
-                      ? "Wszystkie miejsca tej kolekcji są w Twoim albumie."
+                      ? "Komplet: wszystkie miejsca tej kolekcji są w Twoim albumie."
                       : stan === "odwiedzone"
-                        ? "Pierwsze miejsce tej kolekcji jeszcze przed Tobą. Zacznij od dowolnego z listy."
+                        ? "Pierwsze miejsce tej kolekcji jeszcze przed Tobą."
                         : "Żadne miejsce nie pasuje do tego filtra."}
                   </p>
                 ) : kinds !== null ? (

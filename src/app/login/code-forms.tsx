@@ -110,8 +110,8 @@ export function CodeForms({
       </p>
       {codeSent ? (
         <p id="code-status" role="status" className={styles.status}>
-          Jeśli adres {maskEmail(email)} jest poprawny, kod jest już w drodze. Nie dotarł w kilka
-          minut? Sprawdź spam albo wyślij kod ponownie. Nadal nic? Spróbuj później albo napisz do
+          Jeśli adres {maskEmail(email)} jest poprawny, kod jest już w drodze. Nie ma go po kilku
+          minutach? Sprawdź spam albo wyślij kod ponownie. Nadal nic? Spróbuj później albo napisz do
           nas:{" "}
           <a className={styles.textLink} href={`mailto:${CONTACT_ADDRESSES.general}`}>
             {CONTACT_ADDRESSES.general}

@@ -49,8 +49,8 @@ export default async function WantToSeePage() {
         <section className={styles.empty} aria-labelledby="pusto">
           <h2 id="pusto">Nie masz jeszcze zapisanych miejsc</h2>
           <p>
-            Tu trafiają miejsca, które chcesz zobaczyć na żywo. Zapisz pierwsze przyciskiem „Chcę
-            zobaczyć” na stronie miejsca.
+            Miejsca, do których chcesz kiedyś dotrzeć, zapiszesz przyciskiem „Chcę zobaczyć” na
+            stronie miejsca.
           </p>
           <Link className="button button--primary" href="/">
             Zobacz kolekcje

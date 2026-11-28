@@ -78,7 +78,7 @@ describe("messages", () => {
 
   it("counts what was saved and what was skipped, with Polish plurals", () => {
     expect(pastVisitSavedMessage(1, 0)).toBe("Zapisano 1 wizytę z przeszłości.");
-    expect(pastVisitPlaceSavedMessage(1, 0)).toBe("Wizyta z przeszłości jest w Twoim albumie.");
+    expect(pastVisitPlaceSavedMessage(1, 0)).toBe("Dawna wizyta jest w Twoim albumie.");
     expect(pastVisitPlaceSavedMessage(0, 1)).toBe("To miejsce jest już w Twoim albumie.");
     expect(pastVisitSavedMessage(2, 0)).toBe("Zapisano 2 wizyty z przeszłości.");
     expect(pastVisitSavedMessage(5, 0)).toBe("Zapisano 5 wizyt z przeszłości.");

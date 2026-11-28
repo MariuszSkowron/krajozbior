@@ -132,11 +132,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
     // a kind that needs words, without words
     await explorer.getByRole("radio", { name: "Inne" }).check();
     await send.click();
-    await expect(
-      explorer.getByText(
-        "Opisz problem — przy tym rodzaju problemu kurator potrzebuje kilku słów.",
-      ),
-    ).toBeVisible();
+    await expect(explorer.getByText("Opisz problem w kilku słowach.")).toBeVisible();
 
     // a description over the limit: the counter turns to words and the error says by how much
     await explorer.getByLabel("Opisz, co się nie zgadza").fill("a".repeat(1001));

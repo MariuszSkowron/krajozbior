@@ -375,7 +375,7 @@ function PlaceFields({
       <Field
         id={FIELDS.accessRestriction[0]}
         label="Wejście na teren"
-        help="Odkrywca zobaczy ostrzeżenie, żeby nie wchodzić na teren. Punkt potwierdzenia wizyty ustaw wtedy np. przy drodze."
+        help="Odkrywca zobaczy ostrzeżenie przed wejściem na teren. Punkt potwierdzenia wizyty ustaw wtedy np. przy drodze."
         invalidHint={hint("accessRestriction")}
       >
         {(aria) => (
@@ -434,9 +434,7 @@ function PlaceFields({
                   : "Pole „Adres” zostało bez zmian. "
               }Sprawdź położenie na mapie.`
             : null}
-          {search.kind === "results"
-            ? `Znalezione: ${search.results.length}. Wybierz właściwe.`
-            : null}
+          {search.kind === "results" ? `Wyniki: ${search.results.length}. Wybierz właściwy.` : null}
         </div>
         {search.kind === "results" ? (
           <ul className={styles.searchResults} aria-label="Wyniki wyszukiwania adresu">

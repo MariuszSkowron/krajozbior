@@ -95,14 +95,23 @@ beforeEach(() => {
 });
 
 describe("SaveCollectionButton", () => {
-  it("shows the saved state with a small removal and the confirmation above", () => {
+  it("shows the saved state with a small removal and no confirmation on entry", () => {
     const { html, status } = render(true);
 
-    expect(status).toBe("Zapisano w „Moich kolekcjach”. Wybierz pierwsze miejsce.");
-    expect(html).toContain('href="#miejsca"');
+    expect(status).toBe("");
     expect(html).toContain("Zapisana");
     expect(html).toContain("button--quiet");
     expect(html).not.toContain("button--primary");
+  });
+
+  it("confirms with a link to the places only after a click on save", async () => {
+    await click();
+    await click();
+
+    const { html, status } = render(true);
+
+    expect(status).toBe("Zapisano w „Moich kolekcjach”. Wybierz miejsce.");
+    expect(html).toContain('href="#miejsca"');
     // the confirmation stands before the buttons in the DOM and is moved above them by CSS
     expect(html.indexOf("Moich kolekcjach")).toBeLessThan(html.indexOf("Usuń z zapisanych"));
   });
@@ -153,7 +162,7 @@ describe("SaveCollectionButton", () => {
 
     await click();
     expect(render(false).status).toBe(
-      "Błąd: Masz już 200 zapisanych kolekcji — więcej się nie zmieści. Usuń którąś, żeby zapisać nową.",
+      "Błąd: Masz już 200 zapisanych kolekcji. Usuń którąś, żeby zapisać nową.",
     );
   });
 });

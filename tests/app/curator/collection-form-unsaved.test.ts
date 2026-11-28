@@ -48,7 +48,7 @@ function regionHelp(extra: { hasExtraRegions?: boolean }): unknown {
 describe("the region field of the collection form", () => {
   it("explains what happens to the Także w list only when the collection has extra regions", () => {
     expect(regionHelp({ hasExtraRegions: true })).toBe(
-      "Województwo wybrane tutaj zniknie po zapisaniu z listy „Także w”. Dotychczasowe główne województwo nie trafi na tę listę.",
+      "Po zapisaniu województwo wybrane tutaj zniknie z listy „Także w”. Dotychczasowe główne województwo nie trafi na tę listę.",
     );
     expect(regionHelp({ hasExtraRegions: false })).toBeUndefined();
     expect(regionHelp({})).toBeUndefined();

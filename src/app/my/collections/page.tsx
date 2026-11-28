@@ -113,9 +113,7 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
       {collections.length === 0 ? (
         <section className={styles.empty} aria-labelledby="pusto">
           <h2 id="pusto">Nie masz jeszcze zapisanych kolekcji</h2>
-          <p>
-            Zapisz kolekcję, którą chcesz zbierać. Każda wizyta doda jej jedno miejsce: 1/14, 2/14…
-          </p>
+          <p>Zapisz kolekcję, którą chcesz zbierać, i odkrywaj ją miejsce po miejscu.</p>
           <Link className="button button--primary" href="/">
             Zobacz kolekcje
           </Link>

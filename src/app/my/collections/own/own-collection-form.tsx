@@ -174,7 +174,7 @@ function Fields({
           />
         )}
       </Field>
-      <Field id={FIELDS.region[0]} label="Region (obowiązkowe)" invalidHint={hint("region")}>
+      <Field id={FIELDS.region[0]} label="Region (obowiązkowy)" invalidHint={hint("region")}>
         {(aria) => (
           <select {...aria} name="region" defaultValue={initialRegion} required>
             {initialRegion === "" ? (

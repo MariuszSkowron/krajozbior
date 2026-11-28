@@ -246,7 +246,7 @@ test.describe("golden path of a new explorer on a phone", () => {
     await page.getByRole("button", { name: "Zaznaczam wcześniejszą wizytę" }).click();
     await page.getByRole("button", { name: "Zapisz wizytę z przeszłości" }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: /Wizyta z przeszłości jest w Twoim albumie/ }),
+      page.getByRole("status").filter({ hasText: /Dawna wizyta jest w Twoim albumie/ }),
     ).toBeVisible();
 
     const main = page.getByRole("main");

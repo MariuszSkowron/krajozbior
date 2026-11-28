@@ -257,7 +257,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       ) : null}
       {termsDeclined ? (
         <p role="status" className={styles.status}>
-          Usunęliśmy konto razem z adresem e-mail. Jeśli zmienisz zdanie, załóż je od nowa.
+          Usunęliśmy konto razem z adresem e-mail. Jeśli zmienisz zdanie, konto założysz od nowa.
         </p>
       ) : null}
       {termsDeclinedKept ? (

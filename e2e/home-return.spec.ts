@@ -304,7 +304,7 @@ test.describe("home page: reasons to return", () => {
         "href",
         `/collections/${seeded!.slug}`,
       );
-      await expect(row).toContainText("zostały:");
+      await expect(row).toContainText("do odkrycia:");
       await expect(row).toContainText("Miejsce powodów 2");
       await expect(row).toContainText("Miejsce powodów 3");
       // The collection is saved, so there is no nudge to save it.

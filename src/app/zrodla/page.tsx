@@ -108,8 +108,8 @@ export default function SourcesPage() {
           strony pliku w Commons i licencję z odnośnikiem do jej dokładnej wersji.
         </p>
         <p>
-          „Zmieniono” przy zdjęciu znaczy: zmniejszyliśmy je i zapisaliśmy w formacie WebP. Poza tym
-          nie przerabiamy zdjęć. Licencja zostaje ta sama.
+          Słowo „zmieniono” przy zdjęciu znaczy: zmniejszyliśmy je i zapisaliśmy w formacie WebP.
+          Poza tym nie przerabiamy zdjęć. Licencja zostaje ta sama.
         </p>
       </section>
 

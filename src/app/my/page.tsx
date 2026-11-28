@@ -155,7 +155,7 @@ export default async function MyPage({
             </dl>
             {statsValue.kmInTransit === 0 ? (
               <p className={styles.statsNote} data-testid="stat-km-note">
-                Liczymy odległość między miejscami potwierdzonymi na miejscu jednego dnia.
+                Liczymy odległość między wizytami potwierdzonymi tego samego dnia.
               </p>
             ) : null}
           </>
@@ -169,7 +169,7 @@ export default async function MyPage({
             Zostań kuratorem <span className={styles.soon}>W przygotowaniu</span>
           </h2>
           <p>
-            Prowadzisz kolekcje dla gminy, oddziału PTTK albo jako przewodnik? Napisz do nas:{" "}
+            Prowadzisz kolekcje dla gminy lub oddziału PTTK albo jako przewodnik? Napisz do nas:{" "}
             <a href={`mailto:${CONTACT_ADDRESSES.partners}`}>{CONTACT_ADDRESSES.partners}</a>.
           </p>
         </section>

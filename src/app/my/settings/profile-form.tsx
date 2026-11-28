@@ -24,7 +24,7 @@ const messages = new Map<string, string>([
 // The message at the field itself (tied to it with `aria-describedby`).
 const fieldHints: Record<ProfileField, string> = {
   firstName:
-    "Imię może mieć do 40 znaków: litery, spacje, myślniki i apostrofy. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
+    "Imię może mieć do 40 znaków: litery, spacje, łączniki i apostrofy. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
   familyInitial: "Wpisz jedną literę.",
   region: "Wybierz województwo z listy.",
   visibility: "Wybierz jedną z opcji.",
@@ -32,7 +32,7 @@ const fieldHints: Record<ProfileField, string> = {
 
 const fieldMessages: Record<ProfileField, string> = {
   firstName:
-    "Imię może mieć do 40 znaków: litery, spacje, myślniki i apostrofy. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
+    "Imię może mieć do 40 znaków: litery, spacje, łączniki i apostrofy. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
   familyInitial: "Pierwsza litera nazwiska: wpisz jedną literę.",
   region: "Region: wybierz województwo z listy.",
   visibility: "Widoczność: wybierz jedną z opcji.",
@@ -122,7 +122,7 @@ export function ProfileForm({
             aria-invalid={wrong.includes("firstName") ? "true" : undefined}
           />
           <p id="profile-first-name-hint" className={styles.hint}>
-            Bez imienia podpisujemy Cię „Odkrywca”.
+            Bez imienia podpiszemy Cię jako „Odkrywca”.
           </p>
           <FieldError field="firstName" wrong={wrong} />
         </div>

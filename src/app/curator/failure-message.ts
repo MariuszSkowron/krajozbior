@@ -81,7 +81,7 @@ export function describeFailure(status: number, body: Body, subject: Subject): F
           return failure("To miejsce jest już w kolekcji.");
         case "too_many_places":
           return failure(
-            `Kolekcja ma już ${MAX_PLACES_PER_COLLECTION} miejsc. Usuń któreś, by dodać nowe.`,
+            `Kolekcja ma już ${MAX_PLACES_PER_COLLECTION} miejsc. Usuń któreś, żeby dodać nowe.`,
           );
         case "too_many_collections":
           return failure(

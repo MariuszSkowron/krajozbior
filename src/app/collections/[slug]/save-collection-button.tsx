@@ -60,15 +60,18 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
     <div ref={actionRef} className={styles.saveAction}>
       <div className={styles.saveStatus} role="status">
         {pending ? (
-          "Zapisuję…"
+          "Zapisywanie…"
         ) : error !== null ? (
           <p className={styles.saveError}>
             <span className={styles.saveErrorPrefix}>Błąd:</span> {error}
           </p>
         ) : saved ? (
-          <p className={styles.saveSuccess}>
-            Zapisano w „Moich kolekcjach”. <a href="#miejsca">Wybierz pierwsze miejsce.</a>
-          </p>
+          // The confirmation follows a click on "Zapisuję kolekcję", not every visit to a saved collection.
+          changes > 0 ? (
+            <p className={styles.saveSuccess}>
+              Zapisano w „Moich kolekcjach”. <a href="#miejsca">Wybierz miejsce.</a>
+            </p>
+          ) : null
         ) : removed ? (
           "Usunięto z zapisanych."
         ) : null}

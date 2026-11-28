@@ -23,13 +23,13 @@ export function describeOwnFailure(status: number, body: Body): Failure {
 
   switch (status) {
     case 400:
-      return failure("Popraw zaznaczone pola i zapisz jeszcze raz.");
+      return failure("Popraw zaznaczone pola.");
     case 401:
       return failure("Sesja wygasła. Zaloguj się ponownie.");
     case 404:
       return failure("Nie znaleziono. Ta kolekcja albo miejsce mogło zostać usunięte.");
     case 413:
-      return failure("Tekst jest za długi. Skróć nazwę albo opis i zapisz jeszcze raz.");
+      return failure("Tekst jest za długi. Skróć nazwę albo opis.");
     case 429:
       return failure("Za dużo zapisów w krótkim czasie. Spróbuj za chwilę.");
     case 409:

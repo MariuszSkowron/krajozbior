@@ -644,7 +644,7 @@ describe("home page of a signed-in explorer", () => {
     const html = await render();
 
     expect(html).toContain("Do odkrycia w Twoich kolekcjach");
-    expect(html).toContain("1/4 · zostały: Dwór");
+    expect(html).toContain("1/4 · do odkrycia: Dwór");
     expect(html).toContain("Z kolekcji „Nowa” masz już 1 z 3 miejsc.");
     expect(mocks.getHomePublicReads).toHaveBeenCalledWith(expect.anything(), new Set(["wiezyce"]));
   });

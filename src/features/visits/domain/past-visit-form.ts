@@ -108,12 +108,12 @@ export function pastVisitSavedMessage(recorded: number, alreadyVisited: number):
 }
 
 /**
- * The same for the page of one place: a saved visit is „Wizyta z przeszłości jest w Twoim
+ * The same for the page of one place: a saved visit is „Dawna wizyta jest w Twoim
  * albumie.”; the other answers are the general ones.
  */
 export function pastVisitPlaceSavedMessage(recorded: number, alreadyVisited: number): string {
   return recorded === 1
-    ? "Wizyta z przeszłości jest w Twoim albumie."
+    ? "Dawna wizyta jest w Twoim albumie."
     : pastVisitSavedMessage(recorded, alreadyVisited);
 }
 

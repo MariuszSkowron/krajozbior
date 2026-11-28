@@ -84,7 +84,7 @@ describe("remainingCollections", () => {
 describe("texts", () => {
   it("writes the row as progress and names after a colon so the verb never changes", () => {
     expect(remainingRowText({ visited: 5, total: 7, names: ["Zamek A", "Zamek B"] })).toBe(
-      "5/7 · zostały: Zamek A, Zamek B",
+      "5/7 · do odkrycia: Zamek A, Zamek B",
     );
     expect(remainingRowText({ visited: 5, total: 7, names: [] })).toBe("5/7");
   });
@@ -98,12 +98,14 @@ describe("texts", () => {
   it("does not promise progress for a collection visited in full", () => {
     expect(
       saveNudgeText({ id: "x", slug: "x", title: "Mosty i zamki", visited: 3, total: 3 }),
-    ).toBe("Masz wszystkie 3 miejsca kolekcji „Mosty i zamki”. Zapisz ją w „Moich kolekcjach”.");
+    ).toBe(
+      "Masz komplet: wszystkie 3 miejsca kolekcji „Mosty i zamki”. Zapisz ją w „Moich kolekcjach”.",
+    );
     expect(saveNudgeText({ id: "x", slug: "x", title: "Młyn", visited: 1, total: 1 })).toBe(
       "Masz jedyne miejsce kolekcji „Młyn”. Zapisz ją w „Moich kolekcjach”.",
     );
     expect(saveNudgeText({ id: "x", slug: "x", title: "Szlak", visited: 5, total: 5 })).toBe(
-      "Masz wszystkie 5 miejsc kolekcji „Szlak”. Zapisz ją w „Moich kolekcjach”.",
+      "Masz komplet: wszystkie 5 miejsc kolekcji „Szlak”. Zapisz ją w „Moich kolekcjach”.",
     );
   });
 });

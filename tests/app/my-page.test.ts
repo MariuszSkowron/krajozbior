@@ -228,9 +228,7 @@ describe("profile page", () => {
 
     const html = renderToStaticMarkup(await MyPage());
 
-    expect(html).toContain(
-      "Liczymy odległość między miejscami potwierdzonymi na miejscu jednego dnia.",
-    );
+    expect(html).toContain("Liczymy odległość między wizytami potwierdzonymi tego samego dnia.");
   });
 
   it.each([

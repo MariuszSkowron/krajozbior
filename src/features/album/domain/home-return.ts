@@ -73,15 +73,15 @@ export function remainingCollections(
 }
 
 /**
- * „5/7 · zostały: Zamek A, Zamek B”: postęp w formacie albumu, potem nazwy; dwukropek, żeby
- * liczba nazw nie zmieniała czasownika. Bez nazw samo „5/7”.
+ * „5/7 · do odkrycia: Zamek A, Zamek B”: postęp w formacie albumu, potem nazwy; bez czasownika,
+ * żeby liczba nazw nie zmieniała formy. Bez nazw samo „5/7”.
  */
 export function remainingRowText(
   row: Pick<RemainingCollection, "visited" | "total" | "names">,
 ): string {
   return [
     `${row.visited}/${row.total}`,
-    ...(row.names.length > 0 ? [`zostały: ${row.names.join(", ")}`] : []),
+    ...(row.names.length > 0 ? [`do odkrycia: ${row.names.join(", ")}`] : []),
   ].join(" · ");
 }
 
@@ -104,7 +104,9 @@ export function saveNudgeText(collection: StartedUnsavedCollection): string {
 
   if (collection.total > 0 && collection.visited >= collection.total) {
     const places =
-      collection.total === 1 ? "jedyne miejsce" : `wszystkie ${formatPlaceCount(collection.total)}`;
+      collection.total === 1
+        ? "jedyne miejsce"
+        : `komplet: wszystkie ${formatPlaceCount(collection.total)}`;
 
     return `Masz ${places} kolekcji ${title}. Zapisz ją w „Moich kolekcjach”.`;
   }
