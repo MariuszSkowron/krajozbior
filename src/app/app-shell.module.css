@@ -24,7 +24,8 @@
   --shell-bottom-bar-height: var(--shell-bottom-bar-min);
 }
 
-@media (max-width: 47.99rem) {
+/* Dolny pasek działa poniżej 64 rem (1024 px); od tej szerokości jest menu boczne (DW-4). */
+@media (max-width: 63.99rem) {
   :global(html):has(.withNav) {
     scroll-padding-bottom: calc(var(--shell-bottom-bar-height) + var(--space-md));
   }
@@ -33,7 +34,9 @@
   .withNav .main {
     padding-bottom: calc(var(--shell-bottom-bar-height) + var(--space-md));
   }
+}
 
+@media (max-width: 47.99rem) {
   /*
    * Ekran miejsca (spec E3 5.6 i 5.8): przypięty przycisk główny (`data-pinned-action`, strona
    * miejsca) zastępuje dolny pasek nawigacji, więc pasek jest ukryty, a ta sama zmienna ma
@@ -441,7 +444,7 @@
  * Telefon: stopka jest ostatnia na stronie, więc dolny pasek (albo przypięty przycisk) nie
  * może jej zasłaniać; zmienna z wysokością paska jest ustawiona tylko wtedy, gdy pasek jest.
  */
-@media (max-width: 47.99rem) {
+@media (max-width: 63.99rem) {
   .footer {
     padding-block-end: calc(var(--shell-bottom-bar-height, 0px) + var(--space-md));
   }
@@ -451,7 +454,10 @@
   .header {
     padding-block: var(--space-sm);
   }
+}
 
+/* Układ z menu bocznym: od 64 rem (1024 px), niżej dolny pasek jak na telefonie (DW-4). */
+@media (min-width: 64rem) {
   /*
    * Wspólna rama (D-53): zawartość nagłówka leży na tych samych liniach
    * co treść strony (rama 90 rem, odstęp boczny strony); tło zostaje na całą szerokość ekranu.

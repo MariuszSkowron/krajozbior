@@ -284,6 +284,19 @@
   display: block;
 }
 
+/* Miejsce bez zdjęcia: ta sama pinezka co na karcie kolekcji (ozdoba), nie pusty prostokąt. */
+.thumbPin {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 40%;
+  max-width: 3rem;
+  height: auto;
+  aspect-ratio: 1;
+  color: var(--color-text-on-image);
+  opacity: 0.6;
+}
+
 .thumbImage,
 .thumbImageWhole {
   display: block;

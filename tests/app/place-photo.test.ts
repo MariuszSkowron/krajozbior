@@ -102,31 +102,30 @@ describe("PlacePhoto", () => {
   });
 
   describe("the slot above the photo (R3)", () => {
-    const withState = (props: { number?: number; state?: "undiscovered" | "visited" | "past" }) =>
+    const withState = (props: { state?: "undiscovered" | "visited" | "past" }) =>
       renderToStaticMarkup(
         createElement(PlacePhoto, { cover, placeName: "Malbork, zamek", ...props }),
       );
 
-    it("names the number and 'Do odkrycia' for a place the explorer has not visited", () => {
-      const html = withState({ number: 1, state: "undiscovered" });
+    it("names 'Do odkrycia' for a place the explorer has not visited, without a number (poz. 54)", () => {
+      const html = withState({ state: "undiscovered" });
 
-      expect(html).toContain(">01<");
       expect(html).toContain("Do odkrycia");
+      expect(html).not.toContain(">01<");
+      expect(html).not.toContain("aria-hidden");
     });
 
     it("names 'Odwiedzone' for a visited place", () => {
-      const html = withState({ number: 12, state: "visited" });
+      const html = withState({ state: "visited" });
 
-      expect(html).toContain(">12<");
       expect(html).toContain("Odwiedzone");
       expect(html).not.toContain("Do odkrycia");
     });
 
-    it("names 'Z przeszłości' for a place with only a past visit, and hides the number from a screen reader", () => {
-      const html = withState({ number: 3, state: "past" });
+    it("names 'Z przeszłości' for a place with only a past visit", () => {
+      const html = withState({ state: "past" });
 
       expect(html).toContain("Z przeszłości");
-      expect(html).toContain('aria-hidden="true">03<');
       expect(html).not.toContain("Do odkrycia");
     });
 

@@ -464,8 +464,8 @@ test.describe("home page: the R3 look", () => {
   for (const size of [
     { name: "1440", width: 1440, height: 900, reserved: 0 },
     { name: "1024", width: 1024, height: 768, reserved: 0 },
-    { name: "834", width: 834, height: 1112, reserved: 0 },
-    // On a phone the bottom bar (about 64 px) covers the lower edge of the window.
+    // Below 1024 px the bottom bar (about 64 px) covers the lower edge of the window (DW-4).
+    { name: "834", width: 834, height: 1112, reserved: 80 },
     { name: "390", width: 390, height: 844, reserved: 80 },
   ]) {
     for (const theme of ["dark", "light"] as const) {

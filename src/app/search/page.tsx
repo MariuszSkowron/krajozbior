@@ -74,10 +74,8 @@ function CollectionResults({
             title={collection.title}
             regionLabel={regionsLabelOf(collection)}
             cover={cardCoverImage(collection.cover)}
+            note={`${formatPlaceCount(collection.placeCount)} · ${collection.organization.name}`}
           />
-          <p className={home.cardNote}>
-            {formatPlaceCount(collection.placeCount)} · {collection.organization.name}
-          </p>
         </li>
       ))}
     </ul>

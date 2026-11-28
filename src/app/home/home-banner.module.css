@@ -36,6 +36,11 @@
   min-height: 15rem;
 }
 
+/* Bez zdjęcia nic nie wypełnia banera, więc jest jeszcze niższy: pod nim na telefonie mieści się wyszukiwarka. */
+.short.plain {
+  min-height: 9rem;
+}
+
 .plain {
   background: linear-gradient(
     160deg,
@@ -352,8 +357,12 @@
     border-radius: var(--radius-lg);
   }
 
+  /* Baner „Moje kolekcje” w proporcji 16:9 (przy 1067 px szerokości 600 px, czyli ponad 75% wysokości
+     zdjęcia 3:2), nie niższy niż 420 px i nie wyższy niż 608 px. */
   .compact {
+    aspect-ratio: 16 / 9;
     min-height: 26.25rem; /* 420 px */
+    max-height: 38rem; /* 608 px */
   }
 
   .short {

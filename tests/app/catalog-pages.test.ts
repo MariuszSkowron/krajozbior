@@ -480,7 +480,9 @@ describe("public catalog pages", () => {
 
       const html = await render();
 
-      expect(html).toContain("Miejsce 2 z 13 · Wieże Tczewa");
+      expect(html).toMatch(
+        /Miejsce 2 z 13 · (<!-- -->)?<a href="\/collections\/[^"]+">Wieże Tczewa<\/a>/,
+      );
       expect(html).toContain("Do odkrycia");
       expect(html).toContain("Kolekcja · Pomorskie");
       expect(html).toContain("13 miejsc · aktualizacja 22.11.2026");

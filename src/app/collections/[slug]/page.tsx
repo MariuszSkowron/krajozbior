@@ -315,6 +315,8 @@ export default async function CollectionPage({
                   key={option}
                   className={panelStyles.segmentLink}
                   href={albumHref(collection.slug, { stan, widok: option })}
+                  // Przełączenie widoku zostawia stronę w miejscu (poz. 51).
+                  scroll={false}
                   aria-current={option === widok ? "page" : undefined}
                   aria-describedby={option === "mapa" ? "uwaga-mapa" : undefined}
                 >
