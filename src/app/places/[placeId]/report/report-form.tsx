@@ -77,8 +77,11 @@ export function ReportForm({
   signature,
 }: Readonly<{
   placeId: string;
-  /** How the curator will see the author (from the own profile); `null` without a name. */
-  signature: string | null;
+  /**
+   * How the curator will see the author (from the own profile); `null` without a name, `undefined`
+   * when the profile could not be read.
+   */
+  signature: string | null | undefined;
 }>) {
   const hydrated = useHydrated();
   const [category, setCategory] = useState<ReportCategory | "">("");

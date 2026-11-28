@@ -146,10 +146,19 @@ describe("the form of a report of a problem with a place", () => {
     );
   });
 
-  it("reads only the own profile and fails loudly when it cannot be read", async () => {
-    mocks.getProfile.mockResolvedValue({ status: "unauthenticated" });
+  it("keeps the form without a name in the sentence when the profile cannot be read", async () => {
+    for (const read of [
+      () => mocks.getProfile.mockResolvedValue({ status: "unauthenticated" }),
+      () => mocks.getProfile.mockRejectedValue(new Error("db down")),
+    ]) {
+      read();
 
-    await expect(ReportPlacePage({ params })).rejects.toThrow("Profile could not be read");
+      const html = renderToStaticMarkup(await ReportPlacePage({ params }));
+
+      expect(html).toContain("Kurator zobaczy Twój podpis z ustawień, ale nie adres e-mail.");
+      expect(html).not.toContain("„Odkrywca”");
+      expect(html).toContain("Wyślij zgłoszenie");
+    }
   });
 
   it("tells a member of the organization of the place to use the editor, and shows no form", async () => {
