@@ -18,11 +18,16 @@ import {
   formatSubmitted,
   OPEN_LIMIT_MESSAGE,
   OWN_ORGANIZATION_NOTICE,
+  REPORT_CONTENT_HINT,
   SUBMIT_UNAVAILABLE_MESSAGE,
 } from "@/features/reports/domain/report-texts";
 import { OPEN_REPORTS_PER_AUTHOR_LIMIT } from "@/features/reports/domain/limits";
 
 describe("texts of reports for the explorer", () => {
+  it("invites a report of content without judging it as unlawful (D-64 point 9)", () => {
+    expect(REPORT_CONTENT_HINT).toBe("Masz zastrzeżenia do tej treści? Napisz do nas, sprawdzimy.");
+  });
+
   it("says before sending what the curator sees: the real signature (D-62 point 2)", () => {
     expect(formatCuratorSeesNotice("Anna K.")).toBe(
       "Kurator zobaczy Twój podpis „Anna K.”, ale nie adres e-mail.",
