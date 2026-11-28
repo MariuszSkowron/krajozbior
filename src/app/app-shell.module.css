@@ -36,6 +36,13 @@
   }
 }
 
+/* Panel kuratora ma własne menu od 48 rem (tablet), więc dolny pasek odkrywcy jest tam zbędny. */
+@media (min-width: 48rem) {
+  .nav[data-area="curator"] {
+    display: none;
+  }
+}
+
 @media (max-width: 47.99rem) {
   /*
    * Ekran miejsca (spec E3 5.6 i 5.8): przypięty przycisk główny (`data-pinned-action`, strona
@@ -303,7 +310,7 @@
   box-sizing: border-box;
   min-height: var(--size-touch-min);
   padding-inline: var(--space-md);
-  /* Napis kończy się na prawej linii zawartości (jak „Zamknij” paska „Wersja testowa”), a pole
+  /* Napis kończy się na prawej linii zawartości (jak linki nagłówka), a pole
      przycisku z odstępem wystaje w margines nagłówka (UX-P3-03). */
   margin-inline-end: calc(-1 * var(--space-md));
   background: transparent;

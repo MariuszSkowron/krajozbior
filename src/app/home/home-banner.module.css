@@ -508,7 +508,7 @@
 @media (max-width: 47.99rem) {
   /* Telefon: tekst i przyciski stoją na górze banera, a zdjęcie ciągnie się pod nimi. Główny
      przycisk jest więc w całości na pierwszym ekranie, nad dolnym paskiem menu (także na
-     667 px wysokości), niezależnie od wysokości banera i paska „Wersja testowa”. */
+     667 px wysokości), niezależnie od wysokości banera. */
   .tall {
     align-content: start;
   }
