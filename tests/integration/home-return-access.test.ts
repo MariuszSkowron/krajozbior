@@ -183,6 +183,8 @@ describe("home page: reasons to return", () => {
         title: "Szlak nad rzeką",
         remaining: 2,
         names: ["Młyn", "Most"],
+        visited: 1,
+        total: 3,
       },
     ]);
   });
