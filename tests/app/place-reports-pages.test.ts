@@ -105,8 +105,8 @@ describe("the form of a report of a problem with a place", () => {
     for (const label of [
       "Miejsce nie istnieje",
       "Niedostępne lub zamknięte",
-      "Punkt na terenie prywatnym lub niebezpiecznym",
-      "Zła lokalizacja na mapie",
+      "Miejsce na terenie prywatnym lub niebezpiecznym",
+      "Złe położenie na mapie",
       "Błąd w opisie, adresie lub dostępie",
       "Inne",
     ]) {
@@ -205,7 +205,7 @@ describe("'Moje zgłoszenia'", () => {
     const html = renderToStaticMarkup(await MyReportsPage());
 
     expect(html).toContain("Czeka na kuratora");
-    expect(html).not.toContain("Zgłoszenie do:");
+    expect(html).not.toContain("Kurator:");
   });
 
   it("shows a waiting, an accepted and a rejected report with the reason, the note and the way to disagree", async () => {
@@ -234,7 +234,7 @@ describe("'Moje zgłoszenia'", () => {
     expect(html).toContain("Odrzucone");
     expect(html).toContain("Powód: Nie zgadza się ze stanem na miejscu");
     expect(html).toContain("Notatka kuratora: Sprawdziliśmy na miejscu.");
-    expect(html).toContain("Zgłoszenie do: Gmina Tczew");
+    expect(html).toContain("Kurator: Gmina Tczew");
     expect(html).toContain("Most Tczewski (miejsce usunięte)");
     expect(html).toContain("Nie zgadzasz się?");
     expect(html).toContain("mailto:reklamacje@krajozbior.pl");

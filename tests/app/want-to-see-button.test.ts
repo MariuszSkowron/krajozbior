@@ -101,7 +101,7 @@ describe("WantToSeeButton", () => {
     await click(false);
 
     expect(render(false)).toContain(
-      "Na liście „Chcę zobaczyć” jest już 200 miejsc, to najwięcej. Usuń któreś, by dodać nowe.",
+      "Na liście „Chcę zobaczyć” jest już 200 miejsc — więcej się nie zmieści. Usuń któreś, żeby dodać nowe.",
     );
   });
 });

@@ -168,7 +168,7 @@ describe("profile page", () => {
     expect(renderToStaticMarkup(await MyPage())).not.toContain("profile-email");
   });
 
-  it("does not call a nameless curator or administrator Odkrywca above their role", async () => {
+  it("calls a nameless curator or administrator Odkrywca too, as the settings promise", async () => {
     mocks.getApprovedOrganizations.mockResolvedValue([{ id: "o1", name: "Gmina Wilcza" }]);
     const curator = renderToStaticMarkup(await MyPage());
 
@@ -177,8 +177,8 @@ describe("profile page", () => {
     const admin = renderToStaticMarkup(await MyPage());
 
     for (const html of [curator, admin]) {
-      expect(html).not.toContain("Odkrywca");
-      expect(html).toMatch(/data-testid="profile-name"[^>]*>Bez imienia</);
+      expect(html).not.toContain("Bez imienia");
+      expect(html).toMatch(/data-testid="profile-name"[^>]*>Odkrywca</);
     }
   });
 
@@ -217,6 +217,20 @@ describe("profile page", () => {
     expect(html).toMatch(/<dt>km w trasie \(w linii prostej\)<\/dt><dd[^>]*>148,3<\/dd>/);
     // The tile of legendary cards waits for E6 (Q14).
     expect(html).not.toContain("legendarn");
+    expect(html).not.toContain("stat-km-note");
+  });
+
+  it("explains a zero of km: only visits on the spot of one day make a leg", async () => {
+    mocks.getMyStats.mockResolvedValue({
+      status: "ok",
+      value: { visitedPlaces: 2, regions: 1, kmInTransit: 0 },
+    });
+
+    const html = renderToStaticMarkup(await MyPage());
+
+    expect(html).toContain(
+      "Liczymy odległość między miejscami potwierdzonymi na miejscu jednego dnia.",
+    );
   });
 
   it.each([

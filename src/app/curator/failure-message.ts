@@ -64,8 +64,8 @@ export function describeFailure(status: number, body: Body, subject: Subject): F
         case "stale_version":
           return failure(
             subject === "collection"
-              ? "Ktoś zmienił tę kolekcję, odśwież."
-              : "Ktoś zmienił to miejsce, odśwież.",
+              ? "Ktoś zmienił tę kolekcję. Odśwież stronę."
+              : "Ktoś zmienił to miejsce. Odśwież stronę.",
             [],
             true,
           );

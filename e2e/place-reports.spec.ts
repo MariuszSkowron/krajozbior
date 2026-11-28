@@ -19,7 +19,7 @@ import { waitForHydration } from "../tests/support/e2e-hydration";
 // decided (accepted) in the test itself, so the queue that spec counts is left as it was.
 const password = process.env.DEMO_ACCOUNT_PASSWORD;
 const DEMO_SLUG = "demo-mosty-i-zamki-nad-wisla";
-const CATEGORY = "Zła lokalizacja na mapie";
+const CATEGORY = "Złe położenie na mapie";
 const NOTICE =
   "Kurator zobaczy Twoje imię i pierwszą literę nazwiska (np. Anna K.), bez adresu e-mail.";
 
@@ -132,7 +132,9 @@ test.describe("reports of a problem with a place: the explorer", () => {
     await explorer.getByRole("radio", { name: "Inne" }).check();
     await send.click();
     await expect(
-      explorer.getByText("Opisz problem — przy tym rodzaju kurator potrzebuje kilku słów."),
+      explorer.getByText(
+        "Opisz problem — przy tym rodzaju problemu kurator potrzebuje kilku słów.",
+      ),
     ).toBeVisible();
 
     // a description over the limit: the counter turns to words and the error says by how much
@@ -153,7 +155,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
     const thanks = explorer
       .locator("main")
       .getByRole("status")
-      .filter({ hasText: "Dziękujemy. Zgłoszenie trafiło do:" });
+      .filter({ hasText: "Dziękujemy. Zgłoszenie trafiło do kuratora" });
 
     await expect(thanks).toBeVisible();
     await expect(thanks).toContainText("Decyzję zobaczysz w „Moich zgłoszeniach”.");
@@ -196,7 +198,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
     await expect(mine).toHaveCount(1);
     await expect(mine).toContainText("Most Tczewski");
     await expect(mine).toContainText("Czeka na kuratora");
-    await expect(mine).toContainText("Zgłoszenie do:");
+    await expect(mine).toContainText("Kurator:");
     await expectNoAccessibilityViolations(explorer);
 
     // the curator of the organization accepts it

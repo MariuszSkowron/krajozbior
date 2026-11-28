@@ -111,8 +111,8 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
       <h2 id="publication-heading">Publikacja</h2>
       {collection.status === "draft" ? (
         <p>
-          Szkic widzisz tylko Ty i zespół organizacji. Po publikacji kolekcję zobaczą wszyscy.
-          Publikacja wymaga co najmniej jednego miejsca.
+          Szkic widzi tylko zespół Twojej organizacji. Po publikacji kolekcję zobaczą wszyscy. Do
+          publikacji potrzebne jest co najmniej jedno miejsce.
           {collection.wasPublished
             ? " Kolekcja była już opublikowana, więc nie da się jej usunąć."
             : null}

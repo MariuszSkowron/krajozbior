@@ -15,7 +15,7 @@ type Props = { placeId: string; initialWanted: boolean; onChange?: (wanted: bool
 const MESSAGES: Record<number, string> = {
   401: "Zaloguj się, żeby zmienić listę.",
   404: "To miejsce nie jest już dostępne.",
-  409: `Na liście „Chcę zobaczyć” jest już ${MAX_WANT_TO_SEE_LISTED} miejsc, to najwięcej. Usuń któreś, by dodać nowe.`,
+  409: `Na liście „Chcę zobaczyć” jest już ${MAX_WANT_TO_SEE_LISTED} miejsc — więcej się nie zmieści. Usuń któreś, żeby dodać nowe.`,
   429: "Za dużo prób. Spróbuj za chwilę.",
 };
 

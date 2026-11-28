@@ -179,13 +179,33 @@ export function formatCollectionCount(count: number): string {
 }
 
 /** "Znaleziono 3 kolekcje i 5 miejsc" (accusative, the Polish plural of both numbers). */
-export function describeFound(collections: number, places: number): string {
-  const parts = [
-    collections > 0
-      ? `${collections} ${plural(collections, "kolekcję", "kolekcje", "kolekcji")}`
-      : "",
-    places > 0 ? `${places} ${plural(places, "miejsce", "miejsca", "miejsc")}` : "",
-  ].filter((part) => part !== "");
+export function describeFound(
+  collections: number,
+  places: number,
+  /** The list was cut at the limit: the real number is larger ("Ponad 20 kolekcji"). */
+  more: Readonly<{ collections?: boolean; places?: boolean }> = {},
+): string {
+  const collectionsPart =
+    collections === 0
+      ? ""
+      : more.collections === true
+        ? `ponad ${collections} kolekcji`
+        : `${collections} ${plural(collections, "kolekcję", "kolekcje", "kolekcji")}`;
+  const placesPart =
+    places === 0
+      ? ""
+      : more.places === true
+        ? `ponad ${places} miejsc`
+        : `${places} ${plural(places, "miejsce", "miejsca", "miejsc")}`;
+  const parts = [collectionsPart, placesPart].filter((part) => part !== "");
 
-  return parts.length === 0 ? "Nic nie znaleziono" : `Znaleziono ${parts.join(" i ")}`;
+  if (parts.length === 0) {
+    return "Nic nie znaleziono";
+  }
+
+  const joined = parts.join(" i ");
+
+  return more.collections === true && more.places === true
+    ? `${joined.charAt(0).toLocaleUpperCase("pl-PL")}${joined.slice(1)}`
+    : `Znaleziono ${joined}`;
 }

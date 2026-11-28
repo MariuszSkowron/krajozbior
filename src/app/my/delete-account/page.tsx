@@ -27,7 +27,7 @@ const messages: Record<string, string> = {
   stale_session: "Minęło ponad 15 minut od logowania. Zaloguj się ponownie, aby usunąć konto.",
   invalid_request: "Nie udało się odczytać formularza. Spróbuj jeszcze raz.",
   unavailable:
-    "Nie udało się usunąć konta. Konto zostało bez zmian, spróbuj jeszcze raz za chwilę.",
+    "Nie udało się usunąć konta. Konto zostało bez zmian. Spróbuj jeszcze raz za chwilę.",
 };
 
 function first(value: string | string[] | undefined): string | undefined {

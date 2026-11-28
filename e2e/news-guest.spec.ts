@@ -103,7 +103,7 @@ test.describe("aktualności dla gościa", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Aktualności" })).toBeVisible();
     await expect(
       page.getByText("Nowości od Krajozbioru i organizacji, które prowadzą kolekcje."),
-    ).toBeVisible();
+    ).toHaveCount(0);
 
     const main = page.getByRole("main");
 

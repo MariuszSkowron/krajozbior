@@ -206,6 +206,14 @@ describe("describeFound", () => {
   ])("writes %i collections and %i places as „%s”", (collections, places, text) => {
     expect(describeFound(collections, places)).toBe(text);
   });
+
+  it("says „ponad” for a list cut at the limit", () => {
+    expect(describeFound(20, 20, { collections: true, places: true })).toBe(
+      "Ponad 20 kolekcji i ponad 20 miejsc",
+    );
+    expect(describeFound(3, 20, { places: true })).toBe("Znaleziono 3 kolekcje i ponad 20 miejsc");
+    expect(describeFound(20, 0, { collections: true })).toBe("Znaleziono ponad 20 kolekcji");
+  });
 });
 
 describe("formatCollectionCount", () => {

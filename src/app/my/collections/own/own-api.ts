@@ -29,7 +29,7 @@ export function describeOwnFailure(status: number, body: Body): Failure {
     case 404:
       return failure("Nie znaleziono. Ta kolekcja albo miejsce mogło zostać usunięte.");
     case 413:
-      return failure("Wpisane dane są zbyt duże.");
+      return failure("Tekst jest za długi. Skróć nazwę albo opis i zapisz jeszcze raz.");
     case 429:
       return failure("Za dużo zapisów w krótkim czasie. Spróbuj za chwilę.");
     case 409:

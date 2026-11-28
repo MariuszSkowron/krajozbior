@@ -80,7 +80,7 @@ describe("SaveCollectionButton", () => {
 
     await click();
     expect(render(false).status).toBe(
-      "Masz już 200 zapisanych kolekcji, to najwięcej. Usuń którąś, by zapisać nową.",
+      "Masz już 200 zapisanych kolekcji — więcej się nie zmieści. Usuń którąś, żeby zapisać nową.",
     );
   });
 });

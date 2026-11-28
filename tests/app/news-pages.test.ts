@@ -71,7 +71,7 @@ describe("news list page", () => {
     const html = await list();
 
     expect(html).toContain("<h1>Aktualności</h1>");
-    expect(html).toContain("Nowości od Krajozbioru i organizacji, które prowadzą kolekcje.");
+    expect(html).not.toContain("Nowości od Krajozbioru i organizacji, które prowadzą kolekcje.");
     expect(html).toContain('aria-label="Filtr aktualności"');
     expect(html).toMatch(/aria-current="true" href="\/news">Wszystkie</);
     expect(html).toContain('href="/news?filtr=wydarzenia">Wydarzenia</a>');

@@ -73,11 +73,8 @@ export default async function MyPage({
     logFailure("Profile organizations", error);
   }
 
-  // A curator or administrator without a name must not read "Odkrywca" right above their role
-  // (the header says the neutral "Profil" in the same case); an explorer keeps "Odkrywca".
-  const nameless = profile.firstName === null;
+  // Without a name the profile says "Odkrywca" for everyone, as the settings promise.
   const hasRole = actor.role === "admin" || organizations.length > 0;
-  const showNeutralName = nameless && hasRole;
 
   const email = await getRequestEmail();
   const statsValue = stats !== null && stats.status === "ok" ? stats.value : null;
@@ -94,13 +91,11 @@ export default async function MyPage({
         <div className={styles.identity}>
           {/* The circle stands in for a photo until E4; the name beside it says the same. */}
           <span className={styles.avatar} aria-hidden="true">
-            {showNeutralName ? "–" : avatarLetter(profile.firstName)}
+            {avatarLetter(profile.firstName)}
           </span>
           <div className={styles.identityText}>
             <p className={styles.name} data-testid="profile-name">
-              {showNeutralName
-                ? "Bez imienia"
-                : formatDisplayName(profile.firstName, profile.familyInitial)}
+              {formatDisplayName(profile.firstName, profile.familyInitial)}
             </p>
             {profile.region === null ? null : (
               <p className={styles.role}>{REGION_LABELS[profile.region]}</p>
@@ -142,21 +137,28 @@ export default async function MyPage({
             Nie udało się wczytać Twoich liczb. Odśwież stronę za chwilę.
           </p>
         ) : (
-          /* One definition list: a reader says "Odkryte miejsca, 12", the tiles only look like cards. */
-          <dl className={styles.stats} data-testid="profile-stats">
-            <div className={styles.stat}>
-              <dt>Odkryte miejsca</dt>
-              <dd data-testid="stat-places">{statsValue.visitedPlaces}</dd>
-            </div>
-            <div className={styles.stat}>
-              <dt>Odkryte regiony</dt>
-              <dd data-testid="stat-regions">{statsValue.regions}</dd>
-            </div>
-            <div className={styles.stat}>
-              <dt>km w trasie (w linii prostej)</dt>
-              <dd data-testid="stat-km">{formatKm(statsValue.kmInTransit)}</dd>
-            </div>
-          </dl>
+          <>
+            {/* One definition list: a reader says "Odkryte miejsca, 12", the tiles only look like cards. */}
+            <dl className={styles.stats} data-testid="profile-stats">
+              <div className={styles.stat}>
+                <dt>Odkryte miejsca</dt>
+                <dd data-testid="stat-places">{statsValue.visitedPlaces}</dd>
+              </div>
+              <div className={styles.stat}>
+                <dt>Odkryte regiony</dt>
+                <dd data-testid="stat-regions">{statsValue.regions}</dd>
+              </div>
+              <div className={styles.stat}>
+                <dt>km w trasie (w linii prostej)</dt>
+                <dd data-testid="stat-km">{formatKm(statsValue.kmInTransit)}</dd>
+              </div>
+            </dl>
+            {statsValue.kmInTransit === 0 ? (
+              <p className={styles.statsNote} data-testid="stat-km-note">
+                Liczymy odległość między miejscami potwierdzonymi na miejscu jednego dnia.
+              </p>
+            ) : null}
+          </>
         )}
       </section>
       {/* D-66: wniosek „Zostań kuratorem” uruchomimy później; do tego czasu zapraszamy e-mailem. Nie
@@ -167,8 +169,7 @@ export default async function MyPage({
             Zostań kuratorem <span className={styles.soon}>W przygotowaniu</span>
           </h2>
           <p>
-            Reprezentujesz gminę lub oddział PTTK albo oprowadzasz po okolicy? Wniosek o status
-            kuratora uruchomimy później. Już dziś napisz do nas:{" "}
+            Prowadzisz kolekcje dla gminy, oddziału PTTK albo jako przewodnik? Napisz do nas:{" "}
             <a href={`mailto:${CONTACT_ADDRESSES.partners}`}>{CONTACT_ADDRESSES.partners}</a>.
           </p>
         </section>

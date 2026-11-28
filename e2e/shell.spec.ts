@@ -318,7 +318,7 @@ test.describe("panel kuratora", () => {
     const menu = page.getByRole("navigation", { name: "Panel kuratora" });
     await expect(menu).toBeVisible();
     await expect(menu.getByText("Kurator", { exact: true })).toBeVisible();
-    await expect(menu.getByRole("link", { name: "Mój album" })).toHaveAttribute("href", "/my");
+    await expect(menu.getByRole("link", { name: "Profil" })).toHaveAttribute("href", "/my");
     // Bieżąca pozycja menu panelu: jedna, z aria-current="page" na liście kolekcji.
     await expect(menu.locator("[aria-current]")).toHaveCount(1);
     await expect(menu.getByRole("link", { name: "Kolekcje" })).toHaveAttribute(
@@ -463,9 +463,8 @@ test.describe("nagłówek konta", () => {
     ).toHaveAccessibleName("Przejdź do panelu kuratora");
     await expect(page.getByRole("banner").getByRole("button", { name: "Wyloguj" })).toBeVisible();
     await expect(main.getByRole("button", { name: "Wyloguj" })).toHaveCount(0);
-    // Bez imienia kurator nie jest „Odkrywcą” nad własną rolą.
-    await expect(main.getByTestId("profile-name")).toHaveText("Bez imienia");
-    await expect(main.getByTestId("profile-name")).not.toContainText("Odkrywca");
+    // Bez imienia profil mówi „Odkrywca” także kuratorowi (tak obiecują ustawienia).
+    await expect(main.getByTestId("profile-name")).toHaveText("Odkrywca");
     await page.context().close();
   });
 });

@@ -98,7 +98,7 @@ export default async function MyReportsPage() {
                     <p className={styles.note}>Notatka kuratora: {report.decisionNote}</p>
                   )}
                   {report.organizationName === "" ? null : (
-                    <p className={styles.meta}>Zgłoszenie do: {report.organizationName}</p>
+                    <p className={styles.meta}>Kurator: {report.organizationName}</p>
                   )}
                   {report.status === "rejected" ? (
                     <p>

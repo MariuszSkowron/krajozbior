@@ -30,7 +30,7 @@ describe("texts of reports for the explorer", () => {
 
   it("names the organization that will look at the report", () => {
     expect(formatSubmitted("Gmina Tczew")).toBe(
-      "Dziękujemy. Zgłoszenie trafiło do: Gmina Tczew. Decyzję zobaczysz w „Moich zgłoszeniach”.",
+      "Dziękujemy. Zgłoszenie trafiło do kuratora (Gmina Tczew). Decyzję zobaczysz w „Moich zgłoszeniach”.",
     );
   });
 

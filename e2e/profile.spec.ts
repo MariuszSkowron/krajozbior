@@ -282,7 +282,7 @@ test.describe("profile data: name, region, visibility", () => {
     await saveProfile(page, { name: "Anna2", initial: "", region: "Nie podaję" });
     await expect(page).toHaveURL(/\/my\/settings\?profil=blad&pola=firstName/);
     await expect(
-      page.getByRole("main").getByRole("alert").filter({ hasText: "Imię może mieć do 40 liter" }),
+      page.getByRole("main").getByRole("alert").filter({ hasText: "Imię może mieć do 40 znaków" }),
     ).toBeVisible();
 
     const field = page.getByLabel("Imię", { exact: true });
@@ -294,7 +294,7 @@ test.describe("profile data: name, region, visibility", () => {
     // The message at the field is tied to it, and focus lands on the summary of errors.
     await expect(field).toHaveAttribute("aria-describedby", /profile-firstName-error/);
     await expect(page.locator("#profile-firstName-error")).toContainText(
-      "Imię może mieć do 40 liter",
+      "Imię może mieć do 40 znaków",
     );
     await expect(page.locator("#profile-error")).toBeFocused();
 

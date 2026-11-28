@@ -6,7 +6,7 @@ import { MAX_COLLECTIONS_PER_LIST } from "@/features/catalog/domain/limits";
 const MESSAGES: Record<number, string> = {
   401: "Zaloguj się, żeby zapisać kolekcję.",
   404: "Ta kolekcja nie jest już dostępna.",
-  409: `Masz już ${MAX_COLLECTIONS_PER_LIST} zapisanych kolekcji, to najwięcej. Usuń którąś, by zapisać nową.`,
+  409: `Masz już ${MAX_COLLECTIONS_PER_LIST} zapisanych kolekcji — więcej się nie zmieści. Usuń którąś, żeby zapisać nową.`,
   429: "Za dużo prób. Spróbuj za chwilę.",
 };
 

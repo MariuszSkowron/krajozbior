@@ -14,7 +14,7 @@ import {
   OWN_REGION_LABELS,
   type OwnRegion,
 } from "@/features/own-collections/domain/own-collection";
-import { HIDDEN_CHARACTERS_MESSAGE } from "@/lib/text/forbidden-characters";
+import { HIDDEN_CHARACTERS_MESSAGE, hasForbiddenCharacter } from "@/lib/text/forbidden-characters";
 
 import { callOwnApi } from "./own-api";
 
@@ -31,9 +31,9 @@ const FIELDS = {
 } as const;
 
 const HINTS: Readonly<Record<string, string>> = {
-  title: `Wpisz nazwę kolekcji (do ${COLLECTION_TITLE_MAX_LENGTH} znaków). ${HIDDEN_CHARACTERS_MESSAGE}`,
-  summary: `Opis może mieć najwyżej ${COLLECTION_SUMMARY_MAX_LENGTH} znaków. ${HIDDEN_CHARACTERS_MESSAGE}`,
-  region: "Wybierz region.",
+  title: `Wpisz nazwę kolekcji (do ${COLLECTION_TITLE_MAX_LENGTH} znaków).`,
+  summary: `Opis może mieć najwyżej ${COLLECTION_SUMMARY_MAX_LENGTH} znaków.`,
+  region: "Wybierz region z listy.",
 };
 
 // Name, short description and region of an own collection. The outer part keeps the message of
@@ -72,7 +72,21 @@ function Fields({
   const [summaryLength, setSummaryLength] = useState(initial.summary.length);
   const [pending, setPending] = useState(false);
   const refused = feedback?.kind === "error" ? feedback.fields : [];
-  const hint = (name: keyof typeof FIELDS) => (refused.includes(name) ? HINTS[name] : undefined);
+  // What was sent last: the sentence about hidden characters only when they are the cause.
+  const [sent, setSent] = useState<Pick<Values, "title" | "summary"> | null>(null);
+  const hint = (name: keyof typeof FIELDS) => {
+    if (!refused.includes(name)) {
+      return undefined;
+    }
+
+    const hidden =
+      sent !== null &&
+      (name === "title"
+        ? hasForbiddenCharacter(sent.title, false)
+        : name === "summary" && hasForbiddenCharacter(sent.summary, true));
+
+    return hidden ? `${HINTS[name]} ${HIDDEN_CHARACTERS_MESSAGE}` : HINTS[name];
+  };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -89,6 +103,7 @@ function Fields({
     };
 
     setPending(true);
+    setSent({ title: values.title, summary: values.summary });
 
     if (props.mode === "create") {
       const result = await callOwnApi<{ id: string }>("POST", "/api/me/own-collections", values);
@@ -158,7 +173,7 @@ function Fields({
           />
         )}
       </Field>
-      <Field id={FIELDS.region[0]} label="Region" invalidHint={hint("region")}>
+      <Field id={FIELDS.region[0]} label="Region (obowiązkowe)" invalidHint={hint("region")}>
         {(aria) => (
           <select {...aria} name="region" defaultValue={initialRegion} required>
             {initialRegion === "" ? (

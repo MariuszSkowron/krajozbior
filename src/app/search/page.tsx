@@ -139,7 +139,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
   if (outcome.status === "ok") {
     const { collections, places, region } = outcome;
-    const found = describeFound(collections.length, places.length);
+    const found = describeFound(collections.length, places.length, {
+      collections: outcome.moreCollections,
+      places: outcome.morePlaces,
+    });
     const empty = collections.length === 0 && places.length === 0;
 
     return (

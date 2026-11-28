@@ -21,7 +21,7 @@ import { getOwnCollectionsDeps } from "../infrastructure/own-collections-deps";
 
 const CONFLICT_MESSAGES: Readonly<Record<OwnCollectionsConflict, string>> = {
   too_many_own_collections: "Masz już 50 własnych kolekcji. Usuń którąś, żeby dodać nową.",
-  my_collections_full: "Masz już 200 kolekcji na liście. Usuń którąś, żeby dodać nową.",
+  my_collections_full: "W „Moich kolekcjach” masz już 200 kolekcji. Usuń którąś, żeby dodać nową.",
   too_many_items: "W tej kolekcji jest już 200 miejsc. Usuń któreś, żeby dodać nowe.",
   stale_version: "Ta kolekcja zmieniła się w innym oknie. Odśwież stronę.",
 };

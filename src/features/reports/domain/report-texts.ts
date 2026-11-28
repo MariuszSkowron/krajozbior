@@ -13,7 +13,7 @@ export const CURATOR_SEES_NOTICE =
 export const OWN_ORGANIZATION_NOTICE = "Prowadzisz to miejsce — popraw je w edytorze.";
 
 export const MESSAGE_REQUIRED_ERROR =
-  "Opisz problem — przy tym rodzaju kurator potrzebuje kilku słów.";
+  "Opisz problem — przy tym rodzaju problemu kurator potrzebuje kilku słów.";
 
 /** "1 zgłoszenie", "3 zgłoszenia", "10 zgłoszeń". */
 export function formatReportCount(count: number): string {
@@ -54,14 +54,14 @@ export const OPEN_MY_REPORTS = "Otwórz „Moje zgłoszenia”";
 export const MY_REPORTS_EMPTY_LINK = "Zobacz kolekcje";
 /** On the place page, by the link to a report of a problem: how it differs from "Zgłoś naruszenie". */
 export const REPORT_PROBLEM_HINT = "Coś się nie zgadza na miejscu? Napisz do kuratora.";
-export const REPORT_CONTENT_HINT = "Treść jest bezprawna albo łamie regulamin? Napisz do nas.";
+export const REPORT_CONTENT_HINT = "Masz zastrzeżenia do tej treści? Napisz do nas, sprawdzimy.";
 export const SUBMIT_UNAVAILABLE_MESSAGE =
   "Nie udało się wysłać zgłoszenia. Spróbuj ponownie za chwilę.";
 
 export const LINK_REPORT_PROBLEM = "Zgłoś problem z miejscem";
 export const MESSAGE_LABEL = "Co jest na miejscu inaczej?";
 export const MESSAGE_HINT = "Na przykład: brama zamknięta, na tablicy przy wejściu inne godziny.";
-export const MESSAGE_REQUIRED_HINT = "Przy tym rodzaju opis jest obowiązkowy.";
+export const MESSAGE_REQUIRED_HINT = "Przy tym rodzaju problemu opis jest obowiązkowy.";
 export const SUBMIT_LABEL = "Wyślij zgłoszenie";
 
 export const MY_REPORTS_TITLE = "Moje zgłoszenia";
@@ -99,7 +99,7 @@ export function formatSubmitFailure(status: number, message: unknown, error?: un
 
 /** After sending: the organization that will look at the report. */
 export function formatSubmitted(organizationName: string): string {
-  return `Dziękujemy. Zgłoszenie trafiło do: ${organizationName}. Decyzję zobaczysz w „Moich zgłoszeniach”.`;
+  return `Dziękujemy. Zgłoszenie trafiło do kuratora (${organizationName}). Decyzję zobaczysz w „Moich zgłoszeniach”.`;
 }
 
 /** The counter read to a screen reader near the limit: "Został 1 znak.", "Zostały 2 znaki.", "Zostało 5 znaków." */

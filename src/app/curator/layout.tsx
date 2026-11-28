@@ -35,7 +35,7 @@ export default function CuratorLayout({ children }: Readonly<{ children: ReactNo
               </li>
             </ul>
             <Link className={`${styles.menuLink} ${styles.menuProfile}`} href="/my">
-              Mój album
+              Profil
             </Link>
           </nav>
           <div className={styles.panel}>{children}</div>

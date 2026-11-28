@@ -214,7 +214,7 @@ function CollectionFields({
         label="Województwo"
         help={
           props.mode === "edit" && props.collection.hasExtraRegions
-            ? "Gdy wybierzesz województwo z listy „Także w”, po zapisaniu zniknie ono z tej listy, a obecne główne na nią nie trafi."
+            ? "Województwo wybrane tutaj zniknie po zapisaniu z listy „Także w”. Dotychczasowe główne województwo nie trafi na tę listę."
             : undefined
         }
         invalidHint={hint("region")}
