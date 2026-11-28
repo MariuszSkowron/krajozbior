@@ -4,13 +4,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // No DOM in unit tests: `useState` is replaced by a small store that survives
 // repeated calls of the component function, so one "render" is one call.
-const store = vi.hoisted(() => ({ values: [] as unknown[], cursor: 0, refresh: vi.fn() }));
+const store = vi.hoisted(() => ({
+  values: [] as unknown[],
+  cursor: 0,
+  refresh: vi.fn(),
+  focus: vi.fn(),
+}));
 
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
-  // Also outside a React render: the ref and the effect (scrolling after a change) do nothing.
-  useRef: () => ({ current: null }),
-  useEffect: () => undefined,
+  // Also outside a React render: every ref holds a stand-in element that records the focus, and
+  // an effect runs at once on each "render".
+  useRef: () => ({ current: { focus: store.focus } }),
+  useEffect: (effect: () => void) => effect(),
   useState: (initial: unknown) => {
     const index = store.cursor++;
 
@@ -29,6 +35,7 @@ vi.mock("react", async (importOriginal) => ({
 // The hook needs a React render; in these tests the page is already hydrated.
 vi.mock("@/app/use-hydrated", () => ({ useHydrated: () => true }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: store.refresh }) }));
+vi.mock("@/app/places/[placeId]/reveal-result", () => ({ revealResult: vi.fn() }));
 
 const { SaveCollectionButton } = await import("@/app/collections/[slug]/save-collection-button");
 
@@ -83,6 +90,7 @@ beforeEach(() => {
   store.values = [];
   store.cursor = 0;
   store.refresh.mockReset();
+  store.focus.mockReset();
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200 }));
 });
 
@@ -117,6 +125,15 @@ describe("SaveCollectionButton", () => {
     await click();
     expect(fetch).toHaveBeenLastCalledWith("/api/me/saved-collections/c1", { method: "PUT" });
     expect(render(true).status).toContain("Zapisano w „Moich kolekcjach”.");
+  });
+
+  it("moves the focus to the button on show after a change, not to the page body", async () => {
+    render(true);
+    expect(store.focus).not.toHaveBeenCalled();
+
+    await click();
+    render(false);
+    expect(store.focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
   it("shows a failed save in the error frame, not as a success", async () => {
