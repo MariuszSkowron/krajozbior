@@ -274,8 +274,8 @@ test.describe("home page: the drawn banner of a guest", () => {
       await expectCreditLinksUsable(main.locator("p", { hasText: "fot. Fikcyjny Autor Puli 1" }));
 
       for (const part of [
-        main.getByRole("heading", { level: 1, name: /Odkrywaj miejsca/ }),
-        main.getByText(/Gotowe kolekcje miejsc/),
+        main.getByRole("heading", { level: 1, name: /Zbuduj własną mapę Polski/ }),
+        main.getByText(/Od surowych murów zamków/),
         main.getByText("Masz już konto?"),
         main.getByText("fot. Fikcyjny Autor Puli 1"),
       ]) {

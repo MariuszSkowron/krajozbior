@@ -122,7 +122,7 @@ async function newExplorer(
   const gate = page.getByRole("heading", { level: 1, name: "Zanim zaczniesz" });
 
   await expect(gate).toBeVisible();
-  await page.getByLabel(/Akceptuję Regulamin/).check();
+  await page.getByLabel(/Akceptuję regulamin/).check();
   await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
   await expect(gate).toHaveCount(0);
   await page.waitForLoadState("domcontentloaded");
@@ -227,7 +227,9 @@ test.describe("golden path of a new explorer on a phone", () => {
     // Start: the progress is 1/N and the page does not say there is no saved collection.
     await page.goto("/");
     await expect.soft(progressText(page.getByRole("main"), 1).first()).toBeAttached();
-    await expect.soft(page.getByText(/Nie masz jeszcze zapisanych kolekcji/)).toHaveCount(0);
+    await expect
+      .soft(page.getByText(/Zapisz pierwszą kolekcję, którą chcesz zbierać/))
+      .toHaveCount(0);
   });
 
   test("past-visit-clean-state", async ({ browser }) => {
@@ -291,7 +293,9 @@ test.describe("golden path of a new explorer on a phone", () => {
     const main = page.getByRole("main");
 
     // The person has a visit: Start does not claim they have nothing...
-    await expect.soft(main.getByText(/Nie masz jeszcze zapisanych kolekcji/)).toHaveCount(0);
+    await expect
+      .soft(main.getByText(/Zapisz pierwszą kolekcję, którą chcesz zbierać/))
+      .toHaveCount(0);
     // ...and offers a button that leads on.
     await expect.soft(main.locator("a.button").first()).toBeVisible();
   });

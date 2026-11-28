@@ -157,7 +157,7 @@ describe("home page of a guest", () => {
   it("shows the introduction, the login link and the collections to discover", async () => {
     const html = await render();
 
-    expect(html).toMatch(/<h1[^>]*>Odkrywaj miejsca/);
+    expect(html).toMatch(/<h1[^>]*>Zbuduj własną/);
     // "Załóż konto" is the main button, "Zobacz kolekcje" the second; under them the way in
     // for people who already have an account.
     expect(html).toMatch(
@@ -198,7 +198,7 @@ describe("home page of a guest", () => {
     // Poz. 59: the alt text of the banner is the name of the place, not the title of the file.
     expect(html).toMatch(/<img [^>]*alt="Zamek w Płotach"/);
     expect(html).toContain("CC BY-SA 4.0");
-    expect(html).toContain("<em>w swoim albumie</em>");
+    expect(html).toContain("<em>mapę Polski</em>");
     // The search button is an outline button; the primary one is "Załóż konto" on the banner.
     expect(html).toMatch(/<button [^>]*class="button button--outline"[^>]*>Szukaj<\/button>/);
   });
@@ -239,7 +239,7 @@ describe("home page of a guest", () => {
   it("keeps the introduction on a calm placeholder when no collection has a photo", async () => {
     const html = await render();
 
-    expect(html).toMatch(/<h1[^>]*>Odkrywaj miejsca/);
+    expect(html).toMatch(/<h1[^>]*>Zbuduj własną/);
     expect(html).toMatch(/<a [^>]*href="\/login"[^>]*>Zaloguj się<\/a>/);
     expect(mocks.getBanner).not.toHaveBeenCalled();
     expect(html).not.toContain("<img");
@@ -502,9 +502,9 @@ describe("home page of a signed-in explorer", () => {
     });
     const html = await render();
 
-    expect(html).toContain("Nie masz jeszcze zapisanych kolekcji");
+    expect(html).toContain("Zapisz pierwszą kolekcję, którą chcesz zbierać.");
     expect(html).toMatch(/<img [^>]*src="\/media\/p\/ph1\/main"/);
-    expect(html).not.toContain("Odkrywaj miejsca");
+    expect(html).not.toContain("Zbuduj własną");
   });
 
   it("gives an explorer with a visit but no saved collection a way forward under the sentence", async () => {
@@ -520,9 +520,9 @@ describe("home page of a signed-in explorer", () => {
     const html = await render();
 
     // A visit exists, so the page never says "you have nothing" (the golden path, scenario D).
-    expect(html).not.toContain("Nie masz jeszcze zapisanych kolekcji");
+    expect(html).not.toContain("Zapisz pierwszą kolekcję, którą chcesz zbierać.");
     expect(html).toMatch(
-      /Zapisz kolekcję, a pokażemy tu Twój postęp w niej\.<\/p><div[^>]*><a [^>]*href="#do-odkrycia"[^>]*>Zobacz kolekcje<\/a>/,
+      /Twój album już się zaczął\. Zapisz kolekcję, którą chcesz zbierać\.<\/p><div[^>]*><a [^>]*href="#do-odkrycia"[^>]*>Zobacz kolekcje<\/a>/,
     );
     // The album block stays: there is a visit to show.
     expect(html).toContain("Twój album");
@@ -545,8 +545,8 @@ describe("home page of a signed-in explorer", () => {
 
     const html = await render();
 
-    expect(html).not.toContain("Zapisz kolekcję, a pokażemy tu Twój postęp w niej.");
-    expect(html).not.toContain("Nie masz jeszcze zapisanych kolekcji");
+    expect(html).not.toContain("Twój album już się zaczął.");
+    expect(html).not.toContain("Zapisz pierwszą kolekcję, którą chcesz zbierać.");
     expect(html).toContain("Masz 1 z 3 miejsc kolekcji Nowa. Zapisz ją, żeby widzieć postęp.");
     expect(html).toMatch(/<a [^>]*href="#do-odkrycia"[^>]*>Zobacz kolekcje<\/a>/);
   });
@@ -567,10 +567,10 @@ describe("home page of a signed-in explorer", () => {
 
     const html = await render();
 
-    expect(html).toMatch(/<h1[^>]*>Wybierz pierwszą kolekcję<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>Wybierz swoją pierwszą kolekcję<\/h1>/);
     expect(html).toContain("Dzień dobry, Anna");
     expect(html).toContain(
-      "Zapisz kolekcję, a pokażemy tu Twój postęp: ile miejsc odwiedzono i ile zostało.",
+      "Zacznij od miejsc, które masz niemal na wyciągnięcie ręki – sprawdź, co kryje się tuż obok Ciebie.",
     );
     expect(html).toMatch(/<a [^>]*href="#do-odkrycia"[^>]*>Zobacz kolekcje<\/a>/);
     expect(html).toMatch(/<img [^>]*src="\/media\/p\/ph1\/main"/);
@@ -578,7 +578,7 @@ describe("home page of a signed-in explorer", () => {
     expect(html).not.toContain("Odkryte miejsca");
     expect(html).not.toContain("Nie masz jeszcze zapisanych kolekcji");
     expect(html).not.toContain("Moje kolekcje");
-    expect(html).not.toContain("Odkrywaj miejsca");
+    expect(html).not.toContain("Zbuduj własną");
   });
 
   it("leaves the empty favourites with one sentence; the list of all collections is in the next heading row", async () => {
@@ -594,11 +594,11 @@ describe("home page of a signed-in explorer", () => {
 
     const html = await render();
 
-    expect(html).toContain("Nie masz jeszcze zapisanych kolekcji");
+    expect(html).toContain("Zapisz pierwszą kolekcję, którą chcesz zbierać.");
     expect(html).not.toContain("Przeglądaj wszystkie kolekcje");
     expect(html).toMatch(/<a [^>]*href="\/search"[^>]*>Wszystkie kolekcje<\/a>/);
     expect(html).not.toContain("Wszystkie moje kolekcje");
-    expect(html).toContain("Nie masz jeszcze wizyt");
+    expect(html).toContain("Pierwsza wizyta jeszcze przed Tobą.");
   });
 
   it("leaves out the personal sections, and logs the class only, when the album read fails", async () => {

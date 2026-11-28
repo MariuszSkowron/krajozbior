@@ -227,9 +227,7 @@ describe("CollectionsToDiscover", () => {
 
     const markup = html();
 
-    expect(markup).toContain(
-      "Kolekcje od najbliższej. Odległość liczymy do najbliższego miejsca kolekcji.",
-    );
+    expect(markup).toContain("Kolekcje od najbliższej (odległość do najbliższego miejsca).");
     expect(order(markup)).toEqual(["blisko", "daleko", "bez-miejsc"]);
     expect(markup).toContain("11 km · 3 miejsca · Gmina A");
     expect(markup).toMatch(/\d{3} km · 1 miejsce · Gmina B/);
@@ -304,7 +302,7 @@ describe("CollectionsToDiscover", () => {
   it("says when the reading is coarse, and does not drop a collection that lies far away", async () => {
     stubGeolocation((success) => success(reading(54, 18, 8000)));
     await click();
-    expect(html()).toContain("Położenie jest niedokładne");
+    expect(html()).toContain("Odległości są przybliżone.");
 
     // From the other end of the world every collection is still on the list, nearest first.
     stubGeolocation((success) => success(reading(-40, 170)));

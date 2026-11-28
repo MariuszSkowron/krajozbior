@@ -233,7 +233,7 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await waitForHydration(page);
     await section(page).getByRole("button", { name: "Pokaż najbliższe" }).click();
     await expect(section(page).getByRole("status")).toHaveText(
-      "Kolekcje od najbliższej. Odległość liczymy do najbliższego miejsca kolekcji.",
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
     );
     await expect(
       section(page).getByRole("link", { name: "Wszystkie kolekcje", exact: true }),
@@ -252,9 +252,7 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await page.goto("/");
     await waitForHydration(page);
     await section(page).getByRole("button", { name: "Pokaż najbliższe" }).click();
-    await expect(section(page).getByRole("status")).toContainText(
-      "Położenie jest niedokładne, więc odległości są przybliżone.",
-    );
+    await expect(section(page).getByRole("status")).toContainText("Odległości są przybliżone.");
     await shot(page, "coarse");
     await context.close();
   });

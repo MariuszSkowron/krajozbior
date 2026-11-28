@@ -112,7 +112,7 @@ async function acceptTermsWhenAsked(page: Page) {
   const gate = page.getByRole("heading", { level: 1, name: "Zanim zaczniesz" });
 
   if (await gate.isVisible()) {
-    await page.getByLabel(/Akceptuję Regulamin/).check();
+    await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
     await expect(gate).toBeHidden();
   }

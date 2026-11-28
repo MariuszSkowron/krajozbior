@@ -446,7 +446,7 @@ describe("public catalog pages", () => {
       expect(html).toContain(">Zaloguj się</a>");
       expect(html).toContain('href="/login/zaloz-konto?returnTo=%2Fplaces%2F');
       expect(html).toContain(
-        "Z kontem potwierdzisz wizytę albo zapiszesz miejsce na „Chcę zobaczyć”. Wrócisz na tę stronę.",
+        "Z kontem potwierdzisz tu wizytę albo zaznaczysz dawną — miejsce trafi do Twojego albumu. Wrócisz na tę stronę.",
       );
     });
 
@@ -1053,8 +1053,8 @@ describe("public catalog pages", () => {
         expect(html).toContain("Brama");
         expect(html).toContain(">Załóż konto</a>");
         expect(html).toContain(">Zaloguj się</a>");
-        expect(html).toContain(
-          "Z kontem zapiszesz tę kolekcję i zobaczysz swój postęp. Wrócisz na tę stronę.",
+        expect(html).toMatch(
+          /Z kontem ta kolekcja trafi do Twojego albumu jako 0\/\d+\. Wrócisz na tę stronę\./,
         );
       });
     });

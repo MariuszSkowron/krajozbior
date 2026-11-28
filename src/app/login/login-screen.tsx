@@ -68,7 +68,8 @@ const ENTRY_TEXTS = {
   signup: {
     title: "Załóż konto",
     intro: "Podaj adres e-mail. Wyślemy Ci kod, którym go potwierdzisz. Hasła nie potrzebujesz.",
-    sentence: "Bezpłatnie i bez reklam: zapisujesz kolekcje, potwierdzasz wizyty i widzisz postęp.",
+    sentence:
+      "Każda wielka kolekcja zaczyna się od pierwszego kroku. Gdziekolwiek dotrzesz, to miejsce zostanie z Tobą na dłużej.",
   },
 } as const;
 
@@ -114,7 +115,7 @@ export async function LoginScreen({
   return (
     <div className="content-width-wide">
       <AuthTwoColumns photo={photo} sentence={texts.sentence}>
-        <h1>{email === null ? texts.title : "Wpisz kod z wiadomości"}</h1>
+        <h1>{email === null ? texts.title : "Wpisz kod z e-maila"}</h1>
         {email === null ? <p>{texts.intro}</p> : null}
 
         <section aria-label="Kod z e-maila" className={styles.section}>

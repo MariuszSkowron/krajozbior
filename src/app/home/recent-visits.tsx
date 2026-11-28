@@ -14,9 +14,7 @@ export function RecentVisits({ visits }: Readonly<{ visits: readonly HomeRecentV
     <section className={styles.section} aria-labelledby="wizyty-title">
       <h2 id="wizyty-title">Ostatnio odwiedzone</h2>
       {visits.length === 0 ? (
-        <p>
-          Nie masz jeszcze wizyt. Potwierdź pierwszą na miejscu albo zaznacz wizytę z przeszłości.
-        </p>
+        <p>Pierwsza wizyta jeszcze przed Tobą. Potwierdź ją na miejscu albo zaznacz dawną.</p>
       ) : (
         <ol className={styles.visits}>
           {visits.map((visit) => {

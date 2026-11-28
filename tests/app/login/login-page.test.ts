@@ -115,14 +115,14 @@ describe("login page, step 2", () => {
   it("shows the masked address, the code field, resend and change of address", async () => {
     const html = await render({ kod: "wyslany" });
 
-    expect(html).toContain("<h1>Wpisz kod z wiadomości</h1>");
+    expect(html).toContain("<h1>Wpisz kod z e-maila</h1>");
     expect(html).toMatch(/Kod wysłaliśmy na adres <strong[^>]*>a…@example\.com<\/strong>/);
     expect(html).toContain('action="/api/auth/code/verify"');
     expect(html).toContain('id="code-verify-code"');
     expect(html).toContain("autofocus");
     expect(html).toContain("Wyślij kod ponownie");
     expect(html).toContain("Zmień adres");
-    expect(html).toContain("Jeśli adres jest poprawny, kod jest już w drodze.");
+    expect(html).toMatch(/Jeśli adres .+ jest poprawny, kod jest już w drodze\./);
     expect(html).not.toContain("Podaj adres e-mail konta");
     expect(html).not.toContain('id="code-request-email"');
     expect(html).toMatch(/>Zaloguj się<\/button><\/form><div/);
@@ -223,7 +223,7 @@ describe("signup page (Załóż konto): the same mechanism, its own texts", () =
 
     const html = await renderSignup({ kod: "wyslany" });
 
-    expect(html).toContain("<h1>Wpisz kod z wiadomości</h1>");
+    expect(html).toContain("<h1>Wpisz kod z e-maila</h1>");
     expect(html).toMatch(/>Załóż konto<\/button><\/form><div/);
     expect(html).toContain('<input type="hidden" name="entry" value="signup"/>');
   });
@@ -239,12 +239,12 @@ describe("login page after the address cookie expired", () => {
   it("explains why it is back at step 1 when the code was sent but the cookie is gone", async () => {
     const html = await render({ kod: "wyslany" });
 
-    expect(html).toContain("Minęło zbyt dużo czasu. Podaj adres jeszcze raz");
+    expect(html).toContain("Minęło za dużo czasu. Podaj adres jeszcze raz.");
     expect(html).toContain('id="code-request-email"');
   });
 
   it("says nothing of the kind on a plain visit", async () => {
-    expect(await render()).not.toContain("Minęło zbyt dużo czasu");
+    expect(await render()).not.toContain("Minęło za dużo czasu");
   });
 });
 

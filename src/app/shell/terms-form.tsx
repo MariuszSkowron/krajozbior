@@ -6,7 +6,7 @@ import { ErrorIcon } from "@/design-system/patterns/error-icon";
 
 import styles from "./terms-gate.module.css";
 
-const REQUIRED_MESSAGE = "Zaznacz pole „Akceptuję Regulamin”.";
+const REQUIRED_MESSAGE = "Zaznacz pole z akceptacją regulaminu.";
 
 // Formularz akceptacji regulaminu. Natywny dymek przeglądarki („Zaznacz to pole”) jest po
 // angielsku albo w języku przeglądarki, więc formularz ma `noValidate`, a brak zaznaczenia
@@ -63,8 +63,8 @@ export function TermsForm({
           onChange={() => setClientProblem(null)}
         />
         <span>
-          Mam ukończone 16 lat. Akceptuję Regulamin (wersja {termsVersion} z dnia {termsDate}) i
-          potwierdzam zapoznanie się z Polityką prywatności.
+          Mam ukończone 16 lat. Akceptuję regulamin (wersja {termsVersion} z dnia {termsDate}) i
+          potwierdzam zapoznanie się z polityką prywatności.
         </span>
       </label>
       <button type="submit" className={`button button--primary ${styles.submit}`}>

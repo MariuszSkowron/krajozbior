@@ -52,8 +52,8 @@ export function FavoriteCollections({
           {hasVisits && hasSaveNudge ? null : (
             <p className={bannerStyles.lead}>
               {hasVisits
-                ? "Zapisz kolekcję, a pokażemy tu Twój postęp w niej."
-                : "Nie masz jeszcze zapisanych kolekcji. Zapisz pierwszą, a pojawi się tutaj."}
+                ? "Twój album już się zaczął. Zapisz kolekcję, którą chcesz zbierać."
+                : "Zapisz pierwszą kolekcję, którą chcesz zbierać."}
             </p>
           )}
           <div className={bannerStyles.actions}>

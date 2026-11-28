@@ -20,7 +20,7 @@ import { shellAccount } from "./shell/shell-account";
 export const metadata: Metadata = {
   title: "Krajozbiór",
   description:
-    "Kolekcje miejsc do odkrycia w Polsce. Potwierdzaj wizyty na miejscu i zbieraj odwiedzone miejsca w albumie.",
+    "Zbuduj własną mapę Polski: zamki, wieże widokowe, synagogi i cerkwie w gotowych kolekcjach. Zapisuj miejsca, które Cię zachwyciły.",
 };
 
 // The bar colour of the browser follows the theme cookie, so the viewport is dynamic.

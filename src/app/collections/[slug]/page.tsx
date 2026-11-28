@@ -289,7 +289,7 @@ export default async function CollectionPage({
               Zaloguj się
             </Link>
             <p className={albumStyles.feedback}>
-              Z kontem zapiszesz tę kolekcję i zobaczysz swój postęp. Wrócisz na tę stronę.
+              {`Z kontem ta kolekcja trafi do Twojego albumu jako 0/${collection.placeCount}. Wrócisz na tę stronę.`}
             </p>
           </div>
         ) : album.kind === "explorer" ? (

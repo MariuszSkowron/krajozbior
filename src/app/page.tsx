@@ -285,11 +285,12 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           <section aria-labelledby="start-title">
             <HomeBanner cover={banner}>
               <h1 id="start-title">
-                Odkrywaj miejsca i zbieraj je <em>w swoim albumie</em>
+                Zbuduj własną <em>mapę Polski</em>
               </h1>
               <p className={bannerStyles.lead}>
-                Gotowe kolekcje miejsc w Polsce. Na miejscu potwierdzasz wizytę telefonem i widzisz
-                swój postęp, np. 5/13. Kolekcje przeglądasz bez konta.
+                Od surowych murów zamków Kazimierza Wielkiego, przez sudeckie wieże w chmurach, aż
+                po ciche synagogi Lubelszczyzny. Zapisuj miejsca, które Cię zachwyciły, twórz własne
+                szlaki i zobacz, jak wiele jeszcze przed Tobą.
               </p>
               <div className={bannerStyles.actions}>
                 <Link className="button button--primary" href={SIGNUP_PATH}>
@@ -322,10 +323,11 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
                 {firstName === null ? "Dzień dobry" : `Dzień dobry, ${firstName}`}
               </p>
               <h1 id="start-title" className={bannerStyles.narrowTitle}>
-                Wybierz pierwszą kolekcję
+                Wybierz swoją pierwszą kolekcję
               </h1>
               <p className={bannerStyles.lead}>
-                Zapisz kolekcję, a pokażemy tu Twój postęp: ile miejsc odwiedzono i ile zostało.
+                Zacznij od miejsc, które masz niemal na wyciągnięcie ręki – sprawdź, co kryje się
+                tuż obok Ciebie.
               </p>
               <div className={bannerStyles.actions}>
                 <Link className="button button--primary" href="#do-odkrycia">

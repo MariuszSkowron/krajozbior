@@ -85,13 +85,13 @@ test.describe("sign-in with a code in two steps", () => {
 
     await expect(page.getByText("Kod wysłaliśmy na adres")).toContainText(/l-…\w@example\.com/);
     await expect(page.getByRole("main").getByRole("status")).toContainText("kod jest już w drodze");
-    await expect(page.getByLabel("Kod z wiadomości (6 cyfr)")).toBeFocused();
+    await expect(page.getByLabel("Kod z e-maila (6 cyfr)")).toBeFocused();
     await expect(page.locator("#code-request-email")).toHaveCount(0);
     expect(page.url()).not.toContain("example.com");
     expect(page.url()).not.toContain("%40");
     await expect(page.getByRole("button", { name: "Wyślij kod ponownie" })).toBeVisible();
 
-    await page.getByLabel("Kod z wiadomości (6 cyfr)").fill(await codeFor(email, known));
+    await page.getByLabel("Kod z e-maila (6 cyfr)").fill(await codeFor(email, known));
     await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
 
     await expect(page).not.toHaveURL(/\/login/);
@@ -111,7 +111,7 @@ test.describe("sign-in with a code in two steps", () => {
     await page.locator("#code-request-email").fill(email);
     await page.getByRole("button", { name: "Wyślij kod" }).click();
 
-    await expect(page.getByLabel("Kod z wiadomości (6 cyfr)")).toBeVisible();
+    await expect(page.getByLabel("Kod z e-maila (6 cyfr)")).toBeVisible();
     await expect(page.getByText("Kod wysłaliśmy na adres")).toContainText(longDomain);
     expect(
       await page.evaluate(
@@ -126,7 +126,7 @@ test.describe("sign-in with a code in two steps", () => {
     await page.goto("/login");
     await page.locator("#code-request-email").fill(email);
     await page.getByRole("button", { name: "Wyślij kod" }).click();
-    await page.getByLabel("Kod z wiadomości (6 cyfr)").fill("000000");
+    await page.getByLabel("Kod z e-maila (6 cyfr)").fill("000000");
     await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
 
     await expect(page.locator("main [role=alert]")).toContainText("Kod jest nieprawidłowy");
@@ -143,7 +143,7 @@ test.describe("sign-in with a code in two steps", () => {
 
     await expect(page.getByRole("button", { name: "Wyślij kod", exact: true })).toBeVisible();
     await expect(page.locator("#code-request-email")).toHaveValue("");
-    await expect(page.getByLabel("Kod z wiadomości (6 cyfr)")).toHaveCount(0);
+    await expect(page.getByLabel("Kod z e-maila (6 cyfr)")).toHaveCount(0);
   });
 });
 

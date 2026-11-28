@@ -285,7 +285,7 @@ export function ReportsQueue({
       {visible.length === 0 ? (
         <p ref={emptyRef} tabIndex={-1} className={`${curator.empty} ${styles.emptyState}`}>
           {state === "open"
-            ? "Nic nie czeka na decyzję. Gdy odkrywca zgłosi problem z miejscem Twojej organizacji, zobaczysz go tutaj."
+            ? "Nic nie czeka na decyzję."
             : "Nie ma jeszcze rozpatrzonych zgłoszeń."}
         </p>
       ) : (

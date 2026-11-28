@@ -253,13 +253,13 @@ test.describe("ekran „Zanim zaczniesz”", () => {
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
     await expect(gateHeading(page)).toBeVisible();
     await expect(page.getByRole("alert").filter({ hasText: "Zaznacz pole" })).toContainText(
-      "Zaznacz pole „Akceptuję Regulamin”.",
+      "Zaznacz pole z akceptacją regulaminu.",
     );
-    await expect(page.getByLabel(/Akceptuję Regulamin/)).toBeFocused();
-    await expect(page.getByLabel(/Akceptuję Regulamin/)).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel(/Akceptuję regulamin/)).toBeFocused();
+    await expect(page.getByLabel(/Akceptuję regulamin/)).toHaveAttribute("aria-invalid", "true");
     expect(await acceptances(email)).toEqual([]);
 
-    await page.getByLabel(/Akceptuję Regulamin/).check();
+    await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
 
     await expect(page).toHaveURL(/\/my$/);
@@ -276,7 +276,7 @@ test.describe("ekran „Zanim zaczniesz”", () => {
   test("po „Zaloguj się” z nowym adresem ekran wyjaśnia, że założono konto; po „Załóż konto” nie", async ({
     page,
   }) => {
-    const notice = page.getByText("Dla tego adresu nie było jeszcze konta, więc je założyliśmy.");
+    const notice = page.getByText("Założyliśmy nowe konto dla tego adresu.");
 
     await signInWithCode(page, newAddress("first-login"), "login");
     await expect(gateHeading(page)).toBeVisible();
@@ -286,7 +286,7 @@ test.describe("ekran „Zanim zaczniesz”", () => {
     );
 
     // The explanation does not stay in the address after the acceptance.
-    await page.getByLabel(/Akceptuję Regulamin/).check();
+    await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
     await expect(gateHeading(page)).toHaveCount(0);
     expect(page.url()).not.toContain("wejscie");
@@ -296,7 +296,7 @@ test.describe("ekran „Zanim zaczniesz”", () => {
 
     await signInWithCode(signup, newAddress("signup"), "signup");
     await expect(gateHeading(signup)).toBeVisible();
-    await expect(signup.getByText("Dla tego adresu nie było jeszcze konta")).toHaveCount(0);
+    await expect(signup.getByText("Założyliśmy nowe konto dla tego adresu")).toHaveCount(0);
     await other.close();
   });
 

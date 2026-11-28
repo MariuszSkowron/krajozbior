@@ -90,7 +90,7 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
         </div>
         {own.length === 0 ? (
           <p className={ownStyles.muted}>
-            Nie masz jeszcze własnych kolekcji. Własna kolekcja jest prywatna: widzisz ją tylko Ty.
+            Ułóż własną kolekcję z miejsc katalogu, np. na weekend. Widzisz ją tylko Ty.
           </p>
         ) : (
           <ul className={styles.grid}>
@@ -113,7 +113,9 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
       {collections.length === 0 ? (
         <section className={styles.empty} aria-labelledby="pusto">
           <h2 id="pusto">Nie masz jeszcze zapisanych kolekcji</h2>
-          <p>Zapisz kolekcję, a zobaczysz tu swój postęp.</p>
+          <p>
+            Zapisz kolekcję, którą chcesz zbierać. Każda wizyta doda jej jedno miejsce: 1/14, 2/14…
+          </p>
           <Link className="button button--primary" href="/">
             Zobacz kolekcje
           </Link>

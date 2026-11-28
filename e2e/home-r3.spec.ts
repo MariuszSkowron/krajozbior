@@ -278,7 +278,7 @@ test.describe("home page: the R3 look", () => {
 
         const main = page.getByRole("main");
         const photo = main.locator('img[fetchpriority="high"]');
-        const heading = main.getByRole("heading", { level: 1, name: /Odkrywaj miejsca/ });
+        const heading = main.getByRole("heading", { level: 1, name: /Zbuduj własną mapę Polski/ });
         // "Załóż konto" is the main button; "Masz już konto? Zaloguj się" is a link under them.
         const login = main.getByRole("link", { name: "Załóż konto" });
         const haveAccount = main.getByText("Masz już konto?");
@@ -320,7 +320,7 @@ test.describe("home page: the R3 look", () => {
         if (theme === "dark") {
           for (const part of [
             heading,
-            main.getByText(/Gotowe kolekcje miejsc/),
+            main.getByText(/Od surowych murów zamków/),
             haveAccount,
             main.getByText("fot. Fikcyjny Autor R3"),
           ]) {
@@ -377,7 +377,7 @@ test.describe("home page: the R3 look", () => {
 
         const main = page.getByRole("main");
         const photo = main.locator('img[fetchpriority="high"]');
-        const heading = main.getByRole("heading", { level: 1, name: /Odkrywaj miejsca/ });
+        const heading = main.getByRole("heading", { level: 1, name: /Zbuduj własną mapę Polski/ });
         const login = main.getByRole("link", { name: "Załóż konto" });
         const collections = main.getByRole("link", { name: "Zobacz kolekcje" });
 
@@ -386,7 +386,7 @@ test.describe("home page: the R3 look", () => {
 
         for (const part of [
           heading,
-          main.getByText(/Gotowe kolekcje miejsc/),
+          main.getByText(/Od surowych murów zamków/),
           main.getByText("Masz już konto?"),
           main.getByText("fot. Fikcyjny Autor R3"),
         ]) {
@@ -553,8 +553,13 @@ test.describe("home page: the R3 look", () => {
 
         const main = page.getByRole("main");
         const photo = main.locator('img[fetchpriority="high"]');
-        const heading = main.getByRole("heading", { level: 1, name: "Wybierz pierwszą kolekcję" });
-        const sentence = main.getByText("Zapisz kolekcję, a pokażemy tu Twój postęp");
+        const heading = main.getByRole("heading", {
+          level: 1,
+          name: "Wybierz swoją pierwszą kolekcję",
+        });
+        const sentence = main.getByText(
+          "Zacznij od miejsc, które masz niemal na wyciągnięcie ręki",
+        );
         const collections = main.getByRole("link", { name: "Zobacz kolekcje" }).first();
         const photoBox = (await photo.boundingBox())!;
 
@@ -586,8 +591,10 @@ test.describe("home page: the R3 look", () => {
           expect(await contrastOver(page, part, inset), label).toBeGreaterThanOrEqual(4.5);
         }
         await expect(main.getByRole("heading", { level: 2, name: "Twój album" })).toHaveCount(0);
-        await expect(main.getByText("Nie masz jeszcze zapisanych kolekcji")).toHaveCount(0);
-        await expect(main.getByText("Odkrywaj miejsca")).toHaveCount(0);
+        await expect(main.getByText("Zapisz pierwszą kolekcję, którą chcesz zbierać")).toHaveCount(
+          0,
+        );
+        await expect(main.getByText("Zbuduj własną")).toHaveCount(0);
 
         // "Kolekcje do odkrycia": cards, with a link "Wszystkie kolekcje" in the heading row.
         const discover = main.locator("#do-odkrycia");

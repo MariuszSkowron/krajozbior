@@ -9,7 +9,7 @@ import { TermsForm } from "./terms-form";
 
 // Komunikaty po odesłaniu z formularza akceptacji (parametr `zgoda` w adresie).
 const PROBLEMS: Readonly<Record<string, string>> = {
-  wymagana: "Zaznacz pole „Akceptuję Regulamin”.",
+  wymagana: "Zaznacz pole z akceptacją regulaminu.",
   niedostepny: "Nie udało się zapisać akceptacji. Spróbuj ponownie za chwilę.",
 };
 
@@ -44,7 +44,10 @@ export function TermsGate({
 
   return (
     <div className="content-width-wide">
-      <AuthTwoColumns photo={photo} sentence="Za chwilę zaczniesz zbierać miejsca w swoim albumie.">
+      <AuthTwoColumns
+        photo={photo}
+        sentence="Czas na pierwszy krok. Wybierz kolekcję, od której zacznie się Twoja historia."
+      >
         <TermsGateBody
           path={path}
           problem={problem}
@@ -76,18 +79,23 @@ function TermsGateBody({
       <h1>Zanim zaczniesz</h1>
       {firstSignIn ? (
         <p role="status" className={styles.notice}>
-          Dla tego adresu nie było jeszcze konta, więc je założyliśmy. Masz konto założone na inny
-          adres? Wyloguj się i zaloguj tamtym.
+          Założyliśmy nowe konto dla tego adresu. Masz konto na innym adresie? Wyloguj się i zaloguj
+          tamtym.
         </p>
       ) : null}
-      <p>Żeby korzystać z konta, zaakceptuj regulamin. Najważniejsze zasady:</p>
+      <p>Zaakceptuj regulamin. Najważniejsze zasady:</p>
       <ul className={styles.summary}>
         <li>Krajozbiór jest bezpłatny i nie ma w nim reklam.</li>
         <li>Nie zapisujemy współrzędnych telefonu; zapamiętujemy samą wizytę.</li>
         <li>Twoich wizyt nie pokazujemy innym.</li>
-        <li>Konto możesz w każdej chwili usunąć w ustawieniach; dane znikają od razu.</li>
+        <li>
+          Konto możesz w każdej chwili usunąć w ustawieniach; dane znikają od razu, a z kopii
+          zapasowych po 30 dniach.
+        </li>
         {acceptedBefore ? null : (
-          <li>Jeśli nie akceptujesz regulaminu, od razu usuwamy Twój adres e-mail.</li>
+          <li>
+            Jeśli nie zaakceptujesz regulaminu, od razu usuniemy konto razem z adresem e-mail.
+          </li>
         )}
         <li>Logujesz się kodem z e-maila. Nikomu go nie przekazuj.</li>
       </ul>

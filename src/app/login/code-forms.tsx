@@ -65,9 +65,7 @@ export function CodeForms({
       <>
         {error}
         {codeSent && error === null ? (
-          <p className={styles.status}>
-            Minęło zbyt dużo czasu. Podaj adres jeszcze raz, a wyślemy nowy kod.
-          </p>
+          <p className={styles.status}>Minęło za dużo czasu. Podaj adres jeszcze raz.</p>
         ) : null}
         <form method="post" action="/api/auth/code/request" className={styles.form}>
           {returnField}
@@ -112,8 +110,9 @@ export function CodeForms({
       </p>
       {codeSent ? (
         <p id="code-status" role="status" className={styles.status}>
-          Jeśli adres jest poprawny, kod jest już w drodze. Nie ma go po kilku minutach? Sprawdź
-          folder spam albo wyślij kod ponownie. Nadal nic? Spróbuj później albo napisz do nas:{" "}
+          Jeśli adres {maskEmail(email)} jest poprawny, kod jest już w drodze. Nie dotarł w kilka
+          minut? Sprawdź spam albo wyślij kod ponownie. Nadal nic? Spróbuj później albo napisz do
+          nas:{" "}
           <a className={styles.textLink} href={`mailto:${CONTACT_ADDRESSES.general}`}>
             {CONTACT_ADDRESSES.general}
           </a>
@@ -124,7 +123,7 @@ export function CodeForms({
         {returnField}
         <input type="hidden" name="email" value={email} />
         <div className={styles.field}>
-          <label htmlFor="code-verify-code">Kod z wiadomości (6 cyfr)</label>
+          <label htmlFor="code-verify-code">Kod z e-maila (6 cyfr)</label>
           <input
             id="code-verify-code"
             name="code"
