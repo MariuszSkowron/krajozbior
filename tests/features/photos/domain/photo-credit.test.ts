@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildPhotoCredit,
-  buildShortPhotoCredit,
-  CHANGES_NOTICE,
-  shortPhotoCreditText,
+  CHANGED_LABEL,
+  CHANGES_HREF,
+  photoCreditText,
   type PhotoCreditInput,
 } from "@/features/photos/domain/photo-credit";
 
@@ -29,39 +29,28 @@ describe("buildPhotoCredit", () => {
         url: "https://commons.wikimedia.org/wiki/File:Zamek.jpg",
       },
       license: {
-        heading: "Licencja",
         label: "CC BY-SA 3.0 PL",
         url: "https://creativecommons.org/licenses/by-sa/3.0/pl/",
       },
-      notices: [CHANGES_NOTICE, "Tę kopię udostępniamy na tej samej licencji."],
+      changed: true,
     });
   });
 
-  it("says the file was changed for every CC licence, and about the copy only for BY-SA", () => {
-    expect(
-      buildPhotoCredit({ ...base, licenseCode: "cc-by-4.0", licenseLabel: "CC BY 4.0" }).notices,
-    ).toEqual([CHANGES_NOTICE]);
-    expect(
-      buildPhotoCredit({ ...base, licenseCode: "cc0-1.0", licenseLabel: "CC0 1.0" }).notices,
-    ).toEqual([CHANGES_NOTICE]);
+  it("marks the file as changed for every CC licence (BY-SA, BY, CC0)", () => {
+    for (const [licenseCode, licenseLabel] of [
+      ["cc-by-sa-4.0", "CC BY-SA 4.0"],
+      ["cc-by-4.0", "CC BY 4.0"],
+      ["cc0-1.0", "CC0 1.0"],
+    ] as const) {
+      expect(buildPhotoCredit({ ...base, licenseCode, licenseLabel }).changed).toBe(true);
+    }
   });
 
-  it("heads the public domain mark with Status, not Licencja (it is not a licence)", () => {
-    const credit = buildPhotoCredit({
-      ...base,
-      licenseCode: "public-domain",
-      licenseLabel: "domena publiczna",
-    });
-
-    expect(credit.license.heading).toBe("Status");
-    expect(buildPhotoCredit(base).license.heading).toBe("Licencja");
-  });
-
-  it("adds no notice for the public domain mark, which is not a licence", () => {
+  it("does not mark a change for the public domain mark, which is not a licence", () => {
     expect(
       buildPhotoCredit({ ...base, licenseCode: "public-domain", licenseLabel: "domena publiczna" })
-        .notices,
-    ).toEqual([]);
+        .changed,
+    ).toBe(false);
   });
 
   it("keeps missing optional parts as null", () => {
@@ -84,40 +73,36 @@ describe("buildPhotoCredit", () => {
   });
 });
 
-describe("buildShortPhotoCredit", () => {
-  it("is one line: place, 'fot.' author with source, licence and the change notice", () => {
-    expect(shortPhotoCreditText("Zamek w Malborku", buildShortPhotoCredit(base))).toBe(
-      "Zamek w Malborku · fot. Fikcyjny Autor, Wikimedia Commons · CC BY-SA 3.0 PL · zdjęcie zmniejszone",
+describe("photoCreditText", () => {
+  it("is one line: place, 'fot.' author with source, licence and 'zmieniono'", () => {
+    expect(photoCreditText("Zamek w Malborku", buildPhotoCredit(base))).toBe(
+      "Zamek w Malborku · fot. Fikcyjny Autor, Wikimedia Commons · CC BY-SA 3.0 PL · zmieniono",
     );
   });
 
-  it("drops the sentence about the licence of the copy and the WebP remark", () => {
-    const text = shortPhotoCreditText(null, buildShortPhotoCredit(base));
+  it("has no sentence about WebP or the licence of the copy (DW-2)", () => {
+    const text = photoCreditText(null, buildPhotoCredit(base));
 
     expect(text).not.toContain("Tę kopię udostępniamy");
     expect(text).not.toContain("WebP");
-    expect(text).not.toContain("skompresowane");
+    expect(text).not.toContain("zmniejszon");
     expect(text).not.toContain("Autor:");
     expect(text.startsWith("fot. Fikcyjny Autor")).toBe(true);
   });
 
-  it("keeps the licence link", () => {
-    expect(buildShortPhotoCredit(base).license).toEqual({
-      label: "CC BY-SA 3.0 PL",
-      url: "https://creativecommons.org/licenses/by-sa/3.0/pl/",
-    });
+  it("points 'zmieniono' at the explanation on the sources page", () => {
+    expect(CHANGED_LABEL).toBe("zmieniono");
+    expect(CHANGES_HREF).toBe("/zrodla#zdjecia");
   });
 
   it("says nothing about changes for the public domain mark and skips a missing source", () => {
-    const credit = buildShortPhotoCredit({
+    const credit = buildPhotoCredit({
       ...base,
       sourceUrl: null,
       licenseCode: "public-domain",
       licenseLabel: "domena publiczna",
     });
 
-    expect(shortPhotoCreditText("Most", credit)).toBe(
-      "Most · fot. Fikcyjny Autor · domena publiczna",
-    );
+    expect(photoCreditText("Most", credit)).toBe("Most · fot. Fikcyjny Autor · domena publiczna");
   });
 });

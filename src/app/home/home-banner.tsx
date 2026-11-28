@@ -91,7 +91,7 @@ export function HomeBanner({
 
   return (
     <div className={`${styles.banner} ${styles.withPhoto} ${size}`}>
-      <BannerPhoto cover={cover} alt={cover.altText} className={styles.settle} />
+      <BannerPhoto cover={cover} alt={cover.placeName} className={styles.settle} />
       <div className={styles.body}>
         {children}
         <BannerCredit cover={cover} className={styles.credit} />

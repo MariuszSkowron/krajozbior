@@ -272,7 +272,7 @@ describe("public catalog pages", () => {
     );
 
     expect(withCover).toContain(`/media/p/${cover.photoId}/main`);
-    expect(withCover).toContain("Autor: Fikcyjny Autor");
+    expect(withCover).toContain("fot. Fikcyjny Autor");
     expect(withCover).toContain(">CC BY 4.0</a>");
 
     mocks.place.mockResolvedValueOnce({ status: "ok", value: place });

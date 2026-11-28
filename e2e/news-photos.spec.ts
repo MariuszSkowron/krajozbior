@@ -374,7 +374,7 @@ test.describe("aktualności ze zdjęciami", () => {
           /^\/places\/[0-9a-f-]{36}$/,
         );
         await expect(caption).toContainText(`· fot. ${AUTHOR}`);
-        await expect(caption).toContainText("zdjęcie zmniejszone");
+        await expect(caption).toContainText("zmieniono");
         await expect(caption).not.toContainText("Autor:");
         expect(await caption.locator("p").count()).toBe(1);
         await shot(page, `wpis-${width}-${theme}`);

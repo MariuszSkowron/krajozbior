@@ -193,8 +193,10 @@ describe("home page of a guest", () => {
     expect(html).toMatch(/<a [^>]*href="\/places\/p9"[^>]*>Zamek w Płotach<\/a>/);
     expect(html).toContain("fot. Jan Autor");
     expect(html).not.toContain("Autor:");
-    expect(html).toContain("zdjęcie zmniejszone");
+    expect(html).toContain('href="/zrodla#zdjecia">zmieniono</a>');
     expect(html).not.toContain("Tę kopię udostępniamy");
+    // Poz. 59: the alt text of the banner is the name of the place, not the title of the file.
+    expect(html).toMatch(/<img [^>]*alt="Zamek w Płotach"/);
     expect(html).toContain("CC BY-SA 4.0");
     expect(html).toContain("<em>w swoim albumie</em>");
     // The search button is an outline button; the primary one is "Załóż konto" on the banner.

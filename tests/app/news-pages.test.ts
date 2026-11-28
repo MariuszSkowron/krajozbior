@@ -246,7 +246,9 @@ describe("news item page", () => {
     expect(caption).toMatch(/<a class="[^"]*" href="\/places\/pl-1">Stary Most<\/a>/);
     expect(caption).toContain(" · fot. Jan Kowalski");
     expect(caption).toContain("Wikimedia Commons</a>");
-    expect(caption).toContain("CC BY-SA 4.0</a> · zdjęcie zmniejszone");
+    expect(caption).toMatch(
+      /CC BY-SA 4\.0<\/a> · <a class="[^"]*" href="\/zrodla#zdjecia">zmieniono<\/a>/,
+    );
     expect(caption).not.toContain("Autor:");
     expect(caption).not.toContain("Ta kopia");
     expect(caption.match(/<p/g)).toHaveLength(1);

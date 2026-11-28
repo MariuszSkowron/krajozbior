@@ -183,7 +183,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       title,
       description,
       type: "website",
-      images: [{ url: image, alt: cover.altText }],
+      images: [{ url: image, alt: cover.placeName }],
     },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };

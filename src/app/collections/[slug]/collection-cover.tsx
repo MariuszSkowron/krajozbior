@@ -55,7 +55,7 @@ export function CollectionCover({
           sizes={hasChoice ? "(min-width: 90rem) 84rem, 100vw" : undefined}
           width={cover.width}
           height={cover.height}
-          alt={cover.altText}
+          alt={cover.placeName}
           decoding="async"
           fetchPriority="high"
         />

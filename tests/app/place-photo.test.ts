@@ -39,14 +39,15 @@ describe("PlacePhoto", () => {
     expect(html).not.toContain('alt="Zamek w Malborku"');
   });
 
-  it("heads the credit of a public domain photo with Status, not Licencja", () => {
+  it("does not say 'zmieniono' for a public domain photo (it is not a licence)", () => {
     const html = render({
       ...cover,
       licenseCode: "public-domain",
       licenseLabel: "domena publiczna",
     });
 
-    expect(html).toContain("Status:");
+    expect(html).toContain("domena publiczna");
+    expect(html).not.toContain("zmieniono");
     expect(html).not.toContain("Licencja:");
   });
 
@@ -66,10 +67,12 @@ describe("PlacePhoto", () => {
     expect(html).toContain(">Wikimedia Commons</a>");
     expect(html).toContain('<a href="https://creativecommons.org/licenses/by-sa/3.0/pl/"');
     expect(html).toContain(">CC BY-SA 3.0 PL</a>");
-    expect(html).toContain("Zdjęcie zmniejszyliśmy i zapisaliśmy w formacie WebP.");
-    expect(html).toContain("Tę kopię udostępniamy na tej samej licencji.");
-    // The full credit names the file; the title is plain text, not a bold or separate element.
-    expect(html).toContain("Tytuł pliku: „Zamek w Malborku”. Autor: ");
+    // DW-2: no sentences about WebP and the licence of the copy; "zmieniono" links to /zrodla.
+    expect(html).not.toContain("WebP");
+    expect(html).not.toContain("Tę kopię udostępniamy");
+    expect(html).toContain('href="/zrodla#zdjecia">zmieniono</a>');
+    // The credit names the file in quotes; the title is plain text, not a bold or separate element.
+    expect(html).toContain("„Zamek w Malborku”, fot. <a ");
     expect(html).not.toContain("<strong");
     expect(html).toContain("<figcaption");
   });
@@ -98,7 +101,9 @@ describe("PlacePhoto", () => {
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;x&lt;/script&gt;");
     expect(html).not.toContain("Wikimedia Commons");
-    expect(html).not.toContain("<a ");
+    // Only the link of "zmieniono" is left (to the page with the explanation).
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html).toContain('href="/zrodla#zdjecia"');
   });
 
   describe("the slot above the photo (R3)", () => {

@@ -298,7 +298,7 @@ describe("public read of collections and places (guest context)", () => {
             {
               position: placeId === first ? 1 : 2,
               placeCount: 2,
-              cover: { photoId, width: 1280, height: 853, altText: "Opis zdjęcia" },
+              cover: { photoId, width: 1280, height: 853, altText: "Ze zdjęciem" },
             },
           ],
         },
