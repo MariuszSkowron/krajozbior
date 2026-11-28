@@ -195,27 +195,6 @@ test.describe("strony prawne, stopka i pasek", () => {
     }
   });
 
-  test("pasek „Wersja konkursowa” prowadzi do zasad i zamyka się na czas sesji", async ({
-    page,
-  }) => {
-    await page.goto("/");
-
-    const banner = page.getByRole("region", { name: "Wersja konkursowa" });
-
-    await expect(banner).toBeVisible();
-    await expect(banner.getByRole("link", { name: "Najważniejsze zasady" })).toHaveAttribute(
-      "href",
-      "/zasady",
-    );
-
-    await banner.getByRole("button", { name: "Zamknij" }).click();
-    await expect(banner).toBeHidden();
-
-    // Closed for the session: it stays closed on the next page.
-    await page.goto("/regulamin");
-    await expect(banner).toBeHidden();
-  });
-
   test("strony prawne są indeksowane, ekran logowania ma noindex; strony kolekcji też nie mają", async ({
     page,
   }) => {
