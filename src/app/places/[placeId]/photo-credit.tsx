@@ -77,12 +77,20 @@ export function PhotoCreditLine({
 
   return (
     <p className={className ?? styles.line}>
-      {place === null ? null : (
+      {place === null ? null : credit.title === null ? (
         <>
           <Link className={link} href={`/places/${place.id}`}>
             {place.name}
           </Link>{" "}
           ·{" "}
+        </>
+      ) : (
+        // Ten sam format co podpis na stronie miejsca („tytuł”, fot. …); tytuł prowadzi do miejsca.
+        <>
+          <Link className={link} href={`/places/${place.id}`}>
+            {`„${credit.title}”`}
+          </Link>
+          ,{" "}
         </>
       )}
       <CreditParts credit={credit} link={link} />

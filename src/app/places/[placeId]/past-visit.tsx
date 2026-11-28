@@ -56,6 +56,15 @@ export function PastVisit({ placeId, existing, showMark = true, onSaved, onOpenC
   const [failed, setFailed] = useState(false);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // The opened form comes into view whole (its "Zapisz wizytę…" button above the pinned bar); the
+  // first choice already has the focus (`focusFirst`).
+  useEffect(() => {
+    if (open) {
+      revealResult(formRef.current, formRef.current);
+    }
+  }, [open]);
 
   // The answer of a save or a removal comes into view once its text is in the page (above the
   // pinned bar), not only gets the focus.
@@ -144,6 +153,7 @@ export function PastVisit({ placeId, existing, showMark = true, onSaved, onOpenC
           </button>
           {open ? (
             <form
+              ref={formRef}
               id="wizyta-z-przeszlosci"
               className={styles.form}
               // The form checks the chosen field itself; native checks (`min`, `max`) would

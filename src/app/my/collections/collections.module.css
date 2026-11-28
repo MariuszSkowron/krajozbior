@@ -149,6 +149,8 @@
 /* Zapis kolekcji na jej stronie: potwierdzenie stoi nad przyciskami (order), stan „Zapisana” i
    mały przycisk usunięcia obok siebie; ramki jak w ustawieniach (zielony / czerwony pasek). */
 .saveAction {
+  /* Przewijanie do widoku nie zostawia przycisków pod dolnym paskiem (telefon). */
+  scroll-margin-block-end: calc(var(--shell-bottom-bar-height, 0px) + var(--space-md));
   display: flex;
   flex-direction: column;
   align-items: flex-start;

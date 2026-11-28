@@ -50,7 +50,7 @@ describe("CollectionCover (nagłówek kolekcji, E4-3, R3)", () => {
     }
 
     expect(text).toBe(
-      "Zamek testowy · fot. Fikcyjny Autor, Wikimedia Commons · CC BY-SA 3.0 PL · zmieniono",
+      "„Zamek testowy”, fot. Fikcyjny Autor, Wikimedia Commons · CC BY-SA 3.0 PL · zmieniono",
     );
     expect(caption).toContain('href="/zrodla#zdjecia">zmieniono</a>');
     expect(caption.match(/<p[ >]/g)).toHaveLength(1);

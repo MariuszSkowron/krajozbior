@@ -65,7 +65,9 @@
   font-size: var(--font-size-sm);
 }
 
-@media (min-width: 64rem) {
+/* Od 80 rem: od 64 rem menu boczne zabiera 17 rem, więc dwie kolumny (40 + 20 rem) zwężały
+   formularz do ok. 20 rem. Niżej karta miejsca stoi nad formularzem, jak na telefonie. */
+@media (min-width: 80rem) {
   .columns {
     grid-template-columns: minmax(0, 40rem) minmax(0, 20rem);
     gap: var(--space-xl);

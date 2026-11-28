@@ -46,6 +46,7 @@
 
 .secondaryActions form :global(.button) {
   width: auto;
+  min-height: var(--size-touch-primary);
   text-wrap: nowrap;
 }
 

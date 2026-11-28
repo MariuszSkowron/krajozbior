@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { revealResult } from "@/app/places/[placeId]/reveal-result";
 import styles from "@/app/my/collections/collections.module.css";
 import { changeSavedCollection } from "@/app/saved-collection-request";
 import { useHydrated } from "@/app/use-hydrated";
@@ -21,6 +22,15 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
+  const [changes, setChanges] = useState(0);
+  const actionRef = useRef<HTMLDivElement>(null);
+
+  // After a change the confirmation and the buttons come into view above the bottom bar.
+  useEffect(() => {
+    if (changes > 0) {
+      revealResult(actionRef.current);
+    }
+  }, [changes]);
 
   async function toggle() {
     setPending(true);
@@ -31,6 +41,7 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
     if (change.ok) {
       setSaved(!saved);
       setRemoved(saved);
+      setChanges(changes + 1);
       router.refresh();
     } else {
       setError(change.message);
@@ -42,7 +53,7 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
   const spinner = pending ? <span className={styles.spinner} aria-hidden="true" /> : null;
 
   return (
-    <div className={styles.saveAction}>
+    <div ref={actionRef} className={styles.saveAction}>
       <div className={styles.saveStatus} role="status">
         {pending ? (
           "Zapisuję…"
