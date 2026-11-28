@@ -16,7 +16,7 @@ describe("strona „Źródła danych”", () => {
     expect(section).toContain("Licencja zostaje ta sama.");
   });
 
-  it("pisze „położenie”, nie „lokalizacja” (poz. 21)", () => {
+  it("pisze „położenie”, nie „lokalizacja”", () => {
     const markup = html();
 
     expect(markup).toContain("(np. nazwa, rodzaj, położenie)");

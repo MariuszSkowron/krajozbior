@@ -4,7 +4,6 @@ import {
   buildPhotoCredit,
   CHANGED_LABEL,
   CHANGES_HREF,
-  photoCreditText,
   type PhotoCreditInput,
 } from "@/features/photos/domain/photo-credit";
 
@@ -73,36 +72,9 @@ describe("buildPhotoCredit", () => {
   });
 });
 
-describe("photoCreditText", () => {
-  it("is one line: place, 'fot.' author with source, licence and 'zmieniono'", () => {
-    expect(photoCreditText("Zamek w Malborku", buildPhotoCredit(base))).toBe(
-      "Zamek w Malborku · fot. Fikcyjny Autor, Wikimedia Commons · CC BY-SA 3.0 PL · zmieniono",
-    );
-  });
-
-  it("has no sentence about WebP or the licence of the copy (D-71)", () => {
-    const text = photoCreditText(null, buildPhotoCredit(base));
-
-    expect(text).not.toContain("Tę kopię udostępniamy");
-    expect(text).not.toContain("WebP");
-    expect(text).not.toContain("zmniejszon");
-    expect(text).not.toContain("Autor:");
-    expect(text.startsWith("fot. Fikcyjny Autor")).toBe(true);
-  });
-
+describe("the label of a changed file", () => {
   it("points 'zmieniono' at the explanation on the sources page", () => {
     expect(CHANGED_LABEL).toBe("zmieniono");
     expect(CHANGES_HREF).toBe("/zrodla#zdjecia");
-  });
-
-  it("says nothing about changes for the public domain mark and skips a missing source", () => {
-    const credit = buildPhotoCredit({
-      ...base,
-      sourceUrl: null,
-      licenseCode: "public-domain",
-      licenseLabel: "domena publiczna",
-    });
-
-    expect(photoCreditText("Most", credit)).toBe("Most · fot. Fikcyjny Autor · domena publiczna");
   });
 });

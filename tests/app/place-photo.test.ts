@@ -112,7 +112,7 @@ describe("PlacePhoto", () => {
         createElement(PlacePhoto, { cover, placeName: "Malbork, zamek", ...props }),
       );
 
-    it("names 'Do odkrycia' for a place the explorer has not visited, without a number (poz. 54)", () => {
+    it("names 'Do odkrycia' for a place the explorer has not visited, without a number", () => {
       const html = withState({ state: "undiscovered" });
 
       expect(html).toContain("Do odkrycia");

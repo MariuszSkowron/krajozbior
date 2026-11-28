@@ -77,7 +77,8 @@ export function collectionProgressText(
  * „Kolejny cel: X”.
  */
 export function nextGoalParts(km: number | null): Readonly<{ lead: string; trail: string }> {
-  if (km !== null && km <= NEXT_GOAL_NEAR_KM) {
+  // The rounded distance decides, so „15 km stąd” is never written beside the threshold.
+  if (km !== null && Math.round(km) <= NEXT_GOAL_NEAR_KM) {
     return { lead: "Kolejny cel jest blisko:", trail: "" };
   }
 

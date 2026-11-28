@@ -46,14 +46,3 @@ export function buildPhotoCredit(photo: PhotoCreditInput): PhotoCredit {
     changed: photo.licenseCode.startsWith("cc"),
   };
 }
-
-/** Tekst podpisu bez linków: „Miejsce · fot. Autor, Źródło · Licencja · zmieniono”. */
-export function photoCreditText(placeName: string | null, credit: PhotoCredit): string {
-  const photographer = [`fot. ${credit.author.text}`, credit.source?.label]
-    .filter((part) => part !== undefined)
-    .join(", ");
-
-  return [placeName, photographer, credit.license.label, credit.changed ? CHANGED_LABEL : null]
-    .filter((part) => part !== null)
-    .join(" · ");
-}

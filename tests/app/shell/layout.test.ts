@@ -97,7 +97,7 @@ describe("app shell", () => {
     expect(html.match(/<main/g)).toHaveLength(1);
   });
 
-  it("has no competition-version bar (DW-3)", async () => {
+  it("has no competition-version bar", async () => {
     const html = await shell();
 
     expect(html).not.toContain("Wersja konkursowa");

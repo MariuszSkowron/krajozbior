@@ -7,7 +7,12 @@ import { REJECT_REASON_LABELS, type RejectReason, type ReportStatus } from "./re
 // answers of the route and the state in "Moje zgłoszenia". Forms of address are neutral in gender.
 
 /** Above the send button: said BEFORE sending (RODO art. 13; D-62 point 2). */
-export function formatCuratorSeesNotice(signature: string | null): string {
+export function formatCuratorSeesNotice(signature: string | null | undefined): string {
+  // `undefined`: the profile could not be read, so the signature is not known.
+  if (signature === undefined) {
+    return "Kurator zobaczy Twój podpis z ustawień, ale nie adres e-mail.";
+  }
+
   return signature === null
     ? "Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail. Imię dodasz w ustawieniach."
     : `Kurator zobaczy Twój podpis „${signature}”, ale nie adres e-mail.`;

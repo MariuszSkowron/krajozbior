@@ -57,6 +57,7 @@ export function PastVisit({ placeId, existing, showMark = true, onSaved, onOpenC
   const statusRef = useRef<HTMLParagraphElement>(null);
   const alertRef = useRef<HTMLParagraphElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const openerRef = useRef<HTMLButtonElement>(null);
 
   // The opened form comes into view whole (its "Zapisz wizytę…" button above the pinned bar); the
   // first choice already has the focus (`focusFirst`).
@@ -142,6 +143,7 @@ export function PastVisit({ placeId, existing, showMark = true, onSaved, onOpenC
       {existing === null ? (
         <>
           <button
+            ref={openerRef}
             type="button"
             className="button button--outline"
             aria-expanded={open}
@@ -186,6 +188,8 @@ export function PastVisit({ placeId, existing, showMark = true, onSaved, onOpenC
                   onClick={() => {
                     setForm(EMPTY_PAST_VISIT_DATE);
                     setOpen(false);
+                    // The form disappears, so the focus goes back to the button that opened it.
+                    openerRef.current?.focus();
                   }}
                 >
                   Anuluj

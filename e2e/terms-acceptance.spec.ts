@@ -8,7 +8,7 @@ import { Client } from "pg";
 import { CURRENT_TERMS_VERSION } from "../src/features/terms/domain/terms-version";
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 
-// F-K3: strony prawne, stopka, linki na ekranie logowania, pasek „Wersja testowa”, `noindex`
+// F-K3: strony prawne, stopka, linki na ekranie logowania, `noindex`
 // i ekran „Zanim zaczniesz” (akceptuję / nie akceptuję), z kontrolą dostępności (axe) w obu
 // motywach. Konta demo mają akceptację nadaną przed przebiegiem (e2e/global-setup.ts), więc ekran
 // akceptacji sprawdzają konta, które ten plik zakłada kodem z e-maila (skrzynka lokalna serwera

@@ -56,7 +56,7 @@ export const collectionCoverLateral = (alias: string) => `left join lateral (
 
 /**
  * Columns of a card thumbnail: id, size and description of the cover photo, never the credit. The
- * description is the name of the place of the photo (poz. 59), the same as on the page of the
+ * description is the name of the place of the photo, the same as on the page of the
  * place; the title of the Commons file (`alt_text`) is only the fallback for a place the reader
  * cannot see.
  */

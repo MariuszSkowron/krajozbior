@@ -31,6 +31,7 @@ import { getProfileDeps } from "@/features/profile/infrastructure/profile-deps";
 import { AlbumSummary } from "./home/album-summary";
 import { CollectionsToDiscover } from "./home/collections-to-discover";
 import { FavoriteCollections, MoreFavoriteCollections } from "./home/favorite-collections";
+import { discoverLists } from "./home/discover-lists";
 import { HomeBanner } from "./home/home-banner";
 import bannerStyles from "./home/home-banner.module.css";
 import { RecentVisits } from "./home/recent-visits";
@@ -63,7 +64,7 @@ function first(value: string | string[] | undefined): string | undefined {
 async function loadDiscover() {
   try {
     // All published collections (newest first): the list shows twelve of them, and the button
-    // "Pokaż najbliższe" picks the twelve nearest of all, not only of the shown ones (poz. 55).
+    // "Pokaż najbliższe" picks the twelve nearest of all, not only of the shown ones.
     return await listRecentlyPublishedCollections(MAX_COLLECTIONS_PER_LIST, getCatalogDeps());
   } catch (error) {
     logReadFailure("Home collections read", error);
@@ -209,11 +210,10 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       ? allDiscover
       : allDiscover.filter(({ slug }) => !saved.has(slug));
   // No collection appears twice on the page: "Kolekcje do odkrycia" skips the ones shown in
-  // "Nowe kolekcje" (poz. 56). When that would leave nothing, the list stays whole.
+  // "Nowe kolekcje". When that would leave nothing, the list stays whole.
   const shownAsNew = new Set((publicReads?.newCollections ?? []).map(({ slug }) => slug));
-  const notNew = unsaved?.filter(({ slug }) => !shownAsNew.has(slug)) ?? null;
-  const discover =
-    (notNew !== null && notNew.length > 0 ? notNew : unsaved)?.slice(0, DISCOVER_LIMIT) ?? null;
+  const lists = unsaved === null ? null : discoverLists(unsaved, shownAsNew, DISCOVER_LIMIT);
+  const discover = lists?.shown ?? null;
   const allSaved =
     unsaved !== null && allDiscover !== null && allDiscover.length > 0 && unsaved.length === 0;
 
@@ -378,7 +378,11 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       <PlaceOfTheDaySection place={publicReads?.placeOfDay ?? null} />
       <NewCollectionsSection collections={publicReads?.newCollections ?? null} />
       <NewsHighlights cards={news} />
-      <CollectionsToDiscover collections={discover} nearestPool={unsaved} allSaved={allSaved} />
+      <CollectionsToDiscover
+        collections={discover}
+        nearestPool={lists?.rest ?? null}
+        allSaved={allSaved}
+      />
     </div>
   );
 }

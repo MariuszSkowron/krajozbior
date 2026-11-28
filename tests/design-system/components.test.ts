@@ -115,7 +115,7 @@ describe("CollectionCard", () => {
     expect(html.match(/visuallyHidden/g)).toHaveLength(1);
   });
 
-  it("kilka województw: tekst dostępny ma jeden separator, bez kropki (poz. 60)", () => {
+  it("kilka województw: tekst dostępny ma jeden separator, bez kropki", () => {
     const html = render(
       createElement(CollectionCard, {
         href: "/collections/x",

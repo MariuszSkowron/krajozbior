@@ -30,6 +30,10 @@ describe("texts of reports for the explorer", () => {
     expect(formatCuratorSeesNotice(null)).toBe(
       "Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail. Imię dodasz w ustawieniach.",
     );
+    // the profile could not be read: no name, no claim about "Odkrywca"
+    expect(formatCuratorSeesNotice(undefined)).toBe(
+      "Kurator zobaczy Twój podpis z ustawień, ale nie adres e-mail.",
+    );
   });
 
   it("names the organization that will look at the report", () => {

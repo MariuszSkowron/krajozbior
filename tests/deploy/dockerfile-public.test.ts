@@ -24,7 +24,7 @@ function stageLines(name: string): string[] {
   return lines.slice(start + 1, next === -1 ? undefined : next);
 }
 
-describe("the image of the application and the public folder (poz. 61)", () => {
+describe("the image of the application and the public folder", () => {
   it("has security.txt in the repository", () => {
     expect(existsSync(join(root, "public", ".well-known", "security.txt"))).toBe(true);
   });

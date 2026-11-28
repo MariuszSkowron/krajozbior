@@ -69,19 +69,26 @@ export default async function ReportPlacePage({ params }: { params: Params }) {
       : `/curator/collections/${place.collections[0].id}/places/${place.id}`;
 
   // The signature the curator will see: only the actor's own profile is read (RLS, no user id).
-  let signature: string | null = null;
+  // A profile that cannot be read does not stop the form: the sentence then has no name.
+  let signature: string | null | undefined = null;
 
   if (!own) {
-    const loaded = await getRequestProfile();
+    try {
+      const loaded = await getRequestProfile();
 
-    if (loaded.status !== "ok") {
-      throw new Error("Profile could not be read");
+      if (loaded.status === "ok") {
+        signature =
+          loaded.value.firstName === null
+            ? null
+            : formatDisplayName(loaded.value.firstName, loaded.value.familyInitial);
+      } else {
+        logReadFailure("Place report page profile", new Error(loaded.status));
+        signature = undefined;
+      }
+    } catch (error) {
+      logReadFailure("Place report page profile", error);
+      signature = undefined;
     }
-
-    signature =
-      loaded.value.firstName === null
-        ? null
-        : formatDisplayName(loaded.value.firstName, loaded.value.familyInitial);
   }
 
   const collection = place.collections[0];

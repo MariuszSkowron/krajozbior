@@ -126,6 +126,7 @@
 /* Kropka po nazwie, z niełamliwą spacją: „·” zostaje na końcu linii. Pusty tekst zastępczy
    (po ukośniku) chowa ją przed czytnikiem ekranu, który słyszy przecinek. */
 .regionName:not(:last-child)::after {
+  content: "\00a0·";
   content: "\00a0·" / "";
 }
 

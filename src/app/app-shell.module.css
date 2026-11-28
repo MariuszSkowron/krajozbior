@@ -24,7 +24,7 @@
   --shell-bottom-bar-height: var(--shell-bottom-bar-min);
 }
 
-/* Dolny pasek działa poniżej 64 rem (1024 px); od tej szerokości jest menu boczne (DW-4). */
+/* Dolny pasek działa poniżej 64 rem (1024 px); od tej szerokości jest menu boczne. */
 @media (max-width: 63.99rem) {
   :global(html):has(.withNav) {
     scroll-padding-bottom: calc(var(--shell-bottom-bar-height) + var(--space-md));
@@ -33,6 +33,13 @@
   /* Treść nie chowa się pod dolnym paskiem: ostatni element da się przewinąć ponad pasek. */
   .withNav .main {
     padding-bottom: calc(var(--shell-bottom-bar-height) + var(--space-md));
+  }
+}
+
+/* Panel kuratora ma własne menu od 48 rem (tablet), więc dolny pasek odkrywcy jest tam zbędny. */
+@media (min-width: 48rem) {
+  .nav[data-area="curator"] {
+    display: none;
   }
 }
 
@@ -303,7 +310,7 @@
   box-sizing: border-box;
   min-height: var(--size-touch-min);
   padding-inline: var(--space-md);
-  /* Napis kończy się na prawej linii zawartości (jak „Zamknij” paska „Wersja testowa”), a pole
+  /* Napis kończy się na prawej linii zawartości (jak linki nagłówka), a pole
      przycisku z odstępem wystaje w margines nagłówka (UX-P3-03). */
   margin-inline-end: calc(-1 * var(--space-md));
   background: transparent;
@@ -456,7 +463,7 @@
   }
 }
 
-/* Układ z menu bocznym: od 64 rem (1024 px), niżej dolny pasek jak na telefonie (DW-4). */
+/* Układ z menu bocznym: od 64 rem (1024 px), niżej dolny pasek jak na telefonie. */
 @media (min-width: 64rem) {
   /*
    * Wspólna rama (D-53): zawartość nagłówka leży na tych samych liniach

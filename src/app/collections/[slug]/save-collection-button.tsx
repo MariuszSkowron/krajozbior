@@ -24,11 +24,15 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
   const [removed, setRemoved] = useState(false);
   const [changes, setChanges] = useState(0);
   const actionRef = useRef<HTMLDivElement>(null);
+  // The button on show (removal or save): the one that had the focus is gone after a change.
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // After a change the confirmation and the buttons come into view above the bottom bar.
+  // After a change the confirmation and the buttons come into view above the bottom bar, and the
+  // focus goes to the button that took the place of the pressed one.
   useEffect(() => {
     if (changes > 0) {
       revealResult(actionRef.current);
+      buttonRef.current?.focus({ preventScroll: true });
     }
   }, [changes]);
 
@@ -76,6 +80,7 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
               <span aria-hidden="true">✓</span> Zapisana
             </span>
             <button
+              ref={buttonRef}
               type="button"
               className={`button button--quiet ${styles.removeSaved}`}
               disabled={pending || !hydrated}
@@ -88,6 +93,7 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
           </>
         ) : (
           <button
+            ref={buttonRef}
             type="button"
             className="button button--primary"
             disabled={pending || !hydrated}

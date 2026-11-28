@@ -192,7 +192,7 @@ describe("VisitConfirmation texts (D-49)", () => {
     expect(button.props?.className).not.toContain("button--primary");
   });
 
-  it("is not a second main button while the form of a visit from the past is open (poz. 45)", () => {
+  it("is not a second main button while the form of a visit from the past is open", () => {
     store.values = [{ kind: "idle" }];
 
     const render = () => {
