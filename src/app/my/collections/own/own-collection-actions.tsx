@@ -243,7 +243,7 @@ export function DeleteCollectionButton({ collectionId }: Readonly<{ collectionId
 
   return (
     <div className={styles.confirm} role="group" aria-label="Potwierdź usunięcie kolekcji">
-      <p>Usunąć tę kolekcję razem z wpisami? Tego nie da się cofnąć.</p>
+      <p>Usunąć tę kolekcję? Tego nie da się cofnąć.</p>
       <div className={styles.confirmButtons}>
         <button
           ref={confirmRef}

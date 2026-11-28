@@ -18,8 +18,7 @@ export default function CuratorLayout({ children }: Readonly<{ children: ReactNo
     <UnsavedChangesProvider>
       <div className="content-width-wide">
         <p className={styles.phoneNotice} role="note">
-          Panel kuratora jest przeznaczony na komputer. Otwórz tę stronę na większym ekranie.{" "}
-          <Link href="/my">Przejdź do profilu</Link>
+          Panel kuratora otworzysz na komputerze. <Link href="/my">Przejdź do profilu</Link>
         </p>
         <div className={styles.frame}>
           <nav className={styles.menu} aria-label="Panel kuratora">

@@ -75,7 +75,7 @@ export default async function NewsPage({ searchParams }: { searchParams: SearchP
           <p>
             {filter === "events"
               ? "Nie ma teraz zapowiedzi wydarzeń."
-              : "Zespół Krajozbioru nie opublikował jeszcze aktualności."}
+              : "Nie ma jeszcze aktualności."}
           </p>
           {filter === "events" ? (
             <Link className="button button--outline" href="/news">

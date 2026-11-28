@@ -76,7 +76,7 @@ describe("Moje kolekcje", () => {
 
     const markup = await render("ukonczone");
 
-    expect(markup).toContain("Nie masz jeszcze ukończonych kolekcji.");
+    expect(markup).toContain("Pierwszy komplet jeszcze przed Tobą.");
     expect(markup).not.toContain("Nie ma zapisanych kolekcji ze stanem „Ukończone”.");
     expect(markup).toContain('href="/my/collections">Pokaż wszystkie</a>');
   });

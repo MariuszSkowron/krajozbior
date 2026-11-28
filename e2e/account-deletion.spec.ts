@@ -186,7 +186,7 @@ test.describe("deleting the account", () => {
     await expect(page).toHaveURL(/blad=invalid_confirmation/);
     // Filtered by text: Next.js adds its own role="alert" route announcer to every page.
     await expect(
-      page.getByRole("alert").filter({ hasText: "Wpisz dokładnie słowo USUŃ" }),
+      page.getByRole("alert").filter({ hasText: "Wpisz dokładnie: USUŃ" }),
     ).toBeVisible();
     expect(await accountId(email)).toBe(id);
 

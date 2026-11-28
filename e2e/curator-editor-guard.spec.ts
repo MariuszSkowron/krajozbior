@@ -202,7 +202,7 @@ test.describe("curator editors: unsaved changes, public page link, saves", () =>
     await page.goto(`/curator/collections/${id}`);
     await waitForHydration(page);
 
-    await expect(page.getByText("Szkic nie ma jeszcze strony publicznej.")).toBeVisible();
+    await expect(page.getByText("Strona publiczna powstanie po publikacji.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Zobacz stronę kolekcji" })).toHaveCount(0);
 
     await page.getByRole("button", { name: "Publikuj" }).click();

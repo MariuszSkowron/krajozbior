@@ -331,8 +331,7 @@ export default async function CollectionPage({
         ) : (
           <>
             <p id="uwaga-mapa" className={panelStyles.mapNote}>
-              Mapę dostarcza OpenStreetMap; po jej włączeniu serwer OpenStreetMap widzi adres IP
-              urządzenia i oglądany obszar.
+              Po włączeniu mapy serwer OpenStreetMap widzi adres IP i oglądany obszar.
             </p>
             {widok === "mapa" ? (
               <div className={panelStyles.mapBlock}>

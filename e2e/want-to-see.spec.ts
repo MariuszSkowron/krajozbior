@@ -188,7 +188,7 @@ test.describe("the want-to-see list", () => {
     await openBridge(a);
     await expectNoAccessibilityViolations(a);
     await wantButton(a).click();
-    await expect(a.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”.")).toBeVisible();
+    await expect(a.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
     await expect(a.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" })).toBeVisible();
 
     await a.goto("/my/want-to-see");
@@ -223,7 +223,7 @@ test.describe("the want-to-see list", () => {
 
     await openBridge(page);
     await wantButton(page).click();
-    await expect(page.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”.")).toBeVisible();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
 
     const request = page.waitForRequest(
       (candidate) => candidate.method() === "POST" && candidate.url().includes("/visits"),
@@ -266,7 +266,7 @@ test.describe("the want-to-see list", () => {
 
     await expect(message).toBeVisible();
     await wantButton(page).click();
-    await expect(page.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”.")).toBeVisible();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 

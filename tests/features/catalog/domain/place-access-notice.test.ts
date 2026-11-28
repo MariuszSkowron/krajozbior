@@ -19,7 +19,7 @@ describe("accessNotice", () => {
     const notice = accessNotice(restriction);
 
     expect(notice?.title).toBe(title);
-    expect(notice?.text).toContain("nie wchodź na teren");
+    expect(notice?.text).toMatch(/nie wchodź|wejście bywa niebezpieczne lub zabronione/);
     expect(notice?.text).not.toContain("!");
   });
 

@@ -23,7 +23,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // natively and the route redirects back here with `?blad=`).
 const messages: Record<string, string> = {
   managed_account: `Tego konta nie usuniesz samodzielnie: jesteś jedyną osobą w zespole organizacji. Napisz do nas na adres ${CONTACT_ADDRESSES.partners} — dodamy do zespołu inną osobę albo ustalimy, co zrobić z kolekcjami organizacji.`,
-  invalid_confirmation: `Wpisz dokładnie słowo ${DELETE_CONFIRMATION_WORD}, aby potwierdzić usunięcie.`,
+  invalid_confirmation: `Wpisz dokładnie: ${DELETE_CONFIRMATION_WORD}.`,
   stale_session: "Minęło ponad 15 minut od logowania. Zaloguj się ponownie, aby usunąć konto.",
   invalid_request: "Nie udało się odczytać formularza. Spróbuj jeszcze raz.",
   unavailable:
@@ -132,8 +132,8 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
         <section aria-labelledby="deletion-signin" className={styles.form}>
           <h2 id="deletion-signin">Zaloguj się ponownie</h2>
           <p>
-            Dla bezpieczeństwa konto usuniesz tylko w ciągu 15 minut od logowania. Zaloguj się kodem
-            z e-maila, a wrócisz na ten ekran.
+            Konto usuniesz w ciągu 15 minut od logowania. Zaloguj się ponownie, a wrócisz na ten
+            ekran.
           </p>
           <LogoutForm className="button button--outline" returnTo={SCREEN}>
             Zaloguj się ponownie

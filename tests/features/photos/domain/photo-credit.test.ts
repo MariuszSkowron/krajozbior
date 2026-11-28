@@ -80,7 +80,7 @@ describe("photoCreditText", () => {
     );
   });
 
-  it("has no sentence about WebP or the licence of the copy (DW-2)", () => {
+  it("has no sentence about WebP or the licence of the copy (D-71)", () => {
     const text = photoCreditText(null, buildPhotoCredit(base));
 
     expect(text).not.toContain("Tę kopię udostępniamy");

@@ -185,9 +185,7 @@ test.describe("the competition path", () => {
     await explorer.goto(`/places/${placeId}`);
     await waitForHydration(explorer);
     await explorer.getByRole("button", { name: "Chcę zobaczyć", exact: true }).click();
-    await expect(
-      explorer.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”."),
-    ).toBeVisible();
+    await expect(explorer.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
     await explorer.goto("/my/want-to-see");
     await expect(explorer.getByRole("link", { name: /Most ze ścieżki/ })).toContainText(
       "Zapisano:",

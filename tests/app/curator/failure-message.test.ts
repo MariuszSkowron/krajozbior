@@ -5,7 +5,7 @@ import { describeFailure, fieldHints, parseNumberField } from "@/app/curator/fai
 describe("describeFailure of the cover choice (E4-3)", () => {
   it("explains a photo that cannot be the cover and offers a reload", () => {
     expect(describeFailure(422, { reason: "cover_not_allowed" }, "collection")).toMatchObject({
-      message: expect.stringContaining("nie może być okładką"),
+      message: expect.stringContaining("nie można już ustawić jako okładki"),
       stale: true,
     });
   });
@@ -46,10 +46,10 @@ describe("describeFailure", () => {
       "To miejsce jest już w kolekcji.",
     );
     expect(describeFailure(409, { reason: "too_many_places" }, "place").message).toBe(
-      "Kolekcja ma już 500 miejsc, to najwięcej. Usuń któreś, by dodać nowe.",
+      "Kolekcja ma już 500 miejsc. Usuń któreś, by dodać nowe.",
     );
     expect(describeFailure(409, { reason: "too_many_collections" }, "collection").message).toBe(
-      "Organizacja ma już 200 kolekcji, to najwięcej. Nie da się utworzyć kolejnej.",
+      "Organizacja ma już 200 kolekcji. Kolejnej nie utworzysz.",
     );
     expect(describeFailure(409, { reason: "other" }, "place").message).toContain(
       "Spróbuj ponownie",

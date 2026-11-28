@@ -221,7 +221,7 @@ describe("'Moje zgłoszenia'", () => {
     const html = renderToStaticMarkup(await MyReportsPage());
 
     expect(html).toContain("Nie masz jeszcze zgłoszeń.");
-    expect(html).toContain("Zgłoś problem z miejscem");
+    expect(html).toContain("Problem zgłosisz na stronie miejsca.");
     // a way on: to the collections
     expect(html).toContain('href="/"');
     expect(html).toContain("Zobacz kolekcje");

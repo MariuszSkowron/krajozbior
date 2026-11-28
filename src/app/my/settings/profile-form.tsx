@@ -16,7 +16,7 @@ import styles from "./settings.module.css";
 // A Map, not an object: the key comes from the URL and `?profil=__proto__` must not
 // reach `Object.prototype`.
 const messages = new Map<string, string>([
-  ["blad", "Nie zapisaliśmy profilu. Popraw zaznaczone pola i spróbuj jeszcze raz."],
+  ["blad", "Nie zapisaliśmy profilu. Popraw zaznaczone pola."],
   ["limit", "Za dużo zapisów w krótkim czasie. Spróbuj za chwilę."],
   ["niedostepny", "Nie udało się zapisać profilu. Spróbuj jeszcze raz za chwilę."],
 ]);

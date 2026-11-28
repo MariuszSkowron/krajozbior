@@ -119,9 +119,7 @@ export default async function CuratorHome({
       )}
 
       {collections.length === 0 ? (
-        <p className={styles.empty}>
-          Ta organizacja nie ma jeszcze kolekcji. Utwórz pierwszą przyciskiem „Nowa kolekcja”.
-        </p>
+        <p className={styles.empty}>Ta organizacja nie ma jeszcze kolekcji.</p>
       ) : (
         <div className={styles.tableCard}>
           <table className={styles.table}>

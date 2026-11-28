@@ -115,9 +115,7 @@ export default async function OwnCollectionPage({ params, searchParams }: Props)
         </h2>
         <EntriesRegion>
           {entries.length === 0 ? (
-            <p className={styles.muted}>
-              Ta kolekcja nie ma jeszcze miejsc. Wyszukaj miejsce poniżej i dodaj je.
-            </p>
+            <p className={styles.muted}>Dodaj pierwsze miejsce z katalogu.</p>
           ) : (
             <ol className={styles.entries}>
               {entries.map((entry) => (

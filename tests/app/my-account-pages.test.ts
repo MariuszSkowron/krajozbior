@@ -141,7 +141,7 @@ describe("deletion screen", () => {
         "managed_account",
         "jesteś jedyną osobą w zespole organizacji. Napisz do nas na adres partnerzy@krajozbior.pl",
       ],
-      ["invalid_confirmation", "Wpisz dokładnie słowo USUŃ"],
+      ["invalid_confirmation", "Wpisz dokładnie: USUŃ"],
       ["stale_session", "Minęło ponad 15 minut od logowania"],
       ["invalid_request", "Nie udało się odczytać formularza"],
       ["unavailable", "Konto zostało bez zmian"],

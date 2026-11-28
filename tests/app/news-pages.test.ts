@@ -155,7 +155,7 @@ describe("news list page", () => {
 
     const html = await list();
 
-    expect(html).toContain("Zespół Krajozbioru nie opublikował jeszcze aktualności.");
+    expect(html).toContain("Nie ma jeszcze aktualności.");
     expect(html).toContain("0 aktualności");
     expect(html).not.toContain("Pokaż wszystkie aktualności");
   });

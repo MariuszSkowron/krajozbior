@@ -8,15 +8,15 @@ export type AccessNotice = Readonly<{ title: string; text: string }>;
 const NOTICES: Readonly<Record<Exclude<AccessRestriction, "none">, AccessNotice>> = {
   private: {
     title: "Teren prywatny",
-    text: "To miejsce stoi na terenie prywatnym. Obejrzyj je z miejsca publicznego, na przykład z drogi, i nie wchodź na teren bez zgody właściciela.",
+    text: "To miejsce stoi na terenie prywatnym. Obejrzyj je z miejsca publicznego i nie wchodź na teren bez zgody właściciela.",
   },
   fenced: {
     title: "Teren ogrodzony",
-    text: "To miejsce jest ogrodzone lub zamknięte dla zwiedzających. Obejrzyj je z zewnątrz i nie wchodź na teren.",
+    text: "To miejsce jest ogrodzone lub zamknięte. Obejrzyj je z zewnątrz i nie wchodź.",
   },
   ruin: {
     title: "Ruina",
-    text: "To miejsce jest ruiną, a wejście na jej teren bywa niebezpieczne lub zabronione. Obejrzyj ją z bezpiecznej odległości i nie wchodź na teren.",
+    text: "To ruina: wejście bywa niebezpieczne lub zabronione. Obejrzyj ją z bezpiecznej odległości.",
   },
 };
 

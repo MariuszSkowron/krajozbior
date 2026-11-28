@@ -43,7 +43,7 @@ export default async function WantToSeePage() {
     <div className={`content-width-wide ${catalog.page}`}>
       <header className={catalog.header}>
         <h1>Chcę zobaczyć</h1>
-        <p className={catalog.summary}>Miejsca zapisane na później, od najnowszych.</p>
+        <p className={catalog.summary}>Od najnowszych.</p>
       </header>
       {places.length === 0 ? (
         <section className={styles.empty} aria-labelledby="pusto">

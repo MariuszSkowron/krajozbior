@@ -67,7 +67,7 @@ describe("PlacePhoto", () => {
     expect(html).toContain(">Wikimedia Commons</a>");
     expect(html).toContain('<a href="https://creativecommons.org/licenses/by-sa/3.0/pl/"');
     expect(html).toContain(">CC BY-SA 3.0 PL</a>");
-    // DW-2: no sentences about WebP and the licence of the copy; "zmieniono" links to /zrodla.
+    // D-71: no sentences about WebP and the licence of the copy; "zmieniono" links to /zrodla.
     expect(html).not.toContain("WebP");
     expect(html).not.toContain("Tę kopię udostępniamy");
     expect(html).toContain('href="/zrodla#zdjecia">zmieniono</a>');

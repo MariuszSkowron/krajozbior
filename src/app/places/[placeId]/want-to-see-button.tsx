@@ -70,7 +70,7 @@ export function WantToSeeButton({ placeId, initialWanted, onChange }: Props) {
       <p className={styles.feedback} role={error === null ? "status" : "alert"}>
         {error ??
           (wanted
-            ? "To miejsce jest na Twojej liście „Chcę zobaczyć”."
+            ? "Zapisane w „Chcę zobaczyć”."
             : removed
               ? "Usunięto z listy „Chcę zobaczyć”."
               : "")}

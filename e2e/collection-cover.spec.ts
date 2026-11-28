@@ -395,7 +395,9 @@ test.describe("collection cover", () => {
 
     await none.check();
     await section.getByRole("button", { name: "Zapisz okładkę" }).click();
-    await expect(section.getByText(/Okładka jest teraz wybierana automatycznie/)).toBeVisible();
+    await expect(
+      section.getByText(/Okładka: zdjęcie pierwszego miejsca \(automatycznie\)/),
+    ).toBeVisible();
     expect(await coverOf(collectionId)).toBeNull();
 
     await chosen.check();

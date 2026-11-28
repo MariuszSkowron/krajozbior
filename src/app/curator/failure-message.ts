@@ -81,11 +81,11 @@ export function describeFailure(status: number, body: Body, subject: Subject): F
           return failure("To miejsce jest już w kolekcji.");
         case "too_many_places":
           return failure(
-            `Kolekcja ma już ${MAX_PLACES_PER_COLLECTION} miejsc, to najwięcej. Usuń któreś, by dodać nowe.`,
+            `Kolekcja ma już ${MAX_PLACES_PER_COLLECTION} miejsc. Usuń któreś, by dodać nowe.`,
           );
         case "too_many_collections":
           return failure(
-            `Organizacja ma już ${MAX_COLLECTIONS_PER_LIST} kolekcji, to najwięcej. Nie da się utworzyć kolejnej.`,
+            `Organizacja ma już ${MAX_COLLECTIONS_PER_LIST} kolekcji. Kolejnej nie utworzysz.`,
           );
         default:
           return failure(FALLBACK);
@@ -96,7 +96,7 @@ export function describeFailure(status: number, body: Body, subject: Subject): F
           return failure("Dodaj do kolekcji co najmniej jedno miejsce, zanim ją opublikujesz.");
         case "cover_not_allowed":
           return failure(
-            "To zdjęcie nie może być okładką tej kolekcji (nie jest już gotowe albo jego miejsce wyszło z kolekcji). Odśwież stronę.",
+            "Tego zdjęcia nie można już ustawić jako okładki. Odśwież stronę.",
             [],
             true,
           );
@@ -120,7 +120,7 @@ export const fieldHints: Readonly<Record<string, string>> = {
   accessRestriction: "Wybierz jedną z opcji z listy.",
   latitude: "Podaj szerokość geograficzną od −90 do 90, na przykład 54,0928.",
   longitude: "Podaj długość geograficzną od −180 do 180, na przykład 18,7919.",
-  visitRadiusM: `Podaj promień jako liczbę całkowitą od ${VISIT_RADIUS_MIN_M} do ${VISIT_RADIUS_MAX_M} metrów.`,
+  visitRadiusM: `Promień: liczba całkowita od ${VISIT_RADIUS_MIN_M} do ${VISIT_RADIUS_MAX_M} m.`,
 };
 
 /** Text of a number typed with a comma or a dot; anything else stays as typed. */

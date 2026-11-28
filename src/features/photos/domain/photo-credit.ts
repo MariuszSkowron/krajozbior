@@ -1,4 +1,4 @@
-// Podpis zdjęcia (spec E4, 5.11.7, decyzje D-46 pkt 5 i 9; DW-2 zmienia D-58 pkt 3): tytuł pliku
+// Podpis zdjęcia (spec E4, 5.11.7, decyzje D-46 pkt 5 i 9; D-71 zmienia D-58 pkt 3): tytuł pliku
 // w cudzysłowie, autor (z linkiem, gdy jest adres), źródło z linkiem, licencja z linkiem w dokładnej
 // wersji (`license_label`) i słowo „zmieniono”, którego wymagają licencje CC. Co znaczy „zmieniono”,
 // tłumaczy strona „Źródła danych” (`CHANGES_HREF`). Czysta domena: komponent tylko to wyświetla.

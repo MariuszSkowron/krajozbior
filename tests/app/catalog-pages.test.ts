@@ -350,7 +350,7 @@ describe("public catalog pages", () => {
       expect(headingId).toBeTruthy();
       expect(html).toContain(`aria-labelledby="${headingId}"`);
       expect(html).toMatch(new RegExp(`<strong[^>]*>${title}</strong>`));
-      expect(html).toContain("nie wchodź na teren");
+      expect(html).toMatch(/nie wchodź|wejście bywa niebezpieczne lub zabronione/);
     });
   });
 
@@ -577,7 +577,7 @@ describe("public catalog pages", () => {
       expect(html).toContain("Z przeszłości · marzec 2019");
       expect(html).not.toContain("Wizyta z przeszłości zapisana");
       expect(html).toContain("Potwierdzam wizytę na miejscu");
-      expect(html).toContain("Potwierdź na miejscu, gdy tu będziesz.");
+      expect(html).toContain("Potwierdź wizytę, gdy tu będziesz.");
       expect(html).toContain("Usuń wizytę z przeszłości");
       expect(html).not.toContain("Zaznaczam wcześniejszą wizytę");
       expect(html).not.toContain("Masz już zapisaną wizytę");

@@ -168,7 +168,7 @@ test.describe("Moje kolekcje: filtr postępu", () => {
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
 
     await choose("Ukończone");
-    await expect(page.getByText("Nie masz jeszcze ukończonych kolekcji.")).toBeVisible();
+    await expect(page.getByText("Pierwszy komplet jeszcze przed Tobą.")).toBeVisible();
 
     await choose("Nierozpoczęte");
     await expect(card()).toBeVisible();

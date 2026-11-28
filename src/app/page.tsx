@@ -257,14 +257,12 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       ) : null}
       {termsDeclined ? (
         <p role="status" className={styles.status}>
-          Usunęliśmy Twoje konto razem z adresem e-mail. Jeśli zmienisz zdanie, możesz założyć je od
-          nowa.
+          Usunęliśmy konto razem z adresem e-mail. Jeśli zmienisz zdanie, załóż je od nowa.
         </p>
       ) : null}
       {termsDeclinedKept ? (
         <p role="status" className={styles.status}>
-          Wylogowano. Konto zostaje, ale działa dopiero po akceptacji regulaminu. Jeśli chcesz je
-          usunąć, napisz na{" "}
+          Wylogowano. Konto zostaje i zadziała po akceptacji regulaminu. Chcesz je usunąć? Napisz na{" "}
           <a href={`mailto:${CONTACT_ADDRESSES.privacy}`}>{CONTACT_ADDRESSES.privacy}</a>.
         </p>
       ) : null}

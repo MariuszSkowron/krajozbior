@@ -353,11 +353,11 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
 
     paths.place = placeHref ?? "";
     await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
-    await expect(page.getByText("Kolekcja jest w „Moich kolekcjach”.")).toBeVisible();
+    await expect(page.getByText("Zapisano w „Moich kolekcjach”.")).toBeVisible();
     await page.goto(paths.place);
     await waitForHydration(page);
     await page.getByRole("button", { name: "Chcę zobaczyć", exact: true }).click();
-    await expect(page.getByText("To miejsce jest na Twojej liście")).toBeVisible();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
     await context.close();
 
     const curator = await openScreen(browser, "curator", "dark", DESKTOP, "/curator");

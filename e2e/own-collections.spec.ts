@@ -122,7 +122,7 @@ test.describe("own collections", () => {
 
     await expect(page.getByRole("heading", { level: 1, name: OWN_TITLE })).toBeVisible();
     await expect(page.getByText("Postęp 0/0")).toHaveCount(0);
-    await expect(page.getByText("Ta kolekcja nie ma jeszcze miejsc.")).toBeVisible();
+    await expect(page.getByText("Dodaj pierwsze miejsce z katalogu.")).toBeVisible();
 
     await page.getByLabel("Nazwa albo adres miejsca").fill("Tczew");
     await page.getByRole("button", { name: "Szukaj", exact: true }).click();

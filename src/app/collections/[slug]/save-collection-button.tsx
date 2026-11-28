@@ -52,8 +52,7 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
           </p>
         ) : saved ? (
           <p className={styles.saveSuccess}>
-            Kolekcja jest w „Moich kolekcjach”.{" "}
-            <a href="#miejsca">Wybierz pierwsze miejsce z listy.</a>
+            Zapisano w „Moich kolekcjach”. <a href="#miejsca">Wybierz pierwsze miejsce.</a>
           </p>
         ) : removed ? (
           "Usunięto z zapisanych."

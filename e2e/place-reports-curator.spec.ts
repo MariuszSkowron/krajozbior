@@ -255,7 +255,7 @@ test.describe("queue of reports of the curator", () => {
     await expect(phonePage).toHaveURL(/\/curator$/);
     await phonePage.goto("/curator/reports");
     await expect(phonePage.getByRole("note")).toContainText(
-      "Panel kuratora jest przeznaczony na komputer",
+      "Panel kuratora otworzysz na komputerze",
     );
     await phone.close();
   });

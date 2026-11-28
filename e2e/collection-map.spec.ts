@@ -161,9 +161,7 @@ test.describe("the map view of a collection", () => {
 
     // The privacy note is there before the map is chosen, and tied to the switch.
     await expect(
-      page.getByText(
-        "Mapę dostarcza OpenStreetMap; po jej włączeniu serwer OpenStreetMap widzi adres IP urządzenia i oglądany obszar.",
-      ),
+      page.getByText("Po włączeniu mapy serwer OpenStreetMap widzi adres IP i oglądany obszar."),
     ).toBeVisible();
     // Tied to the "Mapa" link itself: screen readers rarely announce a description on <nav>.
     await expect(views.getByRole("link", { name: "Mapa" })).toHaveAccessibleDescription(

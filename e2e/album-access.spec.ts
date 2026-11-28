@@ -119,7 +119,7 @@ test.describe("saved collections", () => {
 
     await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
     await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
-    await expect(page.getByText("Kolekcja jest w „Moich kolekcjach”.")).toBeVisible();
+    await expect(page.getByText("Zapisano w „Moich kolekcjach”.")).toBeVisible();
     await expectNoAccessibilityViolations(page);
 
     await page.getByRole("button", { name: "Usuń z zapisanych" }).click();

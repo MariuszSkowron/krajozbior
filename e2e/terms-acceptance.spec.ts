@@ -351,9 +351,7 @@ test.describe("ekran „Zanim zaczniesz”", () => {
 
     await expect(page).toHaveURL(/\/\?wylogowano=odmowa$/);
     await expect(
-      page
-        .getByRole("status")
-        .filter({ hasText: "Usunęliśmy Twoje konto razem z adresem e-mail." }),
+      page.getByRole("status").filter({ hasText: "Usunęliśmy konto razem z adresem e-mail." }),
     ).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Zaloguj się" })).toBeVisible();
     expect(await accountCount(email)).toBe(0);

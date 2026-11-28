@@ -62,7 +62,7 @@ describe("WantToSeeButton", () => {
     const html = render(true);
 
     expect(html).toContain("Usuń z „Chcę zobaczyć”");
-    expect(html).toContain("To miejsce jest na Twojej liście „Chcę zobaczyć”.");
+    expect(html).toContain("Zapisane w „Chcę zobaczyć”.");
   });
 
   it("removes the place with DELETE and announces it", async () => {

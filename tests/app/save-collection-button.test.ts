@@ -87,7 +87,7 @@ describe("SaveCollectionButton", () => {
   it("shows the saved state with a small removal and the confirmation above (poz. 40)", () => {
     const { html, status } = render(true);
 
-    expect(status).toBe("Kolekcja jest w „Moich kolekcjach”. Wybierz pierwsze miejsce z listy.");
+    expect(status).toBe("Zapisano w „Moich kolekcjach”. Wybierz pierwsze miejsce.");
     expect(html).toContain('href="#miejsca"');
     expect(html).toContain("Zapisana");
     expect(html).toContain("button--quiet");
@@ -113,7 +113,7 @@ describe("SaveCollectionButton", () => {
 
     await click();
     expect(fetch).toHaveBeenLastCalledWith("/api/me/saved-collections/c1", { method: "PUT" });
-    expect(render(true).status).toContain("Kolekcja jest w „Moich kolekcjach”.");
+    expect(render(true).status).toContain("Zapisano w „Moich kolekcjach”.");
   });
 
   it("shows a failed save in the error frame, not as a success", async () => {

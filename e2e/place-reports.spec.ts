@@ -88,9 +88,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
 
     // from the place page to the form
     // both links stand together, the first with a sentence that tells it from "Zgłoś naruszenie"
-    await expect(
-      explorer.getByText("Coś się nie zgadza na miejscu? Napisz do kuratora."),
-    ).toBeVisible();
+    await expect(explorer.getByText("Coś się nie zgadza? Napisz do kuratora.")).toBeVisible();
     await expect(
       explorer.getByRole("main").getByRole("link", { name: "Zgłoś naruszenie" }),
     ).toBeVisible();

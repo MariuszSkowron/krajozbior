@@ -276,13 +276,13 @@ describe("home page of a guest", () => {
     // After „Nie akceptuję” the page says the address is gone, never that it was only saved.
     const declined = await render({ wylogowano: "odmowa" });
 
-    expect(declined).toContain("Usunęliśmy Twoje konto razem z adresem e-mail.");
+    expect(declined).toContain("Usunęliśmy konto razem z adresem e-mail.");
     expect(declined).not.toContain("Zapisaliśmy");
     // The account stays: no pointer to the settings (the terms screen covers them), only the
     // privacy address to ask for the deletion.
     const kept = await render({ wylogowano: "odmowa-konto" });
 
-    expect(kept).toContain("Konto zostaje, ale działa dopiero po akceptacji regulaminu.");
+    expect(kept).toContain("Konto zostaje i zadziała po akceptacji regulaminu.");
     expect(kept).toContain(
       '<a href="mailto:prywatnosc@krajozbior.pl">prywatnosc@krajozbior.pl</a>',
     );

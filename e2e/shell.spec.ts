@@ -333,9 +333,7 @@ test.describe("panel kuratora", () => {
     const page = await signedInPage(browser, "curator-a", PHONE);
     await page.goto("/curator");
 
-    await expect(page.getByRole("note")).toContainText(
-      "Panel kuratora jest przeznaczony na komputer",
-    );
+    await expect(page.getByRole("note")).toContainText("Panel kuratora otworzysz na komputerze");
     await expect(
       page.getByRole("note").getByRole("link", { name: "Przejdź do profilu" }),
     ).toHaveAttribute("href", "/my");

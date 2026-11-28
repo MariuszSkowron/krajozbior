@@ -7,7 +7,7 @@ import SourcesPage from "@/app/zrodla/page";
 const html = () => renderToStaticMarkup(createElement(SourcesPage));
 
 describe("strona „Źródła danych”", () => {
-  it("tłumaczy w sekcji zdjęć, co znaczy „zmieniono” (DW-2)", () => {
+  it("tłumaczy w sekcji zdjęć, co znaczy „zmieniono” (D-71)", () => {
     const markup = html();
     const section = markup.slice(markup.indexOf('id="zdjecia"'));
 

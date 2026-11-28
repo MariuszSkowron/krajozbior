@@ -56,7 +56,7 @@ export const SENT_BACK_TO_PLACE = "Wróć do miejsca";
 export const OPEN_MY_REPORTS = "Otwórz „Moje zgłoszenia”";
 export const MY_REPORTS_EMPTY_LINK = "Zobacz kolekcje";
 /** On the place page, by the link to a report of a problem: how it differs from "Zgłoś naruszenie". */
-export const REPORT_PROBLEM_HINT = "Coś się nie zgadza na miejscu? Napisz do kuratora.";
+export const REPORT_PROBLEM_HINT = "Coś się nie zgadza? Napisz do kuratora.";
 export const REPORT_CONTENT_HINT = "Masz zastrzeżenia do tej treści? Napisz do nas, sprawdzimy.";
 export const SUBMIT_UNAVAILABLE_MESSAGE =
   "Nie udało się wysłać zgłoszenia. Spróbuj ponownie za chwilę.";
@@ -70,8 +70,7 @@ export const MESSAGE_REQUIRED_HINT = "Przy tym rodzaju problemu opis jest obowi�
 export const SUBMIT_LABEL = "Wyślij zgłoszenie";
 
 export const MY_REPORTS_TITLE = "Moje zgłoszenia";
-export const MY_REPORTS_EMPTY =
-  "Nie masz jeszcze zgłoszeń. Jeśli coś na miejscu się nie zgadza, wybierz „Zgłoś problem z miejscem” na stronie miejsca.";
+export const MY_REPORTS_EMPTY = "Nie masz jeszcze zgłoszeń. Problem zgłosisz na stronie miejsca.";
 export const DISAGREE_PROMPT = "Nie zgadzasz się?";
 export const DISAGREE_LINK = "Napisz do nas";
 
