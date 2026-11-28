@@ -86,8 +86,9 @@ export function CollectionsToDiscover({
 }: Readonly<{
   collections: readonly RecentCollection[] | null;
   /**
-   * All collections the button may pick from:"Pokaż najbliższe" shows the twelve nearest
-   * of these, not only of the shown `collections`. Without it the shown ones are sorted.
+   * The collections the button may pick from besides the shown `collections` (which are not
+   * repeated here, so the page sends each card once): "Pokaż najbliższe" shows the twelve nearest
+   * of both. Without it the shown ones are sorted.
    */
   nearestPool?: readonly RecentCollection[] | null;
   /** The explorer saved every collection of the list, so nothing is left to discover. */
@@ -171,7 +172,10 @@ export function CollectionsToDiscover({
   const shown =
     collections === null || found === null
       ? collections
-      : sortedByDistance(nearestPool ?? collections, found.bySlug).slice(0, NEAREST_SHOWN);
+      : sortedByDistance([...collections, ...(nearestPool ?? [])], found.bySlug).slice(
+          0,
+          NEAREST_SHOWN,
+        );
   const message =
     state.kind === "locating"
       ? "Ustalamy Twoje położenie…"
