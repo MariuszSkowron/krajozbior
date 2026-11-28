@@ -9,6 +9,9 @@ export const curatorWriteLimit: ActionLimit = { limit: 120, windowSeconds: 10 * 
 // and one collection holds at most 500 places. Far above real use; they only
 // stop a runaway account from making every page and progress count expensive.
 export const MAX_COLLECTIONS_PER_LIST = 200;
+// One organization may hold more collections than a list of an explorer shows (D-69).
+// Used only where the collections of an organization are counted or listed.
+export const MAX_COLLECTIONS_PER_ORGANIZATION = 500;
 export const MAX_PLACES_PER_COLLECTION = 500;
 /** The cover picker of the editor lists at most this many photos (D-25 style bound, E4-3). */
 export const MAX_COVER_CANDIDATES = 200;

@@ -19,7 +19,7 @@ import {
   photoImportKey,
   type PhotoResult,
 } from "../domain/import-photo";
-import { MAX_COLLECTIONS_PER_LIST } from "../domain/limits";
+import { MAX_COLLECTIONS_PER_ORGANIZATION } from "../domain/limits";
 import {
   composeAttribution,
   descriptionMethodOf,
@@ -456,7 +456,8 @@ async function previewImport(
       places,
       photos,
       orphanedKeys: await deps.imports.countOrphanedKeys(tx, organizationId),
-      collectionLimitExceeded: existing + (collections.create ?? 0) > MAX_COLLECTIONS_PER_LIST,
+      collectionLimitExceeded:
+        existing + (collections.create ?? 0) > MAX_COLLECTIONS_PER_ORGANIZATION,
       ...(extraRegionsUpdated > 0 ? { extraRegions: { updated: extraRegionsUpdated } } : {}),
       ...(publish ? { publishable } : {}),
     };

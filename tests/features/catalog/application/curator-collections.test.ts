@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CatalogDeps } from "@/features/catalog/application/catalog-types";
 import { createCollection } from "@/features/catalog/application/curator-collections";
-import { MAX_COLLECTIONS_PER_LIST } from "@/features/catalog/domain/limits";
+import {
+  MAX_COLLECTIONS_PER_LIST,
+  MAX_COLLECTIONS_PER_ORGANIZATION,
+} from "@/features/catalog/domain/limits";
 
 // The limit of collections of one organization, kept when writing (D-28).
 const actor = { id: "11111111-1111-4111-8111-111111111111", role: "user" as const };
@@ -26,9 +29,22 @@ function setup(existing: number) {
 }
 
 describe("createCollection and the limit of collections of an organization", () => {
-  it("refuses the 201st collection without inserting anything", async () => {
-    const { deps, insertCollection, countOrganizationCollections } =
-      setup(MAX_COLLECTIONS_PER_LIST);
+  it("keeps the limit of an organization apart from the list limit of an explorer (D-69)", () => {
+    expect(MAX_COLLECTIONS_PER_ORGANIZATION).toBe(500);
+    expect(MAX_COLLECTIONS_PER_LIST).toBe(200);
+  });
+
+  it("creates the 201st collection, which the explorer list limit would refuse", async () => {
+    const { deps, insertCollection } = setup(MAX_COLLECTIONS_PER_LIST);
+
+    expect((await createCollection(actor, input, deps)).status).toBe("ok");
+    expect(insertCollection).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses the 501st collection without inserting anything", async () => {
+    const { deps, insertCollection, countOrganizationCollections } = setup(
+      MAX_COLLECTIONS_PER_ORGANIZATION,
+    );
 
     expect(await createCollection(actor, input, deps)).toEqual({
       status: "conflict",
@@ -39,7 +55,7 @@ describe("createCollection and the limit of collections of an organization", () 
   });
 
   it("creates the last allowed collection", async () => {
-    const { deps, insertCollection } = setup(MAX_COLLECTIONS_PER_LIST - 1);
+    const { deps, insertCollection } = setup(MAX_COLLECTIONS_PER_ORGANIZATION - 1);
 
     expect((await createCollection(actor, input, deps)).status).toBe("ok");
     expect(insertCollection).toHaveBeenCalledTimes(1);

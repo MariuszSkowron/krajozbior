@@ -15,6 +15,7 @@ import { addPlace } from "@/features/catalog/application/curator-places";
 import { listCuratorCollections } from "@/features/catalog/application/curator-queries";
 import {
   MAX_COLLECTIONS_PER_LIST,
+  MAX_COLLECTIONS_PER_ORGANIZATION,
   MAX_PLACES_PER_COLLECTION,
 } from "@/features/catalog/domain/limits";
 import { postgresCatalogRepository } from "@/features/catalog/infrastructure/postgres-catalog-repository";
@@ -178,17 +179,18 @@ describe("row limits and idempotent saves", () => {
 
   it("keeps the limits at the values of D-25", () => {
     expect(MAX_COLLECTIONS_PER_LIST).toBe(200);
+    expect(MAX_COLLECTIONS_PER_ORGANIZATION).toBe(500);
     expect(MAX_PLACES_PER_COLLECTION).toBe(500);
     expect(MAX_WANT_TO_SEE_LISTED).toBe(200);
   });
 
-  it("lists at most 200 collections in the curator panel", async () => {
-    await bulkCollections(org, MAX_COLLECTIONS_PER_LIST + 1, "draft");
+  it("lists every collection of an organization in the curator panel, up to 500 (D-69)", async () => {
+    await bulkCollections(org, MAX_COLLECTIONS_PER_LIST + 50, "draft");
 
     const listed = await listCuratorCollections(asActor(curator), org, catalogDeps());
 
     expect(listed.status).toBe("ok");
-    expect(listed.status === "ok" ? listed.value.length : -1).toBe(MAX_COLLECTIONS_PER_LIST);
+    expect(listed.status === "ok" ? listed.value.length : -1).toBe(MAX_COLLECTIONS_PER_LIST + 50);
   });
 
   it("refuses the 501st place of one collection without creating anything", async () => {
@@ -325,22 +327,37 @@ describe("row limits and idempotent saves", () => {
     region: "pomorskie",
   });
 
-  it("refuses the 201st collection of an organization and leaves other organizations alone", async () => {
+  it("refuses the 501st collection of an organization and leaves other organizations alone", async () => {
     const full = await f.newOrganization("Gmina Pełna", "gmina-pelna", [curatorB]);
     const other = await f.newOrganization("Gmina Wolna", "gmina-wolna", [curatorC]);
 
     await bulkCollections(full, MAX_COLLECTIONS_PER_LIST, "draft");
 
-    const refused = await createCollection(
+    // The 201st (above the list limit of an explorer) and up to the 500th pass.
+    const allowed = await createCollection(
       asActor(curatorB),
       newCollectionInput(full, "Dwieście pierwsza"),
+      catalogDeps(),
+    );
+
+    expect(allowed.status).toBe("ok");
+
+    await bulkCollections(
+      full,
+      MAX_COLLECTIONS_PER_ORGANIZATION - MAX_COLLECTIONS_PER_LIST - 1,
+      "draft",
+    );
+
+    const refused = await createCollection(
+      asActor(curatorB),
+      newCollectionInput(full, "Pięćset pierwsza"),
       catalogDeps(),
     );
 
     expect(refused).toEqual({ status: "conflict", reason: "too_many_collections" });
     expect(
       await admin$(`select 1 from public.collections where organization_id = $1`, [full]),
-    ).toHaveLength(MAX_COLLECTIONS_PER_LIST);
+    ).toHaveLength(MAX_COLLECTIONS_PER_ORGANIZATION);
     // Another organization is not affected; a curator of it cannot write into the full one.
     const created = await createCollection(
       asActor(curatorC),
@@ -361,7 +378,7 @@ describe("row limits and idempotent saves", () => {
     const racing = await f.newOrganization("Gmina Wyścigu", "gmina-wyscigu", [curatorB, curatorC]);
     const wide: CatalogDeps = { ...catalogDeps(), withUserContext: wideUserContext };
 
-    await bulkCollections(racing, MAX_COLLECTIONS_PER_LIST - 1, "draft");
+    await bulkCollections(racing, MAX_COLLECTIONS_PER_ORGANIZATION - 1, "draft");
 
     const results = await Promise.all(
       [curatorB, curatorC].map((who) =>
@@ -372,7 +389,7 @@ describe("row limits and idempotent saves", () => {
     expect(results.map((result) => result.status).sort()).toEqual(["conflict", "ok"]);
     expect(
       await admin$(`select 1 from public.collections where organization_id = $1`, [racing]),
-    ).toHaveLength(MAX_COLLECTIONS_PER_LIST);
+    ).toHaveLength(MAX_COLLECTIONS_PER_ORGANIZATION);
   });
 
   it("refuses the 201st saved collection, keeps a repeated save idempotent and spares others", async () => {

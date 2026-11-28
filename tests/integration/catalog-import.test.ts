@@ -544,7 +544,7 @@ describe("loading a collection file", () => {
 
     await admin$(
       `insert into collections (slug, organization_id, title, region)
-       select 'wypelniacz-' || g, $1, 'Wypełniacz', 'pomorskie' from generate_series(1, 197) g`,
+       select 'wypelniacz-' || g, $1, 'Wypełniacz', 'pomorskie' from generate_series(1, 497) g`,
       [id],
     );
 
@@ -570,7 +570,7 @@ describe("loading a collection file", () => {
     expect(await load(curR, "gmina-r", text(3), { preview: true })).toMatchObject({
       preview: { collectionLimitExceeded: true },
     });
-    expect((await counts("gmina-r")).collections).toBe(200);
+    expect((await counts("gmina-r")).collections).toBe(500);
   });
 
   it("shows no detail of a foreign key error (23503) in the command output", async () => {

@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 
 import { parseImportFile, type ImportProfile } from "../domain/import-file";
-import { MAX_COLLECTIONS_PER_LIST } from "../domain/limits";
+import { MAX_COLLECTIONS_PER_ORGANIZATION } from "../domain/limits";
 import type { CatalogImportOutcome } from "./catalog-import-types";
 import type { ValidImportFile } from "./catalog-import";
 import { UnsafeImportEnvironmentError } from "./catalog-import-safety";
@@ -24,7 +24,7 @@ import { auditOperatorSchema, auditReasonSchema } from "@/lib/db/operations-audi
 
 /** Safeguards against a wrong file (the limits are [P]). */
 export const MAX_IMPORT_FILE_BYTES = 8 * 1024 * 1024;
-export const MAX_IMPORT_COLLECTIONS = MAX_COLLECTIONS_PER_LIST;
+export const MAX_IMPORT_COLLECTIONS = MAX_COLLECTIONS_PER_ORGANIZATION;
 export const MAX_IMPORT_PLACES = 2000;
 const MAX_LISTED_ERRORS = 100;
 

@@ -312,7 +312,7 @@ export interface CatalogRepository {
     collectionId: string,
     photoId: string | null,
   ): Promise<boolean | "rejected">;
-  /** Collections of one organization, newest change first, at most MAX_COLLECTIONS_PER_LIST (curator list). */
+  /** Collections of one organization, newest change first, at most MAX_COLLECTIONS_PER_ORGANIZATION (curator list). */
   listOrganizationCollections(
     tx: TransactionContext,
     organizationId: string,

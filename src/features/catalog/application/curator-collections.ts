@@ -2,7 +2,7 @@ import type { Actor } from "@/features/identity/domain/actor";
 
 import { generateCollectionSlug } from "../domain/collection-slug";
 import { validateCollectionInput } from "../domain/collection";
-import { MAX_COLLECTIONS_PER_LIST } from "../domain/limits";
+import { MAX_COLLECTIONS_PER_ORGANIZATION } from "../domain/limits";
 import { canDeleteDraft, canPublish, canUnpublish } from "../domain/publication";
 import type { CatalogDeps, CollectionRow, CuratorOutcome } from "./catalog-types";
 import { admitCurator, inCuratorContext } from "./curator-runner";
@@ -64,7 +64,7 @@ export async function createCollection(
     // list never hides a collection that was created (D-28).
     if (
       (await deps.repository.countOrganizationCollections(tx, organizationId)) >=
-      MAX_COLLECTIONS_PER_LIST
+      MAX_COLLECTIONS_PER_ORGANIZATION
     ) {
       return { status: "conflict", reason: "too_many_collections" } as const;
     }

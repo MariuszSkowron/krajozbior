@@ -27,7 +27,7 @@ import type {
 } from "../application/catalog-types";
 import { isRegion, type CollectionStatus, type Region } from "../domain/collection";
 import {
-  MAX_COLLECTIONS_PER_LIST,
+  MAX_COLLECTIONS_PER_ORGANIZATION,
   MAX_COVER_CANDIDATES,
   MAX_PLACES_PER_COLLECTION,
 } from "../domain/limits";
@@ -388,7 +388,7 @@ export const postgresCatalogRepository: CatalogRepository = {
         where c.organization_id = ? and app_org_permission(c.organization_id) = 'full_edit'
         order by c.updated_at desc, c.id
         limit ?`,
-      [organizationId, organizationId, MAX_COLLECTIONS_PER_LIST],
+      [organizationId, organizationId, MAX_COLLECTIONS_PER_ORGANIZATION],
     );
 
     return rows.map((row) => ({ ...row, updatedAt: new Date(row.updatedAt) }));

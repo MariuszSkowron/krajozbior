@@ -7,7 +7,7 @@ import {
   COLLECTION_TITLE_MAX_LENGTH,
 } from "@/features/catalog/domain/collection";
 import {
-  MAX_COLLECTIONS_PER_LIST,
+  MAX_COLLECTIONS_PER_ORGANIZATION,
   MAX_PLACES_PER_COLLECTION,
 } from "@/features/catalog/domain/limits";
 import {
@@ -85,7 +85,7 @@ export function describeFailure(status: number, body: Body, subject: Subject): F
           );
         case "too_many_collections":
           return failure(
-            `Organizacja ma już ${MAX_COLLECTIONS_PER_LIST} kolekcji, to najwięcej. Nie da się utworzyć kolejnej.`,
+            `Organizacja ma już ${MAX_COLLECTIONS_PER_ORGANIZATION} kolekcji, to najwięcej. Nie da się utworzyć kolejnej.`,
           );
         default:
           return failure(FALLBACK);

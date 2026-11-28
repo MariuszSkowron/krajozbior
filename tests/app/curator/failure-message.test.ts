@@ -46,7 +46,7 @@ describe("describeFailure", () => {
       "Kolekcja ma już 500 miejsc, to najwięcej. Usuń któreś, by dodać nowe.",
     );
     expect(describeFailure(409, { reason: "too_many_collections" }, "collection").message).toBe(
-      "Organizacja ma już 200 kolekcji, to najwięcej. Nie da się utworzyć kolejnej.",
+      "Organizacja ma już 500 kolekcji, to najwięcej. Nie da się utworzyć kolejnej.",
     );
     expect(describeFailure(409, { reason: "other" }, "place").message).toContain(
       "Spróbuj ponownie",

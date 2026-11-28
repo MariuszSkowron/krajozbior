@@ -10,7 +10,7 @@ Polecenie `npm run catalog:import` wczytuje plik z zatwierdzonymi kolekcjami i m
 - Zapis idzie przez te same reguły dostępu co panel kuratora, jako rola `krajozbior_app` w kontekście konta wskazanego kuratora. Konto musi już istnieć (osoba najpierw loguje się sama) i należeć do zatwierdzonej organizacji.
 - Wgrywanie pod jedną organizacją jest szeregowane blokadą, więc dwa równoczesne uruchomienia nie zdublują danych.
 - Plik jest sprawdzany w całości, zanim cokolwiek trafi do bazy. Komunikaty o błędach podają tylko numer linii, ścieżkę pola i krótki kod, nigdy treść z pliku.
-- Limity: plik do 8 MiB, najwyżej 200 kolekcji (limit listy organizacji) i 2000 miejsc w pliku, najwyżej 200 miejsc w jednej kolekcji.
+- Limity: plik do 8 MiB, najwyżej 500 kolekcji (limit jednej organizacji, D-69) i 2000 miejsc w pliku, najwyżej 200 miejsc w jednej kolekcji.
 - **Publikacja:** opcja `--publish` nadaje kolekcji adres publiczny i nie da się jej cofnąć jednym poleceniem. Używaj jej dopiero po scaleniu zmian do `main` i tylko za zgodą właściciela. Do tego czasu wgrywaj wyłącznie szkice.
 
 ## Przygotowanie
