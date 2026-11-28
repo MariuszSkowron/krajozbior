@@ -361,6 +361,9 @@
      zdjęcia 3:2), nie niższy niż 420 px i nie wyższy niż 608 px. */
   .compact {
     aspect-ratio: 16 / 9;
+    /* Element z proporcją nie rozciąga się w siatce sam: bez tego minimalna wysokość 420 px
+       wyznaczała szerokość 747 px i baner wystawał za ekran przy 1024 px (menu boczne). */
+    width: 100%;
     min-height: 26.25rem; /* 420 px */
     max-height: 38rem; /* 608 px */
   }

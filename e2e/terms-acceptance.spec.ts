@@ -282,7 +282,7 @@ test.describe("ekran „Zanim zaczniesz”", () => {
     await expect(gateHeading(page)).toBeVisible();
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(
-      "Masz konto założone na inny adres? Wyloguj się i zaloguj tamtym.",
+      "Masz konto na innym adresie? Wyloguj się i zaloguj tamtym.",
     );
 
     // The explanation does not stay in the address after the acceptance.

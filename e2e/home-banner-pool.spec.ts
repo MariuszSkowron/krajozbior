@@ -266,7 +266,12 @@ test.describe("home page: the drawn banner of a guest", () => {
       await waitForEntrance(page);
 
       const main = page.getByRole("main");
-      const placeLink = main.getByRole("link", { name: white.name });
+      // The credit names the photo („Zamek testowy”) and that title leads to the place; the cards
+      // of collections below also carry the place name in the alt of their cover, so the link is
+      // looked up by its target inside the credit.
+      const placeLink = main
+        .locator("p", { hasText: "fot. Fikcyjny Autor Puli 1" })
+        .locator(`a[href="/places/${white.id}"]`);
 
       await expect(placeLink).toHaveAttribute("href", `/places/${white.id}`);
       // Links in the sentence of the credit: exempt from the target size (WCAG 2.5.8, see

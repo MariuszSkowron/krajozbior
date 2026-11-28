@@ -175,7 +175,9 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     const card = section(page).getByRole("link", { name: DEMO_TITLE });
 
     await expect(card).toHaveAttribute("href", `/collections/${DEMO_SLUG}`);
-    await expect(section(page).getByRole("status")).toContainText("Kolekcje od najbliższej.");
+    await expect(section(page).getByRole("status")).toContainText(
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
+    );
     await expect(section(page).getByText(/^\d+ km · 3 miejsca · /)).toBeVisible();
     // E12-S4: the demo collection was published a moment ago and lies within 50 km.
     await expect(section(page).getByText("Nowa w okolicy", { exact: true })).toBeVisible();
@@ -214,7 +216,9 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await page.goto("/");
     await waitForHydration(page);
     await section(page).getByRole("button", { name: "Pokaż najbliższe" }).click();
-    await expect(section(page).getByRole("status")).toContainText("Kolekcje od najbliższej.");
+    await expect(section(page).getByRole("status")).toContainText(
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
+    );
     await shot(page, "found");
     expect(
       await page.evaluate(
@@ -278,7 +282,9 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await context.grantPermissions(["geolocation"]);
     await context.setGeolocation(NEAR);
     await section(page).getByRole("button", { name: "Sprawdź ponownie" }).click();
-    await expect(section(page).getByRole("status")).toContainText("Kolekcje od najbliższej.");
+    await expect(section(page).getByRole("status")).toContainText(
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
+    );
     for (const secret of SECRETS) {
       expect(traffic.join("\n")).not.toContain(secret);
       expect(logs.join("\n")).not.toContain(secret);
@@ -323,7 +329,9 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await page.goto("/");
     await waitForHydration(page);
     await section(page).getByRole("button", { name: "Pokaż najbliższe" }).click();
-    await expect(section(page).getByRole("status")).toContainText("Kolekcje od najbliższej.");
+    await expect(section(page).getByRole("status")).toContainText(
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
+    );
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
 
     const targets = await page.evaluate(() =>

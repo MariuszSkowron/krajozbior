@@ -270,7 +270,7 @@ test.describe("home page: the R3 look", () => {
         await context.addCookies([{ name: THEME_COOKIE, value: theme, url: "http://127.0.0.1" }]);
 
         const page = await context.newPage();
-        const { placeIds, firstPlaceName } = seeded!;
+        const { placeIds } = seeded!;
 
         await page.goto("/");
         await waitForHydration(page);
@@ -283,7 +283,11 @@ test.describe("home page: the R3 look", () => {
         const login = main.getByRole("link", { name: "Załóż konto" });
         const haveAccount = main.getByText("Masz już konto?");
         const collections = main.getByRole("link", { name: "Zobacz kolekcje" });
-        const placeLink = main.getByRole("link", { name: firstPlaceName });
+        // The title of the photo in the credit leads to the place; the cards of collections also
+        // carry the place name (alt of the cover), so the link is found by target in the credit.
+        const placeLink = main
+          .locator("p", { hasText: "fot. Fikcyjny Autor R3" })
+          .locator(`a[href="/places/${placeIds[0]}"]`);
 
         await expect(photo).toBeVisible();
         await expect(heading).toBeVisible();
@@ -507,15 +511,13 @@ test.describe("home page: the R3 look", () => {
         const album = main.getByRole("heading", { level: 2, name: "Twój album" });
         const albumBox = (await album.boundingBox())!;
 
-        // Laptop: the album is in the first screen. Phone (as in the mock-up, whose first screen
-        // ends under the banner): the number 2/6 with its bar is, the album follows below.
+        // The cover of the collection is a tall banner (16:9, up to 608 px), so on every
+        // size the number 2/6 with its bar is in the first screen and the album follows directly
+        // below the banner (the order is checked further down).
         const visibleBottom = size.height - size.reserved;
         const progressBox = (await banner.getByText("odwiedzone", { exact: true }).boundingBox())!;
 
         expect(progressBox.y + progressBox.height).toBeLessThanOrEqual(visibleBottom);
-        if (size.width >= 1440) {
-          expect(albumBox.y + albumBox.height).toBeLessThanOrEqual(visibleBottom);
-        }
         await expect(main.getByText("Odkryte miejsca")).toBeVisible();
         expect(await overflowOf(page)).toBeLessThanOrEqual(0);
 
