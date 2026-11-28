@@ -24,7 +24,7 @@ const icons = {
 } satisfies Record<NavIconName, typeof HomeIcon>;
 
 // Główna nawigacja zalogowanego odkrywcy: na telefonie dolny pasek, od progu komputera menu
-// boczne (ten sam DOM, jeden próg 48 rem). Bieżąca pozycja ma aria-current="page"; jej napis
+// boczne (ten sam DOM, jeden próg 64 rem). Bieżąca pozycja ma aria-current="page"; jej napis
 // jest w kolorze strong, a akcentem są tylko ikona i kropka (D-23: akcentowy napis na szkle
 // nie zawsze ma 4,5:1). Link nie ma podkreślenia: rozpoznaje się go po kształcie i położeniu.
 export function MainNav() {
@@ -43,7 +43,7 @@ export function MainNav() {
     }
 
     const root = document.documentElement;
-    const phone = window.matchMedia("(max-width: 47.99rem)");
+    const phone = window.matchMedia("(max-width: 63.99rem)");
     const update = () => {
       // Ukryty pasek (ekran miejsca z przypiętym przyciskiem) nie rezerwuje miejsca: wtedy
       // zmienną ustawia CSS z wysokości przycisku.

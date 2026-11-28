@@ -39,14 +39,15 @@ describe("PlacePhoto", () => {
     expect(html).not.toContain('alt="Zamek w Malborku"');
   });
 
-  it("heads the credit of a public domain photo with Status, not Licencja", () => {
+  it("does not say 'zmieniono' for a public domain photo (it is not a licence)", () => {
     const html = render({
       ...cover,
       licenseCode: "public-domain",
       licenseLabel: "domena publiczna",
     });
 
-    expect(html).toContain("Status:");
+    expect(html).toContain("domena publiczna");
+    expect(html).not.toContain("zmieniono");
     expect(html).not.toContain("Licencja:");
   });
 
@@ -66,10 +67,12 @@ describe("PlacePhoto", () => {
     expect(html).toContain(">Wikimedia Commons</a>");
     expect(html).toContain('<a href="https://creativecommons.org/licenses/by-sa/3.0/pl/"');
     expect(html).toContain(">CC BY-SA 3.0 PL</a>");
-    expect(html).toContain("Zdjęcie zmniejszyliśmy i zapisaliśmy w formacie WebP.");
-    expect(html).toContain("Tę kopię udostępniamy na tej samej licencji.");
-    // The full credit names the file; the title is plain text, not a bold or separate element.
-    expect(html).toContain("Tytuł pliku: „Zamek w Malborku”. Autor: ");
+    // DW-2: no sentences about WebP and the licence of the copy; "zmieniono" links to /zrodla.
+    expect(html).not.toContain("WebP");
+    expect(html).not.toContain("Tę kopię udostępniamy");
+    expect(html).toContain('href="/zrodla#zdjecia">zmieniono</a>');
+    // The credit names the file in quotes; the title is plain text, not a bold or separate element.
+    expect(html).toContain("„Zamek w Malborku”, fot. <a ");
     expect(html).not.toContain("<strong");
     expect(html).toContain("<figcaption");
   });
@@ -98,35 +101,36 @@ describe("PlacePhoto", () => {
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;x&lt;/script&gt;");
     expect(html).not.toContain("Wikimedia Commons");
-    expect(html).not.toContain("<a ");
+    // Only the link of "zmieniono" is left (to the page with the explanation).
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html).toContain('href="/zrodla#zdjecia"');
   });
 
   describe("the slot above the photo (R3)", () => {
-    const withState = (props: { number?: number; state?: "undiscovered" | "visited" | "past" }) =>
+    const withState = (props: { state?: "undiscovered" | "visited" | "past" }) =>
       renderToStaticMarkup(
         createElement(PlacePhoto, { cover, placeName: "Malbork, zamek", ...props }),
       );
 
-    it("names the number and 'Do odkrycia' for a place the explorer has not visited", () => {
-      const html = withState({ number: 1, state: "undiscovered" });
+    it("names 'Do odkrycia' for a place the explorer has not visited, without a number (poz. 54)", () => {
+      const html = withState({ state: "undiscovered" });
 
-      expect(html).toContain(">01<");
       expect(html).toContain("Do odkrycia");
+      expect(html).not.toContain(">01<");
+      expect(html).not.toContain("aria-hidden");
     });
 
     it("names 'Odwiedzone' for a visited place", () => {
-      const html = withState({ number: 12, state: "visited" });
+      const html = withState({ state: "visited" });
 
-      expect(html).toContain(">12<");
       expect(html).toContain("Odwiedzone");
       expect(html).not.toContain("Do odkrycia");
     });
 
-    it("names 'Z przeszłości' for a place with only a past visit, and hides the number from a screen reader", () => {
-      const html = withState({ number: 3, state: "past" });
+    it("names 'Z przeszłości' for a place with only a past visit", () => {
+      const html = withState({ state: "past" });
 
       expect(html).toContain("Z przeszłości");
-      expect(html).toContain('aria-hidden="true">03<');
       expect(html).not.toContain("Do odkrycia");
     });
 

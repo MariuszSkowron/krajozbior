@@ -84,12 +84,12 @@ beforeEach(() => {
 });
 
 describe("app shell", () => {
-  it("puts the skip link first, then the test bar and header, the main content and the footer", async () => {
+  it("puts the skip link first, then the header, the main content and the footer", async () => {
     const html = await shell();
     const body = html.match(/<body[^>]*>(.*)<\/body>/)?.[1] ?? "";
 
     expect(body).toMatch(
-      /^<a class="[^"]*skipLink[^"]*" href="#tresc">Przejdź do treści<\/a><div class="[^"]*top[^"]*"><div [^>]*testBanner[^>]*>.*<\/div><header/,
+      /^<a class="[^"]*skipLink[^"]*" href="#tresc">Przejdź do treści<\/a><div class="[^"]*top[^"]*"><header/,
     );
     expect(body).toMatch(
       /<\/header><\/div><main id="tresc" tabindex="-1"[^>]*><p>Treść strony<\/p><\/main><footer/,
@@ -97,12 +97,10 @@ describe("app shell", () => {
     expect(html.match(/<main/g)).toHaveLength(1);
   });
 
-  it("shows the test-version bar with a link to the main rules (E11-Q2 A)", async () => {
+  it("has no competition-version bar (DW-3)", async () => {
     const html = await shell();
 
-    expect(html).toMatch(
-      /role="region" aria-label="Wersja konkursowa"><p><strong>Wersja konkursowa<\/strong> — część funkcji uruchomimy później\. <a href="\/zasady">Najważniejsze zasady<\/a><\/p><button type="button"[^>]*>Zamknij<\/button>/,
-    );
+    expect(html).not.toContain("Wersja konkursowa");
   });
 
   it("has a footer with the legal pages and the contact address, for a guest too (F-K3)", async () => {

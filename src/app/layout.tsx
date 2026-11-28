@@ -13,7 +13,6 @@ import { SiteFooter } from "./shell/site-footer";
 import { loadAuthPhoto } from "./auth-photo-loader";
 import { shellTermsAccepted, shellTermsEverAccepted } from "./shell/terms-state";
 import { TermsGuard } from "./shell/terms-guard";
-import { TestVersionBanner } from "./shell/test-version-banner";
 import { requestTheme, themeColor } from "./shell/theme";
 import { ThemeSwitch } from "./shell/theme-switch";
 import { shellAccount } from "./shell/shell-account";
@@ -70,7 +69,6 @@ export default async function RootLayout({
           Przejdź do treści
         </a>
         <div className={styles.top}>
-          <TestVersionBanner />
           <header className={styles.header}>
             <Link className={styles.brand} href="/">
               Krajozbiór

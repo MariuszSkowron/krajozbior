@@ -6,9 +6,8 @@ import { CollectionProgress } from "./collection-progress";
 import styles from "./collection-card.module.css";
 
 // Etykieta kilku województw to nazwy rozdzielone „ · ”. Każda nazwa jest niełamliwą całością
-// (łamanie tylko między nazwami); czytnik ekranu pomija kropkę i czyta nazwy po przecinku.
-// Spacja niełamliwa przed kropką: „·” zostaje na końcu linii, nie zaczyna następnej.
-const REGION_SEPARATOR = " · ";
+// (łamanie tylko między nazwami). Kropkę rysuje CSS (`::after` poprzedniej nazwy, z pustym tekstem
+// zastępczym), więc w tekście dostępnym jest jeden separator: przecinek i spacja.
 const REGION_SPLIT = /\s·\s/;
 
 // Karta kolekcji: okładka (zdjęcie wybrane przez kuratora, E4-3) albo, gdy jej nie ma, pole
@@ -81,8 +80,7 @@ export function CollectionCard({
               <Fragment key={name}>
                 {index === 0 ? null : (
                   <>
-                    <span className={styles.visuallyHidden}>, </span>
-                    <span aria-hidden="true">{REGION_SEPARATOR}</span>
+                    <span className={styles.visuallyHidden}>,</span>{" "}
                   </>
                 )}
                 <span className={styles.regionName}>{name}</span>

@@ -54,10 +54,15 @@ export const collectionCoverLateral = (alias: string) => `left join lateral (
        limit 1
     ) ${alias} on true`;
 
-/** Columns of a card thumbnail: id, size and description of the cover photo, never the credit. */
+/**
+ * Columns of a card thumbnail: id, size and description of the cover photo, never the credit. The
+ * description is the name of the place of the photo (poz. 59), the same as on the page of the
+ * place; the title of the Commons file (`alt_text`) is only the fallback for a place the reader
+ * cannot see.
+ */
 export const coverCardColumns = (alias: string) =>
   `${alias}.id as "coverPhotoId", ${alias}.width as "coverWidth", ${alias}.height as "coverHeight",
-  ${alias}.alt_text as "coverAltText"`;
+  coalesce((select pl.name from public.places pl where pl.id = ${alias}.place_id), ${alias}.alt_text) as "coverAltText"`;
 
 /** Columns of a cover with what its credit needs (the page of a collection, the banner, a news item). */
 export const coverCreditColumns = (alias: string, titleAs = "title") =>

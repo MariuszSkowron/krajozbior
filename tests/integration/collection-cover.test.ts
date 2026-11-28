@@ -440,12 +440,18 @@ describe("collection cover", () => {
       const cards = await listRecentlyPublishedCollections(200, deps);
       const card = cards.find((item) => item.id === collection.id);
 
-      // The card carries the file and the description, never the author or a column of a curator.
+      const [{ name }] = await admin$<{ name: string }>(
+        `select name from public.places where id = $1`,
+        [place],
+      );
+
+      // The card carries the file and the name of its place as the description (poz. 59: not the
+      // title of the Commons file), never the author or a column of a curator.
       expect(card?.cover).toEqual({
         photoId,
         width: 1280,
         height: 853,
-        altText: "Opis zdjęcia",
+        altText: name,
       });
     });
 
@@ -600,11 +606,16 @@ describe("collection cover", () => {
         authorText: "Autor",
         licenseLabel: "CC BY-SA 4.0",
       });
+      const [{ name: firstName }] = await admin$<{ name: string }>(
+        `select name from public.places where id = $1`,
+        [first],
+      );
+
       expect(await cardCover(collection.id)).toEqual({
         photoId: firstPhoto,
         width: 1280,
         height: 853,
-        altText: "Opis zdjęcia",
+        altText: firstName,
       });
     });
 

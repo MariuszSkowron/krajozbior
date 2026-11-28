@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { VisitMark } from "@/design-system/components/visit-mark";
+import { PinIcon } from "@/design-system/icons/icons";
 import type { PlaceThumb as PlaceThumbData } from "@/features/catalog/application/catalog-types";
 
 import styles from "./album.module.css";
@@ -41,6 +42,7 @@ export function PlaceTile({
   const body = (
     <>
       <span className={styles.photo}>
+        {place.thumb === null ? <PinIcon className={styles.thumbPin} /> : null}
         <PlaceThumb thumb={place.thumb} />
         {visited ? (
           <span className={styles.badge} aria-hidden="true">

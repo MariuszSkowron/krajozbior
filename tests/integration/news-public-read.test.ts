@@ -497,7 +497,7 @@ describe("public reading of news (E7-R3)", () => {
         photoId: firstPlacePhoto,
         width: 1280,
         height: 853,
-        altText: "Opis zdjęcia",
+        altText: "Miejsce ze zdjęciem",
       });
       expect(result.page).toMatchObject({
         photoId: firstPlacePhoto,

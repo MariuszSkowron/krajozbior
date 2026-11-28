@@ -210,7 +210,8 @@ export default async function PlacePage({ params }: { params: Params }) {
         <header className={styles.head}>
           {first === undefined ? null : (
             <p className={styles.number}>
-              Miejsce {first.position} z {first.placeCount} · {first.title}
+              Miejsce {first.position} z {first.placeCount} ·{" "}
+              <Link href={`/collections/${first.slug}`}>{first.title}</Link>
             </p>
           )}
           <h1 className={styles.title}>{place.name}</h1>
@@ -235,7 +236,6 @@ export default async function PlacePage({ params }: { params: Params }) {
             <PlacePhoto
               cover={place.cover}
               placeName={place.name}
-              number={first?.position}
               state={photoState}
               stateText={
                 photoState === "past" && visit.kind === "explorer"

@@ -163,13 +163,16 @@ const collectionCardColumns = `c.id, c.slug, c.title, c.region, c.extra_regions 
 // The cover lateral lives in `collection-cover-sql.ts` (shared with the news).
 const collectionCardJoin = collectionCoverLateral("cph");
 
-// Kandydat na „Miejsce dnia” (miejsce `p`): opis, gotowe zdjęcie, zatwierdzona organizacja i
-// opublikowana kolekcja. Licznik i wybór używają tego samego warunku, więc numer zawsze trafia.
+// Kandydat na „Miejsce dnia” (miejsce `p`): opis redakcji (nie zdanie ze wzoru: `place_sources`
+// z `description_method = 'facts_template'` wyklucza miejsce; brak wiersza to opis kuratora),
+// gotowe zdjęcie, zatwierdzona organizacja i opublikowana kolekcja. Licznik i wybór używają tego samego warunku, więc numer zawsze trafia.
 // Ukryte zdjęcie (`hidden_at`) odcina polityka `place_photos_select` w kontekście gościa; warunku
 // nie da się tu wypisać, bo rola aplikacji nie ma uprawnienia do odczytu kolumn `hidden_*`
 // (`Migration20261121170000_place_photos`). Pilnuje tego test integracyjny z ukrytym zdjęciem.
 const placeOfDayCandidate = `
   p.description <> ''
+  and not exists (select from public.place_sources ps
+                   where ps.place_id = p.id and ps.description_method = 'facts_template')
   and p.access_restriction = 'none'
   and exists (select from public.organizations po where po.id = p.organization_id and po.status = 'approved')
   and exists (select from public.place_photos x

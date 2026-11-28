@@ -110,9 +110,23 @@ describe("CollectionCard", () => {
 
     expect(html).toMatch(/<span class="[^"]*regionName[^"]*">Kujawsko-pomorskie<\/span>/);
     expect(html).toMatch(/<span class="[^"]*regionName[^"]*">Warmińsko-mazurskie<\/span>/);
-    expect(html).toContain('<span aria-hidden="true"> · </span>');
-    expect(html).toMatch(/<span class="[^"]*visuallyHidden[^"]*">, <\/span>/);
+    expect(html).not.toContain('<span aria-hidden="true"> · </span>');
+    expect(html).toMatch(/<span class="[^"]*visuallyHidden[^"]*">,<\/span>/);
     expect(html.match(/visuallyHidden/g)).toHaveLength(1);
+  });
+
+  it("kilka województw: tekst dostępny ma jeden separator, bez kropki (poz. 60)", () => {
+    const html = render(
+      createElement(CollectionCard, {
+        href: "/collections/x",
+        title: "X",
+        regionLabel: "Kujawsko-pomorskie · Śląskie",
+      }),
+    );
+    const regions = html.match(/<span class="[^"]*regionNames[^"]*">(.*?)<\/span><\/span><h3/)?.[1];
+    const text = (regions ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+
+    expect(text).toBe("Kujawsko-pomorskie, Śląskie");
   });
 
   it("jedno województwo nie ma separatora ani przecinka", () => {

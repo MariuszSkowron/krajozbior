@@ -11,6 +11,7 @@ import {
   getHomePublicReads,
   listRecentlyPublishedCollections,
 } from "@/features/catalog/application/public-catalog";
+import { MAX_COLLECTIONS_PER_LIST } from "@/features/catalog/domain/limits";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import type { Actor } from "@/features/identity/domain/actor";
 import {
@@ -59,10 +60,11 @@ function first(value: string | string[] | undefined): string | undefined {
 
 // The public part: a guest read, the same for everyone (a curator included). A failure
 // leaves the section with a message and the rest of the page whole.
-async function loadDiscover(extra: number) {
+async function loadDiscover() {
   try {
-    // Saved collections are left out later, so as many more are read: the list keeps twelve.
-    return await listRecentlyPublishedCollections(DISCOVER_LIMIT + extra, getCatalogDeps());
+    // All published collections (newest first): the list shows twelve of them, and the button
+    // "Pokaż najbliższe" picks the twelve nearest of all, not only of the shown ones (poz. 55).
+    return await listRecentlyPublishedCollections(MAX_COLLECTIONS_PER_LIST, getCatalogDeps());
   } catch (error) {
     logReadFailure("Home collections read", error);
 
@@ -190,8 +192,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     actor !== null && first(params[FIRST_SIGN_IN_PARAM]) === FIRST_SIGN_IN_EXISTING_ACCOUNT;
   const savedRead = actor === null ? Promise.resolve(null) : loadSavedSlugs(actor);
   const [allDiscover, album, firstName, saved, guestDrawn, publicReads, news] = await Promise.all([
-    // The saved ones are known first, so the list can read that many more than it shows.
-    savedRead.then((slugs) => loadDiscover(slugs?.size ?? 0)),
+    loadDiscover(),
     actor === null ? Promise.resolve(null) : loadAlbum(actor),
     actor === null ? Promise.resolve(null) : loadFirstName(actor),
     savedRead,
@@ -203,12 +204,18 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   ]);
   // A saved collection is not "to discover": it has its place in "Moje kolekcje". The list is
   // trimmed to twelve only after the filter, so it does not shrink with every save.
-  const discover =
+  const unsaved =
     allDiscover === null || saved === null
       ? allDiscover
-      : allDiscover.filter(({ slug }) => !saved.has(slug)).slice(0, DISCOVER_LIMIT);
+      : allDiscover.filter(({ slug }) => !saved.has(slug));
+  // No collection appears twice on the page: "Kolekcje do odkrycia" skips the ones shown in
+  // "Nowe kolekcje" (poz. 56). When that would leave nothing, the list stays whole.
+  const shownAsNew = new Set((publicReads?.newCollections ?? []).map(({ slug }) => slug));
+  const notNew = unsaved?.filter(({ slug }) => !shownAsNew.has(slug)) ?? null;
+  const discover =
+    (notNew !== null && notNew.length > 0 ? notNew : unsaved)?.slice(0, DISCOVER_LIMIT) ?? null;
   const allSaved =
-    discover !== null && allDiscover !== null && allDiscover.length > 0 && discover.length === 0;
+    unsaved !== null && allDiscover !== null && allDiscover.length > 0 && unsaved.length === 0;
 
   // The banner photo. Explorer with a saved collection: its cover. Otherwise (a guest, an explorer
   // without a saved collection) a fixed photo: the cover of the first of "Kolekcje do odkrycia"
@@ -217,7 +224,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const bannerSlug =
     favorites.length > 0
       ? favorites[0].slug
-      : (discover?.find(({ cover }) => cover !== null)?.slug ?? null);
+      : (unsaved?.slice(0, DISCOVER_LIMIT).find(({ cover }) => cover !== null)?.slug ?? null);
   // A guest and an explorer without a saved collection first get a drawn photo from the pool
   // (R3, PR 4); with no photo in the pool (or a failed read) the fixed photo stays as the fallback.
   const drawn =
@@ -371,7 +378,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       <PlaceOfTheDaySection place={publicReads?.placeOfDay ?? null} />
       <NewCollectionsSection collections={publicReads?.newCollections ?? null} />
       <NewsHighlights cards={news} />
-      <CollectionsToDiscover collections={discover} allSaved={allSaved} />
+      <CollectionsToDiscover collections={discover} nearestPool={unsaved} allSaved={allSaved} />
     </div>
   );
 }

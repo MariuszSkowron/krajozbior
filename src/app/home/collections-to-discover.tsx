@@ -44,6 +44,9 @@ function problemOf(error: GeolocationPositionError): NearbyProblem {
   return error.code === 1 ? "denied" : error.code === 3 ? "timeout" : "unavailable";
 }
 
+// After the click the list shows this many collections: the nearest of all published ones.
+const NEAREST_SHOWN = 12;
+
 // A little more than the 10 s timeout passed to the geolocation API.
 const NEARBY_CLIENT_TIMEOUT_MS = 12_000;
 
@@ -78,9 +81,15 @@ function sortedByDistance(
 // page works. A failed fetch of the places (after a click) leaves the list and says so.
 export function CollectionsToDiscover({
   collections,
+  nearestPool,
   allSaved = false,
 }: Readonly<{
   collections: readonly RecentCollection[] | null;
+  /**
+   * All collections the button may pick from (poz. 55): "Pokaż najbliższe" shows the twelve nearest
+   * of these, not only of the shown `collections`. Without it the shown ones are sorted.
+   */
+  nearestPool?: readonly RecentCollection[] | null;
   /** The explorer saved every collection of the list, so nothing is left to discover. */
   allSaved?: boolean;
 }>) {
@@ -162,13 +171,13 @@ export function CollectionsToDiscover({
   const shown =
     collections === null || found === null
       ? collections
-      : sortedByDistance(collections, found.bySlug);
+      : sortedByDistance(nearestPool ?? collections, found.bySlug).slice(0, NEAREST_SHOWN);
   const message =
     state.kind === "locating"
       ? "Ustalamy Twoje położenie…"
       : found !== null
         ? nearbySortedMessage(
-            (collections ?? []).filter((collection) => found.bySlug.has(collection.slug)).length,
+            (shown ?? []).filter((collection) => found.bySlug.has(collection.slug)).length,
             found.coarse,
           )
         : state.kind === "problem"

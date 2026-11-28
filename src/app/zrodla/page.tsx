@@ -27,7 +27,7 @@ const SOURCES: readonly Source[] = [
   {
     id: "nid",
     name: "Narodowy Instytut Dziedzictwa — rejestr zabytków",
-    used: "Dane o obiektach wpisanych do rejestru zabytków (np. nazwa, rodzaj, lokalizacja).",
+    used: "Dane o obiektach wpisanych do rejestru zabytków (np. nazwa, rodzaj, położenie).",
     license: "CC BY 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
     homeUrl: "https://dane.gov.pl/pl/dataset/1130",
@@ -104,13 +104,12 @@ export default function SourcesPage() {
             Wikimedia Commons
           </a>
           , wolnego zbioru plików. Każde zdjęcie ma własnego autora i własną licencję, na przykład
-          CC BY-SA albo CC BY. Pod zdjęciem na stronie miejsca podajemy autora, tytuł (jeśli jest),
-          odnośnik do strony pliku w Commons i licencję z odnośnikiem do jej dokładnej wersji.
+          CC BY-SA albo CC BY. Pod zdjęciem podajemy tytuł pliku (jeśli jest), autora, odnośnik do
+          strony pliku w Commons i licencję z odnośnikiem do jej dokładnej wersji.
         </p>
         <p>
-          Zmniejszamy zdjęcia i zapisujemy je w formacie WebP, żeby szybko się ładowały; poza tym
-          nie przerabiamy ich. Zdjęcia na licencji CC BY-SA udostępniamy dalej na tej samej
-          licencji.
+          „Zmieniono” przy zdjęciu znaczy: zmniejszyliśmy je i zapisaliśmy w formacie WebP. Poza tym
+          nie przerabiamy zdjęć. Licencja zostaje ta sama.
         </p>
       </section>
 

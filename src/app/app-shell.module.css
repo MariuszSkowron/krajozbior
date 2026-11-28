@@ -24,7 +24,8 @@
   --shell-bottom-bar-height: var(--shell-bottom-bar-min);
 }
 
-@media (max-width: 47.99rem) {
+/* Dolny pasek działa poniżej 64 rem (1024 px); od tej szerokości jest menu boczne (DW-4). */
+@media (max-width: 63.99rem) {
   :global(html):has(.withNav) {
     scroll-padding-bottom: calc(var(--shell-bottom-bar-height) + var(--space-md));
   }
@@ -33,7 +34,9 @@
   .withNav .main {
     padding-bottom: calc(var(--shell-bottom-bar-height) + var(--space-md));
   }
+}
 
+@media (max-width: 47.99rem) {
   /*
    * Ekran miejsca (spec E3 5.6 i 5.8): przypięty przycisk główny (`data-pinned-action`, strona
    * miejsca) zastępuje dolny pasek nawigacji, więc pasek jest ukryty, a ta sama zmienna ma
@@ -377,44 +380,10 @@
   outline: none;
 }
 
-/* Pasek „Wersja testowa” nad nagłówkiem (F-K3): ostrzeżenie z przyciskiem zamknięcia. */
+/* Górna część powłoki: nagłówek. */
 .top {
   display: flex;
   flex-direction: column;
-}
-
-.testBanner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs) var(--space-md);
-  padding: var(--space-xs) var(--space-md);
-  background: var(--color-feedback-warning-bg);
-  color: var(--color-text-primary);
-  font-size: var(--font-size-sm);
-  border-bottom: 1px solid var(--color-border-default);
-}
-
-.testBanner p {
-  margin: 0;
-}
-
-/* Akcent (4,04:1) nie ma 4,5:1 na tle ostrzeżenia, więc odnośnik i przycisk mają kolor tekstu głównego. */
-.testBanner a {
-  color: var(--color-text-primary);
-  text-decoration: underline;
-}
-
-.testBannerClose {
-  min-height: var(--size-touch-min);
-  padding-inline: var(--space-md);
-  background: transparent;
-  color: var(--color-text-primary);
-  font-weight: var(--font-weight-strong);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  cursor: pointer;
 }
 
 /* Stopka z odnośnikami prawnymi i kontaktem (F-K3). */
@@ -475,7 +444,7 @@
  * Telefon: stopka jest ostatnia na stronie, więc dolny pasek (albo przypięty przycisk) nie
  * może jej zasłaniać; zmienna z wysokością paska jest ustawiona tylko wtedy, gdy pasek jest.
  */
-@media (max-width: 47.99rem) {
+@media (max-width: 63.99rem) {
   .footer {
     padding-block-end: calc(var(--shell-bottom-bar-height, 0px) + var(--space-md));
   }
@@ -485,14 +454,16 @@
   .header {
     padding-block: var(--space-sm);
   }
+}
 
+/* Układ z menu bocznym: od 64 rem (1024 px), niżej dolny pasek jak na telefonie (DW-4). */
+@media (min-width: 64rem) {
   /*
-   * Wspólna rama (D-53): zawartość nagłówka i paska „Wersja testowa” leży na tych samych liniach
+   * Wspólna rama (D-53): zawartość nagłówka leży na tych samych liniach
    * co treść strony (rama 90 rem, odstęp boczny strony); tło zostaje na całą szerokość ekranu.
    * Dla zalogowanego nagłówek sięga krawędzi okna, bo menu boczne też zaczyna się przy krawędzi.
    */
-  .shell:not(.withNav) .header,
-  .shell:not(.withNav) .testBanner {
+  .shell:not(.withNav) .header {
     padding-inline: max(
       var(--space-page-inline),
       calc((100% - var(--layout-frame-max)) / 2 + var(--space-page-inline))
@@ -503,8 +474,7 @@
    * Zalogowany: lewy koniec zostaje przy krawędzi okna (logo nad menu), a prawy kończy się na
    * prawej krawędzi ramy treści obok menu (17 rem + rama), tak jak u gościa.
    */
-  .shell.withNav .header,
-  .shell.withNav .testBanner {
+  .shell.withNav .header {
     padding-inline-end: max(
       var(--space-page-inline),
       calc(100% - 17rem - var(--layout-frame-max) + var(--space-page-inline))

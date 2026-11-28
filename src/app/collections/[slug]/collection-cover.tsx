@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { CollectionComplete } from "@/design-system/components/collection-progress";
+import { PinIcon } from "@/design-system/icons/icons";
 import type { CollectionBanner } from "@/features/catalog/application/catalog-types";
 import { showsWhole } from "@/features/catalog/domain/collection-cover";
 import { THUMB_WIDTH } from "@/features/media/domain/limits";
@@ -30,7 +31,12 @@ export function CollectionCover({
   );
 
   if (cover === null) {
-    return <div className={`${styles.cover} ${styles.plain}`}>{text}</div>;
+    return (
+      <div className={`${styles.cover} ${styles.plain}`}>
+        <PinIcon className={styles.pin} />
+        {text}
+      </div>
+    );
   }
 
   const main = `/media/p/${cover.photoId}/main`;
@@ -49,7 +55,7 @@ export function CollectionCover({
           sizes={hasChoice ? "(min-width: 90rem) 84rem, 100vw" : undefined}
           width={cover.width}
           height={cover.height}
-          alt={cover.altText}
+          alt={cover.placeName}
           decoding="async"
           fetchPriority="high"
         />

@@ -240,6 +240,27 @@ describe("CollectionsToDiscover", () => {
     expect(markup).not.toMatch(/54\.0|18\.0/);
   });
 
+  it("picks the nearest from the whole pool, not only from the shown collections (poz. 55)", async () => {
+    stubGeolocation((success) => success(reading(54, 18)));
+
+    // The page shows one collection ("daleko"); the nearest one ("blisko") is outside the list.
+    const pool = collections;
+    const renderShown = () => {
+      store.cursor = 0;
+
+      return CollectionsToDiscover({ collections: [collections[0]!], nearestPool: pool });
+    };
+
+    findButton(renderShown() as ReactElement)?.props.onClick?.();
+    await settle();
+
+    expect(order(renderToStaticMarkup(renderShown() as ReactElement))).toEqual([
+      "blisko",
+      "daleko",
+      "bez-miejsc",
+    ]);
+  });
+
   it("marks only a collection published within 30 days; an old or never published one has no mark", async () => {
     stubGeolocation((success) => success(reading(54, 18)));
 

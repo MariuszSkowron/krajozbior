@@ -101,6 +101,21 @@
   color: var(--color-text-strong);
 }
 
+/* Bez zdjęcia baner jest niższy; pinezka jak na karcie kolekcji zastępuje puste tło (ozdoba). */
+.cover.plain {
+  min-height: 14rem;
+}
+
+.pin {
+  position: absolute;
+  inset-block-start: var(--space-lg);
+  inset-inline-end: var(--space-lg);
+  width: 4rem;
+  height: 4rem;
+  color: var(--color-text-label);
+  opacity: 0.6;
+}
+
 .eyebrow {
   font-family: var(--font-family-mono);
   font-size: var(--font-size-xs);

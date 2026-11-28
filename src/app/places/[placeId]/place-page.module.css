@@ -37,6 +37,11 @@
   text-transform: uppercase;
 }
 
+.number a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .title {
   font-family: var(--font-family-display);
   font-size: var(--font-size-2xl);
