@@ -24,7 +24,7 @@
   --shell-bottom-bar-height: var(--shell-bottom-bar-min);
 }
 
-/* Dolny pasek działa poniżej 64 rem (1024 px); od tej szerokości jest menu boczne (DW-4). */
+/* Dolny pasek działa poniżej 64 rem (1024 px); od tej szerokości jest menu boczne. */
 @media (max-width: 63.99rem) {
   :global(html):has(.withNav) {
     scroll-padding-bottom: calc(var(--shell-bottom-bar-height) + var(--space-md));
@@ -456,7 +456,7 @@
   }
 }
 
-/* Układ z menu bocznym: od 64 rem (1024 px), niżej dolny pasek jak na telefonie (DW-4). */
+/* Układ z menu bocznym: od 64 rem (1024 px), niżej dolny pasek jak na telefonie. */
 @media (min-width: 64rem) {
   /*
    * Wspólna rama (D-53): zawartość nagłówka leży na tych samych liniach

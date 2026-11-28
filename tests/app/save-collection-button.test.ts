@@ -87,7 +87,7 @@ beforeEach(() => {
 });
 
 describe("SaveCollectionButton", () => {
-  it("shows the saved state with a small removal and the confirmation above (poz. 40)", () => {
+  it("shows the saved state with a small removal and the confirmation above", () => {
     const { html, status } = render(true);
 
     expect(status).toBe("Zapisano w „Moich kolekcjach”. Wybierz pierwsze miejsce.");

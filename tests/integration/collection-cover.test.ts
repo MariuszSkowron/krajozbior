@@ -445,7 +445,7 @@ describe("collection cover", () => {
         [place],
       );
 
-      // The card carries the file and the name of its place as the description (poz. 59: not the
+      // The card carries the file and the name of its place as the description (not the
       // title of the Commons file), never the author or a column of a curator.
       expect(card?.cover).toEqual({
         photoId,

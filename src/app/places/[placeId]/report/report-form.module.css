@@ -32,7 +32,7 @@
 }
 
 /* Telefon: karta miejsca (nazwa pod nagłówkiem) nad formularzem. Komputer: formularz w kolumnie
-   40 rem (D-53), karta miejsca obok, przyklejona u góry (DW-5). */
+   40 rem (D-53), karta miejsca obok, przyklejona u góry. */
 .columns {
   display: grid;
   gap: var(--space-lg);

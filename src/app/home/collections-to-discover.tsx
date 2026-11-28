@@ -86,7 +86,7 @@ export function CollectionsToDiscover({
 }: Readonly<{
   collections: readonly RecentCollection[] | null;
   /**
-   * All collections the button may pick from (poz. 55): "Pokaż najbliższe" shows the twelve nearest
+   * All collections the button may pick from:"Pokaż najbliższe" shows the twelve nearest
    * of these, not only of the shown `collections`. Without it the shown ones are sorted.
    */
   nearestPool?: readonly RecentCollection[] | null;

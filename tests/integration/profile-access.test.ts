@@ -326,7 +326,7 @@ describe("the profile", () => {
       expect(await rowsOf(explorerB.id)).toHaveLength(1);
     });
 
-    // The report form reads the own profile to say which signature the curator will see (poz. 43):
+    // The report form reads the own profile to say which signature the curator will see:
     // the same use case, so an actor never gets the name of somebody else, a guest gets nothing.
     it("gives the report form only the signature of the actor: never the name of A to B, nothing to a guest", async () => {
       await saveMyProfile(explorerA, input(annaK), deps());

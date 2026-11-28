@@ -63,7 +63,7 @@ function first(value: string | string[] | undefined): string | undefined {
 async function loadDiscover() {
   try {
     // All published collections (newest first): the list shows twelve of them, and the button
-    // "Pokaż najbliższe" picks the twelve nearest of all, not only of the shown ones (poz. 55).
+    // "Pokaż najbliższe" picks the twelve nearest of all, not only of the shown ones.
     return await listRecentlyPublishedCollections(MAX_COLLECTIONS_PER_LIST, getCatalogDeps());
   } catch (error) {
     logReadFailure("Home collections read", error);
@@ -209,7 +209,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       ? allDiscover
       : allDiscover.filter(({ slug }) => !saved.has(slug));
   // No collection appears twice on the page: "Kolekcje do odkrycia" skips the ones shown in
-  // "Nowe kolekcje" (poz. 56). When that would leave nothing, the list stays whole.
+  // "Nowe kolekcje". When that would leave nothing, the list stays whole.
   const shownAsNew = new Set((publicReads?.newCollections ?? []).map(({ slug }) => slug));
   const notNew = unsaved?.filter(({ slug }) => !shownAsNew.has(slug)) ?? null;
   const discover =

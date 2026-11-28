@@ -416,7 +416,7 @@ describe("home page of a signed-in explorer", () => {
     expect(html.match(/href="\/collections\/m-\d+"/g)).toHaveLength(12);
   });
 
-  it("shows no collection twice: 'Do odkrycia' skips the ones shown as new (poz. 56)", async () => {
+  it("shows no collection twice: 'Do odkrycia' skips the ones shown as new", async () => {
     const many = Array.from({ length: 6 }, (_, i) => ({
       ...discover[0],
       id: `n${i}`,
