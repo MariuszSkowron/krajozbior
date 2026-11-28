@@ -158,7 +158,8 @@
   }
 }
 
-@media (min-width: 64rem) {
+/* Od 80 rem, nie 64: od 64 rem menu boczne zabiera 17 rem i prawa kolumna miałaby ok. 15 rem. */
+@media (min-width: 80rem) {
   .page {
     gap: calc(var(--space-xl) * 2);
   }

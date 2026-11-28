@@ -8,6 +8,9 @@ const store = vi.hoisted(() => ({ values: [] as unknown[], cursor: 0, refresh: v
 
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
+  // Also outside a React render: the ref and the effect (scrolling after a change) do nothing.
+  useRef: () => ({ current: null }),
+  useEffect: () => undefined,
   useState: (initial: unknown) => {
     const index = store.cursor++;
 
