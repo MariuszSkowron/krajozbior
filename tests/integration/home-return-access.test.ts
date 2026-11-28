@@ -387,6 +387,50 @@ describe("home page: reasons to return", () => {
     expect((await getHomePublicReads(catalogDeps())).placeOfDay).toEqual(first);
   });
 
+  // Poz. 57: opis ze wzoru ("Rezerwat przyrody w gminie ...") nie jest powodem do powrotu, więc
+  // miejsce z `description_method = 'facts_template'` nie trafia do losowania. Odczyt w kontekście
+  // gościa; miejsce z opisem kuratora albo bez wiersza źródeł zostaje kandydatem.
+  it("never draws a place with a description from the template as the place of the day", async () => {
+    const template = await f.publishedCollection(curA, orgA, 1);
+    const editorial = await f.publishedCollection(curA, orgA, 1);
+    const unsourced = await f.publishedCollection(curA, orgA, 1);
+    const withMethod = (placeId: string, method: "facts_template" | "curator") =>
+      admin$(
+        `insert into public.place_sources
+           (place_id, organization_id, description_method, attribution, retrieved_at)
+         values ($1, $2, $3, 'Wikidata', now())`,
+        [placeId, orgA, method],
+      );
+
+    for (const made of [template, editorial, unsourced]) {
+      await describePlace(orgA, made.placeIds[0]!);
+    }
+
+    await withMethod(template.placeIds[0]!, "facts_template");
+    await withMethod(editorial.placeIds[0]!, "curator");
+
+    const candidates = () =>
+      runInGuestContext(app.em, async (tx) => {
+        const count = await postgresCatalogRepository.countPlaceOfDayCandidates(tx);
+        const ids: string[] = [];
+
+        for (let offset = 0; offset < count; offset += 1) {
+          const place = await postgresCatalogRepository.findPlaceOfDayAt(tx, offset);
+
+          if (place !== null) {
+            ids.push(place.id);
+          }
+        }
+
+        return ids;
+      });
+    const ids = await candidates();
+
+    expect(ids).not.toContain(template.placeIds[0]);
+    expect(ids).toContain(editorial.placeIds[0]);
+    expect(ids).toContain(unsourced.placeIds[0]);
+  });
+
   // C-01: serwis nie poleca na Starcie terenu prywatnego, ogrodzonego ani ruiny (regulamin,
   // rozdz. 10 ust. 5 pkt 2). Miejsce z ograniczeniem nie jest wybierane, a to samo miejsce bez
   // ograniczenia tak; pamięć "Miejsca dnia" jest czyszczona przed każdym odczytem.

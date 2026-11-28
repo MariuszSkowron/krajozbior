@@ -406,11 +406,36 @@ describe("home page of a signed-in explorer", () => {
 
     const html = await render();
 
-    // Two saved, so two more than twelve are read; twelve of the remaining ones are shown.
-    expect(mocks.listRecent).toHaveBeenCalledWith(14, expect.anything());
+    // All published collections are read (the nearest button picks from all); twelve of the
+    // not saved ones are shown.
+    expect(mocks.listRecent).toHaveBeenCalledWith(200, expect.anything());
     expect(html).not.toContain('href="/collections/m-0"');
     expect(html).not.toContain('href="/collections/m-1"');
     expect(html.match(/href="\/collections\/m-\d+"/g)).toHaveLength(12);
+  });
+
+  it("shows no collection twice: 'Do odkrycia' skips the ones shown as new (poz. 56)", async () => {
+    const many = Array.from({ length: 6 }, (_, i) => ({
+      ...discover[0],
+      id: `n${i}`,
+      slug: `n-${i}`,
+      title: `Kolekcja ${i}`,
+    }));
+
+    mocks.listRecent.mockResolvedValue(many);
+    mocks.getHomePublicReads.mockResolvedValue({
+      placeOfDay: null,
+      newCollections: many.slice(0, 3).map((collection) => ({
+        ...collection,
+        firstPublishedAt: new Date("2026-11-20T10:00:00Z"),
+      })),
+    });
+
+    const html = await render();
+    const links = [...html.matchAll(/href="\/collections\/(n-\d+)"/g)].map((match) => match[1]);
+
+    expect(links).toHaveLength(new Set(links).size);
+    expect(links).toHaveLength(6);
   });
 
   it("says so when every collection is saved, and keeps the whole list when the read fails (W-07)", async () => {
