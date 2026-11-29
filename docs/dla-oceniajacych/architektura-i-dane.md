@@ -45,6 +45,6 @@ Aplikacja łączy się z bazą jako rola bez uprawnień administracyjnych i bez 
 ## Jak to jest sprawdzane
 
 - Testy integracyjne na prawdziwej bazie PostgreSQL w katalogu `tests/integration/` sprawdzają odmowy dostępu: kurator organizacji B kontra szkic organizacji A, odkrywca B kontra dane odkrywcy A, gość kontra treści nieopublikowane, kurator kontra wizyty odkrywców.
-- `tests/integration/rls-coverage.test.ts` po wszystkich migracjach sprawdza, czy każda tabela ma włączone i wymuszone reguły dostępu.
+- `tests/integration/rls-coverage.test.ts` po wszystkich migracjach sprawdza, czy każda tabela w schemacie aplikacji ma włączone i wymuszone reguły dostępu oraz politykę. Do schematu logowania (`auth`) rola aplikacji nie ma żadnych uprawnień i to ten sam test sprawdza zamiast reguł.
 - Testy E2E w przeglądarce (`e2e/`) przechodzą ścieżki z dwoma kontami i automatycznie sprawdzają dostępność.
-- CI (automatyczne kontrole po każdej zmianie) uruchamia formatowanie, lint, typy, testy jednostkowe z progiem pokrycia, build, testy integracyjne, E2E, skan sekretów i analizę kodu CodeQL (narzędzie GitHuba szukające podatności). Opis: [docs/testing.md](../testing.md).
+- CI (automatyczne kontrole po każdej zmianie) uruchamia formatowanie, lint, typy, testy jednostkowe z progiem pokrycia, build, testy integracyjne, E2E, skan sekretów, kontrolę czystości repozytorium (`guard`) i, w osobnym workflow, analizę kodu CodeQL (narzędzie GitHuba szukające podatności). Opis: [docs/testing.md](../testing.md).

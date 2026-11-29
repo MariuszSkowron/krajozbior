@@ -58,6 +58,9 @@ Do wersji konkursowej należą też ekran Start z albumem, wyszukiwarka, kolekcj
 
 - Ocen miejsc gwiazdkami ani punktami.
 - Emoji w treściach i interfejsie.
+- Śledzenia trasy odkrywcy: aplikacja zapisuje tylko to, które miejsce odwiedzono i kiedy, a nie położenie telefonu.
+- Wizyt widocznych dla kuratorów: kurator nie widzi, kto odwiedził jego miejsca.
+- Aplikacji natywnej w pierwszej wersji: aplikacja działa w przeglądarce, a wersja na Androida przyjdzie później.
 
 ## Wygląd i dostępność
 

@@ -11,7 +11,7 @@ Projekt ma **dwa repozytoria, w dwóch folderach obok siebie**:
 | `krajozbior`      | publiczne    | kod, testy, CI, zasady pracy agentów (to repozytorium)                        |
 | `krajozbior-docs` | prywatne     | produkt, decyzje, specyfikacje, runy, lekcje, raporty bezpieczeństwa, zadania |
 
-Repozytorium powstało z szablonu `ai-repo-starter`.
+Repozytorium powstało z szablonu `ai-repo-starter`. Pierwszy commit i PR #7 przenoszą do niego fundament wcześniejszej wersji aplikacji (logowanie, role bazy, reguły dostępu) i weszły do `main` bez PR-a i bez zatwierdzenia; od PR-a #8 każda zmiana idzie przez PR. Szczegóły: [Skąd pochodzi kod](docs/dla-oceniajacych/README.md#skąd-pochodzi-kod-i-jaka-jest-rola-ai).
 
 ## Dla oceniających: zacznij tutaj
 
@@ -22,7 +22,7 @@ Jeden punkt wejścia: **[docs/dla-oceniajacych/](docs/dla-oceniajacych/README.md
 | Plik                                   | Na jakie pytanie odpowiada                                                                |
 | -------------------------------------- | ----------------------------------------------------------------------------------------- |
 | [security-notes.md](security-notes.md) | jakie uprawnienia ma agent AI, gdzie są sekrety, jak skończyły się próby prompt injection |
-| [CHANGELOG.md](CHANGELOG.md)           | co zmieniło się w kolejnych PR-ach (lista zmian wydania 1.0.0)                            |
+| [CHANGELOG.md](CHANGELOG.md)           | co zmieniło się w kolejnych PR-ach (lista zmian wydania konkursowego z 29.11)             |
 | [AGENTS.md](AGENTS.md)                 | jakie zasady obowiązują agentów AI w tym repozytorium                                     |
 | [SDLC.md](SDLC.md)                     | przez jakie etapy przechodzi każda zmiana, od zadania do scalenia                         |
 
