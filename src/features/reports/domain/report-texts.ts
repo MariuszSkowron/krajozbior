@@ -14,7 +14,7 @@ export function formatCuratorSeesNotice(signature: string | null | undefined): s
   }
 
   return signature === null
-    ? "Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail. Imię dodasz w ustawieniach."
+    ? "Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail."
     : `Kurator zobaczy Twój podpis „${signature}”, ale nie adres e-mail.`;
 }
 
