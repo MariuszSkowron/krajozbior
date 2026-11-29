@@ -1147,6 +1147,362 @@ describe("mode zdjecia: photos from Commons (remote.sh, E4-2z)", () => {
   });
 });
 
+describe("mode jury: demo access to the curator panel (remote.sh)", () => {
+  // The programs outside the script are stubbed on PATH (docker), not the functions of the script:
+  // the real kz_ops, kz_compose and the argument lists stay in the path under test. The stub writes
+  // every call as one argument per line, calls separated by "---", and answers `psql` from a file.
+  const DOCKER = [
+    '{ echo "---"; printf "%s\\n" "$@"; } >>"$STUB_LOG"',
+    'case " $* " in',
+    '  *" psql "*) cat "$STUB_PSQL_OUT" 2>/dev/null; exit "${STUB_PSQL_STATUS:-0}" ;;',
+    "esac",
+    'exit "${STUB_OPS_STATUS:-0}"',
+  ].join("\n");
+  const ADDRESS = "juror.one@example.org";
+  const REASON = "Dostep pokazowy dla jury konkursu: nadanie";
+  const SLUG_RE = /^pokaz-jury-[0-9a-f]{12}$/;
+  const READY = [
+    'kz_state_set initialized x; kz_state_set current-tag "aaaaaaaaaaaa"',
+    'mkdir -p "$KZ_SRC/deploy"',
+  ].join("\n");
+
+  function jury(env: Record<string, string>, options: { psql?: string; salt?: string } = {}) {
+    const box = sandbox(ENV_PRODUCTION);
+    const log = `${box.root}/docker.log`;
+    const psqlOut = `${box.root}/psql.out`;
+    const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+
+    writeFileSync(log, "");
+    writeFileSync(psqlOut, options.psql ?? "");
+
+    const run = (extra: Record<string, string>) =>
+      runLib(`${WITH_STUBS} . "${remote}"\n${READY}\nkz_mode_jury`, {
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        STUB_BIN: stubBin({ docker: DOCKER }),
+        STUB_LOG: log,
+        STUB_PSQL_OUT: psqlOut,
+        KZ_OPS_PW: PAYLOAD_SECRETS.KZ_OPS_PW,
+        KZ_REASON: REASON,
+        ...env,
+        ...extra,
+      });
+    const calls = () =>
+      readFileSync(log, "utf8")
+        .split("---\n")
+        .filter(Boolean)
+        .map((call) =>
+          call.split("\n").filter((line, index, all) => line || index < all.length - 1),
+        );
+
+    return { run, calls, box };
+  }
+
+  // The `ops:curator` part of one stubbed docker call (after the `--` that ends npm's options).
+  const curatorArgs = (call: string[]) => call.slice(call.indexOf("--") + 1);
+
+  bashIt(
+    "grant: the slug is computed on the server, the address is one --email=... argument",
+    () => {
+      const { run, calls } = jury({ KZ_JURY_ACTION: "grant", KZ_CURATOR_EMAIL: ADDRESS });
+      const result = run({});
+
+      expect(result.status, result.stdout).toBe(0);
+      expect(result.stdout).toContain("GOTOWE");
+      expect(calls()).toHaveLength(1);
+
+      const args = curatorArgs(calls()[0]);
+
+      expect(calls()[0]).toContain("ops:curator");
+      expect(args[0]).toBe("grant");
+      expect(args[args.indexOf("--org-slug") + 1]).toMatch(SLUG_RE);
+      expect(args).toContain(`--email=${ADDRESS}`);
+      expect(args).not.toContain("--email");
+      expect(args.slice(args.indexOf("--kind"), args.indexOf("--kind") + 2)).toEqual([
+        "--kind",
+        "other",
+      ]);
+      expect(args[args.indexOf("--operator") + 1]).toBe("wlasciciel");
+      expect(args[args.indexOf("--reason") + 1]).toBe(REASON);
+      expect(args[args.indexOf("--name") + 1]).toMatch(/^Pokaz jury [0-9a-f]{6}$/);
+    },
+  );
+
+  bashIt("the same address gives the same slug, another address another, the salt stays", () => {
+    const { run, calls, box } = jury({ KZ_JURY_ACTION: "grant", KZ_CURATOR_EMAIL: ADDRESS });
+    const slugOf = (call: string[]) => {
+      const args = curatorArgs(call);
+
+      return args[args.indexOf("--org-slug") + 1];
+    };
+
+    expect(run({}).status).toBe(0);
+    expect(run({}).status).toBe(0);
+    expect(run({ KZ_CURATOR_EMAIL: "Juror.One@Example.org" }).status).toBe(0);
+    expect(run({ KZ_CURATOR_EMAIL: "other@example.org" }).status).toBe(0);
+
+    const slugs = calls().map(slugOf);
+
+    expect(slugs[0]).toBe(slugs[1]);
+    // The address is lowercased before the slug is computed.
+    expect(slugs[2]).toBe(slugs[0]);
+    expect(slugs[3]).not.toBe(slugs[0]);
+
+    const salt = readFileSync(join(box.root, "state/jury-salt"), "utf8").trim();
+
+    expect(salt).toMatch(/^[0-9a-f]{64}$/);
+    // The slug does not reveal the address or the salt.
+    expect(slugs[0]).not.toContain("juror");
+    expect(slugs[0]).not.toContain(salt.slice(0, 12));
+  });
+
+  bashIt("revoke, suspend and approve call ops:curator with the expected arguments", () => {
+    for (const [action, command] of [
+      ["revoke", "revoke"],
+      ["suspend", "suspend"],
+      ["approve", "approve"],
+    ]) {
+      const { run, calls } = jury({
+        KZ_JURY_ACTION: action,
+        KZ_CURATOR_EMAIL: ADDRESS,
+        KZ_REASON: `Dostep pokazowy dla jury konkursu: ${action}`,
+      });
+      const result = run({});
+
+      expect(result.status, `${action}: ${result.stdout}`).toBe(0);
+
+      const args = curatorArgs(calls()[0]);
+
+      expect(args[0], action).toBe(command);
+      expect(args[args.indexOf("--org-slug") + 1], action).toMatch(SLUG_RE);
+      expect(args[args.indexOf("--operator") + 1], action).toBe("wlasciciel");
+      expect(args, action).toContain("--reason");
+      expect(args, action).not.toContain("--name");
+      // Only revoke names the account; suspend and approve work on the organization alone.
+      expect(
+        args.some((arg) => arg.startsWith("--email")),
+        action,
+      ).toBe(action === "revoke");
+    }
+  });
+
+  bashIt("a slug from the connection text is never read", () => {
+    const { run, calls } = jury({
+      KZ_JURY_ACTION: "suspend",
+      KZ_CURATOR_EMAIL: ADDRESS,
+      KZ_ORG_SLUG: "krajozbior-redakcja",
+      KZ_ORG_NAME: "Redakcja",
+    });
+
+    expect(run({}).status).toBe(0);
+    expect(calls().flat().join("\n")).not.toContain("krajozbior-redakcja");
+    expect(calls().flat().join("\n")).not.toContain("Redakcja");
+  });
+
+  bashIt("refuses an unknown action before running docker, without echoing the address", () => {
+    for (const action of ["drop", "grant;rm", "", "GRANT", "report;id"]) {
+      const { run, calls } = jury({ KZ_JURY_ACTION: action, KZ_CURATOR_EMAIL: ADDRESS });
+      const result = run({});
+
+      expect(result.status, action).toBe(1);
+      expect(result.stdout, action).toContain("nieznana akcja");
+      expect(result.stdout, action).not.toContain(ADDRESS);
+      expect(calls(), action).toHaveLength(0);
+    }
+  });
+
+  bashIt("refuses a bad address before running docker, without echoing it", () => {
+    const bad = [
+      "-x@a.pl",
+      "a@b.pl;id",
+      "a b@c.pl",
+      "a@b",
+      "x@y.z",
+      "",
+      "a@b.pl\nb@c.pl",
+      "$(id)@a.pl",
+    ];
+
+    // One sandbox for all runs (starting Git Bash is slow); every action needing an address is
+    // checked with one bad address, grant with the whole list.
+    const { run, calls } = jury({ KZ_JURY_ACTION: "grant" });
+    const cases: [string, string][] = [
+      ...bad.map((address): [string, string] => ["grant", address]),
+      ...["revoke", "suspend", "approve"].map((action): [string, string] => [action, "a@b.pl;id"]),
+    ];
+
+    for (const [action, address] of cases) {
+      const result = run({ KZ_JURY_ACTION: action, KZ_CURATOR_EMAIL: address });
+
+      expect(result.status, `${action} ${JSON.stringify(address)}`).toBe(1);
+      expect(result.stdout, address).toContain("adres");
+      expect(result.stdout, address).not.toContain(address.trim() || "\u0000");
+    }
+    expect(calls()).toHaveLength(0);
+  });
+
+  bashIt("refuses without the reason, and a reason with an address or an @", () => {
+    for (const reason of ["", `Dostep dla ${ADDRESS}`, "Dostep dla a@b"]) {
+      const { run, calls } = jury({
+        KZ_JURY_ACTION: "grant",
+        KZ_CURATOR_EMAIL: ADDRESS,
+        KZ_REASON: reason,
+      });
+      const result = run({});
+
+      expect(result.status, reason).toBe(1);
+      expect(result.stdout, reason).toContain("powod");
+      expect(result.stdout, reason).not.toContain(ADDRESS);
+      expect(calls(), reason).toHaveLength(0);
+    }
+  });
+
+  bashIt("the address reaches only ops:curator: not the output, not a command line of psql", () => {
+    const { run, calls } = jury({ KZ_JURY_ACTION: "grant", KZ_CURATOR_EMAIL: ADDRESS });
+    const result = run({});
+
+    expect(result.stdout).not.toContain(ADDRESS);
+    expect(calls()).toHaveLength(1);
+    // Exactly one argument holds it, and it is the --email=... one.
+    expect(calls()[0].filter((line) => line.includes(ADDRESS))).toEqual([`--email=${ADDRESS}`]);
+  });
+
+  bashIt("exit code 3 of ops:curator is a refusal (exit 3, no BLAD); 1 and 2 are failures", () => {
+    const { run } = jury({ KZ_JURY_ACTION: "grant", KZ_CURATOR_EMAIL: ADDRESS });
+    const refused = run({ STUB_OPS_STATUS: "3" });
+    const bad = run({ STUB_OPS_STATUS: "2" });
+    const broken = run({ STUB_OPS_STATUS: "1" });
+
+    expect(refused.status).toBe(3);
+    expect(refused.stdout).not.toContain("BLAD");
+    expect(refused.stdout).toContain("odmowa");
+    expect(refused.stdout).not.toContain(ADDRESS);
+    expect(bad.status).toBe(1);
+    expect(bad.stdout).toContain("BLAD");
+    expect(broken.status).toBe(1);
+    expect(broken.stdout).toContain("BLAD");
+  });
+
+  bashIt("refuses before the first deployment", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+    const result = runLib(`. "${remote}"\nkz_mode_jury`, {
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      KZ_JURY_ACTION: "report",
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("pierwsze wdrozenie jeszcze sie nie odbylo");
+  });
+
+  bashIt("report: a fixed read-only query as postgres, addresses masked, no input in it", () => {
+    const rows = [
+      "czlonek | pokaz-jury-0123456789ab | organizacja approved | j***@e*** | od 2026-11-30 10:12 UTC",
+      'kolekcja | pokaz-jury-0123456789ab | "Moja trasa, pisz do jan@example.com" | published | pierwsza publikacja 2026-11-30 10:40 UTC | ostatnia 2026-11-30 11:02 UTC | zmiana 2026-11-30 11:02 UTC',
+      `kolekcja | pokaz-jury-0123456789ab | "kontakt ${ADDRESS}" | draft | brak | brak | zmiana 2026-11-30 11:05 UTC`,
+    ].join("\n");
+    const { run, calls } = jury(
+      { KZ_JURY_ACTION: "report", KZ_REASON: "", KZ_CURATOR_EMAIL: ADDRESS },
+      { psql: `${rows}\n` },
+    );
+    const result = run({});
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(
+      "czlonek | pokaz-jury-0123456789ab | organizacja approved | j***@e***",
+    );
+    expect(result.stdout).not.toContain(ADDRESS);
+    expect(result.stdout).not.toContain("jan@example.com");
+    expect(result.stdout).toContain("<e-mail>");
+    expect(result.stdout).toContain("Cofniecie");
+
+    // No ops:curator, no audit entry: only one psql call.
+    expect(calls()).toHaveLength(1);
+
+    const call = calls()[0];
+    const joined = call.join("\n");
+
+    expect(call).toContain("psql");
+    expect(call).toContain("postgres");
+    expect(call).toContain("PGOPTIONS=-c default_transaction_read_only=on");
+    expect(joined).not.toContain(ADDRESS);
+
+    // The query is the last argument and spans several lines of the stub's log.
+    const sql = call.slice(call.lastIndexOf("-c") + 1).join("\n");
+
+    expect(sql).toMatch(/^\s*(with|select)\b/i);
+    expect(sql).toContain("like 'pokaz-jury-%'");
+    expect(sql).not.toMatch(/\b(insert|update|delete|drop|alter|truncate|grant|create|copy)\b/i);
+    expect(sql).not.toContain(";");
+  });
+
+  bashIt("report fails when psql fails, without printing a half report as success", () => {
+    const { run } = jury({ KZ_JURY_ACTION: "report", KZ_REASON: "" }, { psql: "czlonek | x\n" });
+    const result = run({ STUB_PSQL_STATUS: "2" });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("BLAD");
+    expect(result.stdout).not.toContain("GOTOWE");
+  });
+
+  bashIt("suspend-all: suspends each valid slug, skips a bad one, no address needed", () => {
+    const good = ["pokaz-jury-aaaaaaaaaaaa", "pokaz-jury-bbbbbbbbbbbb"];
+    const { run, calls } = jury(
+      {
+        KZ_JURY_ACTION: "suspend-all",
+        KZ_REASON: "Dostep pokazowy dla jury konkursu: zawieszenie wszystkich",
+      },
+      { psql: `${good[0]}\nx; rm\npokaz-jury-ZZZ\n${good[1]}\nkrajozbior-redakcja\n` },
+    );
+    const result = run({});
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("pominieto");
+    expect(result.stdout).not.toContain("rm\n");
+
+    const all = calls();
+    const psql = all.filter((call) => call.includes("psql"));
+    const ops = all.filter((call) => call.includes("ops:curator"));
+
+    expect(psql).toHaveLength(1);
+    expect(psql[0]).toContain("PGOPTIONS=-c default_transaction_read_only=on");
+    expect(ops).toHaveLength(2);
+    expect(ops.map((call) => curatorArgs(call))).toEqual(
+      good.map((slug) => [
+        "suspend",
+        "--org-slug",
+        slug,
+        "--reason",
+        "Dostep pokazowy dla jury konkursu: zawieszenie wszystkich",
+        "--operator",
+        "wlasciciel",
+      ]),
+    );
+  });
+
+  bashIt("suspend-all fails when one suspension fails, after trying the rest", () => {
+    const { run, calls } = jury(
+      { KZ_JURY_ACTION: "suspend-all", KZ_REASON: "Dostep pokazowy dla jury konkursu: x" },
+      { psql: "pokaz-jury-aaaaaaaaaaaa\npokaz-jury-bbbbbbbbbbbb\n" },
+    );
+    const result = run({ STUB_OPS_STATUS: "1" });
+
+    expect(result.status).toBe(1);
+    expect(calls().filter((call) => call.includes("ops:curator"))).toHaveLength(2);
+  });
+
+  bashIt("only organizations named pokaz-jury-<12 hex> can be touched", () => {
+    const text = readFileSync(join(SERVER_DIR, "remote.sh"), "utf8");
+    const part = text.slice(text.indexOf("# --- jury"), text.indexOf("kz_main()"));
+
+    expect(part).toContain("^pokaz-jury-[0-9a-f]{12}$");
+    expect(part).not.toContain("KZ_ORG_SLUG");
+    expect(part).not.toMatch(/\beval\b/);
+    expect(/^[\x00-\x7f]*$/.test(text)).toBe(true);
+  });
+});
+
 describe("public listeners check (bootstrap.sh, K-17) with real ss output", () => {
   // `ss -H -ltn`: State Recv-Q Send-Q Local:Port Peer:Port. The listening address is column 4.
   const CLEAN = [

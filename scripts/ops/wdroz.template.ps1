@@ -19,6 +19,8 @@
 #       "tak" they are published together with the load (without it: drafts only)
 #   ... wdroz.ps1 -Aktualnosci <full path of an aktualnosci-<name>.ndjson file>   news of the team
 #   ... wdroz.ps1 -Zdjecia [-Limit <n>] [-PonowBledy] [-OdtworzBrakujace]   photos from Commons
+#   ... wdroz.ps1 -Jury      demo access to the curator panel for the jury (menu: grant, suspend,
+#       resume, revoke, report, suspend all)
 # Without -Commit the newest origin/main is used.
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
 param(
@@ -34,6 +36,7 @@ param(
   [string]$OrgSlug = '',
   [switch]$Publikuj,
   [switch]$Zdjecia,
+  [switch]$Jury,
   [int]$Limit = 0,
   [switch]$PonowBledy,
   [switch]$OdtworzBrakujace
@@ -52,6 +55,7 @@ if ($OdtworzKopie) { $modes += 'odtworz' }
 if ($Aktualnosci -ne '') { $modes += 'aktualnosci' }
 if ($Import -ne '') { $modes += 'import' }
 if ($Zdjecia) { $modes += 'zdjecia' }
+if ($Jury) { $modes += 'jury' }
 if ($modes.Count -gt 1) { throw 'Podaj jeden tryb naraz.' }
 if ($OrgSlug -ne '' -and $Import -eq '') { throw '-OrgSlug dziala tylko z -Import <plik>.' }
 if ($Publikuj -and $Import -eq '') { throw '-Publikuj dziala tylko z -Import <plik>.' }
@@ -60,7 +64,7 @@ if (($Limit -ne 0 -or $PonowBledy -or $OdtworzBrakujace) -and -not $Zdjecia) {
 }
 if ($Limit -ne 0 -and ($Limit -lt 1 -or $Limit -gt 5000)) { throw '-Limit musi byc liczba od 1 do 5000.' }
 if ($modes.Count -eq 0) {
-  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia).' }
+  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury).' }
   $modes = @('commit')
 }
 $mode = $modes[0]

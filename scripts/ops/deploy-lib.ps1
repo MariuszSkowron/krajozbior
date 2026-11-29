@@ -333,6 +333,7 @@ function Assert-DeployTarget([string]$target, [string]$mode, [string]$secretsDir
       if ($secretsDir -or $repoUrl) {
         throw 'Cel showcase nie uzywa folderu sekretow ani adresu repozytorium (bez -SecretsDir i -RepoUrl).'
       }
+      # Not in $ShowcaseModes: the mode `jury` (demo access for the jury) needs the real server.
       if ($ShowcaseModes -notcontains $mode) {
         throw "Cel showcase: tylko tryby $($ShowcaseModes -join ', ') (tryb $mode wymaga serwera)."
       }
@@ -697,6 +698,37 @@ function Get-ImportPublishableCount([string]$line) {
 # --- Mode zdjecia: photos from Wikimedia Commons (spec 5.11.5, E4-2z) ---------------------------
 
 # Same bounds as photos:fetch (MAX_LIMIT).
+# --- mode jury: demo access to the curator panel --------------------------------------------
+
+# Menu answer -> action sent to the server (KZ_JURY_ACTION). Anything else stops the mode.
+function ConvertTo-JuryAction([string]$answer) {
+  switch ($answer.Trim()) {
+    '1' { return 'grant' }
+    '2' { return 'suspend' }
+    '3' { return 'approve' }
+    '4' { return 'revoke' }
+    '5' { return 'report' }
+    '6' { return 'suspend-all' }
+    default { throw 'Nie rozpoznano odpowiedzi (oczekiwane 1-6). Nic nie zrobiono.' }
+  }
+}
+
+# Reason stored for ever in the operations audit: fixed text per action, never an address.
+# The report only reads, so it has no reason (and no entry in the audit).
+function New-JuryReason([string]$action) {
+  $what = switch ($action) {
+    'grant' { 'nadanie' }
+    'suspend' { 'zawieszenie' }
+    'approve' { 'wznowienie' }
+    'revoke' { 'odebranie' }
+    'suspend-all' { 'zawieszenie wszystkich' }
+    default { throw 'Ta akcja nie zapisuje nic w dzienniku, wiec nie ma powodu.' }
+  }
+  $reason = "Dostep pokazowy dla jury konkursu: $what"
+  if (-not (Test-AuditReason $reason)) { throw 'Powod nie nadaje sie do dziennika.' }
+  return $reason
+}
+
 function Test-PhotoLimit([int]$value) { return ($value -ge 1 -and $value -le 5000) }
 
 # Reason stored for ever in the operations audit: fixed text, no file name, no e-mail.

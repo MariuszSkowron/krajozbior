@@ -17,6 +17,8 @@ Repozytorium powstało z szablonu `ai-repo-starter`.
 
 **Serwis działa pod adresem <https://krajozbior.pl>**, na telefonie i komputerze. Konto założysz bez zaproszenia: wpisujesz e-mail i dostajesz kod. Jak w pięć minut sprawdzić najważniejsze ścieżki, opisuje sekcja [„Sprawdź w pięć minut”](docs/dla-oceniajacych/README.md#sprawdź-w-pięć-minut).
 
+Panel kuratora możesz obejrzeć na własnym koncie: jak poprosić o dostęp pokazowy, opisuje sekcja [„Panel kuratora: dostęp pokazowy”](docs/dla-oceniajacych/README.md#panel-kuratora-dostęp-pokazowy).
+
 Jeden punkt wejścia: **[docs/dla-oceniajacych/](docs/dla-oceniajacych/README.md)**. Znajdziesz tam opis w dwie minuty, spis „który plik odpowiada na które pytanie” i mapę wymogów konkursu z odnośnikami do kodu, testów i PR-ów. Pozostałe ważne pliki:
 
 | Plik                                   | Na jakie pytanie odpowiada                                                                |

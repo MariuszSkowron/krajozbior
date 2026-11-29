@@ -889,6 +889,86 @@ describe("mode zdjecia: photos from Commons (E4-2z)", () => {
   });
 });
 
+describe("mode jury: demo access to the curator panel", () => {
+  psIt("the menu answers 1-6 become actions, anything else stops", () => {
+    expect(
+      psJson<string[]>("@('1','2','3','4','5','6') | ForEach-Object { ConvertTo-JuryAction $_ }"),
+    ).toEqual(["grant", "suspend", "approve", "revoke", "report", "suspend-all"]);
+    expect(psJson<string>("ConvertTo-JuryAction ' 1 '")).toBe("grant");
+
+    for (const answer of ["", "0", "7", "grant", "1;2", "tak"]) {
+      const result = ps(`ConvertTo-JuryAction ${psString(answer)}`);
+
+      expect(result.status, answer).not.toBe(0);
+      expect(result.stderr, answer).toContain("Nic nie zrobiono.");
+    }
+  });
+
+  psIt("the audit reason is fixed ASCII text without an @ and passes Test-AuditReason", () => {
+    for (const action of ["grant", "suspend", "approve", "revoke", "suspend-all"]) {
+      const reason = psJson<string>(`New-JuryReason '${action}'`);
+
+      expect(reason, action).toMatch(/^Dostep pokazowy dla jury konkursu: [a-z ]+$/);
+      expect(reason, action).not.toContain("@");
+      expect(psJson<boolean>(`Test-AuditReason ${psString(reason)}`), action).toBe(true);
+    }
+
+    expect(ps("New-JuryReason 'report'").status).not.toBe(0);
+    expect(ps("New-JuryReason 'drop'").status).not.toBe(0);
+  });
+
+  psIt(
+    "the showcase target refuses the mode, the server accepts it, and it connects as deploy",
+    () => {
+      const refused = ps(`Assert-DeployTarget 'showcase' 'jury' '' ''`);
+
+      expect(refused.status).not.toBe(0);
+      expect(refused.stderr).toContain("wymaga serwera");
+      expect(
+        ps(`Assert-DeployTarget 'server' 'jury' 'C:\\s' 'https://github.com/o/r'`).status,
+      ).toBe(0);
+      expect(psJson<string>("Get-RemoteUser 'jury'")).toBe("deploy");
+    },
+  );
+
+  psIt("a report line with a masked address stays, a full address is masked", () => {
+    expect(
+      psJson<string>(
+        "Protect-ReportLine 'czlonek | pokaz-jury-0123456789ab | organizacja approved | j***@e*** | od 2026-11-30 10:12 UTC'",
+      ),
+    ).toBe(
+      "czlonek | pokaz-jury-0123456789ab | organizacja approved | j***@e*** | od 2026-11-30 10:12 UTC",
+    );
+    expect(psJson<string>("Protect-ReportLine 'kolekcja | \"pisz do jan@example.com\"'")).toBe(
+      'kolekcja | "pisz do <e-mail>"',
+    );
+  });
+
+  it("deploy.ps1 adds the address only as a secret and takes the ops password only", () => {
+    const deploy = withoutComments(readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8"));
+    const starter = withoutComments(readFileSync(join(OPS_DIR, "wdroz.template.ps1"), "utf8"));
+    const mode = deploy.slice(deploy.indexOf("  'jury' {"), deploy.indexOf("  'zdjecia' {"));
+
+    expect(deploy).toContain("'aktualnosci', 'jury'");
+    expect(mode).toContain("Add-Secret 'KZ_OPS_PW' $vault.Ops");
+    expect(mode).toContain("Add-Secret 'KZ_CURATOR_EMAIL'");
+    expect(mode).not.toContain("KZ_OWNER_PW");
+    expect(mode).not.toMatch(/\$plain\.KZ_CURATOR_EMAIL/);
+    expect(mode).toContain("ConvertTo-JuryAction");
+    expect(mode).toContain("New-JuryReason");
+    expect(mode).toContain("$plain.KZ_JURY_ACTION");
+    expect(mode.match(/Read-YesNo/g)?.length).toBeGreaterThanOrEqual(3);
+    // The address is checked on the owner's computer and lowercased.
+    expect(mode).toContain("Test-EmailAddress");
+    expect(mode).toContain("ToLowerInvariant()");
+    // Exit code 3 is a refusal in yellow, not an error.
+    expect(deploy).toContain("ODMOWA (kod 3)");
+    expect(starter).toContain("[switch]$Jury");
+    expect(starter).toContain("if ($Jury) { $modes += 'jury' }");
+    expect(starter).toContain("-Jury");
+  });
+});
+
 describe("report masking (Protect-ReportLine)", () => {
   psIt("masks secrets, the server address, e-mail and IP addresses", () => {
     const result = ps(

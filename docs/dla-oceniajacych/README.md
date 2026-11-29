@@ -20,6 +20,10 @@ To punkt wejścia dla osób, które oceniają Krajozbiór w konkursie i nie znaj
 5. Wróć na Start: zobaczysz swoją kolekcję i kolejny cel. W Profilu są statystyki, „Skrytka” z kartą powitalną i ustawienia, w tym usunięcie konta (działa od razu).
 6. Rola kuratora: nowe konto jej nie dostaje, bo nadaje ją administrator. Panel kuratora sprawdza test [`e2e/competition-path.spec.ts`](../../e2e/competition-path.spec.ts), od utworzenia kolekcji do publikacji. Lokalnie panel otworzysz w pokazie z kontami demonstracyjnymi ([docs/deployment.md](../deployment.md), „Pokaz lokalny”).
 
+## Panel kuratora: dostęp pokazowy
+
+Nowe konto nie dostaje roli kuratora, ale osoba z jury może dostać dostęp pokazowy. Zaloguj się raz kodem z e-maila na stronie serwisu, potem napisz z tego samego adresu na kontakt@krajozbior.pl (adres kontaktowy z `CONTACT_ADDRESSES` w [`src/features/legal/domain/legal-pages.ts`](../../src/features/legal/domain/legal-pages.ts)). Dostaniesz rolę kuratora we własnej, osobnej „organizacji pokazowej”. W panelu możesz tworzyć szkice kolekcji, dodawać miejsca i zdjęcia z Wikimedia Commons, układać kolejność, publikować kolekcje i wycofywać ich publikację. Nie widzisz cudzych organizacji ani danych odkrywców. Po konkursie organizacje pokazowe zostaną zawieszone, a ich kolekcje znikną ze strony. Gdy chcesz usunąć swoje konto, napisz: najpierw odbierzemy dostęp.
+
 ## Który plik odpowiada na które pytanie
 
 | Pytanie                                                                                 | Plik                                                            |

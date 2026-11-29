@@ -29,6 +29,11 @@
 #                     -PhotoRetryFailed, -PhotoRefetchMissing. One connection, only the `ops`
 #                     role password in the payload, no question (the command only adds files for
 #                     rows already in the database and can be repeated).
+#   -Mode jury        demo access to the curator panel for the jury of the competition: a menu
+#                     (grant, suspend, resume, revoke, report, suspend all). Every person gets
+#                     the curator role on their own address in an organisation of their own
+#                     (the server computes its slug); only the `ops` role password in the payload;
+#                     the address travels only as a secret and is masked in the report.
 #
 # -Target showcase (default: server) is the agent's rehearsal on the local showcase: modes
 # initial, commit and aktualnosci only, without -SecretsDir and -RepoUrl. It hands over to
@@ -43,7 +48,7 @@
 param(
   [string]$SecretsDir = '',
   [Parameter(Mandatory = $true)]
-  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'odtworz', 'import', 'zdjecia', 'aktualnosci')]
+  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury')]
   [string]$Mode,
   [Parameter(Mandatory = $true)][string]$Sha,
   [string]$RepoUrl = '',
@@ -287,6 +292,36 @@ switch ($Mode) {
     # In the payload only (base64), masked in the report; never written to the report.
     Add-Secret 'KZ_CURATOR_EMAIL' $curator
   }
+  'jury' {
+    Write-Say 'Dostep pokazowy do panelu kuratora dla jury (kazda osoba ma wlasna organizacje pokazowa):'
+    Write-Say '  1  nadaj dostep (adres e-mail osoby; konto musi juz istniec: osoba logowala sie kodem)'
+    Write-Say '  2  zawies osobe (jej kolekcje znikaja ze strony, panel przestaje dzialac)'
+    Write-Say '  3  wznow osobe (cofa zawieszenie)'
+    Write-Say '  4  odbierz dostep (osoba traci panel, ale jej opublikowane kolekcje ZOSTAJA na stronie; do ukrycia uzyj 2)'
+    Write-Say '  5  raport: kto, co, kiedy (organizacje pokazowe, kolekcje, daty; adresy zakryte)'
+    Write-Say '  6  zawies wszystkich (koniec konkursu)'
+    $action = ConvertTo-JuryAction (Read-Host 'Wybierz 1-6')
+    if ($action -in @('grant', 'suspend', 'approve', 'revoke')) {
+      $juror = (Read-Host 'Adres e-mail osoby z jury').Trim().ToLowerInvariant()
+      if (-not (Test-EmailAddress $juror)) { throw 'Nieprawidlowy adres e-mail. Nic nie zrobiono.' }
+      if ($action -eq 'suspend' -and -not (Read-YesNo 'Kolekcje tej osoby znikna ze strony, a ona straci panel. Zawiesic')) {
+        throw 'Nic nie zrobiono.'
+      }
+      if ($action -eq 'revoke' -and -not (Read-YesNo 'Osoba straci panel, ale jej opublikowane kolekcje ZOSTANA na stronie (do ukrycia sluzy opcja 2). Odebrac dostep')) {
+        throw 'Nic nie zrobiono.'
+      }
+      # In the payload only (base64), masked in the report; never in the reason or the report.
+      Add-Secret 'KZ_CURATOR_EMAIL' $juror
+    }
+    if ($action -eq 'suspend-all' -and -not (Read-YesNo 'Wszystkie kolekcje wszystkich organizacji pokazowych znikna ze strony, a jurorzy straca panel. Zawiesic wszystkich')) {
+      throw 'Nic nie zrobiono.'
+    }
+    $plain.KZ_JURY_ACTION = $action
+    if ($action -ne 'report') { $plain.KZ_REASON = New-JuryReason $action }
+    # The ops password only (ops:curator writes as krajozbior_ops): no owner password.
+    $vault = Open-Vault
+    Add-Secret 'KZ_OPS_PW' $vault.Ops
+  }
   'zdjecia' {
     # The command's own limits stay in force (default --limit, space check); nothing from the
     # owner's computer reaches the server except these three numbers and switches.
@@ -445,6 +480,9 @@ if ($code -eq 0 -and $importResult -eq 'declined') {
   if ($Mode -eq 'aktualnosci') {
     Write-Say 'Aktualnosci z pliku sa na serwerze (wycofane z pliku znikaja ze strony). Sprawdz je na stronie Aktualnosci.'
   }
+  if ($Mode -eq 'jury') {
+    Write-Say 'Raport (opcja 5) pokazuje, kto, co i kiedy. Cofniecie tresci: zawieszenie (2 albo 6); odebranie dostepu (4) nie ukrywa kolekcji.'
+  }
   if ($Mode -eq 'zdjecia') {
     if ($photosStopped) {
       Write-Say 'Pobieranie wstrzymane: na serwerze konczy sie miejsce. Napisz agentowi: miejsce.' 'Yellow'
@@ -469,6 +507,10 @@ if ($code -eq 0 -and $importResult -eq 'declined') {
     Write-Report 'wynik: CZESCIOWO (kod 3): czesc szkicow jest na serwerze' | Out-Null
     Write-Say 'CZESCIOWO WGRANE (kod 3): czesc szkicow jest juz na serwerze, czesc kolekcji (albo ich publikacji) zostala odrzucona.' 'Yellow'
     Write-Say 'To nie jest awaria. Napisz agentowi: czesciowo (z raportem); po ustaleniu przyczyny to samo wgranie mozna powtorzyc.' 'Yellow'
+  } elseif ($Mode -eq 'jury' -and $code -eq 3) {
+    Write-Report 'wynik: ODMOWA (kod 3): nic sie nie zmienilo' | Out-Null
+    Write-Say 'ODMOWA (kod 3): np. konto z tym adresem nie istnieje (osoba najpierw loguje sie sama kodem z e-maila) albo organizacja nie istnieje. Nic sie nie zmienilo.' 'Yellow'
+    Write-Say 'To nie awaria. Popraw przyczyne i powtorz to samo polecenie.' 'Yellow'
   } elseif ($Mode -eq 'zdjecia' -and $code -eq 3) {
     Write-Report 'wynik: ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa' | Out-Null
     Write-Say 'ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa. Poczekaj 10 minut i uruchom ponownie; to nie awaria.' 'Yellow'
