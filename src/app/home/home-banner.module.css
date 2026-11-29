@@ -485,6 +485,15 @@
   }
 }
 
+/* 768–1100 px: przy zwiniętym menu bocznym baner jest szeroki, a 16:9 daje wtedy ponad 480 px
+   wysokości, więc liczba „2/6” spadała poniżej pierwszego ekranu 1024×768. Wysokość banera
+   zależy tu od okna (nie mniej niż 420 px). */
+@media (min-width: 48rem) and (max-width: 68.74rem) {
+  .compact {
+    max-height: max(26.25rem, 56vh);
+  }
+}
+
 /* 768–1100 px: tytuł nowego odkrywcy („Wybierz pierwszą kolekcję”) zawija się do trzech krótkich
    wierszy, żeby cały mieścił się w mocnej części lewego gradientu (>= 4,5:1 na białym zdjęciu). */
 @media (min-width: 48rem) and (max-width: 68.74rem) {

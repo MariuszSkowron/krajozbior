@@ -9,7 +9,7 @@ import { LogoutForm } from "@/app/shell/logout-form";
 import { shouldListDemoAccounts } from "@/features/identity/domain/demo-account-list";
 import type { LoginEntry } from "@/features/identity/domain/login-entry";
 import { requestedReturnTo } from "@/features/identity/domain/return-to";
-import { roleLabels, signInDestination } from "@/features/identity/domain/role-home";
+import { roleLabels } from "@/features/identity/domain/role-home";
 import { findSeededDemoAccounts } from "@/features/identity/infrastructure/demo-accounts";
 import { logFailure } from "@/lib/log-failure";
 
@@ -95,10 +95,7 @@ export async function LoginScreen({
         <ClearStoredEmail />
         <h1>Konto</h1>
         <p>
-          <Link
-            href={signInDestination({ returnTo: null, isCurator, isAdmin: true })}
-            className={styles.link}
-          >
+          <Link href={isCurator ? "/curator" : "/my"} className={styles.link}>
             {isCurator ? "Przejdź do panelu kuratora" : "Przejdź do profilu"}
           </Link>
         </p>
