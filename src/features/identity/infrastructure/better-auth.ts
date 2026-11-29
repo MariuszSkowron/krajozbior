@@ -293,6 +293,12 @@ export class BetterAuthIdentityProvider implements IdentityProvider {
     return session?.user.email ?? null;
   }
 
+  async getAccountCreatedAt(headers: Headers): Promise<Date | null> {
+    const session = await this.auth().api.getSession({ headers });
+
+    return session ? new Date(session.user.createdAt) : null;
+  }
+
   async deleteAccount(accountId: string): Promise<boolean> {
     return deleteAccountRows(await getAuthPool(), accountId);
   }

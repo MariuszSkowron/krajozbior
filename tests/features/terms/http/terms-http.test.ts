@@ -21,10 +21,22 @@ const { handleTermsAcceptance, handleTermsDecline } =
 
 const actor = { id: "11111111-1111-4111-8111-111111111111", role: "user" } as const;
 const accept = vi.fn(async () => undefined);
-const deps = {
-  withUserContext: async (_a: unknown, work: (tx: never) => Promise<unknown>) => work({} as never),
-  repository: { hasAccepted: async () => false, hasAnyAcceptance: async () => false, accept },
-} as unknown as TermsDeps;
+function depsFor(hadAcceptance: boolean) {
+  return {
+    withUserContext: async (_a: unknown, work: (tx: never) => Promise<unknown>) =>
+      work({} as never),
+    repository: {
+      hasAccepted: async () => false,
+      hasAnyAcceptance: async () => hadAcceptance,
+      accept,
+    },
+  } as unknown as TermsDeps;
+}
+
+// Konto, które już kiedyś akceptowało regulamin (np. nowa wersja): wraca na stronę jak dotąd.
+const deps = depsFor(true);
+// Konto bez żadnej wcześniejszej akceptacji: pierwsza akceptacja prowadzi na scenę powitalną.
+const firstDeps = depsFor(false);
 
 function post(body: string, contentType: string, headers: Record<string, string> = {}) {
   return new Request("http://localhost/api/me/terms-acceptance", {
@@ -67,6 +79,38 @@ describe("POST /api/me/terms-acceptance", () => {
         await handleTermsAcceptance(form("accepted=on&returnTo=https%3A%2F%2Fevil.example"), deps)
       ).headers.get("Location"),
     ).toBe("/");
+  });
+
+  it("sends the first acceptance of an account through the welcome scene, with an encoded target", async () => {
+    const response = await handleTermsAcceptance(
+      form("accepted=on&returnTo=%2Fkolekcje%2Fxyz%3Fa%3D1%26b%3D2"),
+      firstDeps,
+    );
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/witaj?dalej=%2Fkolekcje%2Fxyz%3Fa%3D1%26b%3D2");
+    expect(accept).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send a later acceptance (new terms version) to the welcome scene", async () => {
+    const response = await handleTermsAcceptance(form("accepted=on&returnTo=%2Fmy"), deps);
+
+    expect(response.headers.get("Location")).toBe("/my");
+  });
+
+  it.each([
+    "//evil.example",
+    "https://evil.example",
+    "/\\evil.example",
+    "%2f%2fevil.example",
+    "/witaj?dalej=%2Fmy",
+  ])("never lets the welcome scene carry an open redirect (%s)", async (raw) => {
+    const response = await handleTermsAcceptance(
+      form(`accepted=on&returnTo=${encodeURIComponent(raw)}`),
+      firstDeps,
+    );
+
+    expect(response.headers.get("Location")).toBe("/witaj?dalej=%2F");
   });
 
   it("answers JSON with 200 and records the version", async () => {

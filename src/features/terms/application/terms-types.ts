@@ -21,6 +21,9 @@ export type TermsDeps = Readonly<{
   repository: TermsAcceptanceRepository;
 }>;
 
+/** Wynik zapisu akceptacji: czy konto nie miało wcześniej żadnej (wtedy czeka je scena powitalna). */
+export type TermsAcceptance = Readonly<{ firstAcceptance: boolean }>;
+
 export type TermsOutcome<T> =
   | Readonly<{ status: "ok"; value: T }>
   | Readonly<{ status: "unauthenticated" }>

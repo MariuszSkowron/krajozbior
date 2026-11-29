@@ -6,6 +6,7 @@ import axe from "axe-core";
 import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
+import { skipWelcomeScene } from "./welcome-support";
 
 // E9-5: deleting one's own account from the screen "Ustawienia". The spec uses
 // throwaway accounts made by the sign-in code (never the demo accounts: deleting
@@ -114,6 +115,7 @@ async function acceptTermsWhenAsked(page: Page) {
   if (await gate.isVisible()) {
     await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+    await skipWelcomeScene(page);
     await expect(gate).toBeHidden();
   }
 }

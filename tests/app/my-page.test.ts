@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getActor: vi.fn(),
   getEmail: vi.fn(),
+  getCreatedAt: vi.fn(),
   redirect: vi.fn(),
   getMyProfile: vi.fn(),
   getMyStats: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock("@/app/request-organizations", () => ({
 vi.mock("@/app/request-actor", () => ({
   getRequestActor: mocks.getActor,
   getRequestEmail: mocks.getEmail,
+  getRequestAccountCreatedAt: mocks.getCreatedAt,
   loginHref: (path: string) => `/login?returnTo=${encodeURIComponent(path)}`,
 }));
 vi.mock("next/navigation", () => ({
@@ -44,6 +46,7 @@ beforeEach(() => {
   mocks.getActor.mockReset().mockResolvedValue({ id, role: "user" });
   mocks.redirect.mockReset();
   mocks.getEmail.mockReset().mockResolvedValue("anna@example.test");
+  mocks.getCreatedAt.mockReset().mockResolvedValue(new Date("2026-11-20T10:00:00.000Z"));
   mocks.getApprovedOrganizations.mockReset().mockResolvedValue([]);
   mocks.getMyProfile.mockReset().mockResolvedValue({ status: "ok", value: empty });
   mocks.getMyStats
@@ -70,6 +73,26 @@ describe("profile page", () => {
 
     expect(withMark).toContain("Masz już konto z tym adresem — zalogowaliśmy Cię.");
     expect(other).not.toContain("Masz już konto");
+  });
+
+  it("shows the vault with one welcome card and the day the account was created", async () => {
+    const html = renderToStaticMarkup(await MyPage());
+
+    expect(html).toMatch(/<h2[^>]*>Skrytka<\/h2>/);
+    expect(html).toMatch(/<h3[^>]*>Witaj w Krajozbiorze<\/h3>/);
+    expect(html).toContain("Powitalna");
+    expect(html).toContain("20.11.2026");
+    expect((html.match(/<article/g) ?? []).length).toBe(1);
+    expect(html).not.toContain("egendarn");
+  });
+
+  it("leaves the vault out when the creation date cannot be read, the rest stays", async () => {
+    mocks.getCreatedAt.mockResolvedValue(null);
+
+    const html = renderToStaticMarkup(await MyPage());
+
+    expect(html).not.toContain("Skrytka");
+    expect(html).toMatch(/<h1[^>]*>Profil<\/h1>/);
   });
 
   it("shows an explorer no role at all", async () => {

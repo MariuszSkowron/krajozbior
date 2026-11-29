@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { BrandMark } from "../icons/icons";
 import { LegendaryEmblem } from "./legendary-emblems";
 import styles from "./legendary-card.module.css";
 
@@ -22,6 +23,18 @@ export const legendaryCategories = [
 ] as const;
 
 export type LegendaryCardCategory = (typeof legendaryCategories)[number];
+
+export type LegendaryCardKind = "legendary" | "welcome";
+
+/** Napis w pasku karty i nazwa grupy dla czytnika ekranu zależą od rodzaju karty. */
+export function legendaryKindLabel(kind: LegendaryCardKind = "legendary"): string {
+  return kind === "welcome" ? "Powitalna" : "Legendarna";
+}
+
+/** Początek nazwy grupy karty dla czytnika ekranu („Karta powitalna: …”). */
+export function legendaryKindGroupLabel(kind: LegendaryCardKind = "legendary"): string {
+  return kind === "welcome" ? "Karta powitalna" : "Karta legendarna";
+}
 
 const categories: Readonly<Record<LegendaryCardCategory, { label: string; className: string }>> = {
   culture_night: { label: "Noc kultury", className: styles.cultureNight },
@@ -64,6 +77,11 @@ export type LegendaryCardContent = Readonly<{
   /** Gotowy tekst daty w czasie polskim (formatowany poza komponentem). */
   dateLabel: string;
   category?: LegendaryCardCategory;
+  /**
+   * Rodzaj karty: `welcome` (karta powitalna konta) ma napis „Powitalna” i sygnet Krajozbioru
+   * zamiast emblematu kategorii; nigdzie, także w ukrytych etykietach, nie mówi „legendarna”.
+   */
+  kind?: LegendaryCardKind;
   headingLevel?: 2 | 3 | 4 | 5 | 6;
 }> &
   PhotoProps;
@@ -107,6 +125,7 @@ export function LegendaryCard({
   placeName,
   dateLabel,
   category = "krajozbior",
+  kind = "legendary",
   playing = false,
   headingLevel = 3,
   photo,
@@ -151,7 +170,7 @@ export function LegendaryCard({
             <Effect category={category} />
           </span>
           <p className={styles.topbar}>
-            <span className={styles.label}>Legendarna</span>
+            <span className={styles.label}>{legendaryKindLabel(kind)}</span>
             {category === "culture_night" ? (
               <span className={styles.sparks} data-layer="sparks" aria-hidden="true">
                 <span className={`${styles.star} ${styles.starA}`} />
@@ -179,7 +198,11 @@ export function LegendaryCard({
               />
             ) : (
               <span className={styles.emblem} aria-hidden="true">
-                <LegendaryEmblem category={category} />
+                {kind === "welcome" ? (
+                  <BrandMark className={styles.brandMark} />
+                ) : (
+                  <LegendaryEmblem category={category} />
+                )}
               </span>
             )}
           </div>
