@@ -3,6 +3,7 @@
  * tokens.css. Odnośniki mają cel dotykowy co najmniej 44 px.
  */
 .page {
+  position: relative;
   display: grid;
   gap: var(--space-md);
   padding-block: var(--space-lg) var(--space-xl);

@@ -51,6 +51,18 @@ describe("a legal page", () => {
     expect(markup).toContain('<h2 id="rozdzial-1-postanowienia-ogolne">');
   });
 
+  it("builds the table of contents from the h2 headings, in order, titled for the document", () => {
+    const markup = html("regulamin");
+    const headings = [...markup.matchAll(/<h2 id="([^"]+)">/g)]
+      .map(([, id]) => id!)
+      .filter((id) => id !== "wersje-dokumentu");
+    const links = [...markup.matchAll(/<a href="#([^"]+)"/g)].map(([, id]) => id);
+
+    expect(headings.length).toBeGreaterThanOrEqual(4);
+    expect(links).toEqual(headings);
+    expect(markup).toContain("W tym dokumencie");
+  });
+
   it("gives a short text no table of contents", () => {
     expect(html("zasady")).not.toContain("Spis treści");
   });

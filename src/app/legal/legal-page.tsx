@@ -4,6 +4,7 @@ import { LEGAL_DOCUMENTS } from "@/features/legal/content";
 import { legalPage, type LegalSlug } from "@/features/legal/domain/legal-pages";
 import { parseMarkdown, type Block } from "@/features/legal/domain/markdown";
 
+import { DocumentToc } from "./document-toc";
 import { LegalBlocks } from "./legal-document";
 import styles from "./legal.module.css";
 
@@ -33,16 +34,7 @@ export function LegalPage({ slug }: Readonly<{ slug: LegalSlug }>) {
         Wersja {document.version} — obowiązuje od {document.date}
       </p>
       {sections.length >= 4 ? (
-        <nav aria-label="Spis treści" className={styles.toc}>
-          <h2 className={styles.tocTitle}>Spis treści</h2>
-          <ol>
-            {sections.map((section) => (
-              <li key={section.id}>
-                <a href={`#${section.id}`}>{section.text}</a>
-              </li>
-            ))}
-          </ol>
-        </nav>
+        <DocumentToc items={sections.map(({ id, text }) => ({ id, text }))} />
       ) : null}
       <div className={styles.body}>
         <LegalBlocks blocks={blocks} />
