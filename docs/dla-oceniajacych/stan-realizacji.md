@@ -126,10 +126,11 @@ Epiki (E1–E12) i ich historyjki opisuje [Backlog](backlog.md); listę zmian w 
 - Start po zalogowaniu: zapisane kolekcje, kolejny cel z przyciskiem „Jestem na miejscu”, kolekcje w okolicy i miejsce dnia; Start gościa pokazuje, po co jest Krajozbiór (#157).
 - Karta powitalna: po pierwszej akceptacji regulaminu odkrywca odsłania ją raz, a potem znajduje w Profilu, w „Skrytce” (#157).
 - Logo, ikona w karcie przeglądarki i ikona na ekran główny telefonu; menu boczne zwinięte do ikon; link „Kolekcje” dla gościa (#157).
-- Wyszukiwarka rozumie odmianę polskich nazw, a lista kolekcji ma dwie grupy: krainy i kolekcje tematyczne.
-- Próg dokładności lokalizacji dopasowany do promienia miejsca.
+- Wyszukiwarka rozumie odmianę polskich nazw, a lista kolekcji ma dwie grupy: krainy i kolekcje tematyczne (#157).
+- Próg dokładności lokalizacji dopasowany do promienia miejsca (#157).
 - Ujednolicone teksty aplikacji: krótsze komunikaty i podpisy zdjęć; ustawienia w dwóch kolumnach (#157).
 - Start i strona miejsca podają ten sam kolejny cel, „Jestem na miejscu” działa jednym dotknięciem, logowanie hasłem zostało tylko dla zespołu pod osobnym adresem, a menu podświetla „Moje kolekcje” tylko na zapisanych kolekcjach (#158).
+- Po południu 29 listopada, już po wydaniu: karty kolekcji i aktualności z rozmytym tłem za zdjęciem, strona miejsca w dwóch kolumnach bez wystawania poza okno (#160) oraz nowy Profil, w którym Skrytka stoi obok panelu konta, z równymi polami zdjęć w aktualnościach i miniaturami na Starcie (#161).
 
 Według stanu z 29 listopada 2026 roku serwis ma 125 opublikowanych kolekcji (89 krain i 36 kolekcji tematycznych) i ok. 1300 miejsc.
 
@@ -137,4 +138,4 @@ Serwis działa pod adresem <https://krajozbior.pl>. Otwarte PR-y: [zakładka PR-
 
 ## Planowane (zakres pierwszej wersji)
 
-Po wydaniu konkursowym przychodzą m.in.: zdjęcia odkrywców z moderacją kuratora (E4), wydarzenia, karty legendarne i skrytka (E6), aktualności pisane przez kuratorów (E7), publiczne kolekcje odkrywców po akceptacji administratora (E8), ekrany administratora i zespół organizacji (E10). Stan każdego epiku: [Backlog](backlog.md).
+Po wydaniu konkursowym przychodzą m.in.: zdjęcia odkrywców z moderacją kuratora (E4), wydarzenia i karty legendarne (E6; sama Skrytka z kartą powitalną już działa w Profilu), aktualności pisane przez kuratorów (E7), publiczne kolekcje odkrywców po akceptacji administratora (E8), ekrany administratora i zespół organizacji (E10). Stan każdego epiku: [Backlog](backlog.md).

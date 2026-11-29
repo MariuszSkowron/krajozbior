@@ -2,7 +2,7 @@
 
 ## W skrócie
 
-Agenci AI wykonują zadania, otwierają PR-y, przeglądają je (osobno jakość kodu i bezpieczeństwo), poprawiają uwagi, a gdy wszystko jest zielone, GitHub sam scala PR. Człowiek klika tylko w dwóch sytuacjach: gdy zmiana dotyka obszaru wrażliwego (logowanie, uprawnienia, baza i migracje, konfiguracja bezpieczeństwa, zależności, CI, ustawienia agentów) albo gdy agent zgłasza decyzję do podjęcia. Tego nie pilnuje dobra wola agenta. Granicą bezpieczeństwa jest serwer GitHub: plik właścicieli kodu (`CODEOWNERS`) z wymaganym zatwierdzeniem właściciela oraz osobna tożsamość agentów, czyli aplikacja GitHub projektu (bot `<app-slug>[bot]`). Statusy przeglądu agentów są wygodną bramką przeciw pomyłkom, nie zabezpieczeniem.
+Agenci AI wykonują zadania, otwierają PR-y, przeglądają je (osobno jakość kodu i bezpieczeństwo), poprawiają uwagi, a gdy wszystko jest zielone, GitHub sam scala PR. Człowiek klika w dwóch sytuacjach: zatwierdza każdy PR (od 21.11.2026; wcześniej tylko PR-y dotykające obszaru wrażliwego: logowanie, uprawnienia, baza i migracje, konfiguracja bezpieczeństwa, zależności, CI, ustawienia agentów) i podejmuje decyzje, które zgłasza mu agent. Tego nie pilnuje dobra wola agenta. Granicą bezpieczeństwa jest serwer GitHub: plik właścicieli kodu (`CODEOWNERS`) z wymaganym zatwierdzeniem właściciela oraz osobna tożsamość agentów, czyli aplikacja GitHub projektu (bot `<app-slug>[bot]`). Statusy przeglądu agentów są wygodną bramką przeciw pomyłkom, nie zabezpieczeniem.
 
 Repozytorium kodu jest publiczne, więc nic prywatnego tu nie trafia. Specyfikacje, decyzje produktowe, raporty bezpieczeństwa i zadania mieszkają w prywatnym repozytorium dokumentacji, które leży obok (`../<projekt>-docs`, dalej w skrócie `<docs>/`). Publiczny PR dostaje z przeglądu bezpieczeństwa tylko status „przeszedł / do poprawy”.
 
@@ -10,7 +10,7 @@ Repozytorium kodu jest publiczne, więc nic prywatnego tu nie trafia. Specyfikac
 
 | Rola                     | Kto                                               | Co robi                                                                                                                                              | Czego nie robi                                              |
 | ------------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Właściciel               | człowiek                                          | akceptuje zakres i decyzje, zatwierdza PR-y wrażliwe, zatwierdza push (okno zgody)                                                                   | nie uruchamia poleceń; nie jest autorem PR-ów agentów       |
+| Właściciel               | człowiek                                          | akceptuje zakres i decyzje, zatwierdza każdy PR (od 21.11.2026), zatwierdza push (okno zgody)                                                        | nie uruchamia poleceń; nie jest autorem PR-ów agentów       |
 | Orkiestrator             | główna sesja Claude Code                          | dzieli pracę, przydziela stanowiska `ws-N`, dobiera poziom przeglądu, ustawia statusy przeglądu (`scripts/review-status.ps1`), gotowość i auto-merge | nie implementuje dużych zmian sam; nie zatwierdza PR        |
 | Autor                    | subagent (zwykle Sonnet, przy projektowaniu Opus) | implementuje zadanie, uruchamia lokalną bramkę, otwiera draft PR                                                                                     | nie oznacza PR jako gotowego, nie scala                     |
 | Recenzent kodu           | świeży subagent                                   | czyta diff, komentuje PR, kończy werdyktem w raporcie (statusu nie ustawia)                                                                          | nie poprawia kodu; nie publikuje ustaleń bezpieczeństwa     |
@@ -122,7 +122,7 @@ Przy przekazaniu między sesjami do każdego PR dopisz „przeglądy: zrobione /
 
 2. Oznacz PR jako gotowy: `gh pr ready <n>`. CI nie rusza ponownie (testy przeszły już na tym commicie); ponownie uruchamia się tylko szybki job `guard`.
 3. Włącz auto-merge: `gh pr merge <n> --auto --squash` (opcjonalnie `--delete-branch`). Hook `.claude/hooks/guard-pr-merge.mjs` blokuje każdą inną formę scalania, `--admin` i zatwierdzanie PR przez agenta.
-4. GitHub scala PR, gdy spełnione są wszystkie reguły `main`: checki `gitleaks`, `check`, `integration`, `e2e`, `guard`, statusy `agent-review` i `security-review`, rozwiązane wątki, gałąź aktualna względem `main` i, dla ścieżek z `CODEOWNERS`, zatwierdzenie właściciela.
+4. GitHub scala PR, gdy spełnione są wszystkie reguły `main`: checki `gitleaks`, `check`, `integration`, `e2e`, `guard`, statusy `agent-review` i `security-review`, rozwiązane wątki, gałąź aktualna względem `main` i zatwierdzenie właściciela (od 21.11.2026 dla każdego pliku, bo `CODEOWNERS` ma wpis `*`).
 
 Właściciel nigdy nie scala przy wszystkich checkach pominiętych (szary symbol ⊘); scalenie ma sens tylko przy zielonych ✓.
 
@@ -199,7 +199,7 @@ Skille czytają konfigurację z `.ai/agentic.config.json` w katalogu bieżącego
 
 ## 7. Znane ograniczenia
 
-- Statusy `agent-review` i `security-review` przyjmowane są tylko od aplikacji projektu, ale bot ustawia je także na własnym PR. Są bramką wygody przeciw pomyłkom, nie zabezpieczeniem. Granicą bezpieczeństwa jest `CODEOWNERS` z zatwierdzeniem właściciela, a ona działa tylko dla ścieżek z listy: zmiana wrażliwa w pliku spoza listy scali się po samych statusach. Dlatego recenzent sprawdza, czy nowe ścieżki trafiły do `CODEOWNERS`.
+- Statusy `agent-review` i `security-review` przyjmowane są tylko od aplikacji projektu, ale bot ustawia je także na własnym PR. Są bramką wygody przeciw pomyłkom, nie zabezpieczeniem. Granicą bezpieczeństwa jest `CODEOWNERS` z zatwierdzeniem właściciela; od 21.11.2026 wpis `*` obejmuje każdy plik. Gdyby ten wpis zniknął, zmiana wrażliwa w pliku spoza listy ścieżek scaliłaby się po samych statusach. Dlatego recenzent sprawdza, czy nowe ścieżki trafiły do `CODEOWNERS`.
 - Hooki czytają tekst polecenia. Nie wykryją scalenia, odczytu sekretu ani zapisu w `.claude/` zbudowanego z kawałków albo wykonanego przez własny skrypt; granicą jest ruleset GitHub i `CODEOWNERS`.
 - Ograniczenie interakcji wygasa po 6 miesiącach i trzeba je odnowić ręcznie.
 - Klucz prywatny aplikacji nie wygasa sam. Skrypt `scripts/bot-token.ps1` musi go czytać, więc agent, który uruchomi dowolny własny kod, też mógłby go odczytać; reguły `deny` i hook chronią przed pomyłką, nie przed złośliwym kodem. Skutki ogranicza wąski zakres aplikacji (dwa repozytoria, bez Administration i Workflows) i `CODEOWNERS`. Wymiana klucza i odebranie instalacji: `<docs>/security-notes.md`, sekcja 2.
