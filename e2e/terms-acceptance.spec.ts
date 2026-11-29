@@ -387,6 +387,34 @@ test.describe("ekran „Zanim zaczniesz”", () => {
     expect(response.status()).toBe(401);
   });
 
+  for (const width of [360, 390]) {
+    test(`ekran akceptacji przy ${width} px nie przesuwa się w bok, a „Wyloguj” mieści się w oknie`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await signInWithCode(page, newAddress(`wide-${width}`));
+      await expect(gateHeading(page)).toBeVisible();
+
+      const overflow = await page.evaluate(() => {
+        const root = document.documentElement;
+
+        return root.scrollWidth - root.clientWidth;
+      });
+
+      expect(overflow).toBe(0);
+
+      const logout = await page
+        .getByRole("banner")
+        .getByRole("button", { name: "Wyloguj" })
+        .boundingBox();
+
+      expect(logout).not.toBeNull();
+      expect(logout!.x).toBeGreaterThanOrEqual(0);
+      expect(logout!.x + logout!.width).toBeLessThanOrEqual(width);
+      expect(logout!.height).toBeGreaterThanOrEqual(44);
+    });
+  }
+
   for (const theme of ["dark", "light"] as const) {
     test(`ekran akceptacji, motyw ${theme}: axe bez naruszeń`, async ({ page }) => {
       await setTheme(page, theme);

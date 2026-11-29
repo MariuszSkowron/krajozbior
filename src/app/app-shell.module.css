@@ -130,7 +130,8 @@
   position: fixed;
   inset-inline: 0;
   inset-block-end: 0;
-  z-index: 1;
+  /* Nad przyklejonymi elementami treści (np. filtry kolekcji, warstwa 5). */
+  z-index: 10;
   box-sizing: border-box;
   min-height: var(--shell-bottom-bar-min);
   padding-block-end: env(safe-area-inset-bottom);
@@ -310,9 +311,6 @@
   box-sizing: border-box;
   min-height: var(--size-touch-min);
   padding-inline: var(--space-md);
-  /* Napis kończy się na prawej linii zawartości (jak linki nagłówka), a pole
-     przycisku z odstępem wystaje w margines nagłówka (UX-P3-03). */
-  margin-inline-end: calc(-1 * var(--space-md));
   background: transparent;
   color: var(--color-text-primary);
   font: inherit;
@@ -320,6 +318,15 @@
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   cursor: pointer;
+}
+
+/* Napis kończy się na prawej linii zawartości (jak linki nagłówka), a pole przycisku z odstępem
+   wystaje w margines nagłówka (UX-P3-03). Tylko od komputera: nagłówek telefonu ma z prawej
+   ok. 8 px odstępu, więc ujemny margines wypychałby przycisk za krawędź okna. */
+@media (min-width: 48rem) {
+  .logoutAction {
+    margin-inline-end: calc(-1 * var(--space-md));
+  }
 }
 
 .logoutAction:hover {
