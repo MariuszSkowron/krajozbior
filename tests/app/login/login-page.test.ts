@@ -84,8 +84,16 @@ describe("login page, step 1", () => {
     expect(await render()).toContain('<input type="hidden" name="entry" value="login"/>');
   });
 
-  it("keeps the password form under a closed 'Logowanie hasłem'", async () => {
+  it("hides the password form from visitors", async () => {
     const html = await render();
+
+    expect(html).not.toContain("Logowanie hasłem");
+    expect(html).not.toContain('action="/api/auth/login"');
+    expect(await render({ haslo: "0" })).not.toContain("Logowanie hasłem");
+  });
+
+  it("keeps the password form under a closed 'Logowanie hasłem' for the team address", async () => {
+    const html = await render({ haslo: "1" });
 
     expect(html).toMatch(/<details[^>]*><summary>Logowanie hasłem<\/summary>/);
     expect(html).not.toMatch(/<details[^>]* open/);
@@ -217,9 +225,14 @@ describe("login page, step 2", () => {
   });
 
   it("carries the return path through every form", async () => {
-    const html = await render({ kod: "wyslany", returnTo: "/my" });
+    const html = await render({ kod: "wyslany", returnTo: "/my", haslo: "1" });
 
     expect(html.match(/name="returnTo" value="\/my"/g)?.length).toBeGreaterThanOrEqual(4);
+    // Without the team parameter the password form (one of the forms) is not there.
+    expect(
+      (await render({ kod: "wyslany", returnTo: "/my" })).match(/name="returnTo" value="\/my"/g)
+        ?.length,
+    ).toBeGreaterThanOrEqual(3);
   });
 
   it("hints at creating an account, the same for every address, keeping the return path", async () => {

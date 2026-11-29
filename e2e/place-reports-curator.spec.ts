@@ -22,7 +22,7 @@ async function signedInPage(
   const context = await browser.newContext({ viewport: desktop, colorScheme });
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
@@ -244,7 +244,7 @@ test.describe("queue of reports of the curator", () => {
     const phone = await browser.newContext({ viewport: { width: 390, height: 800 } });
     const phonePage = await phone.newPage();
 
-    await phonePage.goto("/login");
+    await phonePage.goto("/login?haslo=1");
     await phonePage.getByText("Logowanie hasłem").click();
 
     const form = phonePage.locator("form", { has: phonePage.getByLabel("Hasło") });

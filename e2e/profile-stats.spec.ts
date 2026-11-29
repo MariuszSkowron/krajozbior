@@ -39,7 +39,7 @@ async function signedInPage(browser: Browser, email: string, width = 390): Promi
   const context = await browser.newContext({ viewport: { width, height: 800 } });
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
 
   await page.getByText("Logowanie hasłem").click();
 

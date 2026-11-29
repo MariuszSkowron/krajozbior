@@ -285,7 +285,7 @@ test.describe("deleting the account", () => {
     });
     const page = await context.newPage();
 
-    await page.goto("/login");
+    await page.goto("/login?haslo=1");
 
     await page.getByText("Logowanie hasłem").click();
 

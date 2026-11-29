@@ -11,7 +11,7 @@ const emailOf = (name: string) => `${name}@demo.krajozbior.local`;
 const REFRESH_DELAY_MS = 4000;
 
 async function signIn(page: Page, name: string) {
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });

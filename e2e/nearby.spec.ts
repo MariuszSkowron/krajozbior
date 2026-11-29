@@ -316,7 +316,7 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
   }) => {
     const { context, page } = await contextAt(browser, NEAR);
 
-    await page.goto("/login");
+    await page.goto("/login?haslo=1");
 
     await page.getByText("Logowanie hasłem").click();
 

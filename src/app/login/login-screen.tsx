@@ -111,6 +111,11 @@ export async function LoginScreen({
     loadAuthPhoto(),
   ]);
   const passwordError = passwordMessage(errorCode);
+  // The password form is for the team (administrator, curators, demo accounts), so a visitor does
+  // not see it. The parameter only shows the form: the sign-in and its limits work the same, and
+  // a failed attempt (it can only come from this form) keeps the form on the screen.
+  const showPasswordForm =
+    entry === "login" && (first(params.haslo) === "1" || passwordError !== undefined);
   const texts = ENTRY_TEXTS[entry];
 
   return (
@@ -133,7 +138,7 @@ export async function LoginScreen({
           />
         </section>
 
-        {entry === "login" ? (
+        {showPasswordForm ? (
           <details
             className={`${styles.section} ${styles.passwordToggle}`}
             open={passwordError !== undefined && !isCodeError(errorCode) ? true : undefined}

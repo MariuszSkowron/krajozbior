@@ -47,7 +47,7 @@ async function signedInPage(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await logIn(page, email);
   await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
 
@@ -116,6 +116,8 @@ test.describe("saved collections", () => {
     await expect(page).toHaveURL(
       new RegExp(`/login\\?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}$`),
     );
+    // The password form is for the team and sits under its own address.
+    await page.goto(`/login?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}&haslo=1`);
     await logIn(page, EXPLORER_A);
     await expect(page).toHaveURL(new RegExp(`/collections/${DEMO_SLUG}$`));
     await expect(page.getByRole("heading", { level: 1, name: DEMO_TITLE })).toBeVisible();

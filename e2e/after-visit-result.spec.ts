@@ -26,7 +26,7 @@ async function signedInPage(browser: Browser, viewport: { width: number; height:
   });
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
