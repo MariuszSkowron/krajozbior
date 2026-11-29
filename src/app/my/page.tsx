@@ -2,7 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { getRequestActor, getRequestEmail, loginHref } from "@/app/request-actor";
+import {
+  getRequestAccountCreatedAt,
+  getRequestActor,
+  getRequestEmail,
+  loginHref,
+} from "@/app/request-actor";
+import { LegendaryCard } from "@/design-system/components/legendary-card";
+import { buildWelcomeCard } from "@/features/welcome/domain/welcome-card";
 import { getApprovedOrganizations } from "@/app/request-organizations";
 import { LogoutForm } from "@/app/shell/logout-form";
 import { REGION_LABELS } from "@/features/catalog/domain/collection";
@@ -77,6 +84,7 @@ export default async function MyPage({
   const hasRole = actor.role === "admin" || organizations.length > 0;
 
   const email = await getRequestEmail();
+  const accountCreatedAt = await getRequestAccountCreatedAt();
   const statsValue = stats !== null && stats.status === "ok" ? stats.value : null;
 
   return (
@@ -161,6 +169,20 @@ export default async function MyPage({
           </>
         )}
       </section>
+      {/* Karta powitalna konta: wynika z konta i daty jego założenia, nic nie jest zapisywane.
+          Bez daty (odczyt się nie udał) sekcji nie ma: to ozdoba, nie dane do działania. */}
+      {accountCreatedAt === null ? null : (
+        <section
+          className={styles.section}
+          aria-labelledby="vault-title"
+          data-testid="profile-vault"
+        >
+          <h2 id="vault-title">Skrytka</h2>
+          <div className={styles.vaultCard}>
+            <LegendaryCard {...buildWelcomeCard(accountCreatedAt)} headingLevel={3} />
+          </div>
+        </section>
+      )}
       {/* D-66: wniosek „Zostań kuratorem” uruchomimy później; do tego czasu zapraszamy e-mailem. Nie
           pokazujemy tego kuratorom i administratorowi, którzy już mają dostęp. */}
       {hasRole ? null : (

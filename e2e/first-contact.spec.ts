@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { skipWelcomeScene } from "./welcome-support";
+
 // Pierwszy kontakt: nowa osoba zakłada konto przez „Załóż konto” (ten sam mechanizm kodu z
 // e-maila co „Zaloguj się”), akceptuje regulamin i ląduje na Starcie z przyciskiem do kolekcji,
 // bez bloku „Twój album” z samymi zerami. Telefon (390) i komputer (1440). Konto zakłada kodem z
@@ -187,6 +189,7 @@ for (const size of [
       await shot(page, `akceptacja-${size.name}`);
       await page.getByLabel(/Akceptuję regulamin/).check();
       await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+      await skipWelcomeScene(page);
 
       // The start page of a new explorer: the big banner with the first step; no album of zeros.
       const start = page.getByRole("main");
@@ -268,6 +271,7 @@ test.describe("„Załóż konto” adresem, który ma już konto", () => {
     await expect(page.getByText("Masz już konto z tym adresem")).toHaveCount(0);
     await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+    await skipWelcomeScene(page);
     await expect(
       page.getByRole("heading", { level: 1, name: "Wybierz swoją pierwszą kolekcję" }),
     ).toBeVisible();

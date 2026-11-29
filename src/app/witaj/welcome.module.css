@@ -1,0 +1,38 @@
+/*
+ * Scena powitalna `/witaj`: nocne tło na całą stronę (scena i karta są zawsze nocne), a pod
+ * sceną „Pomiń” jako zwykły odnośnik. Cele dotyku mają co najmniej --size-touch-min.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  padding-block-end: var(--space-xl);
+  background: var(--color-surface-canvas);
+  color: var(--color-text-primary);
+}
+
+.hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.skip,
+.go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: var(--size-touch-min);
+  min-inline-size: var(--size-touch-min);
+}
+
+.skip {
+  padding-inline: var(--space-md);
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+}

@@ -7,6 +7,8 @@ import { Client } from "pg";
 
 import { CURRENT_TERMS_VERSION } from "../src/features/terms/domain/terms-version";
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
+import { waitForHydration } from "../tests/support/e2e-hydration";
+import { skipWelcomeScene } from "./welcome-support";
 
 // F-K3: strony prawne, stopka, linki na ekranie logowania, `noindex`
 // i ekran „Zanim zaczniesz” (akceptuję / nie akceptuję), z kontrolą dostępności (axe) w obu
@@ -261,6 +263,8 @@ test.describe("ekran „Zanim zaczniesz”", () => {
 
     await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+    // The first acceptance of an account leads through the welcome scene; "Pomiń" returns here.
+    await skipWelcomeScene(page);
 
     await expect(page).toHaveURL(/\/my$/);
     await expect(gateHeading(page)).toHaveCount(0);
@@ -288,6 +292,7 @@ test.describe("ekran „Zanim zaczniesz”", () => {
     // The explanation does not stay in the address after the acceptance.
     await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+    await skipWelcomeScene(page);
     await expect(gateHeading(page)).toHaveCount(0);
     expect(page.url()).not.toContain("wejscie");
 
@@ -424,4 +429,107 @@ test.describe("ekran „Zanim zaczniesz”", () => {
       await expectNoAccessibilityViolations(page);
     });
   }
+});
+
+// Karta powitalna: pierwsza akceptacja konta prowadzi na scenę odsłonięcia (`/witaj`), potem
+// karta leży w Profilu. Testy są tu, bo korzystają z pomocników logowania kodem z tego pliku.
+test.describe("karta powitalna", () => {
+  test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
+
+  const today = new Intl.DateTimeFormat("pl-PL", {
+    timeZone: "Europe/Warsaw",
+    day: "numeric",
+    month: "numeric",
+    year: "numeric",
+  }).format(new Date());
+
+  async function acceptAsNewAccount(page: Page, label: string) {
+    await signInWithCode(page, newAddress(label));
+    await expect(gateHeading(page)).toBeVisible();
+    await page.getByLabel(/Akceptuję regulamin/).check();
+    await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+    await expect(page).toHaveURL(/\/witaj\?dalej=/);
+    await waitForHydration(page);
+  }
+
+  const veil = (page: Page) =>
+    page.getByRole("button", { name: "Odsłoń kartę: Witaj w Krajozbiorze, Krajozbiór" });
+  const card = (page: Page) =>
+    page.getByRole("group", { name: "Karta powitalna: Witaj w Krajozbiorze" });
+
+  test("nowe konto: scena, odsłonięcie, karta z datą założenia, „Ruszam w drogę”, karta w Profilu", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await acceptAsNewAccount(page, "welcome");
+
+    await expect(page).toHaveTitle("Witaj — Krajozbiór");
+    await expect(page.getByRole("heading", { level: 1, name: "Witaj w Krajozbiorze" })).toHaveCount(
+      1,
+    );
+    await expect(page.getByRole("link", { name: "Pomiń", exact: true })).toBeVisible();
+
+    await veil(page).click();
+
+    await expect(card(page)).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Cała Polska przed Tobą" })).toBeVisible();
+    await expect(card(page)).toContainText("Witaj w Krajozbiorze");
+    await expect(card(page)).toContainText(today);
+    await expect(card(page)).toContainText("Powitalna");
+    await expect(page.getByRole("link", { name: "Pomiń", exact: true })).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(/legendarn/i);
+
+    await page.getByRole("link", { name: "Ruszam w drogę" }).click();
+    await expect(page).not.toHaveURL(/\/witaj/);
+
+    await page.goto("/my");
+    const vault = page.getByRole("region", { name: "Skrytka" });
+
+    await expect(
+      vault.getByRole("heading", { level: 3, name: "Witaj w Krajozbiorze" }),
+    ).toBeVisible();
+    await expect(vault).toContainText(today);
+    await expect(vault).toContainText("Powitalna");
+  });
+
+  test("ograniczony ruch: karta jest od razu odsłonięta, fokus na karcie, Tab na „Ruszam w drogę”", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await acceptAsNewAccount(page, "welcome-reduced");
+
+    await veil(page).click();
+
+    await expect(page.locator("section[data-state='revealed']")).toBeVisible();
+    await expect(page.locator("section[data-playing='true']")).toHaveCount(0);
+    await expect(card(page)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Ruszam w drogę" })).toBeFocused();
+  });
+
+  test("„Pomiń” prowadzi na stronę, z której konto przyszło, bez odsłaniania karty", async ({
+    page,
+  }) => {
+    await acceptAsNewAccount(page, "welcome-skip");
+
+    await page.getByRole("link", { name: "Pomiń", exact: true }).click();
+    await expect(page).not.toHaveURL(/\/witaj/);
+  });
+
+  test("gość na /witaj trafia na logowanie i nie widzi karty", async ({ page }) => {
+    await page.goto("/witaj?dalej=%2F");
+
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByText("Witaj w Krajozbiorze")).toHaveCount(0);
+  });
+
+  test("adres spoza serwisu w `dalej` nie wyprowadza poza serwis", async ({ page }) => {
+    await acceptAsNewAccount(page, "welcome-open-redirect");
+    await page.goto("/witaj?dalej=https%3A%2F%2Fevil.example");
+
+    await expect(page.getByRole("link", { name: "Pomiń", exact: true })).toHaveAttribute(
+      "href",
+      "/",
+    );
+  });
 });

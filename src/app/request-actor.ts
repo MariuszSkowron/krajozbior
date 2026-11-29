@@ -22,6 +22,19 @@ export const getRequestEmail = cache(async (): Promise<string | null> => {
   }
 });
 
+// The creation date of the signed-in account, read from its own session only (null for a guest
+// and when the lookup fails; the callers then leave the welcome card out).
+export const getRequestAccountCreatedAt = cache(async (): Promise<Date | null> => {
+  try {
+    return await getIdentityProvider().getAccountCreatedAt(await headers());
+  } catch (error) {
+    unstable_rethrow(error);
+    logReadFailure("Account creation date lookup", error);
+
+    return null;
+  }
+});
+
 /** Logs only the error class of a failed session lookup: never its message, stack or session data. */
 export function logActorFailure(error: unknown): void {
   console.error("Session lookup failed:", error instanceof Error ? error.name : "unknown error");

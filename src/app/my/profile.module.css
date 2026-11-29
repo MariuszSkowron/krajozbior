@@ -124,6 +124,11 @@
   margin: 0;
 }
 
+/* Skrytka: jedna karta powitalna, ta sama szerokość na telefonie i na komputerze. */
+.vaultCard {
+  inline-size: min(100%, 16rem);
+}
+
 /* D-66: blok „Zostań kuratorem” z etykietą „W przygotowaniu”; bez przycisku, sam tekst i link. */
 .invite {
   display: grid;

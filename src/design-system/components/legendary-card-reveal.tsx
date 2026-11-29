@@ -10,7 +10,13 @@ import {
   type ReactNode,
 } from "react";
 
-import { LegendaryCard, legendaryCategoryLabel, type LegendaryCardContent } from "./legendary-card";
+import { BrandMark } from "../icons/icons";
+import {
+  LegendaryCard,
+  legendaryCategoryLabel,
+  legendaryKindGroupLabel,
+  type LegendaryCardContent,
+} from "./legendary-card";
 import { LegendaryEmblem } from "./legendary-emblems";
 import styles from "./legendary-card-reveal.module.css";
 
@@ -127,7 +133,7 @@ export function LegendaryCardReveal({
           ref={cardRef}
           className={styles.cardSlot}
           role="group"
-          aria-label={`Karta legendarna: ${card.eventName}`}
+          aria-label={`${legendaryKindGroupLabel(card.kind)}: ${card.eventName}`}
           tabIndex={-1}
           inert={!revealed}
           onClick={() => {
@@ -154,7 +160,11 @@ export function LegendaryCardReveal({
             }}
           >
             <span className={styles.veilEmblem} aria-hidden="true">
-              <LegendaryEmblem category={card.category ?? "krajozbior"} />
+              {card.kind === "welcome" ? (
+                <BrandMark className={styles.veilBrandMark} />
+              ) : (
+                <LegendaryEmblem category={card.category ?? "krajozbior"} />
+              )}
             </span>
             <span aria-hidden="true">Odsłoń</span>
             <span className={styles.veilCategory} aria-hidden="true">

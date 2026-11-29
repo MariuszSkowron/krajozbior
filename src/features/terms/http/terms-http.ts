@@ -8,6 +8,7 @@ import {
   getIdentityProvider,
 } from "@/features/identity/infrastructure";
 import { clearedProfileDraftCookie } from "@/features/profile/domain/profile-draft";
+import { welcomePath } from "@/features/welcome/domain/welcome-card";
 import {
   privateJson as json,
   readBoundedText,
@@ -146,7 +147,16 @@ export async function handleTermsAcceptance(
 
     switch (outcome.status) {
       case "ok":
-        return isForm ? redirect(safeReturnTo(read.body.returnTo)) : json(200, { accepted: true });
+        if (!isForm) {
+          return json(200, { accepted: true });
+        }
+
+        // Pierwsza akceptacja konta prowadzi przez scenę powitalną; kolejne wracają jak dotąd.
+        return redirect(
+          outcome.value.firstAcceptance
+            ? welcomePath(read.body.returnTo)
+            : safeReturnTo(read.body.returnTo),
+        );
       case "unauthenticated":
         return isForm ? redirect("/login") : json(401, { error: "unauthenticated" });
       case "invalid":

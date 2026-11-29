@@ -10,6 +10,7 @@ const provider = vi.hoisted(() => ({
   signOut: vi.fn(),
   getSessionCreatedAt: vi.fn(),
   getSessionEmail: vi.fn(),
+  getAccountCreatedAt: vi.fn(),
   deleteAccount: vi.fn(),
 }));
 

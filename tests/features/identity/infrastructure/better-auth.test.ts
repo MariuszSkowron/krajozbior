@@ -92,6 +92,32 @@ describe("BetterAuthIdentityProvider.getSessionEmail", () => {
   });
 });
 
+describe("BetterAuthIdentityProvider.getAccountCreatedAt", () => {
+  const accountCreated = "2026-11-20T10:00:00.000Z";
+
+  it("returns when the account was created, not when the session was", async () => {
+    const getSession = vi.fn(async ({ headers }: { headers: Headers }) => ({
+      session: { createdAt: `2026-11-29T0${headers.get("cookie")}:00:00.000Z` },
+      user: { id: userId, createdAt: accountCreated },
+    }));
+    const provider = providerWith({ getSession });
+
+    // Two sessions of the same account (e.g. after signing in again) give the same date.
+    expect(await provider.getAccountCreatedAt(new Headers({ cookie: "1" }))).toEqual(
+      new Date(accountCreated),
+    );
+    expect(await provider.getAccountCreatedAt(new Headers({ cookie: "2" }))).toEqual(
+      new Date(accountCreated),
+    );
+  });
+
+  it("returns null for a guest", async () => {
+    const provider = providerWith({ getSession: vi.fn().mockResolvedValue(null) });
+
+    expect(await provider.getAccountCreatedAt(new Headers())).toBeNull();
+  });
+});
+
 describe("BetterAuthIdentityProvider.signIn", () => {
   const credentials = { email: "user@demo.krajozbior.local", password: "secret-password" };
 

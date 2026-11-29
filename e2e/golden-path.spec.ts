@@ -6,6 +6,7 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
+import { skipWelcomeScene } from "./welcome-support";
 
 // Golden path of a new explorer on a phone (390 px): after EVERY action the whole screen is checked
 // for consistency (state, counters, messages), not only the element that was clicked. This spec is
@@ -124,6 +125,7 @@ async function newExplorer(
   await expect(gate).toBeVisible();
   await page.getByLabel(/Akceptuję regulamin/).check();
   await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+  await skipWelcomeScene(page);
   await expect(gate).toHaveCount(0);
   await page.waitForLoadState("domcontentloaded");
 
