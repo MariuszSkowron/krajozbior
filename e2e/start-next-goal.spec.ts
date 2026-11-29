@@ -305,6 +305,10 @@ test.describe("kolejny cel na Starcie", () => {
     await expect(page).toHaveURL(
       new RegExp(`/places/${seeded!.originId}\\?kolekcja=nie-ma-takiej$`),
     );
+    // The address is cleaned before the visit is saved: wait for the save, or clearing the explorer
+    // can run first and the visit lands afterwards.
+    await expect(page.getByText(`${seeded!.names.origin} jest w Twoim albumie.`)).toBeVisible();
+    await expect.poll(visitCount).toBe(1);
     await clearExplorer();
 
     await page.goto(`/places/${seeded!.originId}?kolekcja=${seeded!.slug}`);
