@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { MikroORM } from "@mikro-orm/postgresql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -10,7 +12,7 @@ import {
 import type { WantToSeeDeps } from "@/features/want-to-see/application/want-to-see-types";
 import { postgresWantToSeeRepository } from "@/features/want-to-see/infrastructure/postgres-want-to-see-repository";
 import { createOrmConfig } from "@/lib/db/config";
-import { runInUserContext } from "@/lib/db/user-context";
+import { runInGuestContext, runInUserContext } from "@/lib/db/user-context";
 import { albumFixtures, newUser } from "../support/album-fixtures";
 import { createScratchDatabase, type ScratchDatabase } from "../support/database-harness";
 
@@ -32,6 +34,7 @@ const f = albumFixtures({ db: () => db, app: () => app });
 
 const deps = (allowed = true): WantToSeeDeps => ({
   withUserContext: (actor, work) => runInUserContext(app.em, actor, work),
+  withGuestContext: (work) => runInGuestContext(app.em, work),
   limiter: {
     reserve: async () => (allowed ? { allowed: true } : { allowed: false, retryAfterSeconds: 30 }),
   },
@@ -212,6 +215,63 @@ describe("the want-to-see use cases", () => {
 
     expect(back.status === "ok" && back.value.some((p) => p.id === placeId)).toBe(true);
     await removeFromWantToSee(explorerA, placeId, deps());
+  });
+
+  it("shows the public thumbnail only: a hidden or not ready photo never appears, also for a curator of the organization", async () => {
+    const { placeIds } = await f.publishedCollection(curA, orgA);
+    const placeId = placeIds[0]!;
+    const photo = (state: "ready" | "pending_fetch", position: number) =>
+      f
+        .admin$<{ id: string }>(
+          `insert into public.place_photos
+             (organization_id, place_id, position, file_state, storage_key, width, height, alt_text,
+              source_kind, title, author_text, source_url, license_code, license_url, license_label,
+              rights_statement, commons_file)
+           values ($1, $2, $3, $4, $5, $6, $7, 'Opis zdjęcia', 'commons_import', 'Tytuł', 'Autor',
+                   'https://commons.wikimedia.org/wiki/File:X.jpg', 'cc-by-sa-4.0',
+                   'https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0',
+                   'commons-import/1', $8)
+           returning id`,
+          [
+            orgA,
+            placeId,
+            position,
+            state,
+            state === "ready" ? randomUUID() : null,
+            state === "ready" ? 800 : null,
+            state === "ready" ? 600 : null,
+            `Plik ${position}.jpg`,
+          ],
+        )
+        .then((rows) => rows[0]!.id);
+    const thumbOf = async (user: typeof explorerA | typeof curA, id = placeId) => {
+      const listed = await listWantToSee({ ...user, role: "user" as const }, deps());
+
+      return listed.status === "ok" ? listed.value.find((p) => p.id === id)?.thumb : undefined;
+    };
+
+    // The curator of the organization is also an explorer with the place on the list.
+    await addToWantToSee(explorerA, placeId, deps());
+    await addToWantToSee({ ...curA, role: "user" as const }, placeId, deps());
+
+    const pending = await photo("pending_fetch", 1);
+    const hidden = await photo("ready", 2);
+    const shown = await photo("ready", 3);
+
+    await f.admin$(`update public.place_photos set hidden_at = now() where id = $1`, [hidden]);
+
+    for (const user of [explorerA, curA]) {
+      expect(await thumbOf(user)).toEqual({ photoId: shown, width: 800, height: 600 });
+    }
+
+    await f.admin$(`update public.place_photos set hidden_at = now() where id = $1`, [shown]);
+
+    for (const user of [explorerA, curA]) {
+      expect(await thumbOf(user)).toBeNull();
+    }
+    expect(pending).not.toBe(shown);
+    await removeFromWantToSee(explorerA, placeId, deps());
+    await removeFromWantToSee({ ...curA, role: "user" as const }, placeId, deps());
   });
 
   it("answers rate_limited without writing", async () => {

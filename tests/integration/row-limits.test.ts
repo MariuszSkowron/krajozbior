@@ -95,6 +95,7 @@ const albumDeps = (): AlbumDeps => ({
 });
 const wantDeps = (): WantToSeeDeps => ({
   withUserContext,
+  withGuestContext: (work) => runInGuestContext(app.em, work),
   limiter,
   repository: postgresWantToSeeRepository,
 });
