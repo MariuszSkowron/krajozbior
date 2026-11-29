@@ -6,6 +6,13 @@ const css = readFileSync(join(process.cwd(), "src/app/app-shell.module.css"), "u
 
 // Ścieżki bez `backdrop-filter` nie da się sprawdzić w E2E (Chromium go obsługuje), więc
 // pilnujemy jej w źródle CSS: spec 5.9 i accessibility.md („Dolny pasek”).
+describe("stopka z linkami do dokumentów", () => {
+  it("jest wyśrodkowana na wszystkich szerokościach (lista wyśrodkowana, ramka bez wyrównania do lewej)", () => {
+    expect(/\.footerList\s*\{[^}]*justify-content:\s*center/.test(css)).toBe(true);
+    expect(css).not.toMatch(/\.withNav \.footer > nav/);
+  });
+});
+
 describe("dolny pasek bez backdrop-filter", () => {
   const block = /@supports not \(([^{]*)\)\s*\{\s*\.nav\s*\{([^}]*)\}\s*\}/.exec(css);
 
