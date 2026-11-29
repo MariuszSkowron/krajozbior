@@ -3,6 +3,7 @@
  * Tylko tokeny z tokens.css; kolory i odstępy z design systemu.
  */
 .page {
+  position: relative;
   display: grid;
   gap: var(--space-md);
   padding-block: var(--space-lg) var(--space-xl);
@@ -16,35 +17,6 @@
 .version {
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
-}
-
-.toc {
-  padding: var(--space-md) var(--space-lg);
-  background: var(--color-surface-card);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-}
-
-.tocTitle {
-  margin: 0 0 var(--space-sm);
-  font-family: var(--font-family-base);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-strong);
-}
-
-.toc ol {
-  display: grid;
-  gap: var(--space-xs);
-  margin: 0;
-  padding-inline-start: var(--space-lg);
-}
-
-/* Cel dotykowy odnośnika w spisie treści: co najmniej 44 px wysokości. */
-.toc a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--size-touch-min);
-  color: var(--color-text-accent);
 }
 
 .body {

@@ -1,6 +1,16 @@
 import type { Metadata } from "next";
 
+import { DocumentToc } from "../legal/document-toc";
 import styles from "./zrodla.module.css";
+
+// Spis treści strony: nagłówki `h2` poniżej (identyfikatory są stałe).
+const TOC_ITEMS = [
+  { id: "skad-dane", text: "Skąd pochodzą dane" },
+  { id: "wikipedia", text: "Wikipedia" },
+  { id: "zdjecia", text: "Zdjęcia z Wikimedia Commons" },
+  { id: "opisy", text: "Opisy miejsc" },
+  { id: "odpowiedzialnosc", text: "Odpowiedzialność" },
+] as const;
 
 // Strona „Źródła danych” (spec kolekcji właściciela, 5.7): publiczna, bez logowania. Mówi, skąd
 // pochodzą dane o miejscach, na jakich licencjach i że wydawcy danych nie odpowiadają za
@@ -62,6 +72,7 @@ export default function SourcesPage() {
         miejsca widać podpis jego źródeł.
       </p>
       <p>Dane pobrano: {DATA_RETRIEVED}.</p>
+      <DocumentToc items={TOC_ITEMS} />
 
       <section aria-labelledby="skad-dane" className={styles.section}>
         <h2 id="skad-dane">Skąd pochodzą dane</h2>

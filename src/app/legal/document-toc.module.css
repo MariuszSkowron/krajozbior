@@ -1,0 +1,69 @@
+/*
+ * Spis treści dokumentu. Na telefonie i tablecie to karta pod nagłówkiem; od 1200 px stoi w pustym
+ * pasie po prawej stronie kolumny tekstu (kolumna tekstu się nie zmienia) i przykleja się przy
+ * przewijaniu. Tylko tokeny z tokens.css.
+ */
+.rail {
+  display: block;
+}
+
+.toc {
+  padding: var(--space-md) var(--space-lg);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.toc .title {
+  margin: 0 0 var(--space-sm);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-strong);
+}
+
+.toc ol {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding-inline-start: var(--space-lg);
+}
+
+/* Cel dotykowy odnośnika: co najmniej 44 px wysokości. */
+.toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
+}
+
+.toc a[aria-current="location"] {
+  color: var(--color-text-strong);
+  font-weight: var(--font-weight-strong);
+}
+
+@media (min-width: 1200px) {
+  /* Pas leży poza kolumną tekstu (szerokość 40 rem), na całej wysokości artykułu. */
+  .rail {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(100% - var(--space-page-inline) + var(--space-xl));
+    inline-size: 16rem;
+  }
+
+  .toc {
+    position: sticky;
+    inset-block-start: var(--space-lg);
+    max-block-size: calc(100vh - 2 * var(--space-lg));
+    overflow-y: auto;
+    padding: var(--space-sm) 0 var(--space-sm) var(--space-md);
+    background: none;
+    border: 0;
+    border-inline-start: 1px solid var(--color-border-subtle);
+    border-radius: 0;
+  }
+
+  .toc a {
+    min-height: 0;
+    padding-block: var(--space-xs);
+  }
+}
