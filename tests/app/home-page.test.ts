@@ -195,7 +195,7 @@ describe("home page of a guest", () => {
     expect(html).not.toContain("Autor:");
     expect(html).toContain('href="/zrodla#zdjecia">zmieniono</a>');
     expect(html).not.toContain("Tę kopię udostępniamy");
-    // Poz. 59: the alt text of the banner is the name of the place, not the title of the file.
+    // D-71: the alt text of the banner is the name of the place, not the title of the file.
     expect(html).toMatch(/<img [^>]*alt="Zamek w Płotach"/);
     expect(html).toContain("CC BY-SA 4.0");
     expect(html).toContain("<em>mapę Polski</em>");

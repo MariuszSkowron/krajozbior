@@ -389,7 +389,7 @@ describe("home page: reasons to return", () => {
     expect((await getHomePublicReads(catalogDeps())).placeOfDay).toEqual(first);
   });
 
-  // Poz. 57: opis ze wzoru ("Rezerwat przyrody w gminie ...") nie jest powodem do powrotu, więc
+  // D-71: opis ze wzoru nie jest powodem do powrotu, więc
   // miejsce z `description_method = 'facts_template'` nie trafia do losowania. Odczyt w kontekście
   // gościa; miejsce z opisem kuratora albo bez wiersza źródeł zostaje kandydatem.
   it("never draws a place with a description from the template as the place of the day", async () => {

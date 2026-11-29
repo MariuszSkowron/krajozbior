@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-// Poz. 61: `/.well-known/security.txt` answered 404 on the server because the image of the
+// `/.well-known/security.txt` answered 404 on the server because the image of the
 // application did not hold `public/` (the file is served by `next start` from there). The
 // Dockerfile is checked as a file; nothing here builds an image.
 

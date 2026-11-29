@@ -92,7 +92,7 @@ describe("CollectionCover (nagłówek kolekcji, E4-3, R3)", () => {
     );
     expect(html).toContain('width="1280"');
     expect(html).toContain('height="853"');
-    // Poz. 59: the alt text is the name of the place, not the title of the Commons file.
+    // D-71: the alt text is the name of the place, not the title of the Commons file.
     expect(html).toContain('alt="Zamek testowy"');
     expect(html).not.toContain('alt="Zamek nad rzeką"');
     expect(html).toContain("Fikcyjny Autor");
