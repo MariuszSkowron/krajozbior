@@ -242,6 +242,44 @@ async function saveProfile(page: Page, values: { name: string; initial: string; 
 test.describe("profile data: name, region, visibility", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
 
+  test("settings put the profile and the account side by side on a desktop and one under the other on a phone", async ({
+    browser,
+  }) => {
+    const desktop = await signedInPage(browser, 1280);
+
+    try {
+      await desktop.goto("/my/settings");
+
+      const form = await desktop.getByRole("button", { name: "Zapisz profil" }).boundingBox();
+      const account = await desktop.getByRole("heading", { name: "Konto" }).boundingBox();
+
+      expect(form).not.toBeNull();
+      expect(account).not.toBeNull();
+      // Side by side: the account heading starts to the right of the form, not under the button.
+      expect(account!.x).toBeGreaterThan(form!.x + form!.width);
+      const bullet = await desktop
+        .getByRole("link", { name: "Usuń konto" })
+        .evaluate((link) => getComputedStyle(link.closest("ul")!).listStyleType);
+
+      expect(bullet).toBe("none");
+    } finally {
+      await desktop.context().close();
+    }
+
+    const phone = await signedInPage(browser, 390);
+
+    try {
+      await phone.goto("/my/settings");
+
+      const button = await phone.getByRole("button", { name: "Zapisz profil" }).boundingBox();
+      const heading = await phone.getByRole("heading", { name: "Konto" }).boundingBox();
+
+      expect(heading!.y).toBeGreaterThanOrEqual(button!.y + button!.height + 24);
+    } finally {
+      await phone.context().close();
+    }
+  });
+
   test("a new profile is private and nameless; saving shows the name, region and visibility, and survives a reload", async ({
     browser,
   }) => {

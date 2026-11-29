@@ -106,7 +106,9 @@ test.describe("gość", () => {
       for (const box of boxes) {
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        // Odstęp od krawędzi ekranu: co najmniej 8 px z każdej strony.
+        expect(box.x).toBeGreaterThanOrEqual(8);
+        expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
       }
       expect(
         await page.evaluate(

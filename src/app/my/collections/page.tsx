@@ -81,7 +81,10 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
     <section className={catalog.section} aria-labelledby="moje">
       <div className={ownStyles.sectionHead}>
         <h2 id="moje">Własne kolekcje ({own.length})</h2>
-        <Link className="button button--primary" href="/my/collections/own/new">
+        <Link
+          className={`button ${collections.length === 0 ? "button--outline" : "button--primary"}`}
+          href="/my/collections/own/new"
+        >
           Nowa kolekcja
         </Link>
       </div>

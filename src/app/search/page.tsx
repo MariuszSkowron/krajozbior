@@ -159,6 +159,12 @@ function AllCollections({
         {region === null
           ? "Nie ma jeszcze opublikowanych kolekcji."
           : `W województwie ${REGION_LOCATIVE[region]} nie ma jeszcze opublikowanych kolekcji.`}
+        {region === null ? null : (
+          <>
+            {" "}
+            <Link href="/search">Zobacz wszystkie kolekcje</Link>
+          </>
+        )}
       </p>
     );
   }

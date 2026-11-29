@@ -283,3 +283,32 @@
   font-size: var(--font-size-2xl);
   font-variant-numeric: tabular-nums;
 }
+
+/* Ustawienia: jedna kolumna z odstępem, od 64 rem formularz (D-53) i konto obok siebie. */
+.columns {
+  display: grid;
+  gap: var(--space-xl);
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .columns {
+    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
+  }
+}
+
+/* Lista odnośników w sekcji „Konto”: bez kropki listy. */
+.links {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
+}

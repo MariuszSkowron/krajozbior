@@ -779,7 +779,7 @@
  */
 @media (max-width: 26.8rem) {
   .shell:not(.withNav) .header {
-    padding-inline: var(--space-xs);
+    padding-inline: var(--space-sm);
   }
 
   .shell:not(.withNav) .brand {
@@ -788,7 +788,7 @@
   }
 
   .shell:not(.withNav) .accountAction {
-    padding-inline: var(--space-sm);
+    padding-inline: var(--space-xs);
     font-size: var(--font-size-sm);
   }
 
