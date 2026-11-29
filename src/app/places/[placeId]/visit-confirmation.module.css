@@ -216,12 +216,49 @@
   }
 }
 
+/* „Twoje kolekcje z tym miejscem”: sekcja oddzielona kreską od reszty strony. */
+.whatNext {
+  display: grid;
+  gap: var(--space-sm);
+  padding-block-start: var(--space-md);
+  border-block-start: 1px solid var(--color-border-subtle);
+}
+
+.whatNextTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
 .progress {
   scroll-margin-block-end: var(--space-md);
   display: grid;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
+  margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Wiersz kolekcji to karta: nazwa, pasek z licznikiem, kolejny cel. */
+.progressItem {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.progressName {
+  color: var(--color-text-strong);
+  font-weight: var(--font-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.nextGoal {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 
 .progress a {

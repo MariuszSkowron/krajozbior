@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  collectionProgressText,
   nextGoalParts,
   nextPlaceToVisit,
   visitRecordedText,
@@ -42,23 +41,6 @@ describe("nextPlaceToVisit", () => {
   });
 });
 
-describe("collectionProgressText", () => {
-  it("writes the progress in the album format, with the title first", () => {
-    expect(collectionProgressText({ visited: 3, total: 14 }, "Ziemia Kłodzka")).toBe(
-      "Ziemia Kłodzka · 3 z 14 odkrytych.",
-    );
-    expect(collectionProgressText({ visited: 1, total: 2 }, "Mosty")).toBe(
-      "Mosty · 1 z 2 odkrytych.",
-    );
-  });
-
-  it("says the collection is complete, without hype and without gender", () => {
-    expect(collectionProgressText({ visited: 3, total: 3 }, "Mosty")).toBe(
-      "Mosty · 3 z 3 odkrytych. Komplet: cała kolekcja jest w Twoim albumie.",
-    );
-  });
-});
-
 describe("the distance of the next goal", () => {
   const FROM = { latitude: 54, longitude: 18 };
   // Same meridian: the distance is the radius times the difference of latitudes.
@@ -75,8 +57,8 @@ describe("the distance of the next goal", () => {
     expect(nextGoalParts(15)).toEqual({ lead: "Kolejny cel jest blisko:", trail: "" });
     // the rounded distance decides: 15.4 km is shown as 15 km, so it is still „blisko”
     expect(nextGoalParts(15.4)).toEqual({ lead: "Kolejny cel jest blisko:", trail: "" });
-    expect(nextGoalParts(15.5)).toEqual({ lead: "Kolejny cel:", trail: ", 16 km stąd" });
-    expect(nextGoalParts(42.4)).toEqual({ lead: "Kolejny cel:", trail: ", 42 km stąd" });
+    expect(nextGoalParts(15.5)).toEqual({ lead: "Kolejny cel:", trail: " · 16 km" });
+    expect(nextGoalParts(42.4)).toEqual({ lead: "Kolejny cel:", trail: " · 42 km" });
   });
 
   it("gives no distance when it is not known", () => {

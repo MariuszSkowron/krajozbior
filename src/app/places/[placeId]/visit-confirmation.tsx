@@ -5,12 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { useHydrated } from "@/app/use-hydrated";
+import { CollectionProgress } from "@/design-system/components/collection-progress";
 import { VisitMark } from "@/design-system/components/visit-mark";
-import {
-  collectionProgressText,
-  nextGoalParts,
-  visitRecordedText,
-} from "@/features/album/domain/next-place";
+import { nextGoalParts, visitRecordedText } from "@/features/album/domain/next-place";
 import { progressCounts, type Progress } from "@/features/album/domain/progress";
 import {
   geolocationProblemMessage,
@@ -140,24 +137,38 @@ function whatNext(items: readonly AfterVisit[]) {
     return null;
   }
 
+  // Osobna sekcja pod przyciskami wizyty: wiersz na kolekcję (nazwa, pasek postępu z licznikiem,
+  // w osobnej linii kolejny cel), żeby nie zlewał się z opisem miejsca.
   return (
-    <ul className={styles.progress} aria-label="Co dalej" id={WHAT_NEXT_ID}>
-      {items.map((item) => (
-        <li key={item.slug}>
-          <span>{collectionProgressText(item, item.title)}</span>
-          {item.next === null ? null : (
-            <>
-              {" "}
-              <span>
-                {nextGoalParts(item.next.km).lead}{" "}
-                <Link href={`/places/${item.next.id}`}>{item.next.name}</Link>
-                {nextGoalParts(item.next.km).trail}
-              </span>
-            </>
-          )}
-        </li>
-      ))}
-    </ul>
+    <section className={styles.whatNext} aria-labelledby="co-dalej-naglowek">
+      <h3 id="co-dalej-naglowek" className={styles.whatNextTitle}>
+        Twoje kolekcje z tym miejscem
+      </h3>
+      <ul className={styles.progress} aria-label="Co dalej" id={WHAT_NEXT_ID}>
+        {items.map((item) => {
+          const goal = item.next === null ? null : nextGoalParts(item.next.km);
+
+          return (
+            <li key={item.slug} className={styles.progressItem}>
+              <Link className={styles.progressName} href={`/collections/${item.slug}`}>
+                {item.title}
+              </Link>
+              <CollectionProgress
+                visited={item.visited}
+                total={item.total}
+                label={`Postęp w kolekcji ${item.title}`}
+              />
+              {item.next === null || goal === null ? null : (
+                <p className={styles.nextGoal}>
+                  {goal.lead} <Link href={`/places/${item.next.id}`}>{item.next.name}</Link>
+                  {goal.trail}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

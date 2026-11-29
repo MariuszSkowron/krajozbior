@@ -8,6 +8,7 @@ import {
   getRequestEmail,
   loginHref,
 } from "@/app/request-actor";
+import { FlagIcon, MailIcon, RosetteIcon, SlidersIcon } from "@/design-system/icons/icons";
 import { LegendaryCard } from "@/design-system/components/legendary-card";
 import { buildWelcomeCard } from "@/features/welcome/domain/welcome-card";
 import { getApprovedOrganizations } from "@/app/request-organizations";
@@ -27,6 +28,7 @@ import { getMyStats } from "@/features/profile/application/stats";
 import { formatKm } from "@/features/profile/domain/stats";
 import { getProfileStatsDeps } from "@/features/profile/infrastructure/profile-deps";
 
+import { ProfileTile } from "./profile-tile";
 import styles from "./profile.module.css";
 
 export const dynamic = "force-dynamic";
@@ -183,39 +185,53 @@ export default async function MyPage({
           </div>
         </section>
       )}
-      {/* D-66: wniosek „Zostań kuratorem” uruchomimy później; do tego czasu zapraszamy e-mailem. Nie
-          pokazujemy tego kuratorom i administratorowi, którzy już mają dostęp. */}
-      {hasRole ? null : (
-        <section className={styles.invite} aria-labelledby="curator-invite-title">
-          <h2 id="curator-invite-title" className={styles.inviteTitle}>
-            Zostań kuratorem <span className={styles.soon}>W przygotowaniu</span>
-          </h2>
-          <p>
-            Prowadzisz kolekcje dla gminy lub oddziału PTTK albo jako przewodnik? Napisz do nas:{" "}
-            <a href={`mailto:${CONTACT_ADDRESSES.partners}`}>{CONTACT_ADDRESSES.partners}</a>.
-          </p>
-        </section>
-      )}
+      {/* Przejścia jako kafelki: ikona, tytuł, jedna linia opisu, cały kafelek to link. */}
       <nav aria-labelledby="profile-title">
-        <ul className={styles.links}>
+        <ul className={styles.tiles}>
           {/* P4b: „Moje zgłoszenia” istnieje tylko, gdy zgłaszanie problemów jest włączone. */}
           {isPlaceReportsEnabled() ? (
             <li>
-              <Link className={styles.link} href="/my/reports">
-                Moje zgłoszenia
-              </Link>
+              <ProfileTile
+                id="tile-reports"
+                href="/my/reports"
+                icon={<FlagIcon size={24} />}
+                title="Moje zgłoszenia"
+                description="Błędy w miejscach i decyzje kuratora"
+              />
             </li>
           ) : null}
           <li>
-            <Link className={styles.link} href="/my/settings">
-              Ustawienia
-            </Link>
+            <ProfileTile
+              id="tile-settings"
+              href="/my/settings"
+              icon={<SlidersIcon size={24} />}
+              title="Ustawienia"
+              description="Imię, wygląd, konto"
+            />
           </li>
           <li>
-            <a className={styles.link} href={`mailto:${CONTACT_EMAIL}`}>
-              Napisz do nas
-            </a>
+            <ProfileTile
+              id="tile-contact"
+              href={`mailto:${CONTACT_EMAIL}`}
+              icon={<MailIcon size={24} />}
+              title="Napisz do nas"
+              description="Pytania i pomysły"
+            />
           </li>
+          {/* D-66: wniosek „Zostań kuratorem” uruchomimy później; do tego czasu zapraszamy
+              e-mailem. Nie pokazujemy tego kuratorom i administratorowi, którzy już mają dostęp. */}
+          {hasRole ? null : (
+            <li>
+              <ProfileTile
+                id="tile-curator"
+                href={`mailto:${CONTACT_ADDRESSES.partners}`}
+                icon={<RosetteIcon size={24} />}
+                title="Zostań kuratorem"
+                badge="W przygotowaniu"
+                description={`Gmina, PTTK, przewodnik: ${CONTACT_ADDRESSES.partners}`}
+              />
+            </li>
+          )}
         </ul>
       </nav>
       {/* D-54 (P20 B): na komputerze „Wyloguj” jest w nagłówku; ten przycisk jest dla telefonu. */}

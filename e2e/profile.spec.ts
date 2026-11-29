@@ -71,13 +71,17 @@ test.describe("profile and logout", () => {
     await expect(main).not.toContainText("Użytkownik");
     // P4b: "Moje zgłoszenia" is there because the E2E server runs with FEATURE_PLACE_REPORTS=true;
     // without the switch the list is the two entries below (tests/app/my-page.test.ts).
-    // The "Zostań kuratorem — w przygotowaniu" block (documents 1.1) adds the partners' address.
-    await expect(main.getByRole("link")).toHaveText([
-      "partnerzy@krajozbior.pl",
+    // The links are tiles (name = title); the "Zostań kuratorem" tile (documents 1.1) is last.
+    const tiles = main.getByRole("navigation").getByRole("link");
+    await expect(tiles).toHaveCount(4);
+    for (const [index, name] of [
       "Moje zgłoszenia",
       "Ustawienia",
       "Napisz do nas",
-    ]);
+      "Zostań kuratorem",
+    ].entries()) {
+      await expect(tiles.nth(index)).toHaveAccessibleName(name);
+    }
     await expect(main.getByRole("link", { name: "Moje kolekcje" })).toHaveCount(0);
     await expect(main.getByRole("link", { name: "Chcę zobaczyć" })).toHaveCount(0);
     // UX-06: "Profil" is only in the menu. On a phone (where this test runs) "Wyloguj" is only
@@ -100,12 +104,10 @@ test.describe("profile and logout", () => {
     );
     expect(overflow).toBe(0);
 
-    // The address inside the curator block's sentence is an inline link (exempt from the 44 px
-    // target, WCAG 2.5.8); every other link is a separate target.
-    const separateLinks = main.getByRole("link").filter({ hasNotText: "partnerzy@krajozbior.pl" });
-
-    for (const link of await separateLinks.all()) {
-      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    for (const link of await main.getByRole("link").all()) {
+      const box = await link.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(box?.width).toBeGreaterThanOrEqual(44);
     }
 
     // Na telefonie liczby i odnośniki zajmują pełną szerokość treści (390 px minus marginesy).
@@ -118,10 +120,37 @@ test.describe("profile and logout", () => {
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
     expect(tops).toHaveLength(3);
     expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(2);
-    expect(
-      (await main.getByRole("link", { name: "Ustawienia" }).boundingBox())?.width ?? 0,
-    ).toBeGreaterThanOrEqual(330);
+    // Kafelki: dwie kolumny na telefonie (Ustawienia i Moje zgłoszenia w jednym rzędzie).
+    const reportsBox = await main.getByRole("link", { name: "Moje zgłoszenia" }).boundingBox();
+    const settingsBox = await main.getByRole("link", { name: "Ustawienia" }).boundingBox();
+    expect(Math.abs((reportsBox?.y ?? 0) - (settingsBox?.y ?? 99))).toBeLessThanOrEqual(2);
+    expect(settingsBox?.width ?? 0).toBeLessThan(200);
 
+    await expectNoAccessibilityViolations(page);
+
+    await page
+      .context()
+      .addCookies([{ name: "krajozbior-theme", value: "light", url: "http://127.0.0.1" }]);
+    await page.reload();
+    await expect(page.locator("html")).toHaveClass(/theme-light/);
+    await expectNoAccessibilityViolations(page);
+
+    await page.context().close();
+  });
+
+  test("on a computer the tiles stand in one row and pass axe in both themes", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, 1440);
+    const tiles = page.getByRole("main").getByRole("navigation").getByRole("link");
+
+    await expect(tiles).toHaveCount(4);
+
+    const ys = await tiles.evaluateAll((nodes) =>
+      nodes.map((node) => Math.round(node.getBoundingClientRect().top)),
+    );
+
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(2);
     await expectNoAccessibilityViolations(page);
 
     await page

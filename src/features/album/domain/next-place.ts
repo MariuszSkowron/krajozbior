@@ -57,21 +57,6 @@ export function nextPlaceToVisit(
 export const NEXT_GOAL_NEAR_KM = 15;
 
 /**
- * Zdanie o postępie po wizycie w formacie albumu (D-71): „Ziemia Kłodzka · 3 z 14 odkrytych.”,
- * a przy komplecie „… Komplet: cała kolekcja jest w Twoim albumie.”.
- */
-export function collectionProgressText(
-  progress: Readonly<{ visited: number; total: number }>,
-  collectionTitle: string,
-): string {
-  const line = `${collectionTitle} · ${progress.visited} z ${progress.total} odkrytych.`;
-
-  return progress.total - progress.visited <= 0
-    ? `${line} Komplet: cała kolekcja jest w Twoim albumie.`
-    : line;
-}
-
-/**
  * Zdanie o kolejnym celu dzielone wokół nazwy miejsca (nazwa jest linkiem): do 15 km włącznie
  * „Kolejny cel jest blisko: X”, dalej „Kolejny cel: X, 42 km stąd”. Bez znanej odległości
  * „Kolejny cel: X”.
@@ -84,7 +69,7 @@ export function nextGoalParts(km: number | null): Readonly<{ lead: string; trail
 
   return {
     lead: "Kolejny cel:",
-    trail: km === null ? "" : `, ${formatNearbyDistance(km)} stąd`,
+    trail: km === null ? "" : ` · ${formatNearbyDistance(km)}`,
   };
 }
 

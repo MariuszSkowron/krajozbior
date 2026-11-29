@@ -129,69 +129,71 @@
   inline-size: min(100%, 16rem);
 }
 
-/* D-66: blok „Zostań kuratorem” z etykietą „W przygotowaniu”; bez przycisku, sam tekst i link. */
-.invite {
+/* Kafelki przejść: telefon 2 kolumny (od ok. 330 px szerokości treści; węższy ekran: 1),
+   komputer 3–4 kolumny. Kafelek to jeden link, bez zmiany tła po najechaniu (zmienia się obrys). */
+.tiles {
   display: grid;
   gap: var(--space-sm);
-  padding: var(--space-md);
-  background: var(--color-surface-card);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-}
-
-.invite p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.inviteTitle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-  margin: 0;
-}
-
-.soon {
-  padding: var(--space-xs) var(--space-sm);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-strong);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-}
-
-.links {
-  display: grid;
-  gap: var(--space-sm);
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 @media (min-width: 48rem) {
-  .links {
-    max-width: 28rem;
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    max-width: 48rem;
   }
 }
 
-/* Cały wiersz jest celem dotyku (min. 44 px). */
-.link {
-  display: flex;
-  align-items: center;
+.tiles > li {
+  display: grid;
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-xs);
   box-sizing: border-box;
   min-height: var(--size-touch-min);
   padding: var(--space-md);
   background: var(--color-surface-card);
   color: var(--color-text-primary);
-  font-weight: var(--font-weight-strong);
   text-decoration: none;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
 }
 
-.link:hover {
+.tile:hover {
   border-color: var(--color-border-strong);
+}
+
+.tileIcon {
+  display: inline-flex;
+  color: var(--color-text-accent);
+}
+
+.tileTitle {
+  font-weight: var(--font-weight-strong);
+  color: var(--color-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.tileText {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.soon {
+  padding: 0 var(--space-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
 }
 
 /* E9-3: liczby jako jedna karta z trzema kolumnami (jak „Twój album”); etykiety się łamią. */
