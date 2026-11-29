@@ -18,6 +18,9 @@
 #             adds --publish to both phases (D-68: list in the preview, publication in apply)
 #   zdjecia   photos from Wikimedia Commons (spec 5.11.5, E4-2z): `photos:fetch` in the `ops`
 #             container (only the ops role password in the payload), repeatable
+#   jury      demo access to the curator panel: KZ_JURY_ACTION grant|revoke|suspend|approve (per
+#             address, own organisation pokaz-jury-<hash> computed here), report (read-only list of
+#             the demo organisations) or suspend-all; only the ops role password in the payload
 # Keep this file ASCII-only.
 
 kz_require_deploy() {
@@ -553,6 +556,191 @@ kz_mode_zdjecia() {
   esac
 }
 
+# --- jury (demo access to the curator panel: one organisation per person) -------------------
+# Every person of the jury gets the curator role on their own address in an organisation of
+# their own. The slug is computed HERE from a salt kept on the server and the address; it is never
+# read from the connection text, and every slug is checked against the one fixed pattern before it
+# reaches ops:curator, so this mode cannot name any other organisation (the editorial one included).
+# The report reads the database with one fixed query, read-only, as the superuser over the socket
+# inside the db container (the ops role has no access to collections): nothing from the input is
+# part of the query.
+
+KZ_JURY_EMAIL_RE='^[A-Za-z0-9._%+][A-Za-z0-9._%+-]*@([A-Za-z0-9-]+\.)+[A-Za-z]{2,63}$'
+KZ_JURY_SLUG_RE='^pokaz-jury-[0-9a-f]{12}$'
+
+KZ_JURY_REPORT_SQL="$(
+  cat <<'SQL'
+select line from (
+  select 0 as part, o.slug as org, null::timestamptz as at,
+    'organizacja | ' || o.slug || ' | ' || o.status || ' | utworzona '
+      || to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC' as line
+  from public.organizations o
+  where o.slug like 'pokaz-jury-%'
+  union all
+  select 1, o.slug, null,
+    'czlonek | ' || o.slug || ' | organizacja ' || o.status || ' | '
+      || left(split_part(u.email, '@', 1), 1) || '***@' || left(split_part(u.email, '@', 2), 1) || '***'
+      || ' | od ' || to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC'
+  from public.organizations o
+  join public.organization_members m on m.organization_id = o.id
+  join auth.users u on u.id = m.user_id
+  where o.slug like 'pokaz-jury-%'
+  union all
+  select 2, o.slug, c.updated_at,
+    'kolekcja | ' || o.slug || ' | "' || left(translate(regexp_replace(c.title,
+      '[\x01-\x1f\x7f-\x9f\x200b-\x200f\x202a-\x202e\x2066-\x2069\xfeff]', ' ', 'g'), '|"', '/'''), 80)
+      || '" | ' || c.status
+      || ' | pierwsza publikacja ' || coalesce(to_char(c.first_published_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC', 'brak')
+      || ' | ostatnia ' || coalesce(to_char(c.published_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC', 'brak')
+      || ' | zmiana ' || to_char(c.updated_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC'
+  from public.organizations o
+  join public.collections c on c.organization_id = o.id
+  where o.slug like 'pokaz-jury-%'
+  union all
+  select 9, 'zzz', null,
+    'razem | organizacji ' || (select count(*) from public.organizations where slug like 'pokaz-jury-%')
+      || ' | czlonkow ' || (select count(*) from public.organization_members m
+          join public.organizations o on o.id = m.organization_id where o.slug like 'pokaz-jury-%')
+      || ' | kolekcji ' || (select count(*) from public.collections c
+          join public.organizations o on o.id = c.organization_id where o.slug like 'pokaz-jury-%')
+      || ' | opublikowanych ' || (select count(*) from public.collections c
+          join public.organizations o on o.id = c.organization_id
+          where o.slug like 'pokaz-jury-%' and c.status = 'published')
+) rows
+order by (part = 9), org, part, at desc nulls last
+SQL
+)"
+
+KZ_JURY_SLUGS_SQL="select slug from public.organizations where slug like 'pokaz-jury-%' order by slug"
+
+# One read-only query in the db container. Prints the rows; the caller masks and filters them.
+kz_jury_psql() {
+  kz_compose exec -T -u postgres -e 'PGOPTIONS=-c default_transaction_read_only=on' \
+    db psql -X -At -v ON_ERROR_STOP=1 -d "$KZ_DB_NAME" -c "$1"
+}
+
+kz_jury_check_inputs() {
+  case "${KZ_JURY_ACTION:-}" in
+    grant | revoke | suspend | approve | report | suspend-all) ;;
+    *) kz_fail "nieznana akcja trybu jury; nic nie zrobiono" ;;
+  esac
+  case "$KZ_JURY_ACTION" in
+    grant | revoke | suspend | approve)
+      [[ "${KZ_CURATOR_EMAIL:-}" =~ $KZ_JURY_EMAIL_RE ]] || kz_fail "nieprawidlowy adres e-mail; nic nie zrobiono"
+      ;;
+  esac
+  if [ "$KZ_JURY_ACTION" != "report" ]; then
+    [ -n "${KZ_REASON:-}" ] || kz_fail "brak powodu do dziennika operacji; nic nie zrobiono"
+    case "$KZ_REASON" in
+      *@*) kz_fail "powod do dziennika operacji nie moze zawierac znaku @; nic nie zrobiono" ;;
+    esac
+  fi
+}
+
+# Slug of the organisation of one address: pokaz-jury- + 12 hex of sha256(salt:address). The salt
+# is drawn once on the server, so the slug does not reveal the address and the same address always
+# gives the same slug (a repeated grant is harmless; revoke and suspend need no lookup).
+kz_jury_slug() {
+  # Only "grant" (second argument "create") draws the salt; the other actions refuse without it,
+  # so a rebuilt server cannot silently get a new salt and slugs that match no organisation.
+  local file="$KZ_STATE/jury-salt" salt hash
+  if [ ! -s "$file" ]; then
+    [ "${2:-}" = "create" ] || kz_fail "brak soli trybu jury ($file): na tym serwerze nikt jeszcze nie dostal dostepu pokazowego albo serwer odtworzono; nic sie nie zmienilo. Do zawieszenia wszystkich sol nie jest potrzebna." >&2
+    mkdir -p "$KZ_STATE"
+    (umask 077 && kz_secret 32 >"$file")
+  fi
+  salt="$(cat "$file")"
+  # Called inside $( ): the message goes to stderr (the payload merges it into the output), because
+  # standard output is the slug.
+  [[ "$salt" =~ ^[0-9a-f]{64}$ ]] || kz_fail "zepsuty plik soli trybu jury ($file)" >&2
+  hash="$(printf '%s:%s' "$salt" "${1,,}" | sha256sum | cut -c1-12)"
+  [[ "pokaz-jury-$hash" =~ $KZ_JURY_SLUG_RE ]] || kz_fail "nie udalo sie wyliczyc sluga organizacji" >&2
+  printf 'pokaz-jury-%s' "$hash"
+}
+
+# Runs ops:curator with the given arguments (arguments as separate words, never joined into one string) and says what the exit code means.
+kz_jury_curator() {
+  local done_text="$1" status=0
+  shift
+  kz_ops ops:curator -- "$@" || status=$?
+  case "$status" in
+    0) kz_step "GOTOWE: $done_text" ;;
+    3)
+      kz_step "odmowa (kod 3): np. konto z tym adresem nie istnieje (osoba najpierw loguje sie sama kodem z e-maila) albo organizacja nie istnieje; nic sie nie zmienilo"
+      exit 3 ;;
+    2) kz_fail "bledne argumenty polecenia (kod 2); nic sie nie zmienilo" ;;
+    *) kz_fail "polecenie nieudane (kod $status); mozna je powtorzyc" ;;
+  esac
+}
+
+kz_jury_report() {
+  local out total
+  local max=300
+  kz_step "raport organizacji pokazowych (tylko odczyt, adresy zakryte)"
+  out="$(kz_jury_psql "$KZ_JURY_REPORT_SQL")" || kz_fail "odczyt raportu nieudany"
+  # The query has no row limit, so the "razem" line is always the true total; the list is cut here.
+  total="$(printf '%s\n' "$out" | awk '!/^razem \| / && NF { n++ } END { print n + 0 }')"
+  printf '%s\n' "$out" | awk -v max="$max" '/^razem \| / { r = r $0 "\n"; next } n < max { print } { n++ } END { printf "%s", r }' | kz_mask
+  if [ "$total" -gt "$max" ]; then
+    kz_step "pokazano $max z $total wierszy (reszta pominieta); liczby w wierszu razem sa pelne"
+  fi
+  kz_step "Cofniecie: -Jury -> 2 (zawies te osobe) albo 6 (zawies wszystkich). Odebranie dostepu (4) nie ukrywa kolekcji."
+  kz_step "GOTOWE: raport"
+}
+
+kz_jury_suspend_all() {
+  local out slug failed=0 count=0
+  out="$(kz_jury_psql "$KZ_JURY_SLUGS_SQL")" || kz_fail "odczyt listy organizacji nieudany"
+  while IFS= read -r slug; do
+    [ -n "$slug" ] || continue
+    if ! [[ "$slug" =~ $KZ_JURY_SLUG_RE ]]; then
+      kz_step "pominieto organizacje o nieoczekiwanym slugu"
+      continue
+    fi
+    count=$((count + 1))
+    if kz_ops ops:curator -- suspend --org-slug "$slug" --reason "$KZ_REASON" --operator wlasciciel; then
+      kz_step "zawieszona: $slug"
+    else
+      failed=$((failed + 1))
+      kz_step "nie udalo sie zawiesic: $slug"
+    fi
+  done <<<"$out"
+  [ "$failed" -eq 0 ] || kz_fail "nie zawieszono $failed z $count organizacji; mozna powtorzyc"
+  kz_step "GOTOWE: zawieszono organizacji pokazowych: $count"
+}
+
+kz_mode_jury() {
+  kz_require_initialized
+  kz_jury_check_inputs
+  local slug
+  case "$KZ_JURY_ACTION" in
+    grant)
+      slug="$(kz_jury_slug "$KZ_CURATOR_EMAIL" create)"
+      kz_step "nadanie dostepu pokazowego (organizacja $slug, wpis w dzienniku operacji)"
+      kz_jury_curator "dostep nadany" grant --org-slug "$slug" --email="${KZ_CURATOR_EMAIL,,}" \
+        --name "Pokaz jury ${slug: -6}" --kind other --reason "$KZ_REASON" --operator wlasciciel
+      ;;
+    revoke)
+      slug="$(kz_jury_slug "$KZ_CURATOR_EMAIL")"
+      kz_step "odebranie dostepu (organizacja $slug); kolekcje zostaja na stronie, do ukrycia sluzy zawieszenie"
+      kz_jury_curator "dostep odebrany" revoke --org-slug "$slug" --email="${KZ_CURATOR_EMAIL,,}" \
+        --reason "$KZ_REASON" --operator wlasciciel
+      ;;
+    suspend)
+      slug="$(kz_jury_slug "$KZ_CURATOR_EMAIL")"
+      kz_step "zawieszenie organizacji $slug (kolekcje znikaja ze strony)"
+      kz_jury_curator "organizacja zawieszona" suspend --org-slug "$slug" --reason "$KZ_REASON" --operator wlasciciel
+      ;;
+    approve)
+      slug="$(kz_jury_slug "$KZ_CURATOR_EMAIL")"
+      kz_step "wznowienie organizacji $slug"
+      kz_jury_curator "organizacja wznowiona" approve --org-slug "$slug" --reason "$KZ_REASON" --operator wlasciciel
+      ;;
+    report) kz_jury_report ;;
+    suspend-all) kz_jury_suspend_all ;;
+  esac
+}
+
 kz_main() {
   trap kz_cleanup EXIT
   kz_require_deploy
@@ -566,6 +754,7 @@ kz_main() {
     odtworz) kz_mode_odtworz ;;
     import) kz_mode_import ;;
     zdjecia) kz_mode_zdjecia ;;
+    jury) kz_mode_jury ;;
     *) kz_fail "nieznany tryb: $KZ_MODE" ;;
   esac
 }
