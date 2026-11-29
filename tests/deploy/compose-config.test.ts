@@ -329,6 +329,13 @@ describe("server configuration (deploy/compose.yaml)", () => {
     );
   });
 
+  it("checks the database as the postgres user, so peer authentication logs no false FATAL", () => {
+    const compose = read("deploy/compose.yaml");
+
+    expect(compose).toContain('test: ["CMD-SHELL", "gosu postgres pg_isready -d krajozbior"]');
+    expect(compose).not.toMatch(/pg_isready -U postgres/);
+  });
+
   it("never shares the network of the database with another service (M1)", () => {
     expect(read("deploy/compose.yaml")).not.toContain("network_mode");
   });
