@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import "@/design-system/tokens/tokens.css";
 import "@/design-system/theme/theme.css";
 
+import { BrandMark } from "@/design-system/icons/icons";
+
 import styles from "./app-shell.module.css";
 import { geist, geistMono, instrumentSerif } from "./fonts";
 import { AccountArea } from "./shell/account-area";
@@ -71,6 +73,7 @@ export default async function RootLayout({
         <div className={styles.top}>
           <header className={styles.header}>
             <Link className={styles.brand} href="/">
+              <BrandMark className={styles.brandMark} />
               Krajozbiór
             </Link>
             <div className={styles.headerEnd}>

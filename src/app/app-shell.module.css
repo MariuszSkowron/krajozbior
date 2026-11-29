@@ -119,6 +119,14 @@
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-regular);
   text-decoration: none;
+  gap: var(--space-sm);
+}
+
+.brandMark {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  color: var(--color-brand-accent);
 }
 
 /*
@@ -658,6 +666,7 @@
   }
 
   .brand {
+    gap: var(--space-xs);
     font-size: var(--font-size-md);
   }
 
