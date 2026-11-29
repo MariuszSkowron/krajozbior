@@ -17,16 +17,17 @@
 }
 
 /*
- * Od 1200 px tekst zajmuje całą dostępną szerokość obszaru treści, a spis (18 rem) stoi przy jego
- * prawej krawędzi; ten sam układ ma strona prawna (`legal/legal.module.css`). Spis obejmuje dwa
- * wiersze (nagłówek i tekst), więc przykleja się na całej długości strony.
+ * Od 1200 px strona wychodzi poza ramę 90 rem na całą szerokość obszaru treści, a spis (od 18 do
+ * 28 rem) stoi przy jego prawej krawędzi; ten sam układ ma strona prawna (`legal/legal.module.css`).
+ * Spis obejmuje dwa wiersze (nagłówek i tekst), więc przykleja się na całej długości strony.
  */
 @media (min-width: 1200px) {
   .page.page {
-    grid-template-columns: minmax(0, 1fr) 18rem;
+    grid-template-columns: minmax(0, 1fr) clamp(18rem, 22vw, 28rem);
     column-gap: var(--space-xl);
     align-content: start;
-    max-width: var(--layout-frame-max);
+    width: auto;
+    max-width: none;
   }
 
   .head {

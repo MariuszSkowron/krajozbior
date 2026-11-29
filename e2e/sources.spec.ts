@@ -140,10 +140,11 @@ for (const path of ["/regulamin", "/zrodla"]) {
   }
 }
 
-// Układ stron dokumentów na szerokich ekranach: grupa zaczyna się przy lewej krawędzi obszaru
-// treści (jak inne strony), tekst zajmuje całą dostępną szerokość, a spis (co najmniej 14 rem)
-// stoi przy prawej krawędzi tego obszaru. Spis przewija się wewnętrznie tylko wtedy, gdy jest
-// wyższy niż okno.
+// Układ stron dokumentów na szerokich ekranach: pozycje liczone względem obszaru treści (`main`),
+// nie okna. Tekst zaczyna się tam, gdzie na innych stronach (przy lewej krawędzi obszaru treści
+// albo ramy 90 rem), a artykuł wychodzi poza ramę aż do prawej krawędzi `main`; spis stoi przy
+// niej (18 rem przy 1280 px, szerszy na dużych ekranach, nie więcej niż 28 rem). Spis przewija się
+// wewnętrznie tylko wtedy, gdy jest wyższy niż okno.
 for (const path of ["/regulamin", "/zrodla"]) {
   for (const width of [1280, 1440, 1920]) {
     test(`tekst ${path} zajmuje całą szerokość, a spis stoi przy prawej krawędzi przy ${width} px`, async ({
@@ -162,6 +163,7 @@ for (const path of ["/regulamin", "/zrodla"]) {
       const titleBox = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
       const article = page.locator("article").first();
       const articleBox = (await article.boundingBox())!;
+      const mainBox = (await page.getByRole("main").boundingBox())!;
       const padding = await article.evaluate((element) => {
         const style = getComputedStyle(element);
 
@@ -169,16 +171,25 @@ for (const path of ["/regulamin", "/zrodla"]) {
       });
       const rem = 16;
 
-      // Obszar treści (rama strony do 90 rem) zaczyna się przy lewej krawędzi okna albo, na
-      // bardzo szerokim ekranie, przy lewej krawędzi ramy; tekst zaczyna się tuż za marginesem.
-      expect(Math.abs(articleBox.x - Math.max(0, (width - 90 * rem) / 2))).toBeLessThanOrEqual(2);
-      expect(Math.abs(titleBox.x - (articleBox.x + padding.left))).toBeLessThanOrEqual(2);
+      // Lewa krawędź tekstu: lewa krawędź obszaru treści (albo ramy 90 rem na bardzo szerokim
+      // ekranie) plus margines boczny strony.
+      const frameLeft = mainBox.x + Math.max(0, (mainBox.width - 90 * rem) / 2);
 
-      // Spis kończy się przy prawej krawędzi obszaru treści i jest dość szeroki.
+      expect(Math.abs(articleBox.x - frameLeft)).toBeLessThanOrEqual(2);
+      expect(Math.abs(titleBox.x - (frameLeft + padding.left))).toBeLessThanOrEqual(2);
+
+      // Prawa krawędź spisu: prawa krawędź `main` minus ten sam margines boczny.
       expect(
-        Math.abs(tocBox.x + tocBox.width - (articleBox.x + articleBox.width - padding.right)),
+        Math.abs(tocBox.x + tocBox.width - (mainBox.x + mainBox.width - padding.right)),
       ).toBeLessThanOrEqual(2);
+
+      // Szerokość spisu: co najmniej 14 rem; przy 1920 px szerszy niż 18 rem, nigdy ponad 28 rem.
       expect(tocBox.width).toBeGreaterThanOrEqual(14 * rem);
+      expect(tocBox.width).toBeLessThanOrEqual(28 * rem + 1);
+
+      if (width === 1920) {
+        expect(tocBox.width).toBeGreaterThan(18 * rem + 8);
+      }
 
       // Kolumna tekstu jest szersza niż dawne 40 rem (przy 1920 px).
       if (width === 1920) {

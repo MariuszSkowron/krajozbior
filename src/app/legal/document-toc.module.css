@@ -1,6 +1,7 @@
 /*
  * Spis treści dokumentu. Na telefonie i tablecie to karta pod nagłówkiem; od 1200 px stoi w drugiej
- * kolumnie obok tekstu (kolumna tekstu się nie zmienia) i przykleja się przy przewijaniu.
+ * kolumnie obok tekstu (szerokość od 18 do 28 rem, ustala ją siatka strony) i przykleja się przy
+ * przewijaniu.
  * Tylko tokeny z tokens.css.
  */
 .rail {
