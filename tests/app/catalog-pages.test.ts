@@ -446,7 +446,7 @@ describe("public catalog pages", () => {
       expect(html).toContain(">Zaloguj się</a>");
       expect(html).toContain('href="/login/zaloz-konto?returnTo=%2Fplaces%2F');
       expect(html).toContain(
-        "Z kontem potwierdzisz tu wizytę albo zaznaczysz dawną — miejsce trafi do Twojego albumu. Wrócisz na tę stronę.",
+        "Z kontem potwierdzisz tu wizytę albo zaznaczysz wcześniejszą — miejsce trafi do Twojego albumu. Wrócisz na tę stronę.",
       );
     });
 

@@ -67,7 +67,7 @@ const ENTRY_TEXTS = {
   },
   signup: {
     title: "Załóż konto",
-    intro: "Podaj adres e-mail. Wyślemy Ci kod, którym go potwierdzisz. Hasła nie potrzebujesz.",
+    intro: "Podaj adres e-mail. Wyślemy Ci kod, którym założysz konto. Hasła nie potrzebujesz.",
     sentence:
       "Każda wielka kolekcja zaczyna się od pierwszego kroku. Gdziekolwiek dotrzesz, to miejsce zostanie z Tobą na dłużej.",
   },

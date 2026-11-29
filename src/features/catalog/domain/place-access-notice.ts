@@ -16,7 +16,7 @@ const NOTICES: Readonly<Record<Exclude<AccessRestriction, "none">, AccessNotice>
   },
   ruin: {
     title: "Ruina",
-    text: "Wejście bywa niebezpieczne lub zabronione. Obejrzyj ją z bezpiecznej odległości.",
+    text: "Wejście bywa niebezpieczne lub zabronione. Oglądaj z bezpiecznej odległości.",
   },
 };
 

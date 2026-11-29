@@ -69,7 +69,7 @@ describe("describeFailure", () => {
     [401, "Zaloguj się ponownie"],
     [403, "Nie masz uprawnień"],
     [404, "Nie znaleziono"],
-    [413, "zbyt duże"],
+    [413, "za długi"],
     [429, "Za dużo zapisów"],
     [503, "Nie udało się zapisać"],
   ])("maps status %i to a Polish message", (status, text) => {

@@ -270,7 +270,7 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await waitForHydration(page);
     await section(page).getByRole("button", { name: "Pokaż najbliższe" }).click();
     await expect(section(page).getByRole("status")).toHaveText(
-      "Nie mamy zgody na lokalizację. Zezwól na nią w ustawieniach przeglądarki.",
+      "Nie mamy dostępu do lokalizacji. Zezwól na niego w ustawieniach przeglądarki.",
     );
     await expect(
       section(page).getByRole("link", { name: "Wszystkie kolekcje", exact: true }),

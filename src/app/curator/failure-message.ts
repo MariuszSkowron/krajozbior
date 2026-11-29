@@ -54,9 +54,9 @@ export function describeFailure(status: number, body: Body, subject: Subject): F
     case 403:
       return failure("Nie masz uprawnień do tej zmiany.");
     case 404:
-      return failure("Nie znaleziono. Ten element mógł zostać usunięty.");
+      return failure("Nie znaleziono. Mogło zostać usunięte. Odśwież stronę.");
     case 413:
-      return failure("Wpisane dane są zbyt duże. Skróć tekst i zapisz jeszcze raz.");
+      return failure("Tekst jest za długi. Skróć go.");
     case 429:
       return failure("Za dużo zapisów w krótkim czasie. Spróbuj za chwilę.");
     case 409:

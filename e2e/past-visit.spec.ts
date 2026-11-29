@@ -221,7 +221,7 @@ test.describe("a visit from the past", () => {
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     await expect(
       page.getByText(
-        "Lokalizacja jest zbyt niedokładna (±500 m). Spróbuj na zewnątrz albo zaznacz wizytę z przeszłości.",
+        "Lokalizacja jest zbyt niedokładna (±500 m). Spróbuj na zewnątrz albo zaznacz wcześniejszą wizytę.",
       ),
     ).toBeVisible();
 

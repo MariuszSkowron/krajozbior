@@ -790,7 +790,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
     const { context, page } = await placeWithLocation(browser, null);
 
     await expect(
-      page.getByRole("alert").filter({ hasText: "Nie mamy zgody na lokalizację." }),
+      page.getByRole("alert").filter({ hasText: "Nie mamy dostępu do lokalizacji." }),
     ).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
     await context.close();

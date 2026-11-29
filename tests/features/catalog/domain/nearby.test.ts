@@ -150,7 +150,7 @@ describe("nearbyCollections", () => {
 
     expect(hit?.distanceKm).toBeLessThan(1);
     expect(distanceToNearestPlaceKm(spread, standingAtCastle)).toBeLessThan(1);
-    expect(formatNearbyDistance(hit!.distanceKm)).toBe("poniżej 1 km");
+    expect(formatNearbyDistance(hit!.distanceKm)).toBe("poniżej 1 km");
     // The old rule (the mean of the places) said about 74 km here: out of the 50 km circle.
     expect(haversineKm(54.0009, 18, 54, 19.25)).toBeGreaterThan(NEARBY_RADIUS_KM);
   });
@@ -198,16 +198,16 @@ describe("nearbyCollections", () => {
 
 describe("texts of W okolicy", () => {
   it("formats the distance in whole kilometres, below one kilometre as a phrase", () => {
-    expect(formatNearbyDistance(0.2)).toBe("poniżej 1 km");
-    expect(formatNearbyDistance(0.49)).toBe("poniżej 1 km");
-    expect(formatNearbyDistance(0.5)).toBe("1 km");
-    expect(formatNearbyDistance(12.4)).toBe("12 km");
-    expect(formatNearbyDistance(49.6)).toBe("50 km");
+    expect(formatNearbyDistance(0.2)).toBe("poniżej 1 km");
+    expect(formatNearbyDistance(0.49)).toBe("poniżej 1 km");
+    expect(formatNearbyDistance(0.5)).toBe("1 km");
+    expect(formatNearbyDistance(12.4)).toBe("12 km");
+    expect(formatNearbyDistance(49.6)).toBe("50 km");
   });
 
   it("names every problem in Polish", () => {
     expect(nearbyProblemMessage("denied")).toBe(
-      "Nie mamy zgody na lokalizację. Zezwól na nią w ustawieniach przeglądarki.",
+      "Nie mamy dostępu do lokalizacji. Zezwól na niego w ustawieniach przeglądarki.",
     );
     expect(nearbyProblemMessage("unavailable")).toContain("Nie udało się ustalić");
     expect(nearbyProblemMessage("timeout")).toContain("zbyt długo");

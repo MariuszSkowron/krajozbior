@@ -229,8 +229,8 @@ describe("CollectionsToDiscover", () => {
 
     expect(markup).toContain("Kolekcje od najbliższej (odległość do najbliższego miejsca).");
     expect(order(markup)).toEqual(["blisko", "daleko", "bez-miejsc"]);
-    expect(markup).toContain("11 km · 3 miejsca · Gmina A");
-    expect(markup).toMatch(/\d{3} km · 1 miejsce · Gmina B/);
+    expect(markup).toContain("11 km · 3 miejsca · Gmina A");
+    expect(markup).toMatch(/\d{3} km · 1 miejsce · Gmina B/);
     expect(markup).toContain("0 miejsc · Gmina D");
     expect(markup.match(/Nowa w okolicy/g)).toHaveLength(1);
     expect(markup).toContain("Sprawdź ponownie");
@@ -313,7 +313,7 @@ describe("CollectionsToDiscover", () => {
   });
 
   it.each([
-    [1, "Nie mamy zgody na lokalizację. Zezwól na nią w ustawieniach przeglądarki."],
+    [1, "Nie mamy dostępu do lokalizacji. Zezwól na niego w ustawieniach przeglądarki."],
     [2, "Nie udało się ustalić Twojego położenia. Spróbuj ponownie."],
     [3, "Ustalanie położenia trwało zbyt długo. Spróbuj ponownie."],
   ])(

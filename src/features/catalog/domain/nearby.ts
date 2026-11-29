@@ -145,7 +145,7 @@ export const NEW_NEARBY_LABEL = "Nowa w okolicy";
 export function formatNearbyDistance(distanceKm: number): string {
   const rounded = Math.round(distanceKm);
 
-  return rounded < 1 ? "poniżej 1 km" : `${rounded} km`;
+  return rounded < 1 ? "poniżej 1 km" : `${rounded} km`;
 }
 
 /** Why the browser gave no position. */
@@ -154,7 +154,7 @@ export type NearbyProblem = "denied" | "unavailable" | "timeout" | "unsupported"
 export function nearbyProblemMessage(problem: NearbyProblem): string {
   switch (problem) {
     case "denied":
-      return "Nie mamy zgody na lokalizację. Zezwól na nią w ustawieniach przeglądarki.";
+      return "Nie mamy dostępu do lokalizacji. Zezwól na niego w ustawieniach przeglądarki.";
     case "unavailable":
       return "Nie udało się ustalić Twojego położenia. Spróbuj ponownie.";
     case "timeout":

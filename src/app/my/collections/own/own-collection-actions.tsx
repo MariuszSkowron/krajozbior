@@ -74,10 +74,15 @@ function useAction() {
 
 function Message({
   message,
-}: Readonly<{ message: { kind: "ok" | "error"; text: string } | null }>) {
+  announceOnly = false,
+}: Readonly<{
+  message: { kind: "ok" | "error"; text: string } | null;
+  /** The answer is only read out (the screen already shows the state it describes). */
+  announceOnly?: boolean;
+}>) {
   return (
     <>
-      <span role="status" className={styles.statusText}>
+      <span role="status" className={announceOnly ? styles.visuallyHidden : styles.statusText}>
         {message?.kind === "ok" ? message.text : ""}
       </span>
       {message?.kind === "error" ? (
@@ -121,7 +126,8 @@ export function AddPlaceButton({
           {pending ? "Dodawanie…" : "Dodaj"}
         </button>
       )}
-      <Message message={message} />
+      {/* After an add the row shows only "Już w kolekcji"; "Dodano do kolekcji." is read out. */}
+      <Message message={message} announceOnly={alreadyThere} />
     </span>
   );
 }

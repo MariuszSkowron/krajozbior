@@ -76,7 +76,9 @@ describe("the screen „Zanim zaczniesz” (E11-Q4 A)", () => {
       renderToStaticMarkup(
         createElement(TermsGate, { path: "/", problemCode: null, firstSignIn: true }),
       ),
-    ).toContain(`${explanation} Masz konto na innym adresie? Wyloguj się i zaloguj tamtym.`);
+    ).toContain(
+      `${explanation} Masz konto na innym adresie? Wyloguj się i zaloguj tamtym adresem.`,
+    );
   });
 
   it("has a second column with the sentence about the album (and the photo when there is one)", () => {

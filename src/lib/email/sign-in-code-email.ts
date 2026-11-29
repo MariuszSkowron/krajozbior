@@ -42,7 +42,7 @@ export function renderSignInCodeEmail(input: SignInCodeEmailInput): RenderedEmai
   const privacy = `Polityka prywatności: ${siteUrl.replace(/\/+$/, "")}${PRIVACY_POLICY_PATH}`;
 
   const text = [
-    `Twój kod logowania (${APP_NAME}): ${code}.`,
+    `Twój kod logowania (${APP_NAME}): ${code}`,
     "",
     greeting,
     "",
