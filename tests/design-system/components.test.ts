@@ -124,7 +124,13 @@ describe("CollectionCard", () => {
       }),
     );
     const regions = html.match(/<span class="[^"]*regionNames[^"]*">(.*?)<\/span><\/span><h3/)?.[1];
-    const text = (regions ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    // Znaczniki wycinamy do skutku (wzorzec akceptowany przez CodeQL; to statyczny HTML z testu).
+    let stripped = regions ?? "";
+    for (let previous = ""; previous !== stripped;) {
+      previous = stripped;
+      stripped = stripped.replace(/<[^>]+>/g, "");
+    }
+    const text = stripped.replace(/\s+/g, " ");
 
     expect(text).toBe("Kujawsko-pomorskie, Śląskie");
   });

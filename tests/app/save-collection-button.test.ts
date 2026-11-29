@@ -73,10 +73,17 @@ function render(initialSaved: boolean) {
 
   store.cursor = 0;
 
+  // Znaczniki wycinamy do skutku (wzorzec akceptowany przez CodeQL; to statyczny HTML z testu).
+  let status = region;
+  for (let previous = ""; previous !== status;) {
+    previous = status;
+    status = status.replace(/<[^>]+>/g, "");
+  }
+
   return {
     button: findButton(SaveCollectionButton({ collectionId: "c1", initialSaved })),
     html,
-    status: region.replace(/<[^>]+>/g, ""),
+    status,
   };
 }
 
