@@ -49,16 +49,42 @@
   box-shadow: var(--shadow-card);
 }
 
+/* Górna część: panel konta i Skrytka. Poniżej 64 rem jedno pod drugim; od 64 rem w jednym rzędzie
+   o równej wysokości (panel po lewej, zwarta Skrytka po prawej). */
+.topRow {
+  display: grid;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
 @media (min-width: 64rem) {
-  .accountPanel {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-xl);
-    padding: var(--space-xl);
+  .topRow {
+    align-items: stretch;
   }
 
-  .statsZone {
+  .topRowVault {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+  }
+
+  .accountPanel {
+    padding: var(--space-xl);
+    align-content: start;
+  }
+
+  /* Sama (bez Skrytki) tożsamość i liczby leżą obok siebie; ze Skrytką: tożsamość nad liczbami. */
+  .topRow:not(.topRowVault) .accountPanel {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-xl);
+  }
+
+  .topRow:not(.topRowVault) .statsZone {
     padding-inline-start: var(--space-xl);
     border-inline-start: 1px solid var(--color-border-subtle);
+  }
+
+  .topRowVault .statsZone {
+    padding-block-start: var(--space-lg);
+    border-block-start: 1px solid var(--color-border-subtle);
   }
 }
 
@@ -207,8 +233,8 @@
  * Skrytka jako baner: nocny pas na całą szerokość treści (klasa theme-dark daje tokeny nocne
  * także w jasnym motywie), miękka poświata w barwach kategorii „Krajozbiór” i gradientowa
  * krawędź u góry. Telefon: jedna kolumna (nagłówek, karta, przycisk). Od 48 rem karta po lewej,
- * nagłówek i przycisk po prawej, wyrównane do środka wysokości karty. Animacja poświaty jest
- * subtelna i działa tylko bez `prefers-reduced-motion: reduce`.
+ * nagłówek i przycisk po prawej, wyrównane do środka wysokości karty. Od 64 rem Skrytka jest
+ * zwarta i stoi obok panelu konta: nagłówek, karta, przycisk w jednej kolumnie.
  */
 .vaultPanel {
   position: relative;
@@ -242,7 +268,7 @@
   position: absolute;
   inset: 0 0 auto;
   z-index: -1;
-  height: var(--space-xs);
+  height: var(--border-width-state);
   background: linear-gradient(
     90deg,
     var(--color-legendary-krajozbior-start),
@@ -278,6 +304,7 @@
 .vaultButton {
   justify-self: center;
   text-align: center;
+  border-color: var(--color-border-strong);
 }
 
 @media (min-width: 48rem) {
@@ -308,6 +335,35 @@
     grid-column: 2;
     grid-row: 3;
     justify-self: center;
+  }
+}
+
+/* Zwarta Skrytka obok panelu konta: jedna kolumna, karta ok. 13 rem, bez pustych obszarów. */
+@media (min-width: 64rem) {
+  .vaultPanel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    align-content: center;
+    justify-items: center;
+    row-gap: var(--space-md);
+    padding: var(--space-xl) var(--space-lg);
+  }
+
+  .vaultTitle {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: var(--font-size-2xl);
+  }
+
+  .vaultCard {
+    grid-column: 1;
+    grid-row: 2;
+    inline-size: 13rem;
+  }
+
+  .vaultButton {
+    grid-column: 1;
+    grid-row: 3;
   }
 }
 
@@ -438,6 +494,7 @@
   font-family: var(--font-family-display);
   font-size: var(--font-size-2xl);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 48rem) {

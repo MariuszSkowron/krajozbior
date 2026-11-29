@@ -195,18 +195,12 @@ test.describe("profile and logout", () => {
     const vault = main.getByTestId("profile-vault");
 
     await expect(vault).toBeVisible();
-    // The banner fills the content (at least 90% of the main column), like the account panel.
-    const mainBox = (await main.boundingBox())!;
-    const vaultBox = (await vault.boundingBox())!;
-    const panelBox = (await main.locator("[class*='accountPanel']").boundingBox())!;
-
-    expect(vaultBox.width).toBeGreaterThanOrEqual(mainBox.width * 0.9);
-    expect(panelBox.width).toBeGreaterThanOrEqual(mainBox.width * 0.9);
-    // On a computer the card stands on one side, the heading and the button on the other.
+    // On a computer the vault stands beside the account panel (see the layout test); its card,
+    // heading and button are one compact column.
     const cardBox = (await vault.locator("article").boundingBox())!;
     const buttonBox = (await vault.getByTestId("vault-link").boundingBox())!;
 
-    expect(buttonBox.x).toBeGreaterThan(cardBox.x + cardBox.width);
+    expect(buttonBox.y).toBeGreaterThan(cardBox.y + cardBox.height - 8);
     // The overlay on the card is out of the tab order and hidden from assistive technology.
     const overlay = vault.getByTestId("vault-overlay");
 
@@ -234,6 +228,42 @@ test.describe("profile and logout", () => {
     await expect(page).toHaveURL(/\/witaj\?dalej=%2Fmy$/);
 
     await page.context().close();
+  });
+
+  test("the vault stands beside the account panel on a computer and under it on a phone, without overflow", async ({
+    browser,
+  }) => {
+    for (const width of [1280, 1600]) {
+      const page = await signedInPage(browser, width);
+      const main = page.getByRole("main");
+      const panel = (await main.locator("[class*='accountPanel']").boundingBox())!;
+      const vault = (await main.getByTestId("profile-vault").boundingBox())!;
+
+      expect(Math.abs(panel.y - vault.y)).toBeLessThanOrEqual(4);
+      expect(vault.x).toBeGreaterThanOrEqual(panel.x + panel.width - 1);
+      expect(Math.abs(panel.height - vault.height)).toBeLessThanOrEqual(4);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+
+      expect(overflow).toBeLessThanOrEqual(0);
+      await page.context().close();
+    }
+
+    for (const width of [320, 390]) {
+      const page = await signedInPage(browser, width);
+      const main = page.getByRole("main");
+      const panel = (await main.locator("[class*='accountPanel']").boundingBox())!;
+      const vault = (await main.getByTestId("profile-vault").boundingBox())!;
+
+      expect(vault.y).toBeGreaterThanOrEqual(panel.y + panel.height - 1);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+
+      expect(overflow).toBeLessThanOrEqual(0);
+      await page.context().close();
+    }
   });
 
   test("the bottom bar item leads to the profile", async ({ browser }) => {
