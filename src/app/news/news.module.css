@@ -129,9 +129,17 @@
   object-position: center 45%;
 }
 
-/* Panorama albo zdjęcie pionowe w całości na tle zastępczym (Q4). */
+/* Panorama albo zdjęcie pionowe w całości (Q4); wolne pasy wypełnia rozmyta, przyciemniona kopia
+   tego samego zdjęcia (`.imageBackdrop`). Zdjęcie główne leży nad nią i nie ma własnego tła. */
 .image img.imageWhole {
   object-fit: contain;
+}
+
+.image img.imageBackdrop {
+  object-fit: cover;
+  object-position: center;
+  filter: blur(var(--space-lg)) brightness(0.6);
+  transform: scale(1.15);
 }
 
 .cardBody {
@@ -171,10 +179,6 @@
   .card {
     grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
     min-block-size: 14rem;
-  }
-
-  .featured {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   /* Karta bez zdjęcia: jedna kolumna na całą szerokość, bez pustej kolumny zdjęcia (S-1). */

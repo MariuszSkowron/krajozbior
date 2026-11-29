@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -41,6 +43,21 @@ describe("NewsCard", () => {
     expect(show({ photoId: "abc", width: 2000, height: 500, altText: "Pano" })).toMatch(
       /<img class="[^"]*imageWhole/,
     );
+  });
+
+  it("fills the free strips of a whole photo with a blurred decorative copy, and only then", () => {
+    const whole = show({ photoId: "abc", width: 2000, height: 500, altText: "Pano" });
+    const backdrop = whole.match(/<img[^>]*imageBackdrop[^>]*>/)?.[0] ?? "";
+
+    expect(backdrop).toContain('alt=""');
+    expect(backdrop).toContain('aria-hidden="true"');
+    expect(backdrop).toContain('src="/media/p/abc/w400"');
+    expect(whole.match(/<img/g)).toHaveLength(2);
+
+    const cropped = show({ photoId: "abc", width: 1280, height: 853, altText: "Most" });
+
+    expect(cropped).not.toContain("imageBackdrop");
+    expect(cropped.match(/<img/g)).toHaveLength(1);
   });
 
   it("without a photo is a text card: no image field at all, a single link (S-1)", () => {
@@ -120,13 +137,25 @@ describe("NewsCard", () => {
     }
   });
 
-  it("lets the featured card take the main file from 48rem, the thumbnail on a phone (S-3)", () => {
+  it("keeps the featured card's photo field equal to the others: thumbnail at 1x, sharper at 2x", () => {
     const html = withCover(true);
 
     expect(html).toContain(`sizes="${cardImageSizes(true)}"`);
-    expect(picked(html, 1440, 1)).toBe("/media/p/abc/main");
+    expect(picked(html, 1440, 1)).toBe("/media/p/abc/w400");
+    expect(picked(html, 1440, 2)).toBe("/media/p/abc/main");
     expect(picked(html, 390, 1)).toBe("/media/p/abc/w400");
     expect(picked(html, 390, 3)).toBe("/media/p/abc/w400");
+  });
+
+  it("does not give the featured card its own photo column (all cards share one field width)", () => {
+    const css = readFileSync("src/app/news/news.module.css", "utf8");
+    const featuredRules = [...css.matchAll(/(?:^|\n)\s*\.featured\s*\{([^}]*)\}/g)].map(
+      (m) => m[1],
+    );
+
+    for (const rule of featuredRules) {
+      expect(rule).not.toContain("grid-template-columns");
+    }
   });
 
   it("gives no sizes when the file is not larger than the thumbnail", () => {

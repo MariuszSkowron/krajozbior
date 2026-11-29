@@ -266,7 +266,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         <SearchForm id="search" phrase={outcome.phrase} region={region} withRegion />
         {outcome.moreCollections || outcome.morePlaces ? (
           <p role="status" className={styles.notice}>
-            Pokazujemy pierwszych {SEARCH_RESULT_LIMIT}. Doprecyzuj wyszukiwanie.
+            Pokazujemy pierwszych {SEARCH_RESULT_LIMIT} wyników. Doprecyzuj wyszukiwanie.
           </p>
         ) : null}
         {empty ? (

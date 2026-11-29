@@ -4,7 +4,7 @@ import styles from "../foundation/foundation.module.css";
 import {
   BookmarkIcon,
   BrandMark,
-  CardsIcon,
+  CardFanIcon,
   ColumnCapitalIcon,
   CompassRoseIcon,
   FlagIcon,
@@ -28,7 +28,7 @@ type Story = StoryObj<typeof meta>;
 
 const icons = [
   ["Start", HomeIcon],
-  ["Moje kolekcje", CardsIcon],
+  ["Moje kolekcje", CardFanIcon],
   ["Chcę zobaczyć", BookmarkIcon],
   ["Profil", ProfileIcon],
   ["Aktualności", NewsIcon],

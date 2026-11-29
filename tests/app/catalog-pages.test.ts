@@ -339,6 +339,18 @@ describe("public catalog pages", () => {
     expect(without).not.toContain(`/media/p/${cover.photoId}/`);
   });
 
+  it("leaves the collections block of a place without collections a plain div, not an empty region", async () => {
+    mocks.place.mockResolvedValueOnce({ status: "ok", value: { ...place, collections: [] } });
+
+    const html = renderToStaticMarkup(
+      await placePage.default({ params: Promise.resolve({ placeId: next() }) }),
+    );
+
+    expect(html).not.toMatch(/<section[^>]*class="[^"]*collections/);
+    expect(html).not.toContain('id="kolekcje"');
+    expect(html).toContain('<div class="');
+  });
+
   it("name the collection from the start page in the head, and ignore an unknown one", async () => {
     const other = { ...place.collections[0]!, slug: "inna-kolekcja", title: "Inna", position: 5 };
     const both = { ...place, collections: [place.collections[0]!, other] };

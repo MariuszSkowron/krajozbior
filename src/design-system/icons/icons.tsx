@@ -37,12 +37,13 @@ export function HomeIcon(props: IconProps) {
   );
 }
 
-// Moje kolekcje: dwie karty jedna za drugą.
-export function CardsIcon(props: IconProps) {
+// Moje kolekcje: wachlarz kart (przednia karta pionowo, za nią druga pod kątem i trzecia z prawej).
+export function CardFanIcon(props: IconProps) {
   return (
     <Icon {...props}>
-      <rect x="7" y="3.5" width="13" height="13" rx="2.5" />
-      <path d="M4 8v9.5A2.5 2.5 0 0 0 6.5 20H16" />
+      <rect x="8.5" y="5" width="7" height="14" rx="1.8" />
+      <path d="M6.6 7.4 4.9 8a1.5 1.5 0 0 0-.9 1.9l2.4 8.6a1.5 1.5 0 0 0 1.9 1" />
+      <path d="M17.4 7.4 19.1 8a1.5 1.5 0 0 1 .9 1.9l-2.4 8.6a1.5 1.5 0 0 1-1.9 1" />
     </Icon>
   );
 }

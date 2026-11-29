@@ -174,6 +174,56 @@ beforeEach(() => {
   mocks.getCollection.mockReset().mockResolvedValue({ status: "not_found" });
 });
 
+describe("news on the home page", () => {
+  const newsBase = {
+    kind: "guide" as const,
+    lead: "Krótki tekst.",
+    publishedAt: new Date("2026-11-20T10:00:00Z"),
+    eventStartsOn: null,
+    eventEndsOn: null,
+    organization: { name: "Krajozbiór — redakcja", slug: "krajozbior-redakcja" },
+    verification: "editorial" as const,
+  };
+
+  it("shows a thumbnail next to an item with a photo and none next to an item without one", async () => {
+    mocks.listLatestNews.mockResolvedValue([
+      {
+        ...newsBase,
+        slug: "ze-zdjeciem",
+        title: "Wpis ze zdjęciem",
+        cover: { photoId: "abc", width: 1280, height: 853, altText: "x" },
+      },
+      { ...newsBase, slug: "bez-zdjecia", title: "Wpis bez zdjęcia", cover: null },
+    ]);
+
+    const html = await render();
+    const section =
+      html.match(/<section[^>]*aria-labelledby="aktualnosci-title"[\s\S]*?<\/section>/)?.[0] ?? "";
+    const [withPhoto = "", withoutPhoto = ""] = section.split("<li").slice(1);
+
+    expect(withPhoto).toContain('src="/media/p/abc/w400"');
+    expect(withPhoto).toContain('alt=""');
+    expect(withoutPhoto).toContain("Wpis bez zdjęcia");
+    expect(withoutPhoto).not.toContain("<img");
+  });
+
+  it("puts a photo outside the field's proportions whole on a blurred backdrop", async () => {
+    mocks.listLatestNews.mockResolvedValue([
+      {
+        ...newsBase,
+        slug: "pano",
+        title: "Panorama",
+        cover: { photoId: "abc", width: 2000, height: 500, altText: "x" },
+      },
+    ]);
+
+    const html = await render();
+
+    expect(html).toMatch(/<img[^>]*imageBackdrop/);
+    expect(html).toMatch(/<img class="[^"]*imageWhole/);
+  });
+});
+
 describe("home page of a guest", () => {
   it("shows the introduction, the login link and the collections to discover", async () => {
     const html = await render();

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   BookmarkIcon,
-  CardsIcon,
+  CardFanIcon,
   HomeIcon,
   NewsIcon,
   ProfileIcon,
@@ -19,7 +19,7 @@ import { activeNavHref, isCuratorPath, navItems, type NavIconName } from "./nav-
 
 const icons = {
   home: HomeIcon,
-  cards: CardsIcon,
+  cards: CardFanIcon,
   bookmark: BookmarkIcon,
   profile: ProfileIcon,
   news: NewsIcon,

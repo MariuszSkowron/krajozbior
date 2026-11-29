@@ -424,6 +424,7 @@
 .footerList {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-xs) var(--space-md);
   margin: 0;
   padding: 0;
@@ -538,12 +539,12 @@
   }
 
   /*
-   * Po zalogowaniu na komputerze (K-35, D-53): rama treści i stopki zaczyna się przy menu bocznym
+   * Po zalogowaniu na komputerze (K-35, D-53): rama treści zaczyna się przy menu bocznym
    * (bez pustego pasa po prawej), a nie wisi na środku kolumny; telefon nie jest zmieniany.
+   * Stopka z linkami do dokumentów zostaje wyśrodkowana w obszarze treści.
    */
   .withNav .main > :global(.content-width),
-  .withNav .main > :global(.content-width-wide),
-  .withNav .footer > nav {
+  .withNav .main > :global(.content-width-wide) {
     margin-inline: 0 auto;
   }
 

@@ -50,11 +50,30 @@ export function CollectionCard({
   headingLevel?: 2 | 3 | 4 | 5 | 6;
 }>) {
   const Heading = `h${headingLevel}` as const;
+  const sizes =
+    layout === "row" && cover?.sizes !== undefined
+      ? "(min-width: 48rem) 25rem, 4.5rem"
+      : cover?.sizes;
 
   return (
     <Link className={layout === "row" ? `${styles.card} ${styles.row}` : styles.card} href={href}>
       {cover ? (
         <div className={styles.cover}>
+          {cover.whole ? (
+            // Wolne pasy obok zdjęcia w całości wypełnia rozmyta, przyciemniona kopia tego samego
+            // zdjęcia (ten sam adres i srcSet, więc przeglądarka nie pobiera drugiego pliku). Ozdoba.
+            // eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora
+            <img
+              className={styles.coverBackdrop}
+              src={cover.src}
+              srcSet={cover.srcSet}
+              sizes={sizes}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : null}
           {/* eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora */}
           <img
             className={
@@ -62,11 +81,7 @@ export function CollectionCard({
             }
             src={cover.src}
             srcSet={cover.srcSet}
-            sizes={
-              layout === "row" && cover.sizes !== undefined
-                ? "(min-width: 48rem) 25rem, 4.5rem"
-                : cover.sizes
-            }
+            sizes={sizes}
             width={cover.width}
             height={cover.height}
             alt={cover.alt}
