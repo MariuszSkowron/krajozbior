@@ -1,3 +1,4 @@
+import type { PlaceThumb } from "@/features/catalog/application/catalog-types";
 import type { ActionRateLimiter } from "@/features/identity/domain/action-rate-limit";
 import type { Actor } from "@/features/identity/domain/actor";
 import type { TransactionContext } from "@/lib/db/user-context";
@@ -11,6 +12,8 @@ export type WantToSeePlace = Readonly<{
   address: string;
   savedAt: Date;
   visited: boolean;
+  /** The first public photo of the place (as on a card of a collection), or `null`. */
+  thumb: PlaceThumb | null;
 }>;
 
 export type AddPlaceResult = "added" | "not_found" | "too_many";
@@ -21,6 +24,14 @@ export type AddPlaceResult = "added" | "not_found" | "too_many";
 export interface WantToSeeRepository {
   /** Places of the list that are publicly visible now (a withdrawn one is not listed), newest save first, at most MAX_WANT_TO_SEE_LISTED. */
   listPlaces(tx: TransactionContext): Promise<readonly WantToSeePlace[]>;
+  /**
+   * The first public photo of each place (as on a card of a collection), by place id. Meant for
+   * the guest context: only what a guest sees, never a hidden or not ready photo.
+   */
+  findThumbs(
+    tx: TransactionContext,
+    placeIds: readonly string[],
+  ): Promise<ReadonlyMap<string, PlaceThumb>>;
   /** True when the place is in a collection published by an approved organization (what a guest sees). */
   isPubliclyVisiblePlace(tx: TransactionContext, placeId: string): Promise<boolean>;
   /**
@@ -41,6 +52,7 @@ export type WantToSeeDeps = Readonly<{
     actor: Pick<Actor, "id">,
     work: (tx: TransactionContext) => Promise<T>,
   ) => Promise<T>;
+  withGuestContext: <T>(work: (tx: TransactionContext) => Promise<T>) => Promise<T>;
   limiter: ActionRateLimiter;
   repository: WantToSeeRepository;
 }>;

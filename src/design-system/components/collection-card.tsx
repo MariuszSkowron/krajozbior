@@ -6,9 +6,8 @@ import { CollectionProgress } from "./collection-progress";
 import styles from "./collection-card.module.css";
 
 // Etykieta kilku województw to nazwy rozdzielone „ · ”. Każda nazwa jest niełamliwą całością
-// (łamanie tylko między nazwami); czytnik ekranu pomija kropkę i czyta nazwy po przecinku.
-// Spacja niełamliwa przed kropką: „·” zostaje na końcu linii, nie zaczyna następnej.
-const REGION_SEPARATOR = " · ";
+// (łamanie tylko między nazwami). Kropkę rysuje CSS (`::after` poprzedniej nazwy, z pustym tekstem
+// zastępczym), więc w tekście dostępnym jest jeden separator: przecinek i spacja.
 const REGION_SPLIT = /\s·\s/;
 
 // Karta kolekcji: okładka (zdjęcie wybrane przez kuratora, E4-3) albo, gdy jej nie ma, pole
@@ -26,8 +25,11 @@ export function CollectionCard({
   progress,
   cover,
   headingLevel = 3,
+  layout = "card",
   note,
 }: Readonly<{
+  /** `row`: poniżej 48 rem jeden niski wiersz z miniaturą obok nazwy (długie listy); od 48 rem jak `card`. */
+  layout?: "card" | "row";
   /** Drobna notatka pod nazwą (np. „13 miejsc · kurator”), wewnątrz karty, czyli wewnątrz linku. */
   note?: ReactNode;
   href: string;
@@ -48,11 +50,30 @@ export function CollectionCard({
   headingLevel?: 2 | 3 | 4 | 5 | 6;
 }>) {
   const Heading = `h${headingLevel}` as const;
+  const sizes =
+    layout === "row" && cover?.sizes !== undefined
+      ? "(min-width: 48rem) 25rem, 4.5rem"
+      : cover?.sizes;
 
   return (
-    <Link className={styles.card} href={href}>
+    <Link className={layout === "row" ? `${styles.card} ${styles.row}` : styles.card} href={href}>
       {cover ? (
         <div className={styles.cover}>
+          {cover.whole ? (
+            // Wolne pasy obok zdjęcia w całości wypełnia rozmyta, przyciemniona kopia tego samego
+            // zdjęcia (ten sam adres i srcSet, więc przeglądarka nie pobiera drugiego pliku). Ozdoba.
+            // eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora
+            <img
+              className={styles.coverBackdrop}
+              src={cover.src}
+              srcSet={cover.srcSet}
+              sizes={sizes}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : null}
           {/* eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora */}
           <img
             className={
@@ -60,7 +81,7 @@ export function CollectionCard({
             }
             src={cover.src}
             srcSet={cover.srcSet}
-            sizes={cover.sizes}
+            sizes={sizes}
             width={cover.width}
             height={cover.height}
             alt={cover.alt}
@@ -81,8 +102,7 @@ export function CollectionCard({
               <Fragment key={name}>
                 {index === 0 ? null : (
                   <>
-                    <span className={styles.visuallyHidden}>, </span>
-                    <span aria-hidden="true">{REGION_SEPARATOR}</span>
+                    <span className={styles.visuallyHidden}>,</span>{" "}
                   </>
                 )}
                 <span className={styles.regionName}>{name}</span>

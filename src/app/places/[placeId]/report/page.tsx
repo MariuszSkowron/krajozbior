@@ -3,10 +3,16 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { getRequestActor, logReadFailure, loginHref } from "@/app/request-actor";
+import { getRequestProfile } from "@/app/request-profile";
 import { getApprovedOrganizations } from "@/app/request-organizations";
 import { getPublishedPlace } from "@/features/catalog/application/public-catalog";
+import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
-import { formatFormHeading, OWN_ORGANIZATION_NOTICE } from "@/features/reports/domain/report-texts";
+import { formatDisplayName } from "@/features/profile/domain/display-name";
+import {
+  OWN_ORGANIZATION_NOTICE,
+  REPORT_FORM_HEADING,
+} from "@/features/reports/domain/report-texts";
 import { isPlaceReportsEnabled } from "@/lib/config/env";
 
 import { ReportForm } from "./report-form";
@@ -63,22 +69,58 @@ export default async function ReportPlacePage({ params }: { params: Params }) {
       ? "/curator"
       : `/curator/collections/${place.collections[0].id}/places/${place.id}`;
 
+  // The signature the curator will see: only the actor's own profile is read (RLS, no user id).
+  // A profile that cannot be read does not stop the form: the sentence then has no name.
+  let signature: string | null | undefined = null;
+
+  if (!own) {
+    try {
+      const loaded = await getRequestProfile();
+
+      if (loaded.status === "ok") {
+        signature =
+          loaded.value.firstName === null
+            ? null
+            : formatDisplayName(loaded.value.firstName, loaded.value.familyInitial);
+      } else {
+        logReadFailure("Place report page profile", new Error(loaded.status));
+        signature = undefined;
+      }
+    } catch (error) {
+      logReadFailure("Place report page profile", error);
+      signature = undefined;
+    }
+  }
+
+  const collection = place.collections[0];
+
   return (
-    <div className={`content-width ${styles.page}`}>
+    <div className={`content-width-wide ${styles.page}`}>
       <Link className={styles.back} href={`/places/${place.id}`}>
         ← {place.name}
       </Link>
-      <h1 id="report-title">{formatFormHeading(place.name)}</h1>
-      {own ? (
-        <p>
-          {OWN_ORGANIZATION_NOTICE}{" "}
-          <Link className={styles.back} href={editHref}>
-            Otwórz edytor
-          </Link>
-        </p>
-      ) : (
-        <ReportForm placeId={place.id} />
-      )}
+      <h1 id="report-title">{REPORT_FORM_HEADING}</h1>
+      <div className={styles.columns}>
+        <aside className={styles.placeCard} aria-label="Miejsce">
+          <p className={styles.placeName}>{place.name}</p>
+          <p className={styles.placeLine}>{formatPlaceAddress(place.address)}</p>
+          {collection === undefined ? null : (
+            <p className={styles.placeLine}>Kolekcja: {collection.title}</p>
+          )}
+        </aside>
+        <div className={styles.main}>
+          {own ? (
+            <p>
+              {OWN_ORGANIZATION_NOTICE}{" "}
+              <Link className={styles.back} href={editHref}>
+                Otwórz edytor
+              </Link>
+            </p>
+          ) : (
+            <ReportForm placeId={place.id} signature={signature} />
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -55,10 +55,10 @@ describe("the terms guard of an account without the acceptance (F-K3)", () => {
 
   it("explains the new account only for the `wejscie=logowanie` mark", () => {
     mocks.search = "wejscie=logowanie";
-    expect(render()).toContain("Dla tego adresu nie było jeszcze konta");
+    expect(render()).toContain("Założyliśmy nowe konto dla tego adresu");
 
     mocks.search = "wejscie=cokolwiek";
-    expect(render()).not.toContain("Dla tego adresu nie było jeszcze konta");
+    expect(render()).not.toContain("Założyliśmy nowe konto dla tego adresu");
   });
 
   it("shows the message for a known `zgoda` code only", () => {

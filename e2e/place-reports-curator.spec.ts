@@ -22,7 +22,7 @@ async function signedInPage(
   const context = await browser.newContext({ viewport: desktop, colorScheme });
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
@@ -188,11 +188,7 @@ test.describe("queue of reports of the curator", () => {
     await expect(curatorB.getByText("Zgłoszenia: nic nie czeka")).toBeVisible();
     await curatorB.goto("/curator/reports");
     await expect(curatorB.getByRole("article")).toHaveCount(0);
-    await expect(
-      curatorB.getByText(
-        "Nic nie czeka na decyzję. Gdy odkrywca zgłosi problem z miejscem Twojej organizacji",
-      ),
-    ).toBeVisible();
+    await expect(curatorB.getByText("Nic nie czeka na decyzję.")).toBeVisible();
     await expectNoAccessibilityViolations(curatorB);
 
     const response = await curatorB.request.post(`/api/curator/reports/${reportId}/decision`, {
@@ -248,7 +244,7 @@ test.describe("queue of reports of the curator", () => {
     const phone = await browser.newContext({ viewport: { width: 390, height: 800 } });
     const phonePage = await phone.newPage();
 
-    await phonePage.goto("/login");
+    await phonePage.goto("/login?haslo=1");
     await phonePage.getByText("Logowanie hasłem").click();
 
     const form = phonePage.locator("form", { has: phonePage.getByLabel("Hasło") });
@@ -259,7 +255,7 @@ test.describe("queue of reports of the curator", () => {
     await expect(phonePage).toHaveURL(/\/curator$/);
     await phonePage.goto("/curator/reports");
     await expect(phonePage.getByRole("note")).toContainText(
-      "Panel kuratora jest przeznaczony na komputer",
+      "Panel kuratora otworzysz na komputerze",
     );
     await phone.close();
   });

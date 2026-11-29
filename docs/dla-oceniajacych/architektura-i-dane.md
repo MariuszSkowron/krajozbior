@@ -2,7 +2,7 @@
 
 ## W skrócie
 
-Ten plik streszcza, jak zbudowana jest aplikacja i kto widzi jakie dane. Krajozbiór to jedna aplikacja internetowa (zbudowana na popularnych narzędziach Next.js, React 19 i TypeScript) z bazą PostgreSQL 17, bez osobnych usług. Dane użytkowników chronią dwie niezależne bariery: serwer sprawdza, kto wysyła żądanie i co mu wolno, a sama baza danych ma reguły dostępu do wierszy (RLS), które obowiązują nawet wtedy, gdyby kod aplikacji się pomylił. Każda taka reguła ma test, który próbuje ją obejść i oczekuje odmowy.
+Ten plik streszcza, jak zbudowana jest aplikacja i kto widzi jakie dane. Krajozbiór to jedna aplikacja internetowa (zbudowana na popularnych narzędziach Next.js, React 19 i TypeScript) z bazą PostgreSQL 17, bez osobnych usług. Dane użytkowników chronią dwie niezależne bariery: serwer sprawdza, kto wysyła żądanie i co mu wolno, a sama baza danych ma reguły dostępu do wierszy (RLS), które obowiązują nawet wtedy, gdy kod aplikacji się pomyli. Każda taka reguła ma test, który próbuje ją obejść i oczekuje odmowy.
 
 Pełne dokumenty techniczne: [docs/architecture.md](../architecture.md) (budowa aplikacji) i [docs/data-isolation.md](../data-isolation.md) (klasy danych, role bazy, macierz reguł, wymagane testy). Ten plik je streszcza.
 
@@ -25,7 +25,7 @@ Dane dzielimy na klasy:
 
 - **Publiczne:** opublikowane kolekcje i miejsca zatwierdzonych organizacji, ich zdjęcia i opublikowane aktualności. Widzi je każdy, także gość.
 - **Dane kuratora:** szkice kolekcji i członkostwa w organizacji. Widzą je tylko członkowie tej organizacji.
-- **Prywatne odkrywcy:** zapisane kolekcje, historia wizyt, lista „Chcę zobaczyć”, własne kolekcje. Widzi je wyłącznie właściciel konta; kurator nie ma do nich żadnej drogi, także dla miejsc własnej organizacji.
+- **Prywatne odkrywcy:** zapisane kolekcje, historia wizyt, lista „Chcę zobaczyć”, własne kolekcje. Widzi je wyłącznie właściciel konta; kurator nie ma do nich dostępu, także gdy dotyczą miejsc jego organizacji.
 - **Systemowe:** dziennik operacji administracyjnych. Aplikacja nie ma do niego dostępu.
 
 Szkic i nieistniejąca kolekcja dają tę samą odpowiedź „nie znaleziono”, więc z zewnątrz nie da się nawet ustalić, że szkic istnieje.
@@ -40,11 +40,11 @@ Aplikacja łączy się z bazą jako rola bez uprawnień administracyjnych i bez 
 - **Kurator zmienia tylko swoje.** Reguły bazy pozwalają kuratorowi zmieniać kolekcje i miejsca jego organizacji i tylko wybrane pola; daty publikacji wylicza baza.
 - **Dziennik operacji tylko do dopisywania.** Dziennik zapisuje osobna rola, która może dodawać wpisy, ale nie może ich zmienić ani wyłączyć ochrony. Zmiana roli konta na administratora bez wpisu w dzienniku jest odrzucana przez bazę.
 - **Bez pamięci podręcznej dla danych prywatnych.** Strony i odpowiedzi z danymi odkrywcy mają nagłówek zakazujący zapisu w pamięci podręcznej, a zapisy sprawdzają pochodzenie żądania.
-- **Nagłówki bezpieczeństwa** (polityka treści, HSTS, czyli wymuszenie szyfrowanego połączenia, i inne) ustawia jedno miejsce w kodzie, a test E2E (w prawdziwej przeglądarce) sprawdza, że są obecne.
+- **Nagłówki bezpieczeństwa** (polityka treści, HSTS, czyli wymuszenie szyfrowanego połączenia, i inne) ustawia jedno miejsce w kodzie, a test E2E (w prawdziwej przeglądarce) sprawdza, czy są obecne.
 
 ## Jak to jest sprawdzane
 
 - Testy integracyjne na prawdziwej bazie PostgreSQL w katalogu `tests/integration/` sprawdzają odmowy dostępu: kurator organizacji B kontra szkic organizacji A, odkrywca B kontra dane odkrywcy A, gość kontra treści nieopublikowane, kurator kontra wizyty odkrywców.
-- `tests/integration/rls-coverage.test.ts` po wszystkich migracjach sprawdza, że każda tabela ma włączone i wymuszone reguły dostępu.
-- Testy E2E w przeglądarce (`e2e/`) przechodzą ścieżki z dwoma kontami i automatyczny test dostępności.
+- `tests/integration/rls-coverage.test.ts` po wszystkich migracjach sprawdza, czy każda tabela ma włączone i wymuszone reguły dostępu.
+- Testy E2E w przeglądarce (`e2e/`) przechodzą ścieżki z dwoma kontami i automatycznie sprawdzają dostępność.
 - CI (automatyczne kontrole po każdej zmianie) uruchamia formatowanie, lint, typy, testy jednostkowe z progiem pokrycia, build, testy integracyjne, E2E, skan sekretów i analizę kodu CodeQL (narzędzie GitHuba szukające podatności). Opis: [docs/testing.md](../testing.md).

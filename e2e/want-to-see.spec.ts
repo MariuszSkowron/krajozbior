@@ -57,7 +57,7 @@ async function signedInPage(
 
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
 
   await page.getByText("Logowanie hasłem").click();
 
@@ -188,7 +188,7 @@ test.describe("the want-to-see list", () => {
     await openBridge(a);
     await expectNoAccessibilityViolations(a);
     await wantButton(a).click();
-    await expect(a.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”.")).toBeVisible();
+    await expect(a.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
     await expect(a.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" })).toBeVisible();
 
     await a.goto("/my/want-to-see");
@@ -197,6 +197,26 @@ test.describe("the want-to-see list", () => {
     const item = a.getByRole("link", { name: /Most Tczewski/ });
 
     await expect(item).toContainText("Zapisano:");
+    // The list has no order: no position number, no "Do odkrycia", no dimming of the photo.
+    await expect(item).not.toContainText("Do odkrycia");
+    // The number would sit in a state row of its own; the only row here is the "Zapisano: DD.MM"
+    // note, whose date also looks like "0X", so the check skips the note and reads the other texts.
+    const otherTexts = await item.evaluate((link) =>
+      [...link.querySelectorAll("span")]
+        .filter((span) => span.children.length === 0)
+        .map((span) => span.textContent ?? "")
+        .filter((text) => !text.startsWith("Zapisano:")),
+    );
+
+    expect(otherTexts.length).toBeGreaterThan(0);
+    expect(otherTexts.filter((text) => /^\s*0\d\b/.test(text))).toEqual([]);
+    expect(
+      await item.locator("xpath=..").evaluate((tile) => {
+        const photo = tile.querySelector("span");
+
+        return photo === null ? "missing" : getComputedStyle(photo, "::after").content;
+      }),
+    ).toBe("none");
     await expectNoAccessibilityViolations(a);
 
     // B has nothing, and B's own page of the same place offers the button.
@@ -223,7 +243,7 @@ test.describe("the want-to-see list", () => {
 
     await openBridge(page);
     await wantButton(page).click();
-    await expect(page.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”.")).toBeVisible();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
 
     const request = page.waitForRequest(
       (candidate) => candidate.method() === "POST" && candidate.url().includes("/visits"),
@@ -262,11 +282,11 @@ test.describe("the want-to-see list", () => {
     await openBridge(page);
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
 
-    const message = page.getByRole("status").filter({ hasText: /Jesteś .* km od miejsca\./ });
+    const message = page.getByRole("status").filter({ hasText: /Jesteś .*\skm od miejsca\./ });
 
     await expect(message).toBeVisible();
     await wantButton(page).click();
-    await expect(page.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”.")).toBeVisible();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 

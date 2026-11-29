@@ -63,8 +63,17 @@ test("a guest opening a private page is sent to login", async ({ page }) => {
 test.describe("sign-in with a code in two steps", () => {
   test.skip(!hasDatabase, "DATABASE_URL with a migrated database is required");
 
-  test("the password form is hidden until 'Logowanie hasłem' is opened", async ({ page }) => {
+  test("a visitor does not see the password form on /login", async ({ page }) => {
     await page.goto("/login");
+
+    await expect(page.getByText("Logowanie hasłem")).toHaveCount(0);
+    await expect(page.getByLabel("Hasło")).toHaveCount(0);
+  });
+
+  test("the password form is hidden until 'Logowanie hasłem' is opened on the team address", async ({
+    page,
+  }) => {
+    await page.goto("/login?haslo=1");
 
     await expect(page.getByLabel("Hasło")).toBeHidden();
 
@@ -83,15 +92,15 @@ test.describe("sign-in with a code in two steps", () => {
     await page.locator("#code-request-email").fill(email);
     await page.getByRole("button", { name: "Wyślij kod" }).click();
 
-    await expect(page.getByText("Kod wysłaliśmy na adres")).toContainText(/l-…\w@example\.com/);
+    await expect(page.getByText("Jeśli adres")).toContainText(/l-…\w@example\.com/);
     await expect(page.getByRole("main").getByRole("status")).toContainText("kod jest już w drodze");
-    await expect(page.getByLabel("Kod z wiadomości (6 cyfr)")).toBeFocused();
+    await expect(page.getByLabel("Kod z e-maila (6 cyfr)")).toBeFocused();
     await expect(page.locator("#code-request-email")).toHaveCount(0);
     expect(page.url()).not.toContain("example.com");
     expect(page.url()).not.toContain("%40");
     await expect(page.getByRole("button", { name: "Wyślij kod ponownie" })).toBeVisible();
 
-    await page.getByLabel("Kod z wiadomości (6 cyfr)").fill(await codeFor(email, known));
+    await page.getByLabel("Kod z e-maila (6 cyfr)").fill(await codeFor(email, known));
     await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
 
     await expect(page).not.toHaveURL(/\/login/);
@@ -111,8 +120,8 @@ test.describe("sign-in with a code in two steps", () => {
     await page.locator("#code-request-email").fill(email);
     await page.getByRole("button", { name: "Wyślij kod" }).click();
 
-    await expect(page.getByLabel("Kod z wiadomości (6 cyfr)")).toBeVisible();
-    await expect(page.getByText("Kod wysłaliśmy na adres")).toContainText(longDomain);
+    await expect(page.getByLabel("Kod z e-maila (6 cyfr)")).toBeVisible();
+    await expect(page.getByText("Jeśli adres")).toContainText(longDomain);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -126,7 +135,7 @@ test.describe("sign-in with a code in two steps", () => {
     await page.goto("/login");
     await page.locator("#code-request-email").fill(email);
     await page.getByRole("button", { name: "Wyślij kod" }).click();
-    await page.getByLabel("Kod z wiadomości (6 cyfr)").fill("000000");
+    await page.getByLabel("Kod z e-maila (6 cyfr)").fill("000000");
     await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
 
     await expect(page.locator("main [role=alert]")).toContainText("Kod jest nieprawidłowy");
@@ -143,7 +152,7 @@ test.describe("sign-in with a code in two steps", () => {
 
     await expect(page.getByRole("button", { name: "Wyślij kod", exact: true })).toBeVisible();
     await expect(page.locator("#code-request-email")).toHaveValue("");
-    await expect(page.getByLabel("Kod z wiadomości (6 cyfr)")).toHaveCount(0);
+    await expect(page.getByLabel("Kod z e-maila (6 cyfr)")).toHaveCount(0);
   });
 });
 
@@ -152,6 +161,12 @@ test.describe("with seeded demo accounts", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
 
   async function logIn(page: import("@playwright/test").Page, email: string, pass: string) {
+    // The password form is for the team and shows only under the address with the parameter;
+    // the rest of the address (for example returnTo) stays.
+    const teamAddress = new URL(page.url());
+
+    teamAddress.searchParams.set("haslo", "1");
+    await page.goto(teamAddress.toString());
     await page.getByText("Logowanie hasłem").click();
 
     const form = page.locator("form", { has: page.getByLabel("Hasło") });
@@ -231,7 +246,8 @@ test.describe("with seeded demo accounts", () => {
   test("a signed-in user can log out", async ({ page }) => {
     await page.goto("/login");
     await logIn(page, "user@demo.krajozbior.local", password ?? "");
-    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
+    // An explorer lands on the start page after signing in, not on the profile.
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
 
     // Na komputerze „Wyloguj” jest w nagłówku (D-54 P20 B); na telefonie na profilu.
     await page.getByRole("banner").getByRole("button", { name: "Wyloguj" }).click();

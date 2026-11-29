@@ -403,6 +403,7 @@ describe("place_reports: limits, duplicates and the deletion of the author's acc
       [
         "id",
         "category",
+        "message",
         "status",
         "rejectReason",
         "decisionNote",
@@ -419,6 +420,18 @@ describe("place_reports: limits, duplicates and the deletion of the author's acc
       rejectReason: "duplicate",
       organizationName: "Gmina A",
     });
+
+    // an open report keeps its text for the author; the other explorer never reads it
+    const openMine = await report(author, places[8]!, "missing", "treść zgłoszenia autora");
+    const withText = await listMyReports(author, deps());
+    const otherList = await listMyReports(other, deps());
+
+    expect(withText.status === "ok" && withText.items.find((i) => i.id === openMine)?.message).toBe(
+      "treść zgłoszenia autora",
+    );
+    expect(
+      otherList.status === "ok" && otherList.items.some((item) => item.message.includes("autora")),
+    ).toBe(false);
 
     // an administrator and a curator see only what they sent themselves; a guest nothing
     const adminList = await listMyReports(admin, deps());

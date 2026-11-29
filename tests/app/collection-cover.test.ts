@@ -50,8 +50,9 @@ describe("CollectionCover (nagłówek kolekcji, E4-3, R3)", () => {
     }
 
     expect(text).toBe(
-      "Zamek testowy · fot. Fikcyjny Autor, Wikimedia Commons · CC BY-SA 3.0 PL · zdjęcie zmniejszone",
+      "„Zamek testowy”, fot. Fikcyjny Autor, Wikimedia Commons · CC BY-SA 3.0 PL · zmieniono",
     );
+    expect(caption).toContain('href="/zrodla#zdjecia">zmieniono</a>');
     expect(caption.match(/<p[ >]/g)).toHaveLength(1);
     expect(caption).toContain(`href="/places/${cover.placeId}"`);
     expect(caption).toContain('href="https://creativecommons.org/licenses/by-sa/3.0/pl/"');
@@ -68,10 +69,27 @@ describe("CollectionCover (nagłówek kolekcji, E4-3, R3)", () => {
     ] as const) {
       const html = renderToStaticMarkup(show({ ...cover, width, height }));
 
-      expect(html).toContain('alt="Zamek nad rzeką"');
+      expect(html).toContain('alt="Zamek testowy"');
       expect(html).toContain(`width="${width}"`);
       expect(html).toContain(`height="${height}"`);
     }
+  });
+
+  it("fills the sides of a whole (portrait or panorama) photo with a decorative blurred copy", () => {
+    const html = renderToStaticMarkup(show({ ...cover, width: 600, height: 900 }));
+    const backdrop = html.match(/<img[^>]*alt=""[^>]*>/)?.[0] ?? "";
+
+    expect(html.match(/<img/g)).toHaveLength(2);
+    expect(backdrop).toContain('aria-hidden="true"');
+    expect(backdrop).toContain(`/media/p/${cover.photoId}/w400`);
+    expect(html.indexOf(backdrop)).toBeLessThan(html.indexOf('alt="Zamek testowy"'));
+  });
+
+  it("uses no backdrop for a landscape photo that fills the banner", () => {
+    const html = renderToStaticMarkup(show(cover));
+
+    expect(html.match(/<img/g)).toHaveLength(1);
+    expect(html).not.toContain('alt=""');
   });
 
   it("keeps the title readable without a photo: a placeholder cover, no figure, no credit", () => {
@@ -91,7 +109,9 @@ describe("CollectionCover (nagłówek kolekcji, E4-3, R3)", () => {
     );
     expect(html).toContain('width="1280"');
     expect(html).toContain('height="853"');
-    expect(html).toContain('alt="Zamek nad rzeką"');
+    // D-71: the alt text is the name of the place, not the title of the Commons file.
+    expect(html).toContain('alt="Zamek testowy"');
+    expect(html).not.toContain('alt="Zamek nad rzeką"');
     expect(html).toContain("Fikcyjny Autor");
     expect(html).toContain("CC BY-SA 3.0 PL");
   });

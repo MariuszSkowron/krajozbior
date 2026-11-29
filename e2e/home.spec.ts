@@ -91,7 +91,7 @@ async function signedInPage(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
 
   await page.getByText("Logowanie hasłem").click();
 
@@ -171,7 +171,7 @@ test.describe("home page with the catalog", () => {
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: "Odkrywaj miejsca i zbieraj je w swoim albumie",
+        name: "Zbuduj własną mapę Polski",
       }),
     ).toBeVisible();
     await expect(page.getByRole("main").getByRole("link", { name: "Zaloguj się" })).toHaveAttribute(
@@ -212,14 +212,14 @@ test.describe("home page with the catalog", () => {
     await a.goto("/");
     // No visit and no saved collection yet: the big banner with the first step, not the zeros.
     await expect(
-      a.getByRole("heading", { level: 1, name: "Wybierz pierwszą kolekcję" }),
+      a.getByRole("heading", { level: 1, name: "Wybierz swoją pierwszą kolekcję" }),
     ).toBeVisible();
     await expect(
       a.getByRole("main").getByRole("link", { name: "Zobacz kolekcje" }),
     ).toHaveAttribute("href", "#do-odkrycia");
     await expect(a.getByRole("region", { name: "Twój album" })).toHaveCount(0);
-    await expect(a.getByText("Nie masz jeszcze zapisanych kolekcji")).toHaveCount(0);
-    await expect(a.getByText("Nie masz jeszcze wizyt")).toBeVisible();
+    await expect(a.getByText("Zapisz pierwszą kolekcję, którą chcesz zbierać")).toHaveCount(0);
+    await expect(a.getByText("Pierwsza wizyta jeszcze przed Tobą")).toBeVisible();
     // The list of all collections is one link, in the heading of "Kolekcje do odkrycia".
     await expect(a.getByRole("link", { name: "Przeglądaj wszystkie kolekcje" })).toHaveCount(0);
     await expect(a.getByRole("link", { name: "Wszystkie kolekcje" })).toHaveAttribute(
@@ -270,9 +270,9 @@ test.describe("home page with the catalog", () => {
     // Explorer B has nothing of A's: the start of a new explorer, no album of zeros.
     await b.goto("/");
     await expect(
-      b.getByRole("heading", { level: 1, name: "Wybierz pierwszą kolekcję" }),
+      b.getByRole("heading", { level: 1, name: "Wybierz swoją pierwszą kolekcję" }),
     ).toBeVisible();
-    await expect(b.getByText("Nie masz jeszcze wizyt")).toBeVisible();
+    await expect(b.getByText("Pierwsza wizyta jeszcze przed Tobą")).toBeVisible();
     await expect(b.getByRole("region", { name: "Twój album" })).toHaveCount(0);
     await expect(b.getByRole("link", { name: /Mosty i zamki/ }).first()).not.toContainText("1/3");
 

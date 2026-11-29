@@ -2,7 +2,7 @@
 const PASSWORD_ERRORS: Readonly<Record<string, string>> = {
   invalid_credentials: "Nieprawidłowy e-mail lub hasło.",
   unavailable: "Logowanie jest chwilowo niedostępne. Spróbuj ponownie.",
-  too_many_attempts: "Zbyt wiele prób logowania. Spróbuj ponownie za kilka minut.",
+  too_many_attempts: "Za dużo prób logowania. Spróbuj ponownie za kilka minut.",
 };
 
 // Messages of the e-mail code forms (routes under /api/auth/code).
@@ -10,7 +10,7 @@ const CODE_ERRORS: Readonly<Record<string, string>> = {
   invalid_email: "Podaj poprawny adres e-mail.",
   invalid_code: "Kod jest nieprawidłowy albo wygasł. Wyślij kod ponownie.",
   code_unavailable: "Logowanie kodem jest chwilowo niedostępne. Spróbuj ponownie.",
-  code_too_many_attempts: "Zbyt wiele prób. Spróbuj ponownie za kilka minut.",
+  code_too_many_attempts: "Za dużo prób. Spróbuj ponownie za kilka minut.",
   // The daily limit of codes; the counters reset at UTC midnight (night in Poland).
   code_daily_limit: "Dziś nie wyślemy już więcej kodów. Spróbuj jutro rano.",
 };

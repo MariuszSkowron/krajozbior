@@ -75,9 +75,7 @@ export default async function CollectionEditorPage({
                 <span className={styles.muted}>(otworzy się w nowej karcie)</span>
               </p>
             ) : (
-              <p className={styles.muted}>
-                Szkic nie ma jeszcze strony publicznej. Stronę kolekcji zobaczysz tu po publikacji.
-              </p>
+              <p className={styles.muted}>Strona publiczna powstanie po publikacji.</p>
             )}
           </div>
         </header>

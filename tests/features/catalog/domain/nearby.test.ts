@@ -150,7 +150,7 @@ describe("nearbyCollections", () => {
 
     expect(hit?.distanceKm).toBeLessThan(1);
     expect(distanceToNearestPlaceKm(spread, standingAtCastle)).toBeLessThan(1);
-    expect(formatNearbyDistance(hit!.distanceKm)).toBe("poniżej 1 km");
+    expect(formatNearbyDistance(hit!.distanceKm)).toBe("poniżej 1 km");
     // The old rule (the mean of the places) said about 74 km here: out of the 50 km circle.
     expect(haversineKm(54.0009, 18, 54, 19.25)).toBeGreaterThan(NEARBY_RADIUS_KM);
   });
@@ -198,16 +198,16 @@ describe("nearbyCollections", () => {
 
 describe("texts of W okolicy", () => {
   it("formats the distance in whole kilometres, below one kilometre as a phrase", () => {
-    expect(formatNearbyDistance(0.2)).toBe("poniżej 1 km");
-    expect(formatNearbyDistance(0.49)).toBe("poniżej 1 km");
-    expect(formatNearbyDistance(0.5)).toBe("1 km");
-    expect(formatNearbyDistance(12.4)).toBe("12 km");
-    expect(formatNearbyDistance(49.6)).toBe("50 km");
+    expect(formatNearbyDistance(0.2)).toBe("poniżej 1 km");
+    expect(formatNearbyDistance(0.49)).toBe("poniżej 1 km");
+    expect(formatNearbyDistance(0.5)).toBe("1 km");
+    expect(formatNearbyDistance(12.4)).toBe("12 km");
+    expect(formatNearbyDistance(49.6)).toBe("50 km");
   });
 
   it("names every problem in Polish", () => {
     expect(nearbyProblemMessage("denied")).toBe(
-      "Nie mamy zgody na lokalizację. Zezwól na nią w ustawieniach przeglądarki.",
+      "Nie mamy dostępu do lokalizacji. Zezwól na niego w ustawieniach przeglądarki.",
     );
     expect(nearbyProblemMessage("unavailable")).toContain("Nie udało się ustalić");
     expect(nearbyProblemMessage("timeout")).toContain("zbyt długo");
@@ -217,13 +217,15 @@ describe("texts of W okolicy", () => {
   it("says the list is sorted, with a note when the reading is coarse", () => {
     // UX-P3-02: the message says what the distance on a card is measured to.
     expect(nearbySortedMessage(4, false)).toBe(
-      "Kolekcje od najbliższej. Odległość liczymy do najbliższego miejsca kolekcji.",
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
     );
     expect(nearbySortedMessage(1, true)).toBe(
-      "Kolekcje od najbliższej. Odległość liczymy do najbliższego miejsca kolekcji. Położenie jest niedokładne, więc odległości są przybliżone.",
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca). Odległości są przybliżone.",
     );
     // Without any known distance there is nothing to sort, and no note about accuracy.
-    expect(nearbySortedMessage(0, false)).toContain("żadna nie ma miejsc na mapie");
+    expect(nearbySortedMessage(0, false)).toContain(
+      "Żadna kolekcja nie ma jeszcze miejsc na mapie",
+    );
     expect(nearbySortedMessage(0, true)).not.toContain("niedokładna");
   });
 });

@@ -21,7 +21,7 @@ async function signedInPage(browser: Browser, name: string, geolocation = false)
   );
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
 
   await page.getByText("Logowanie hasłem").click();
 
@@ -185,9 +185,7 @@ test.describe("the competition path", () => {
     await explorer.goto(`/places/${placeId}`);
     await waitForHydration(explorer);
     await explorer.getByRole("button", { name: "Chcę zobaczyć", exact: true }).click();
-    await expect(
-      explorer.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”."),
-    ).toBeVisible();
+    await expect(explorer.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
     await explorer.goto("/my/want-to-see");
     await expect(explorer.getByRole("link", { name: /Most ze ścieżki/ })).toContainText(
       "Zapisano:",
@@ -197,21 +195,15 @@ test.describe("the competition path", () => {
     await waitForHydration(explorer);
     await explorer.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     await expect(explorer.getByText("Most ze ścieżki jest w Twoim albumie.")).toBeVisible();
-    // The count (1/1 on the collection card, after the page is read again) and the message of
-    // a complete collection with its title; a collection of 0 places or visited > total fails.
-    await expect(
-      explorer
-        .getByRole("main")
-        .getByText(/(^|\s)1\/1 odwiedzone/)
-        .first(),
-    ).toBeAttached();
+    // The count (1 z 1, once on the page: the saved collection is only in "Twoje kolekcje z tym
+    // miejscem", not repeated on a card) and the message of a complete collection with its title;
+    // a collection of 0 places or visited > total fails.
+    const next = explorer.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
-    const next = explorer.getByRole("list", { name: "Co dalej" });
-
-    await expect(next).toContainText(
-      `Kolekcja ${title} jest kompletna: masz wszystkie jej miejsca.`,
-    );
-    await expect(next).not.toContainText("Najbliższe nieodwiedzone");
+    await expect(next).toContainText(title);
+    await expect(next).toContainText("1 z 1 odkrytych");
+    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
+    await expect(next).not.toContainText("Kolejny cel");
 
     await explorer.goto("/my/collections");
     await expect(explorer.getByRole("link", { name: title })).toContainText("1/1 odwiedzone");

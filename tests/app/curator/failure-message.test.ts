@@ -5,7 +5,7 @@ import { describeFailure, fieldHints, parseNumberField } from "@/app/curator/fai
 describe("describeFailure of the cover choice (E4-3)", () => {
   it("explains a photo that cannot be the cover and offers a reload", () => {
     expect(describeFailure(422, { reason: "cover_not_allowed" }, "collection")).toMatchObject({
-      message: expect.stringContaining("nie może być okładką"),
+      message: expect.stringContaining("nie można już ustawić jako okładki"),
       stale: true,
     });
   });
@@ -26,10 +26,13 @@ describe("describeFailure", () => {
     const place = describeFailure(409, { reason: "stale_version" }, "place");
 
     expect(collection).toMatchObject({
-      message: "Ktoś zmienił tę kolekcję, odśwież.",
+      message: "Ktoś zmienił tę kolekcję. Odśwież stronę.",
       stale: true,
     });
-    expect(place).toMatchObject({ message: "Ktoś zmienił to miejsce, odśwież.", stale: true });
+    expect(place).toMatchObject({
+      message: "Ktoś zmienił to miejsce. Odśwież stronę.",
+      stale: true,
+    });
   });
 
   it("explains the other conflicts", () => {
@@ -43,10 +46,10 @@ describe("describeFailure", () => {
       "To miejsce jest już w kolekcji.",
     );
     expect(describeFailure(409, { reason: "too_many_places" }, "place").message).toBe(
-      "Kolekcja ma już 500 miejsc, to najwięcej. Usuń któreś, by dodać nowe.",
+      "Kolekcja ma już 500 miejsc. Usuń któreś, żeby dodać nowe.",
     );
     expect(describeFailure(409, { reason: "too_many_collections" }, "collection").message).toBe(
-      "Organizacja ma już 200 kolekcji, to najwięcej. Nie da się utworzyć kolejnej.",
+      "Organizacja ma już 200 kolekcji. Kolejnej nie utworzysz.",
     );
     expect(describeFailure(409, { reason: "other" }, "place").message).toContain(
       "Spróbuj ponownie",
@@ -66,7 +69,7 @@ describe("describeFailure", () => {
     [401, "Zaloguj się ponownie"],
     [403, "Nie masz uprawnień"],
     [404, "Nie znaleziono"],
-    [413, "zbyt duże"],
+    [413, "za długi"],
     [429, "Za dużo zapisów"],
     [503, "Nie udało się zapisać"],
   ])("maps status %i to a Polish message", (status, text) => {

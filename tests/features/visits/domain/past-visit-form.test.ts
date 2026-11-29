@@ -7,6 +7,7 @@ import {
   pickedCountMessage,
   pastVisitFailureMessage,
   pastVisitRemovalFailureMessage,
+  pastVisitPlaceSavedMessage,
   pastVisitSavedMessage,
   toPastVisitDateBody,
 } from "@/features/visits/domain/past-visit-form";
@@ -77,6 +78,8 @@ describe("messages", () => {
 
   it("counts what was saved and what was skipped, with Polish plurals", () => {
     expect(pastVisitSavedMessage(1, 0)).toBe("Zapisano 1 wizytę z przeszłości.");
+    expect(pastVisitPlaceSavedMessage(1, 0)).toBe("Dawna wizyta jest w Twoim albumie.");
+    expect(pastVisitPlaceSavedMessage(0, 1)).toBe("To miejsce jest już w Twoim albumie.");
     expect(pastVisitSavedMessage(2, 0)).toBe("Zapisano 2 wizyty z przeszłości.");
     expect(pastVisitSavedMessage(5, 0)).toBe("Zapisano 5 wizyt z przeszłości.");
     expect(pastVisitSavedMessage(12, 0)).toBe("Zapisano 12 wizyt z przeszłości.");
@@ -89,8 +92,8 @@ describe("messages", () => {
   });
 
   it("says when nothing was added because the places already had a visit", () => {
-    expect(pastVisitSavedMessage(0, 1)).toContain("w tym miejscu");
-    expect(pastVisitSavedMessage(0, 2)).toContain("w tych miejscach");
+    expect(pastVisitSavedMessage(0, 1)).toBe("To miejsce jest już w Twoim albumie.");
+    expect(pastVisitSavedMessage(0, 2)).toBe("Te miejsca są już w Twoim albumie.");
   });
 
   it("writes the badge of the place page", () => {

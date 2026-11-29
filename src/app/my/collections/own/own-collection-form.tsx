@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -12,8 +13,10 @@ import {
 import {
   OWN_REGIONS,
   OWN_REGION_LABELS,
+  OWN_REGION_NATIONWIDE,
   type OwnRegion,
 } from "@/features/own-collections/domain/own-collection";
+import { HIDDEN_CHARACTERS_MESSAGE, hasForbiddenCharacter } from "@/lib/text/forbidden-characters";
 
 import { callOwnApi } from "./own-api";
 
@@ -26,13 +29,13 @@ type Props = Readonly<
 const FIELDS = {
   title: ["own-collection-title", "Nazwa"],
   summary: ["own-collection-summary", "Opis"],
-  region: ["own-collection-region", "Region"],
+  region: ["own-collection-region", "Obszar"],
 } as const;
 
 const HINTS: Readonly<Record<string, string>> = {
   title: `Wpisz nazwę kolekcji (do ${COLLECTION_TITLE_MAX_LENGTH} znaków).`,
   summary: `Opis może mieć najwyżej ${COLLECTION_SUMMARY_MAX_LENGTH} znaków.`,
-  region: "Wybierz region.",
+  region: "Wybierz obszar z listy.",
 };
 
 // Name, short description and region of an own collection. The outer part keeps the message of
@@ -66,12 +69,26 @@ function Fields({
   const router = useRouter();
   const initial: Omit<Values, "region"> =
     props.mode === "edit" ? props.collection : { title: "", summary: "" };
-  // A new collection starts without a region: no region is assumed for a person from elsewhere.
-  const initialRegion = props.mode === "edit" ? props.collection.region : "";
+  // A new collection starts with the whole of Poland; an existing one keeps its saved area.
+  const initialRegion = props.mode === "edit" ? props.collection.region : OWN_REGION_NATIONWIDE;
   const [summaryLength, setSummaryLength] = useState(initial.summary.length);
   const [pending, setPending] = useState(false);
   const refused = feedback?.kind === "error" ? feedback.fields : [];
-  const hint = (name: keyof typeof FIELDS) => (refused.includes(name) ? HINTS[name] : undefined);
+  // What was sent last: the sentence about hidden characters only when they are the cause.
+  const [sent, setSent] = useState<Pick<Values, "title" | "summary"> | null>(null);
+  const hint = (name: keyof typeof FIELDS) => {
+    if (!refused.includes(name)) {
+      return undefined;
+    }
+
+    const hidden =
+      sent !== null &&
+      (name === "title"
+        ? hasForbiddenCharacter(sent.title, false)
+        : name === "summary" && hasForbiddenCharacter(sent.summary, true));
+
+    return hidden ? `${HINTS[name]} ${HIDDEN_CHARACTERS_MESSAGE}` : HINTS[name];
+  };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -88,6 +105,7 @@ function Fields({
     };
 
     setPending(true);
+    setSent({ title: values.title, summary: values.summary });
 
     if (props.mode === "create") {
       const result = await callOwnApi<{ id: string }>("POST", "/api/me/own-collections", values);
@@ -157,14 +175,9 @@ function Fields({
           />
         )}
       </Field>
-      <Field id={FIELDS.region[0]} label="Region" invalidHint={hint("region")}>
+      <Field id={FIELDS.region[0]} label="Obszar" invalidHint={hint("region")}>
         {(aria) => (
           <select {...aria} name="region" defaultValue={initialRegion} required>
-            {initialRegion === "" ? (
-              <option value="" disabled>
-                Wybierz region
-              </option>
-            ) : null}
             {OWN_REGIONS.map((region) => (
               <option key={region} value={region}>
                 {OWN_REGION_LABELS[region]}
@@ -192,6 +205,11 @@ function Fields({
               ? "Zapisywanie…"
               : "Zapisz zmiany"}
         </button>
+        {props.mode === "create" ? (
+          <Link className="button button--outline" href="/my/collections">
+            Anuluj
+          </Link>
+        ) : null}
       </div>
     </form>
   );

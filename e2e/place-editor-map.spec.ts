@@ -68,7 +68,7 @@ async function stubTiles(page: Page): Promise<string[]> {
 }
 
 async function signInAsCurator(page: Page) {
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
@@ -266,6 +266,21 @@ test.describe("place editor with a map", () => {
       await page.getByRole("button", { name: "Pokaż mapę" }).click();
       await expect(page.getByTestId("place-map")).toBeVisible();
       await expectNoAccessibilityViolations(page);
+      // The OpenStreetMap credit uses the page tokens, not the white library background.
+      const colors = await page.locator(".leaflet-control-attribution").evaluate((node) => {
+        const probe = document.createElement("div");
+
+        probe.style.background = "var(--color-surface-glass)";
+        document.body.append(probe);
+        const expected = getComputedStyle(probe).backgroundColor;
+
+        probe.remove();
+
+        return { actual: getComputedStyle(node).backgroundColor, expected };
+      });
+
+      expect(colors.actual).toBe(colors.expected);
+      await expect(page.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
     });
 
     // An existing place: the same, with the position already set.

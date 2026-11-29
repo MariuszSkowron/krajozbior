@@ -169,7 +169,7 @@ async function signedInPage(browser: Browser, theme: "dark" | "light" = "dark"):
 
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
@@ -177,7 +177,8 @@ async function signedInPage(browser: Browser, theme: "dark" | "light" = "dark"):
   await form.getByLabel("E-mail").fill(EXPLORER);
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
-  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
+  // Every explorer lands on the start page after signing in, not on the profile.
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
 
   return page;
 }
@@ -270,7 +271,7 @@ test.describe("home page: the R3 look", () => {
         await context.addCookies([{ name: THEME_COOKIE, value: theme, url: "http://127.0.0.1" }]);
 
         const page = await context.newPage();
-        const { placeIds, firstPlaceName } = seeded!;
+        const { placeIds } = seeded!;
 
         await page.goto("/");
         await waitForHydration(page);
@@ -278,12 +279,16 @@ test.describe("home page: the R3 look", () => {
 
         const main = page.getByRole("main");
         const photo = main.locator('img[fetchpriority="high"]');
-        const heading = main.getByRole("heading", { level: 1, name: /Odkrywaj miejsca/ });
+        const heading = main.getByRole("heading", { level: 1, name: /Zbuduj własną mapę Polski/ });
         // "Załóż konto" is the main button; "Masz już konto? Zaloguj się" is a link under them.
         const login = main.getByRole("link", { name: "Załóż konto" });
         const haveAccount = main.getByText("Masz już konto?");
         const collections = main.getByRole("link", { name: "Zobacz kolekcje" });
-        const placeLink = main.getByRole("link", { name: firstPlaceName });
+        // The title of the photo in the credit leads to the place; the cards of collections also
+        // carry the place name (alt of the cover), so the link is found by target in the credit.
+        const placeLink = main
+          .locator("p", { hasText: "fot. Fikcyjny Autor R3" })
+          .locator(`a[href="/places/${placeIds[0]}"]`);
 
         await expect(photo).toBeVisible();
         await expect(heading).toBeVisible();
@@ -320,7 +325,7 @@ test.describe("home page: the R3 look", () => {
         if (theme === "dark") {
           for (const part of [
             heading,
-            main.getByText(/Gotowe kolekcje miejsc/),
+            main.getByText(/Od surowych murów zamków/),
             haveAccount,
             main.getByText("fot. Fikcyjny Autor R3"),
           ]) {
@@ -377,7 +382,7 @@ test.describe("home page: the R3 look", () => {
 
         const main = page.getByRole("main");
         const photo = main.locator('img[fetchpriority="high"]');
-        const heading = main.getByRole("heading", { level: 1, name: /Odkrywaj miejsca/ });
+        const heading = main.getByRole("heading", { level: 1, name: /Zbuduj własną mapę Polski/ });
         const login = main.getByRole("link", { name: "Załóż konto" });
         const collections = main.getByRole("link", { name: "Zobacz kolekcje" });
 
@@ -386,7 +391,7 @@ test.describe("home page: the R3 look", () => {
 
         for (const part of [
           heading,
-          main.getByText(/Gotowe kolekcje miejsc/),
+          main.getByText(/Od surowych murów zamków/),
           main.getByText("Masz już konto?"),
           main.getByText("fot. Fikcyjny Autor R3"),
         ]) {
@@ -464,8 +469,8 @@ test.describe("home page: the R3 look", () => {
   for (const size of [
     { name: "1440", width: 1440, height: 900, reserved: 0 },
     { name: "1024", width: 1024, height: 768, reserved: 0 },
-    { name: "834", width: 834, height: 1112, reserved: 0 },
-    // On a phone the bottom bar (about 64 px) covers the lower edge of the window.
+    // Below 1024 px the bottom bar (about 64 px) covers the lower edge of the window.
+    { name: "834", width: 834, height: 1112, reserved: 80 },
     { name: "390", width: 390, height: 844, reserved: 80 },
   ]) {
     for (const theme of ["dark", "light"] as const) {
@@ -507,15 +512,13 @@ test.describe("home page: the R3 look", () => {
         const album = main.getByRole("heading", { level: 2, name: "Twój album" });
         const albumBox = (await album.boundingBox())!;
 
-        // Laptop: the album is in the first screen. Phone (as in the mock-up, whose first screen
-        // ends under the banner): the number 2/6 with its bar is, the album follows below.
+        // The cover of the collection is a tall banner (16:9, up to 608 px), so on every
+        // size the number 2/6 with its bar is in the first screen and the album follows directly
+        // below the banner (the order is checked further down).
         const visibleBottom = size.height - size.reserved;
         const progressBox = (await banner.getByText("odwiedzone", { exact: true }).boundingBox())!;
 
         expect(progressBox.y + progressBox.height).toBeLessThanOrEqual(visibleBottom);
-        if (size.width >= 1440) {
-          expect(albumBox.y + albumBox.height).toBeLessThanOrEqual(visibleBottom);
-        }
         await expect(main.getByText("Odkryte miejsca")).toBeVisible();
         expect(await overflowOf(page)).toBeLessThanOrEqual(0);
 
@@ -553,8 +556,13 @@ test.describe("home page: the R3 look", () => {
 
         const main = page.getByRole("main");
         const photo = main.locator('img[fetchpriority="high"]');
-        const heading = main.getByRole("heading", { level: 1, name: "Wybierz pierwszą kolekcję" });
-        const sentence = main.getByText("Zapisz kolekcję, a pokażemy tu Twój postęp");
+        const heading = main.getByRole("heading", {
+          level: 1,
+          name: "Wybierz swoją pierwszą kolekcję",
+        });
+        const sentence = main.getByText(
+          "Zacznij od miejsc, które masz niemal na wyciągnięcie ręki",
+        );
         const collections = main.getByRole("link", { name: "Zobacz kolekcje" }).first();
         const photoBox = (await photo.boundingBox())!;
 
@@ -586,8 +594,10 @@ test.describe("home page: the R3 look", () => {
           expect(await contrastOver(page, part, inset), label).toBeGreaterThanOrEqual(4.5);
         }
         await expect(main.getByRole("heading", { level: 2, name: "Twój album" })).toHaveCount(0);
-        await expect(main.getByText("Nie masz jeszcze zapisanych kolekcji")).toHaveCount(0);
-        await expect(main.getByText("Odkrywaj miejsca")).toHaveCount(0);
+        await expect(main.getByText("Zapisz pierwszą kolekcję, którą chcesz zbierać")).toHaveCount(
+          0,
+        );
+        await expect(main.getByText("Zbuduj własną")).toHaveCount(0);
 
         // "Kolekcje do odkrycia": cards, with a link "Wszystkie kolekcje" in the heading row.
         const discover = main.locator("#do-odkrycia");

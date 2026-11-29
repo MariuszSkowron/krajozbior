@@ -32,7 +32,7 @@ async function expectNoAccessibilityViolations(page: Page) {
 }
 
 async function signInAsCurator(page: Page) {
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
 
   await page.getByText("Logowanie hasłem").click();
 
@@ -116,7 +116,8 @@ test.describe("public catalog pages", () => {
     expect(placeResponse?.headers()["cache-control"]).toBe("private, no-store");
     await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: "Most Tczewski" })).toBeVisible();
-    await expect(page.getByRole("link", { name: DEMO_TITLE })).toHaveAttribute(
+    // The place page also has a card of the collection; the plain link is the one with exactly the title.
+    await expect(page.getByRole("link", { name: DEMO_TITLE, exact: true })).toHaveAttribute(
       "href",
       `/collections/${DEMO_SLUG}`,
     );

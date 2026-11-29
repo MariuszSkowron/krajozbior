@@ -194,7 +194,7 @@ test.describe("photos from Wikimedia Commons", () => {
 
     const credit = figure.locator("figcaption");
 
-    await expect(credit).toContainText(`Autor: ${AUTHOR}`);
+    await expect(credit).toContainText(`fot. ${AUTHOR}`);
     await expect(credit.getByRole("link", { name: AUTHOR })).toHaveAttribute("href", AUTHOR_URL);
     await expect(credit.getByRole("link", { name: "Wikimedia Commons" })).toHaveAttribute(
       "href",
@@ -204,9 +204,12 @@ test.describe("photos from Wikimedia Commons", () => {
       "href",
       LICENSE_URL,
     );
-    await expect(credit).toContainText("Tytuł pliku: „Zamek testowy”.");
-    await expect(credit).toContainText("Zdjęcie zmniejszyliśmy i zapisaliśmy w formacie WebP.");
-    await expect(credit).toContainText("Tę kopię udostępniamy na tej samej licencji.");
+    await expect(credit).toContainText("„Zamek testowy”, fot.");
+    await expect(credit.getByRole("link", { name: "zmieniono" })).toHaveAttribute(
+      "href",
+      "/zrodla#zdjecia",
+    );
+    await expect(credit).not.toContainText("WebP");
   });
 
   test("the file of a public photo is cacheable for a day and has exactly one Content-Security-Policy", async ({

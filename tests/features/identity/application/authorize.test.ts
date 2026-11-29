@@ -20,6 +20,7 @@ function providerFor(actor: Actor | null | Error): IdentityProvider {
     signOut: async () => [],
     getSessionCreatedAt: async () => null,
     getSessionEmail: async () => null,
+    getAccountCreatedAt: async () => null,
     deleteAccount: async () => false,
   };
 }

@@ -271,13 +271,12 @@
   font-weight: var(--font-weight-strong);
 }
 
-/* Informacja o wpisanym położeniu, które nie przesuwa pinezki; pusta, gdy nie ma czego mówić. */
+/* Informacja o wpisanym położeniu, które nie przesuwa pinezki. Zajmuje miejsce także pusta: gdy
+   znika przy opuszczeniu pola tuż przed kliknięciem „Dodaj miejsce”, przycisk nie ucieka spod
+   kursora i kliknięcie nie przepada. */
 .pinNote {
   margin-block: 0;
-}
-
-.pinNote:empty {
-  display: none;
+  min-block-size: 1lh;
 }
 
 .fieldset > * + * {

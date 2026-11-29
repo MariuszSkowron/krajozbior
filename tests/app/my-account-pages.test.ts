@@ -130,7 +130,7 @@ describe("deletion screen", () => {
 
     const html = await render();
 
-    expect(html).toContain("Konto administratora usuwa zespół");
+    expect(html).toContain("Konta administratora nie usuniesz tutaj. Usuwa je zespół.");
     expect(html).not.toContain("<form");
     expect(mocks.getSessionCreatedAt).not.toHaveBeenCalled();
   });
@@ -141,9 +141,9 @@ describe("deletion screen", () => {
         "managed_account",
         "jesteś jedyną osobą w zespole organizacji. Napisz do nas na adres partnerzy@krajozbior.pl",
       ],
-      ["invalid_confirmation", "Wpisz dokładnie słowo USUŃ"],
+      ["invalid_confirmation", "Wpisz dokładnie: USUŃ"],
       ["stale_session", "Minęło ponad 15 minut od logowania"],
-      ["invalid_request", "Nie udało się odczytać formularza"],
+      ["invalid_request", "Nie udało się usunąć konta. Konto zostało bez zmian. Spróbuj ponownie."],
       ["unavailable", "Konto zostało bez zmian"],
     ]) {
       const html = await render({ blad: code });

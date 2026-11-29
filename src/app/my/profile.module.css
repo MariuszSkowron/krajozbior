@@ -14,6 +14,17 @@
     justify-items: start;
     padding-block: var(--space-xl);
   }
+
+  /* Profil: każdy pas na całą szerokość treści (pozostałe ekrany zostają przy lewej krawędzi). */
+  .page.profile {
+    justify-items: stretch;
+  }
+}
+
+/* Profil jest kontenerem zapytań: dwie strefy obok siebie zależą od szerokości obszaru treści
+   (z menu bocznym albo bez), nie od szerokości okna. */
+.page.profile {
+  container: profile / inline-size;
 }
 
 /* Spokojna informacja nad profilem (np. „Masz już konto z tym adresem”). */
@@ -26,9 +37,84 @@
   border-radius: var(--radius-md);
 }
 
-.header {
+.title {
+  margin: 0;
+}
+
+/* Panel konta: tożsamość i liczby w jednym pasie. Do 64 rem jedna kolumna; od 64 rem
+   tożsamość po lewej, liczby po prawej, oddzielone linią (układ wewnątrz panelu, strona zostaje
+   jedną kolumną). */
+.accountPanel {
+  display: grid;
+  gap: var(--space-lg);
+  box-sizing: border-box;
+  padding: var(--space-lg);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+/* Górna część: panel konta i Skrytka. Poniżej 64 rem jedno pod drugim; od 64 rem w jednym rzędzie
+   o równej wysokości (panel po lewej, zwarta Skrytka po prawej). */
+.topRow {
+  display: grid;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
+@media (min-width: 64rem) {
+  .topRow {
+    align-items: stretch;
+  }
+
+  .accountPanel {
+    padding: var(--space-xl);
+    align-content: start;
+  }
+
+  /* Sama (bez Skrytki) tożsamość i liczby leżą obok siebie; ze Skrytką: tożsamość nad liczbami. */
+  .topRow:not(.topRowVault) .accountPanel {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-xl);
+  }
+
+  .topRow:not(.topRowVault) .statsZone {
+    padding-inline-start: var(--space-xl);
+    border-inline-start: 1px solid var(--color-border-subtle);
+  }
+}
+
+/* Ze Skrytką dwie strefy stoją obok siebie dopiero, gdy obszar treści jest dość szeroki: panel
+   konta (trzy liczby po 9 rem + 2 odstępy 1 rem + wcięcia 2 × 2 rem = 33 rem) i Skrytka (22 rem)
+   z odstępem 1,5 rem to 56,5 rem, zaokrąglone do 57 rem. Węższy obszar (tablet, okno z menu
+   bocznym ok. 1024 px): jedna kolumna. */
+@container profile (min-width: 57rem) {
+  .topRowVault {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: stretch;
+  }
+
+  .topRowVault .accountPanel {
+    padding: var(--space-xl);
+    /* Panel jest tak wysoki jak Skrytka: treść w pionie na środku, bez pustego pasa pod liczbami. */
+    align-content: center;
+  }
+
+  .topRowVault .statsZone {
+    padding-block-start: var(--space-lg);
+    border-block-start: 1px solid var(--color-border-subtle);
+  }
+}
+
+.header,
+.identityZone {
   display: grid;
   gap: var(--space-sm);
+}
+
+.identityZone {
+  align-content: start;
 }
 
 .header h1,
@@ -56,19 +142,35 @@
   flex: none;
   place-items: center;
   box-sizing: border-box;
-  width: var(--size-touch-min);
-  height: var(--size-touch-min);
+  width: calc(var(--size-touch-min) + var(--space-sm));
+  height: calc(var(--size-touch-min) + var(--space-sm));
   background: var(--color-surface-tint);
   color: var(--color-text-strong);
+  font-size: var(--font-size-lg);
   font-weight: var(--font-weight-strong);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-pill);
 }
 
+@media (min-width: 64rem) {
+  .avatar {
+    width: 4rem;
+    height: 4rem;
+    font-size: var(--font-size-xl);
+  }
+}
+
 .name {
+  font-family: var(--font-family-display);
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-strong);
   overflow-wrap: anywhere;
+}
+
+@media (min-width: 64rem) {
+  .name {
+    font-size: var(--font-size-xl);
+  }
 }
 
 .visibility {
@@ -110,13 +212,17 @@
   }
 }
 
-.page nav,
-.section {
+/* Kafelki przejść na całą szerokość ramy. */
+.page nav {
   align-self: stretch;
+  justify-self: stretch;
 }
 
+/* Sekcje ekranu ustawień i zgłoszeń. */
 .section {
   display: grid;
+  align-self: stretch;
+  align-content: start;
   gap: var(--space-sm);
 }
 
@@ -124,31 +230,242 @@
   margin: 0;
 }
 
-/* D-66: blok „Zostań kuratorem” z etykietą „W przygotowaniu”; bez przycisku, sam tekst i link. */
-.invite {
+/* Liczby w panelu konta: etykieta sekcji jak podpisy liczb (mono, wersaliki). */
+.statsZone {
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.statsZone h2 {
+  margin: 0;
+  color: var(--color-text-label);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular, 400);
+  letter-spacing: var(--font-tracking-label);
+  text-transform: uppercase;
+}
+
+/*
+ * Skrytka jako baner: nocny pas na całą szerokość treści (klasa theme-dark daje tokeny nocne
+ * także w jasnym motywie), miękka poświata w barwach kategorii „Krajozbiór” i gradientowa
+ * krawędź u góry. Telefon: jedna kolumna (nagłówek, karta, przycisk). Od 48 rem karta po lewej,
+ * nagłówek i przycisk po prawej, wyrównane do środka wysokości karty. Od 64 rem Skrytka jest
+ * zwarta i stoi obok panelu konta: nagłówek, karta, przycisk w jednej kolumnie.
+ */
+.vaultPanel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-lg);
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: var(--space-xl) var(--space-lg);
+  background:
+    radial-gradient(
+      60% 90% at 18% 55%,
+      color-mix(in srgb, var(--color-legendary-krajozbior-end) 30%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 90% at 80% 45%,
+      color-mix(in srgb, var(--color-legendary-krajozbior-start) 22%, transparent),
+      transparent 70%
+    ),
+    var(--color-surface-canvas);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+/* Gradientowa krawędź u góry baneru. */
+.vaultPanel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: var(--border-width-state);
+  background: linear-gradient(
+    90deg,
+    var(--color-legendary-krajozbior-start),
+    var(--color-legendary-krajozbior-end)
+  );
+}
+
+.vaultTitle {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-xl);
+  text-align: center;
+}
+
+/* Karta lekko uniesiona: cień w barwie kategorii pod nią. */
+.vaultCard {
+  position: relative;
+  inline-size: min(100%, 18rem);
+  border-radius: var(--radius-md);
+  box-shadow: 0 var(--space-md) var(--space-xl)
+    color-mix(in srgb, var(--color-legendary-krajozbior-end) 35%, transparent);
+}
+
+/* Nakładka na kartę: tylko mysz i dotyk (poza kolejnością tabulacji i czytnikiem ekranu). */
+.vaultOverlay {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.vaultButton {
+  justify-self: center;
+  text-align: center;
+  /* Skrytka ma zawsze nocne tło; obrys w kolorze tekstu drugorzędnego daje ok. 10:1 (min. 3:1). */
+  border-color: var(--color-text-secondary);
+}
+
+@media (min-width: 48rem) {
+  .vaultPanel {
+    grid-template-columns: 18rem minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: var(--space-xl);
+    row-gap: var(--space-md);
+    justify-items: start;
+    padding: var(--space-xl);
+  }
+
+  .vaultCard {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    transform: rotate(-1.5deg);
+  }
+
+  .vaultTitle {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: center;
+    text-align: center;
+    font-size: var(--font-size-3xl);
+  }
+
+  .vaultButton {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: center;
+  }
+}
+
+/* Zwarta Skrytka obok panelu konta (ten sam próg kontenera co układ dwóch stref): jedna
+   kolumna, karta ok. 13 rem, bez pustych obszarów. Poniżej progu zostaje baner z 48 rem. */
+@container profile (min-width: 57rem) {
+  .vaultPanel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    align-content: center;
+    justify-items: center;
+    row-gap: var(--space-md);
+    padding: var(--space-xl) var(--space-lg);
+  }
+
+  .vaultTitle {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: var(--font-size-2xl);
+  }
+
+  .vaultCard {
+    grid-column: 1;
+    grid-row: 2;
+    inline-size: 13rem;
+  }
+
+  .vaultButton {
+    grid-column: 1;
+    grid-row: 3;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vaultCard {
+    transition: transform var(--motion-duration-medium) var(--motion-easing-standard);
+  }
+
+  .vaultCard:hover {
+    transform: translateY(calc(-1 * var(--space-xs))) rotate(0deg);
+  }
+}
+
+/* Kafelki przejść: telefon 2 kolumny (od ok. 330 px szerokości treści; węższy ekran: 1),
+   komputer 3–4 kolumny. Kafelek to jeden link, bez zmiany tła po najechaniu (zmienia się obrys). */
+.tiles {
   display: grid;
   gap: var(--space-sm);
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Komputer: kafelki wypełniają szerokość treści; kafelek jest dość szeroki, żeby adres e-mail
+   mieścił się w jednym wierszu. */
+@media (min-width: 48rem) {
+  .tiles {
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  }
+}
+
+/* Szeroki ekran: najwyżej 4 kafelki w rzędzie. */
+@media (min-width: 64rem) {
+  .tiles {
+    grid-template-columns: repeat(auto-fit, minmax(max(14rem, 22%), 1fr));
+  }
+}
+
+.tiles > li {
+  display: grid;
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  min-height: var(--size-touch-min);
   padding: var(--space-md);
   background: var(--color-surface-card);
+  color: var(--color-text-primary);
+  text-decoration: none;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
 }
 
-.invite p {
-  margin: 0;
+.tile:hover {
+  border-color: var(--color-border-strong);
+}
+
+.tileIcon {
+  display: inline-flex;
+  color: var(--color-text-accent);
+}
+
+.tileTitle {
+  font-weight: var(--font-weight-strong);
+  color: var(--color-text-strong);
   overflow-wrap: anywhere;
 }
 
-.inviteTitle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-  margin: 0;
+.tileText {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 
 .soon {
-  padding: var(--space-xs) var(--space-sm);
+  padding: 0 var(--space-sm);
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-strong);
@@ -156,56 +473,13 @@
   border-radius: var(--radius-md);
 }
 
-.links {
-  display: grid;
-  gap: var(--space-sm);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-@media (min-width: 48rem) {
-  .links {
-    max-width: 28rem;
-  }
-}
-
-/* Cały wiersz jest celem dotyku (min. 44 px). */
-.link {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: var(--size-touch-min);
-  padding: var(--space-md);
-  background: var(--color-surface-card);
-  color: var(--color-text-primary);
-  font-weight: var(--font-weight-strong);
-  text-decoration: none;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-}
-
-.link:hover {
-  border-color: var(--color-border-strong);
-}
-
 /* E9-3: liczby jako jedna karta z trzema kolumnami (jak „Twój album”); etykiety się łamią. */
 .stats {
   display: grid;
   gap: var(--space-md);
   margin: 0;
-  padding: var(--space-md);
+  padding: 0;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  background: var(--color-surface-card);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-}
-
-@media (min-width: 48rem) {
-  .stats {
-    max-width: 40rem;
-  }
 }
 
 .stat {
@@ -230,10 +504,57 @@
   color: var(--color-text-secondary);
 }
 
+.statsNote {
+  margin: var(--space-sm) 0 0;
+  color: var(--color-text-secondary);
+}
+
 .stat dd {
   margin: 0;
   color: var(--color-text-strong);
   font-family: var(--font-family-display);
   font-size: var(--font-size-2xl);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48rem) {
+  .stat dd {
+    font-size: var(--font-size-3xl);
+  }
+}
+
+@media (min-width: 64rem) {
+  .stat dd {
+    font-size: var(--font-size-4xl);
+  }
+}
+
+/* Ustawienia: jedna kolumna z odstępem, od 64 rem formularz (D-53) i konto obok siebie. */
+.columns {
+  display: grid;
+  gap: var(--space-xl);
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .columns {
+    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
+  }
+}
+
+/* Lista odnośników w sekcji „Konto”: bez kropki listy. */
+.links {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
 }

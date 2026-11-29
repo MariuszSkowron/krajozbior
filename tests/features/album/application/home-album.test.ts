@@ -20,7 +20,9 @@ function makeDeps(over: Partial<AlbumRepository> = {}) {
     homeIncompleteSaved: vi.fn(async () => [
       { id: "a", slug: "a", title: "A", total: 4, visited: 1 },
     ]),
-    homeUnvisitedPlaces: vi.fn(async () => [{ collectionId: "a", name: "Zamek", position: 2 }]),
+    homeUnvisitedPlaces: vi.fn(async () => [
+      { collectionId: "a", placeId: "pz", name: "Zamek", position: 2 },
+    ]),
     homeStartedUnsaved: vi.fn(async () => []),
     homeHasSavedWithPlaces: vi.fn(async () => true),
     ...over,
@@ -69,7 +71,17 @@ describe("getHomeAlbum", () => {
         recentVisits: [],
         homeReturn: {
           hasSaved: true,
-          remaining: [{ slug: "a", title: "A", remaining: 3, names: ["Zamek"] }],
+          remaining: [
+            {
+              slug: "a",
+              title: "A",
+              remaining: 3,
+              visited: 1,
+              total: 4,
+              names: ["Zamek"],
+              next: { id: "pz", name: "Zamek" },
+            },
+          ],
           saveNudge: null,
         },
       },

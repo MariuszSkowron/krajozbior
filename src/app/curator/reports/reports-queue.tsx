@@ -62,10 +62,10 @@ function failureText(status: number, reason: unknown): string {
 
       return "To zgłoszenie rozpatrzył już ktoś inny. Odśwież listę.";
     case 429:
-      return "Za dużo decyzji w krótkim czasie. Spróbuj za chwilę.";
+      return "Za dużo decyzji. Spróbuj za chwilę.";
     case 413:
     case 422:
-      return "Popraw powód lub notatkę i spróbuj jeszcze raz.";
+      return "Popraw powód lub notatkę i spróbuj ponownie.";
     default:
       return "Nie udało się zapisać decyzji. Spróbuj ponownie za chwilę.";
   }
@@ -285,7 +285,7 @@ export function ReportsQueue({
       {visible.length === 0 ? (
         <p ref={emptyRef} tabIndex={-1} className={`${curator.empty} ${styles.emptyState}`}>
           {state === "open"
-            ? "Nic nie czeka na decyzję. Gdy odkrywca zgłosi problem z miejscem Twojej organizacji, zobaczysz go tutaj."
+            ? "Nic nie czeka na decyzję."
             : "Nie ma jeszcze rozpatrzonych zgłoszeń."}
         </p>
       ) : (

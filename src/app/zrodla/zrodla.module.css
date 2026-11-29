@@ -3,9 +3,46 @@
  * tokens.css. Odnośniki mają cel dotykowy co najmniej 44 px.
  */
 .page {
+  position: relative;
   display: grid;
   gap: var(--space-md);
   padding-block: var(--space-lg) var(--space-xl);
+}
+
+.head,
+.text {
+  display: grid;
+  gap: var(--space-md);
+  align-content: start;
+}
+
+/*
+ * Od 1200 px strona wychodzi poza ramę 90 rem na całą szerokość obszaru treści, a spis (od 18 do
+ * 28 rem) stoi przy jego prawej krawędzi; ten sam układ ma strona prawna (`legal/legal.module.css`).
+ * Spis obejmuje dwa wiersze (nagłówek i tekst), więc przykleja się na całej długości strony.
+ */
+@media (min-width: 1200px) {
+  .page.page {
+    grid-template-columns: minmax(0, 1fr) clamp(18rem, 22vw, 28rem);
+    column-gap: var(--space-xl);
+    align-content: start;
+    width: auto;
+    max-width: none;
+  }
+
+  .head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .text {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .text .section {
+    max-width: none;
+  }
 }
 
 .page h1,

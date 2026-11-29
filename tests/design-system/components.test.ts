@@ -24,7 +24,7 @@ import {
 } from "@/design-system/components/legendary-card-reveal";
 import {
   BookmarkIcon,
-  CardsIcon,
+  CardFanIcon,
   ColumnCapitalIcon,
   CompassRoseIcon,
   HomeIcon,
@@ -99,6 +99,78 @@ describe("CollectionCard", () => {
     expect(html).toContain("1/3");
   });
 
+  it("układ zwarty to ten sam jeden link z nagłówkiem, tylko z klasą wiersza", () => {
+    const row = render(
+      createElement(CollectionCard, {
+        href: "/collections/x",
+        title: "Zamki",
+        regionLabel: "Śląskie",
+        note: "13 miejsc · redakcja",
+        layout: "row",
+        cover: {
+          src: "/media/p/1/w400",
+          srcSet: "/media/p/1/w400 400w, /media/p/1/main 1600w",
+          sizes: "(min-width: 48rem) 25rem, calc(100vw - 2rem)",
+          width: 400,
+          height: 267,
+          alt: "Zamek",
+        },
+      }),
+    );
+    const card = render(
+      createElement(CollectionCard, {
+        href: "/collections/x",
+        title: "Zamki",
+        regionLabel: "Śląskie",
+      }),
+    );
+
+    expect(row.match(/<a /g)).toHaveLength(1);
+    expect(row).toMatch(/<a class="[^"]*_row_[^"]*"/);
+    expect(row).toMatch(/<h3 class="[^"]*">Zamki<\/h3>/);
+    expect(row).toContain('alt="Zamek"');
+    // miniatura 4,5 rem: przeglądarka nie bierze dużego pliku
+    expect(row).toContain('sizes="(min-width: 48rem) 25rem, 4.5rem"');
+    expect(card).not.toContain("_row_");
+  });
+
+  it("zdjęcie w całości ma rozmyte tło z tego samego pliku, ozdobne i ukryte przed czytnikiem", () => {
+    const cover = {
+      src: "/media/p/1/w400",
+      srcSet: "/media/p/1/w400 400w, /media/p/1/main 1600w",
+      sizes: "100vw",
+      width: 400,
+      height: 500,
+      alt: "Pionowa wieża",
+    };
+    const whole = render(
+      createElement(CollectionCard, {
+        href: "/collections/x",
+        title: "X",
+        regionLabel: "Śląskie",
+        cover: { ...cover, whole: true },
+      }),
+    );
+    const cropped = render(
+      createElement(CollectionCard, {
+        href: "/collections/x",
+        title: "X",
+        regionLabel: "Śląskie",
+        cover,
+      }),
+    );
+
+    const backdrop = whole.match(/<img[^>]*coverBackdrop[^>]*>/)?.[0] ?? "";
+    expect(backdrop).toContain('alt=""');
+    expect(backdrop).toContain('aria-hidden="true"');
+    expect(backdrop).toContain('src="/media/p/1/w400"');
+    expect(backdrop).toMatch(/srcset="\/media\/p\/1\/w400 400w, \/media\/p\/1\/main 1600w"/i);
+    expect(whole.match(/<img/g)).toHaveLength(2);
+    expect(whole).toContain('alt="Pionowa wieża"');
+    expect(cropped.match(/<img/g)).toHaveLength(1);
+    expect(cropped).not.toContain("coverBackdrop");
+  });
+
   it("kilka województw: każda nazwa osobno, kropka ukryta, czytnik ekranu słyszy przecinek", () => {
     const html = render(
       createElement(CollectionCard, {
@@ -110,9 +182,29 @@ describe("CollectionCard", () => {
 
     expect(html).toMatch(/<span class="[^"]*regionName[^"]*">Kujawsko-pomorskie<\/span>/);
     expect(html).toMatch(/<span class="[^"]*regionName[^"]*">Warmińsko-mazurskie<\/span>/);
-    expect(html).toContain('<span aria-hidden="true"> · </span>');
-    expect(html).toMatch(/<span class="[^"]*visuallyHidden[^"]*">, <\/span>/);
+    expect(html).not.toContain('<span aria-hidden="true"> · </span>');
+    expect(html).toMatch(/<span class="[^"]*visuallyHidden[^"]*">,<\/span>/);
     expect(html.match(/visuallyHidden/g)).toHaveLength(1);
+  });
+
+  it("kilka województw: tekst dostępny ma jeden separator, bez kropki", () => {
+    const html = render(
+      createElement(CollectionCard, {
+        href: "/collections/x",
+        title: "X",
+        regionLabel: "Kujawsko-pomorskie · Śląskie",
+      }),
+    );
+    const regions = html.match(/<span class="[^"]*regionNames[^"]*">(.*?)<\/span><\/span><h3/)?.[1];
+    // Znaczniki wycinamy do skutku (wzorzec akceptowany przez CodeQL; to statyczny HTML z testu).
+    let stripped = regions ?? "";
+    for (let previous = ""; previous !== stripped;) {
+      previous = stripped;
+      stripped = stripped.replace(/<[^>]+>/g, "");
+    }
+    const text = stripped.replace(/\s+/g, " ");
+
+    expect(text).toBe("Kujawsko-pomorskie, Śląskie");
   });
 
   it("jedno województwo nie ma separatora ani przecinka", () => {
@@ -722,10 +814,19 @@ describe("scena odsłonięcia: gest i czas", () => {
   });
 });
 
+describe("ikona wachlarza kart", () => {
+  it("rysuje trzy karty (jeden prostokąt i dwie karty pod kątem), nie dwa prostokąty „kopiuj”", () => {
+    const html = render(createElement(CardFanIcon, { size: 24 }));
+
+    expect((html.match(/<rect /g) ?? []).length).toBe(1);
+    expect((html.match(/<path /g) ?? []).length).toBe(2);
+  });
+});
+
 describe("ikony", () => {
   it.each([
     HomeIcon,
-    CardsIcon,
+    CardFanIcon,
     BookmarkIcon,
     ProfileIcon,
     PinIcon,

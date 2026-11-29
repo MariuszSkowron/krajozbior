@@ -71,7 +71,7 @@ describe("news list page", () => {
     const html = await list();
 
     expect(html).toContain("<h1>Aktualności</h1>");
-    expect(html).toContain("Nowości od Krajozbioru i organizacji, które prowadzą kolekcje.");
+    expect(html).not.toContain("Nowości od Krajozbioru i organizacji, które prowadzą kolekcje.");
     expect(html).toContain('aria-label="Filtr aktualności"');
     expect(html).toMatch(/aria-current="true" href="\/news">Wszystkie</);
     expect(html).toContain('href="/news?filtr=wydarzenia">Wydarzenia</a>');
@@ -155,7 +155,7 @@ describe("news list page", () => {
 
     const html = await list();
 
-    expect(html).toContain("Zespół Krajozbioru nie opublikował jeszcze aktualności.");
+    expect(html).toContain("Nie ma jeszcze aktualności.");
     expect(html).toContain("0 aktualności");
     expect(html).not.toContain("Pokaż wszystkie aktualności");
   });
@@ -246,7 +246,9 @@ describe("news item page", () => {
     expect(caption).toMatch(/<a class="[^"]*" href="\/places\/pl-1">Stary Most<\/a>/);
     expect(caption).toContain(" · fot. Jan Kowalski");
     expect(caption).toContain("Wikimedia Commons</a>");
-    expect(caption).toContain("CC BY-SA 4.0</a> · zdjęcie zmniejszone");
+    expect(caption).toMatch(
+      /CC BY-SA 4\.0<\/a> · <a class="[^"]*" href="\/zrodla#zdjecia">zmieniono<\/a>/,
+    );
     expect(caption).not.toContain("Autor:");
     expect(caption).not.toContain("Ta kopia");
     expect(caption.match(/<p/g)).toHaveLength(1);

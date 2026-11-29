@@ -8,9 +8,8 @@ import { legendarySamples, samplePhotos } from "./legendary-card.samples";
 export const longCredit = (
   <>
     Zdjęcie: Obraz przykładowy. Autor: Fikcyjny Autor Testowy. Licencja:{" "}
-    <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pl">CC BY-SA 4.0</a>. Zdjęcie
-    zmniejszone i skompresowane, zapisane w formacie WebP. Ta kopia jest dostępna na licencji CC
-    BY-SA 4.0.
+    <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pl">CC BY-SA 4.0</a>.{" "}
+    <a href="/zrodla#zdjecia">Zmieniono</a>.
   </>
 );
 

@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { getRequestActor, logReadFailure, loginHref } from "@/app/request-actor";
 import { StatusBadge } from "@/design-system/components/status-badge";
 import { searchPublicCatalog } from "@/features/catalog/application/public-search";
+import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import { SEARCH_MAX_LENGTH } from "@/features/catalog/domain/search";
 import { getOwnCollection } from "@/features/own-collections/application/own-collections";
@@ -21,6 +22,7 @@ import {
   RemoveEntryButton,
 } from "../own-collection-actions";
 import { OwnCollectionForm } from "../own-collection-form";
+import { OwnPlaceSearchInput } from "../own-place-search-input";
 import styles from "../own.module.css";
 
 // Private page: rendered on every request, never cached by a shared cache.
@@ -115,9 +117,7 @@ export default async function OwnCollectionPage({ params, searchParams }: Props)
         </h2>
         <EntriesRegion>
           {entries.length === 0 ? (
-            <p className={styles.muted}>
-              Ta kolekcja nie ma jeszcze miejsc. Wyszukaj miejsce poniżej i dodaj je.
-            </p>
+            <p className={styles.muted}>Dodaj pierwsze miejsce z katalogu.</p>
           ) : (
             <ol className={styles.entries}>
               {entries.map((entry) => (
@@ -131,7 +131,7 @@ export default async function OwnCollectionPage({ params, searchParams }: Props)
                         ) : null}
                       </p>
                       {entry.place.address === "" ? null : (
-                        <p className={styles.muted}>{entry.place.address}</p>
+                        <p className={styles.muted}>{formatPlaceAddress(entry.place.address)}</p>
                       )}
                       <RemoveEntryButton
                         collectionId={collection.id}
@@ -171,13 +171,10 @@ export default async function OwnCollectionPage({ params, searchParams }: Props)
         >
           <div className={styles.searchField}>
             <label htmlFor="q">Nazwa albo adres miejsca</label>
-            <input
-              id="q"
-              name="q"
-              type="search"
+            <OwnPlaceSearchInput
+              collectionId={collection.id}
+              appliedPhrase={phrase ?? ""}
               maxLength={SEARCH_MAX_LENGTH}
-              defaultValue={phrase ?? ""}
-              autoComplete="off"
             />
           </div>
           <button type="submit" className="button button--outline">
@@ -207,7 +204,7 @@ export default async function OwnCollectionPage({ params, searchParams }: Props)
                 <p className={styles.muted}>
                   {hit.address === ""
                     ? hit.collection.title
-                    : `${hit.address} · ${hit.collection.title}`}
+                    : `${formatPlaceAddress(hit.address)} · ${hit.collection.title}`}
                 </p>
                 <AddPlaceButton
                   collectionId={collection.id}

@@ -129,9 +129,17 @@
   object-position: center 45%;
 }
 
-/* Panorama albo zdjęcie pionowe w całości na tle zastępczym (Q4). */
+/* Panorama albo zdjęcie pionowe w całości (Q4); wolne pasy wypełnia rozmyta, przyciemniona kopia
+   tego samego zdjęcia (`.imageBackdrop`). Zdjęcie główne leży nad nią i nie ma własnego tła. */
 .image img.imageWhole {
   object-fit: contain;
+}
+
+.image img.imageBackdrop {
+  object-fit: cover;
+  object-position: center;
+  filter: blur(var(--space-lg)) brightness(0.6);
+  transform: scale(1.15);
 }
 
 .cardBody {
@@ -173,10 +181,6 @@
     min-block-size: 14rem;
   }
 
-  .featured {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
   /* Karta bez zdjęcia: jedna kolumna na całą szerokość, bez pustej kolumny zdjęcia (S-1). */
   .card.plain {
     grid-template-columns: minmax(0, 1fr);
@@ -207,16 +211,17 @@
   inset: 0;
 }
 
+/* Jeden krój tytułów kart: wyróżniona karta różni się tylko rozmiarem. */
 .cardTitle {
   overflow-wrap: anywhere;
+  font-family: var(--font-family-display);
   font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: var(--font-tracking-display);
 }
 
 .featured .cardTitle {
-  font-family: var(--font-family-display);
   font-size: var(--font-size-3xl);
-  font-weight: var(--font-weight-regular);
-  letter-spacing: var(--font-tracking-display);
 }
 
 /* Tytuł jest jedynym linkiem karty; rozpoznaje się go po kształcie i rozmiarze, więc bez podkreślenia. */

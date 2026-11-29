@@ -111,17 +111,16 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
       <h2 id="publication-heading">Publikacja</h2>
       {collection.status === "draft" ? (
         <p>
-          Szkic widzisz tylko Ty i zespół organizacji. Po publikacji kolekcję zobaczą wszyscy.
-          Publikacja wymaga co najmniej jednego miejsca.
+          Szkic widzi tylko zespół Twojej organizacji. Po publikacji kolekcję zobaczą wszyscy. Do
+          publikacji potrzebne jest co najmniej jedno miejsce.
           {collection.wasPublished
-            ? " Kolekcja była już opublikowana, więc nie da się jej usunąć."
+            ? " Kolekcja była już opublikowana, więc jej nie usuniesz."
             : null}
         </p>
       ) : (
         <p>
-          Kolekcja jest opublikowana. Opublikowanej kolekcji nie da się usunąć, tylko wycofać. Po
-          wycofaniu publikacji znika z katalogu, ale zapisy i wizyty odkrywców zostają i wracają po
-          ponownej publikacji.
+          Opublikowanej kolekcji nie usuniesz, ale możesz ją wycofać. Po wycofaniu znika z katalogu,
+          a zapisy i wizyty odkrywców zostają i wracają po ponownej publikacji.
         </p>
       )}
       <FeedbackRegion

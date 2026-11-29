@@ -119,9 +119,7 @@ export default async function CuratorHome({
       )}
 
       {collections.length === 0 ? (
-        <p className={styles.empty}>
-          Ta organizacja nie ma jeszcze kolekcji. Utwórz pierwszą przyciskiem „Nowa kolekcja”.
-        </p>
+        <p className={styles.empty}>Ta organizacja nie ma jeszcze kolekcji.</p>
       ) : (
         <div className={styles.tableCard}>
           <table className={styles.table}>
@@ -161,7 +159,7 @@ export default async function CuratorHome({
       )}
       {collections.length === 0 ? null : (
         <p className={`${styles.muted} ${styles.tableNote}`}>
-          Zapisy to liczba odkrywców, którzy dodali kolekcję do swojego albumu. Widzisz tylko
+          Zapisy to liczba odkrywców, którzy zapisali kolekcję w „Moich kolekcjach”. Widzisz tylko
           liczbę, nie to, kto zapisał kolekcję. Gdy zapisały ją mniej niż 3 osoby, widzisz tylko
           „mniej niż 3”.
         </p>

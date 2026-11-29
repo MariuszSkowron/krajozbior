@@ -1,6 +1,6 @@
 // Outcome of confirming a visit on site, and the texts the person sees
 // (E2; spec D-T3, R-01, R-02, D-14). The decision itself (distance against the
-// radius, accuracy against 150 m) is made only by record_on_site_visit() in
+// radius, accuracy against the larger of 150 m and the radius) is made only by record_on_site_visit() in
 // the database; this module only turns its answer into a typed value and text.
 
 /** Frozen lists: the migration copies them into CHECK constraints (an integration test compares them). */
@@ -24,12 +24,12 @@ export function formatDistance(distanceM: number): string {
   const metres = Math.round(distanceM);
 
   if (metres < 1000) {
-    return `${metres} m`;
+    return `${metres} m`;
   }
 
   const kilometres = (Math.round(metres / 100) / 10).toFixed(1).replace(".", ",");
 
-  return `${kilometres.replace(/,0$/, "")} km`;
+  return `${kilometres.replace(/,0$/, "")} km`;
 }
 
 /**
@@ -78,7 +78,7 @@ export function visitOutcomeMessage(outcome: VisitOutcome, radiusM?: number): st
         : `${distance} Wizytę potwierdzisz w promieniu ${formatDistance(radiusM)} od niego.`;
     }
     case "inaccurate":
-      return `Lokalizacja jest zbyt niedokładna (±${outcome.accuracyM} m). Spróbuj na zewnątrz albo zaznacz wizytę z przeszłości.`;
+      return `Lokalizacja jest zbyt niedokładna (±${outcome.accuracyM} m). Spróbuj na zewnątrz albo zaznacz wcześniejszą wizytę.`;
     case "not_found":
       return "Nie znaleziono tego miejsca.";
   }
@@ -90,12 +90,12 @@ export type GeolocationProblem = "denied" | "unavailable" | "unsupported" | "tim
 export function geolocationProblemMessage(problem: GeolocationProblem): string {
   switch (problem) {
     case "denied":
-      return "Nie mamy zgody na lokalizację. Zezwól na nią w ustawieniach przeglądarki albo zaznacz wizytę z przeszłości.";
+      return "Nie mamy dostępu do lokalizacji. Zezwól na niego w ustawieniach przeglądarki albo zaznacz wcześniejszą wizytę.";
     case "unavailable":
-      return "Nie udało się ustalić Twojego położenia. Spróbuj na zewnątrz albo zaznacz wizytę z przeszłości.";
+      return "Nie udało się ustalić Twojego położenia. Spróbuj na zewnątrz albo zaznacz wcześniejszą wizytę.";
     case "timeout":
       return "Ustalanie położenia trwało zbyt długo. Spróbuj ponownie.";
     case "unsupported":
-      return "Ta przeglądarka nie obsługuje lokalizacji. Zaznacz wizytę z przeszłości.";
+      return "Ta przeglądarka nie obsługuje lokalizacji. Zaznacz wcześniejszą wizytę.";
   }
 }

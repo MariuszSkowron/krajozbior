@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  nextGoalFromLastVisit,
+  nextGoalParts,
   nextPlaceToVisit,
-  remainingInCollectionText,
   visitRecordedText,
   type NextPlaceCandidate,
 } from "@/features/album/domain/next-place";
@@ -17,11 +18,16 @@ describe("nextPlaceToVisit", () => {
     expect(nextPlaceToVisit(PLACES, new Set(["a"]), { latitude: 54.0, longitude: 18.0 })).toEqual({
       id: "c",
       name: "Miejsce c",
+      km: expect.closeTo(1.11, 1),
     });
   });
 
   it("takes the first one of the list when the location is not known", () => {
-    expect(nextPlaceToVisit(PLACES, new Set(["a"]), null)).toEqual({ id: "b", name: "Miejsce b" });
+    expect(nextPlaceToVisit(PLACES, new Set(["a"]), null)).toEqual({
+      id: "b",
+      name: "Miejsce b",
+      km: null,
+    });
   });
 
   it("breaks a tie of distance by the number in the collection", () => {
@@ -36,25 +42,57 @@ describe("nextPlaceToVisit", () => {
   });
 });
 
-describe("remainingInCollectionText", () => {
-  // Czasownik zgadza się z liczebnikiem: 1 „Zostało”, 2–4 (poza 12–14) „Zostały”, reszta „Zostało”.
-  it.each([
-    [1, "Zostało Ci 1 miejsce w kolekcji Mosty."],
-    [2, "Zostały Ci 2 miejsca w kolekcji Mosty."],
-    [4, "Zostały Ci 4 miejsca w kolekcji Mosty."],
-    [5, "Zostało Ci 5 miejsc w kolekcji Mosty."],
-    [12, "Zostało Ci 12 miejsc w kolekcji Mosty."],
-    [14, "Zostało Ci 14 miejsc w kolekcji Mosty."],
-    [22, "Zostały Ci 22 miejsca w kolekcji Mosty."],
-    [25, "Zostało Ci 25 miejsc w kolekcji Mosty."],
-  ])("%i left", (remaining, text) => {
-    expect(remainingInCollectionText({ visited: 1, total: 1 + remaining }, "Mosty")).toBe(text);
+describe("the distance of the next goal", () => {
+  const FROM = { latitude: 54, longitude: 18 };
+  // Same meridian: the distance is the radius times the difference of latitudes.
+  const kmAway = (km: number) => place("n", 1, 54 + (km / 6371.0088) * (180 / Math.PI), 18);
+
+  it("returns the distance from the visited place, null when it is not known", () => {
+    expect(nextPlaceToVisit([kmAway(14.9)], new Set(), FROM)?.km).toBeCloseTo(14.9, 3);
+    expect(nextPlaceToVisit([kmAway(15.1)], new Set(), FROM)?.km).toBeCloseTo(15.1, 3);
+    expect(nextPlaceToVisit([kmAway(15.1)], new Set(), null)?.km).toBeNull();
   });
 
-  it("says the collection is complete, without hype and without gender", () => {
-    expect(remainingInCollectionText({ visited: 3, total: 3 }, "Mosty")).toBe(
-      "Kolekcja Mosty jest kompletna: masz wszystkie jej miejsca.",
-    );
+  it("says „blisko” up to 15 km inclusive and gives the distance beyond", () => {
+    expect(nextGoalParts(14.9)).toEqual({ lead: "Kolejny cel jest blisko:", trail: "" });
+    expect(nextGoalParts(15)).toEqual({ lead: "Kolejny cel jest blisko:", trail: "" });
+    // the rounded distance decides: 15.4 km is shown as 15 km, so it is still „blisko”
+    expect(nextGoalParts(15.4)).toEqual({ lead: "Kolejny cel jest blisko:", trail: "" });
+    expect(nextGoalParts(15.5)).toEqual({ lead: "Kolejny cel:", trail: ", 16 km" });
+    expect(nextGoalParts(42.4)).toEqual({ lead: "Kolejny cel:", trail: ", 42 km" });
+  });
+
+  it("gives no distance when it is not known", () => {
+    expect(nextGoalParts(null)).toEqual({ lead: "Kolejny cel:", trail: "" });
+  });
+});
+
+describe("nextGoalFromLastVisit", () => {
+  // a (54.0) i c (54.01) leżą blisko siebie, b (54.5) daleko; numery na liście: a=1, b=2, c=3.
+  it("takes the nearest unvisited place counted from the place of the last visit", () => {
+    // Ostatnia wizyta w "a": z listy byłoby "b", ale najbliżej "a" jest "c".
+    expect(nextGoalFromLastVisit(PLACES, new Set(["a"]), "a")).toEqual({
+      id: "c",
+      name: "Miejsce c",
+    });
+  });
+
+  it("differs from the first unvisited place of the list when the last visit was elsewhere", () => {
+    const far = [place("p", 1, 50.0, 18.0), place("q", 2, 54.0, 18.0), place("r", 3, 54.02, 18.0)];
+
+    // Pierwsze z listy to "p", ale ostatnia wizyta była w "q": najbliżej jest "r".
+    expect(nextGoalFromLastVisit(far, new Set(["q"]), "q")).toEqual({ id: "r", name: "Miejsce r" });
+  });
+
+  it("falls back to the first unvisited place of the list when the last visit is not in it", () => {
+    expect(nextGoalFromLastVisit(PLACES, new Set(["a"]), "unknown")).toEqual({
+      id: "b",
+      name: "Miejsce b",
+    });
+  });
+
+  it("gives null when every place is visited", () => {
+    expect(nextGoalFromLastVisit(PLACES, new Set(["a", "b", "c"]), "b")).toBeNull();
   });
 });
 

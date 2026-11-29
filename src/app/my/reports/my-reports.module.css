@@ -16,6 +16,16 @@
   }
 }
 
+.header {
+  display: grid;
+  gap: var(--space-sm);
+  justify-items: start;
+}
+
+.back {
+  color: var(--color-text-accent);
+}
+
 .header h1,
 .item p,
 .item h2,
@@ -41,6 +51,15 @@
   .list {
     width: 100%;
     max-width: 36rem;
+  }
+}
+
+/* Od 64 rem zgłoszenia w dwóch kolumnach (karty są niezależne, każda ma własną wysokość). */
+@media (min-width: 64rem) {
+  .list {
+    max-width: 64rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
 }
 
@@ -72,6 +91,7 @@
 }
 
 /* Notatka kuratora to zwykły tekst z obcej ręki: zachowuje podziały wierszy, nie rozsadza układu. */
+.message,
 .note {
   white-space: pre-line;
   overflow-wrap: anywhere;

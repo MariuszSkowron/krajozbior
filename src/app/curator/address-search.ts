@@ -1,4 +1,5 @@
 import { GEOCODE_QUERY_MIN_LENGTH, type GeocodeResult } from "@/features/catalog/domain/geocode";
+import { polishPlural } from "@/features/catalog/domain/place-count";
 
 // One request of the place editor to /api/curator/geocode (address search, K-2). The answer is
 // either the places found (an empty list means "nothing found") or a sentence for the curator.
@@ -13,13 +14,13 @@ export const SEARCH_UNAVAILABLE =
 export function describeSearchFailure(status: number): string {
   switch (status) {
     case 400:
-      return `Wpisz dłuższy adres (najmniej ${GEOCODE_QUERY_MIN_LENGTH} znaków).`;
+      return `Wpisz dłuższy adres (co najmniej ${GEOCODE_QUERY_MIN_LENGTH} ${polishPlural(GEOCODE_QUERY_MIN_LENGTH, "znak", "znaki", "znaków")}).`;
     case 401:
       return "Zaloguj się ponownie.";
     case 403:
       return "Nie masz uprawnień do wyszukiwania adresu. Ustaw pinezkę na mapie albo wpisz współrzędne.";
     case 429:
-      return "Za dużo wyszukiwań w krótkim czasie. Spróbuj za chwilę albo ustaw pinezkę na mapie.";
+      return "Za dużo wyszukiwań. Spróbuj za chwilę albo ustaw pinezkę na mapie.";
     default:
       return SEARCH_UNAVAILABLE;
   }

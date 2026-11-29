@@ -1,0 +1,7 @@
+/* Przyciski strony „Nie znaleziono”: w wąskim ekranie zawijają się z odstępem z tokenu. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin: 0;
+}

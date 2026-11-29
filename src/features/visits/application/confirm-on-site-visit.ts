@@ -13,7 +13,7 @@ import type { VisitDeps, VisitResponse, VisitUseCaseOutcome } from "./visit-type
 
 // Confirming a visit on site (E2-S2, PR7). The actor is the session, never a
 // parameter; the owner of the visit is app_current_user_id() in the database.
-// The rule (distance against the radius of the place, accuracy up to 150 m) is
+// The rule (distance against the radius of the place, accuracy up to the larger of 150 m and the radius) is
 // in record_on_site_visit() only; this use case adds the session, the abuse
 // limit, the shape check and the progress shown afterwards (spec D-T3, D-T9).
 // The position of the device is used for this one call: it is not stored, not

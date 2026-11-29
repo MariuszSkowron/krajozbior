@@ -13,8 +13,9 @@ import {
 } from "@/features/reports/domain/report";
 import {
   CATEGORY_REQUIRED_ERROR,
-  CURATOR_SEES_NOTICE,
+  CANCEL_LABEL,
   formatCharactersLeft,
+  formatCuratorSeesNotice,
   formatCounterOver,
   formatMessageTooLong,
   formatSubmitFailure,
@@ -71,7 +72,17 @@ async function send(placeId: string, category: ReportCategory, message: string) 
 // The form of a report of a problem with a place. The rules (who may report, the limits, the
 // duplicate) are the server's; this checks what it can say at once and tells the answer. The
 // sentence about what the curator sees stands above the button, BEFORE sending (D-62 point 2).
-export function ReportForm({ placeId }: Readonly<{ placeId: string }>) {
+export function ReportForm({
+  placeId,
+  signature,
+}: Readonly<{
+  placeId: string;
+  /**
+   * How the curator will see the author (from the own profile); `null` without a name, `undefined`
+   * when the profile could not be read.
+   */
+  signature: string | null | undefined;
+}>) {
   const hydrated = useHydrated();
   const [category, setCategory] = useState<ReportCategory | "">("");
   const [message, setMessage] = useState("");
@@ -237,7 +248,7 @@ export function ReportForm({ placeId }: Readonly<{ placeId: string }>) {
         )}
       </div>
 
-      <p className={styles.notice}>{CURATOR_SEES_NOTICE}</p>
+      <p className={styles.notice}>{formatCuratorSeesNotice(signature)}</p>
 
       {failure === null ? null : (
         <div ref={failureRef} role="alert" tabIndex={-1} className={styles.error}>
@@ -253,14 +264,19 @@ export function ReportForm({ placeId }: Readonly<{ placeId: string }>) {
         </div>
       )}
 
-      <button
-        className="button button--primary"
-        type="submit"
-        disabled={!hydrated || pending}
-        aria-disabled={!hydrated || pending}
-      >
-        {SUBMIT_LABEL}
-      </button>
+      <div className={styles.actions}>
+        <button
+          className="button button--primary"
+          type="submit"
+          disabled={!hydrated || pending}
+          aria-disabled={!hydrated || pending}
+        >
+          {SUBMIT_LABEL}
+        </button>
+        <Link className="button button--outline" href={`/places/${placeId}`}>
+          {CANCEL_LABEL}
+        </Link>
+      </div>
     </form>
   );
 }

@@ -375,7 +375,7 @@ function PlaceFields({
       <Field
         id={FIELDS.accessRestriction[0]}
         label="Wejście na teren"
-        help="Odkrywca zobaczy przy miejscu ostrzeżenie, żeby nie wchodzić na teren. Punkt potwierdzenia wizyty ustaw wtedy w przestrzeni publicznej, na przykład przy drodze."
+        help="Odkrywca zobaczy ostrzeżenie przed wejściem na teren. Punkt potwierdzenia wizyty ustaw wtedy np. przy drodze."
         invalidHint={hint("accessRestriction")}
       >
         {(aria) => (
@@ -395,11 +395,7 @@ function PlaceFields({
       <fieldset className={styles.fieldset}>
         <legend>Położenie miejsca</legend>
         <div className={styles.addressSearch}>
-          <Field
-            id={SEARCH_FIELD_ID}
-            label="Znajdź miejsce po adresie"
-            help="Pinezkę możesz potem przesunąć na mapie."
-          >
+          <Field id={SEARCH_FIELD_ID} label="Znajdź miejsce po adresie">
             {(aria) => (
               <input
                 {...aria}
@@ -432,15 +428,13 @@ function PlaceFields({
             : null}
           {search.kind === "failed" ? search.message : null}
           {search.kind === "chosen"
-            ? `Ustawiono pinezkę: ${search.label}. ${
+            ? `Pinezka: ${search.label}. ${
                 search.addressFilled
-                  ? "Wpisano ten adres w pole „Adres”; możesz go poprawić. "
+                  ? "Adres trafił do pola „Adres”. "
                   : "Pole „Adres” zostało bez zmian. "
-              }Sprawdź na mapie i w razie potrzeby przesuń pinezkę.`
+              }Sprawdź położenie na mapie.`
             : null}
-          {search.kind === "results"
-            ? `Znalezione miejsca: ${search.results.length}. Wybierz właściwe miejsce.`
-            : null}
+          {search.kind === "results" ? `Wyniki: ${search.results.length}. Wybierz właściwy.` : null}
         </div>
         {search.kind === "results" ? (
           <ul className={styles.searchResults} aria-label="Wyniki wyszukiwania adresu">
@@ -565,7 +559,7 @@ function PlaceFields({
             <Field
               id={FIELDS.visitRadiusM[0]}
               label="Promień potwierdzania wizyty (m)"
-              help={`Od ${VISIT_RADIUS_MIN_M} do ${VISIT_RADIUS_MAX_M} m. W tym promieniu odkrywca potwierdzi wizytę.`}
+              help={`Od ${VISIT_RADIUS_MIN_M} do ${VISIT_RADIUS_MAX_M} m.`}
               invalidHint={hint("visitRadiusM")}
             >
               {(aria) => (

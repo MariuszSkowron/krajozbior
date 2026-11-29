@@ -43,7 +43,7 @@ async function signedInPage(browser: Browser, email: string, geolocation = false
   );
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
 
   await page.getByText("Logowanie hasłem").click();
 
@@ -112,7 +112,7 @@ async function saveDemoCollection(page: Page) {
 async function chooseMonth(page: Page, month: string, year: string) {
   await page.getByRole("radio", { name: "Miesiąc" }).check();
   await page.getByRole("combobox", { name: "Miesiąc" }).selectOption({ label: month });
-  await page.getByRole("textbox", { name: "Którego roku?" }).fill(year);
+  await page.getByRole("textbox", { name: "Rok", exact: true }).fill(year);
 }
 
 async function setLightTheme(page: Page) {
@@ -143,7 +143,7 @@ test.describe("a visit from the past", () => {
     await chooseMonth(a, "marzec", "2019");
     await a.getByRole("button", { name: "Zapisz wizytę z przeszłości" }).click();
 
-    const status = a.getByRole("status").filter({ hasText: "Zapisano 1 wizytę z przeszłości." });
+    const status = a.getByRole("status").filter({ hasText: "Dawna wizyta jest w Twoim albumie." });
 
     await expect(status).toBeVisible();
     await expect(status).toBeFocused();
@@ -203,7 +203,7 @@ test.describe("a visit from the past", () => {
     await page.getByRole("textbox", { name: "Rok", exact: true }).fill("2018");
     await page.getByRole("button", { name: "Zapisz wizytę z przeszłości" }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Zapisano 1 wizytę z przeszłości." }),
+      page.getByRole("status").filter({ hasText: "Dawna wizyta jest w Twoim albumie." }),
     ).toBeVisible();
     expect(await visitRows(EXPLORER_A)).toEqual([
       { kind: "past", precision: "year", on: "2018-01-01" },
@@ -221,7 +221,7 @@ test.describe("a visit from the past", () => {
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     await expect(
       page.getByText(
-        "Lokalizacja jest zbyt niedokładna (±500 m). Spróbuj na zewnątrz albo zaznacz wizytę z przeszłości.",
+        "Lokalizacja jest zbyt niedokładna (±500 m). Spróbuj na zewnątrz albo zaznacz wcześniejszą wizytę.",
       ),
     ).toBeVisible();
 

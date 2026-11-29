@@ -96,7 +96,7 @@ export function PastVisitDateFields({ legend, value, onChange, focusFirst = fals
           </select>
         </label>
         <label className={styles.field}>
-          Którego roku?
+          Rok
           <input
             type="text"
             inputMode="numeric"

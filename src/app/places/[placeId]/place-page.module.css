@@ -1,12 +1,18 @@
 /*
  * Układ strony miejsca (R3, D-57). Telefon: tytuł, zdjęcie od krawędzi do krawędzi, reszta (kolejność
- * z DOM). Od 64 rem: siatka 12 kolumn; zdjęcie ok. 7/12 (przyklejone przy przewijaniu), kolumna
- * faktów 5/12 z linią z lewej; pod spodem sekcja „Kolekcje z tym miejscem” na całą szerokość ramy.
- * Do 64 rem jedna kolumna (12 kolumn nie mieści tekstu). Tylko tokeny z tokens.css.
+ * z DOM). Gdy obszar treści ma co najmniej 57 rem: siatka 12 kolumn; zdjęcie ok. 7/12 (przyklejone
+ * przy przewijaniu), kolumna faktów 5/12 z linią z lewej; pod spodem sekcja „Kolekcje z tym miejscem”
+ * na całą szerokość ramy. Węziej jedna kolumna (12 kolumn nie mieści tekstu). Tylko tokeny z tokens.css.
+ */
+/*
+ * Siatki jednokolumnowe mają jawną ścieżkę `minmax(0, 1fr)`: bez niej ścieżka `auto` rośnie do
+ * najszerszej niełamliwej treści (długi adres, słowo, zdjęcie) i wypycha stronę poza okno.
  */
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-xl);
+  container: place-page / inline-size;
   padding-block: var(--space-md) var(--space-xl);
   /* Szerokość etykiety w wierszu faktów (88 px z makiety), wspólna dla faktów i źródeł. */
   --place-fact-label: 5.5rem;
@@ -14,11 +20,14 @@
 
 .top {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);
 }
 
 .head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: var(--space-sm);
   align-content: start;
 }
@@ -35,6 +44,11 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--font-tracking-label);
   text-transform: uppercase;
+}
+
+.number a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .title {
@@ -65,12 +79,14 @@
 
 .rest {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-lg);
   align-content: start;
 }
 
 .visit {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
 }
 
@@ -106,12 +122,22 @@
 .fact dd {
   margin: 0;
   max-width: 40rem;
+  overflow-wrap: anywhere;
   white-space: pre-line;
 }
 
 .collections {
   display: grid;
   gap: var(--space-md);
+}
+
+.collectionsGroup {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.collectionsGroup[hidden] {
+  display: none;
 }
 
 .collections h2 {
@@ -153,9 +179,14 @@
   }
 }
 
-@media (min-width: 64rem) {
-  .page {
-    gap: calc(var(--space-xl) * 2);
+/*
+ * Dwie kolumny zależą od szerokości obszaru treści (kontener `.page`), nie okna: menu boczne zabiera
+ * 5,5 rem zwinięte albo 17 rem rozwinięte. Próg 57 rem to szerokość treści przy oknie 80 rem
+ * z menu rozwiniętym (1280 - 272 - 2 * 3,5 vw ≈ 918 px); węższa prawa kolumna byłaby za ciasna.
+ */
+@container place-page (min-width: 57rem) {
+  .top:not(:last-child) {
+    margin-block-end: var(--space-xl);
   }
 
   .top {

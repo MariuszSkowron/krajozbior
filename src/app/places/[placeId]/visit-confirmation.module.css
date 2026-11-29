@@ -39,6 +39,23 @@
   text-wrap: balance;
 }
 
+/* Otwarty formularz daty dostaje cały wiersz (nie 12 rem), a jego przyciski własną szerokość. */
+.secondaryActions > :has(form) {
+  flex-basis: 100%;
+}
+
+.secondaryActions form :global(.button) {
+  width: auto;
+  min-height: var(--size-touch-primary);
+  text-wrap: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .secondaryActions form :global(.button) {
+    text-wrap: balance;
+  }
+}
+
 /*
  * Przypięty przycisk główny (telefon, poniżej 48rem): dolny pasek z samym przyciskiem (albo
  * znacznikiem „Odwiedzone”). Komunikat o lokalizacji stoi w treści sekcji i po pojawieniu się
@@ -90,6 +107,12 @@
 
   .dock > .action {
     width: 100%;
+  }
+
+  /* Zdanie o lokalizacji nad przyciskiem (kolejność odwrócona przez column-reverse). */
+  .dock > .hint {
+    margin: 0 0 var(--space-xs);
+    text-align: center;
   }
 
   .visitedMark {
@@ -199,12 +222,49 @@
   }
 }
 
+/* „Twoje kolekcje z tym miejscem”: sekcja oddzielona kreską od reszty strony. */
+.whatNext {
+  display: grid;
+  gap: var(--space-sm);
+  padding-block-start: var(--space-md);
+  border-block-start: 1px solid var(--color-border-subtle);
+}
+
+.whatNextTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
 .progress {
   scroll-margin-block-end: var(--space-md);
   display: grid;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
+  margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Wiersz kolekcji to karta: nazwa, pasek z licznikiem, kolejny cel. */
+.progressItem {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.progressName {
+  color: var(--color-text-strong);
+  font-weight: var(--font-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.nextGoal {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 
 .progress a {

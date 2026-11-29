@@ -55,14 +55,15 @@ async function collection(
     region?: string;
     extraRegions?: readonly string[];
     summary?: string;
+    kind?: "land" | "theme";
   } = {},
 ) {
   counter += 1;
 
   return (
     await admin$<{ id: string }>(
-      `insert into public.collections (slug, organization_id, title, summary, region, status, extra_regions)
-       values ($1, $2, $3, $4, $5, $6, $7::text[]) returning id`,
+      `insert into public.collections (slug, organization_id, title, summary, region, status, extra_regions, kind)
+       values ($1, $2, $3, $4, $5, $6, $7::text[], $8) returning id`,
       [
         `szukaj-${counter}`,
         options.organization ?? orgId,
@@ -71,6 +72,7 @@ async function collection(
         options.region ?? "pomorskie",
         options.status ?? "published",
         options.extraRegions ?? [],
+        options.kind ?? "theme",
       ],
     )
   )[0]!.id;
@@ -183,7 +185,8 @@ describe("public search (guest context, RLS on)", () => {
 
     expect(titles(await search("lodz"))).toContain("Łódź fabryk");
     expect(titles(await search("ŁÓDŹ"))).toContain("Łódź fabryk");
-    expect(titles(await search("ŻUŁAWY"))).toEqual(["Żuławy"]);
+    // The title equal to the phrase first; the summary with "żuławskich" (a form of the word) after.
+    expect(titles(await search("ŻUŁAWY"))).toEqual(["Żuławy", "Wieża ciśnień i inne"]);
     // "Małopolskie" is the region of a collection whose title does not say so.
     expect(titles(await search("malopol"))).toContain("Bez nazwy regionu w tytule");
     expect(titles(await search("pomorskie"))).toContain("Żuławy");
@@ -201,7 +204,8 @@ describe("public search (guest context, RLS on)", () => {
 
     const silesian = await search("zamek", "slaskie");
 
-    expect(titles(silesian)).toEqual(["Bunkry. Zamek na wzgórzu"]);
+    // The word in a title first (18), then the inflected form "Zamki" (12).
+    expect(titles(silesian)).toEqual(["Bunkry. Zamek na wzgórzu", "Zamki Gotyckie"]);
     expect(titles(await search("zamek", "nie-ma-takiego"))).toEqual(titles(all));
   });
 
@@ -210,6 +214,7 @@ describe("public search (guest context, RLS on)", () => {
     const sudety = await collection("Sudety graniczne", {
       region: "dolnoslaskie",
       extraRegions: ["lubuskie"],
+      kind: "land",
     });
     const draft = await collection("Sudety szkic graniczny", {
       region: "dolnoslaskie",
@@ -234,13 +239,20 @@ describe("public search (guest context, RLS on)", () => {
     expect(titles(await search("sudety", "slaskie"))).toEqual([]);
     expect(names(await search("sudety", "slaskie"))).toEqual([]);
 
-    const listed = async (region: string) =>
-      (await listAllPublishedCollections(region, deps)).collections.map((c) => c.title);
+    // The land of two voivodeships is in the part "lands" of the filter of each of them.
+    const listedLands = async (region: string) =>
+      (await listAllPublishedCollections(region, deps)).lands.map((c) => c.title);
+    const listedAll = async (region: string) => {
+      const list = await listAllPublishedCollections(region, deps);
 
-    expect(await listed("lubuskie")).toEqual(["Sudety graniczne"]);
-    expect(await listed("dolnoslaskie")).toContain("Sudety graniczne");
-    expect(await listed("dolnoslaskie")).not.toContain("Sudety szkic graniczny");
-    expect(await listed("slaskie")).not.toContain("Sudety graniczne");
+      return [...list.lands, ...list.themes].map((c) => c.title);
+    };
+
+    expect(await listedLands("lubuskie")).toEqual(["Sudety graniczne"]);
+    expect(await listedAll("lubuskie")).toEqual(["Sudety graniczne"]);
+    expect(await listedLands("dolnoslaskie")).toContain("Sudety graniczne");
+    expect(await listedAll("dolnoslaskie")).not.toContain("Sudety szkic graniczny");
+    expect(await listedAll("slaskie")).not.toContain("Sudety graniczne");
 
     // A phrase naming the extra voivodeship finds the collection without a filter.
     expect(titles(await search("lubus"))).toEqual(["Sudety graniczne"]);
@@ -278,9 +290,11 @@ describe("public search (guest context, RLS on)", () => {
     expect(await search("kometa")).toEqual(asGuest);
     expect(JSON.stringify(asGuest)).not.toContain(hiddenPlace);
     expect(JSON.stringify(asGuest)).not.toContain(suspendedPlace);
-    expect(
-      (await listAllPublishedCollections(undefined, deps)).collections.map((c) => c.title),
-    ).not.toContain("Kometa szkic");
+    const everything = await listAllPublishedCollections(undefined, deps);
+
+    expect([...everything.lands, ...everything.themes].map((c) => c.title)).not.toContain(
+      "Kometa szkic",
+    );
   });
 
   it("shows a place that lies in a draft and in a public collection, with the title of the public one", async () => {
@@ -374,15 +388,16 @@ describe("public search (guest context, RLS on)", () => {
   });
 
   it("does not find text stored decomposed (NFD): documented behaviour (D-E12-3)", async () => {
-    const composed = "Wieża komponowana";
-    const decomposed = "Wieża rozłożona";
+    // "ź" as one character and as "z" + the combining acute accent (U+0301).
+    const composed = "Łaźnia komponowana";
+    const decomposed = "Łaźnia rozłożona";
     const id = await collection("Kolekcja dla NFD");
 
     await place(composed, [id]);
     await place(decomposed, [id]);
 
-    expect(names(await search("wieza komponowana"))).toEqual([composed]);
-    expect(names(await search("wieza rozlozona"))).toEqual([]);
+    expect(names(await search("laznia komponowana"))).toEqual([composed]);
+    expect(names(await search("laznia rozlozona"))).toEqual([]);
   });
 
   it("reads at most 20 of each kind and says there is more", async () => {
@@ -402,25 +417,54 @@ describe("public search (guest context, RLS on)", () => {
     expect(titles(await search("masowa", "slaskie"))).toEqual([]);
   });
 
-  it("lists all published collections alphabetically, optionally of one region", async () => {
+  it("lists all published collections, lands apart from theme collections, each alphabetically, optionally of one region", async () => {
     const all = await listAllPublishedCollections(undefined, deps);
     const opole = await listAllPublishedCollections("opolskie", deps);
+    const sorted = (list: readonly { title: string }[]) =>
+      [...list.map((c) => c.title)].sort((a, b) => a.localeCompare(b, "pl"));
 
     expect(all.region).toBeNull();
-    expect(all.collections.length).toBeGreaterThan(21);
-    expect(all.collections.map((c) => c.title)).toEqual(
-      [...all.collections.map((c) => c.title)].sort((a, b) => a.localeCompare(b, "pl")),
-    );
+    expect(all.lands.length + all.themes.length).toBeGreaterThan(21);
+    expect(all.lands.map((c) => c.title)).toEqual(sorted(all.lands));
+    expect(all.themes.map((c) => c.title)).toEqual(sorted(all.themes));
+    expect(all.lands.every((c) => c.kind === "land")).toBe(true);
+    expect(all.themes.every((c) => c.kind === "theme")).toBe(true);
     expect(opole.region).toBe("opolskie");
-    expect(opole.collections).toHaveLength(21);
-    expect(all.collections.some((c) => c.title.startsWith("Kometa"))).toBe(false);
+    expect(opole.lands.length + opole.themes.length).toBe(21);
+    expect([...all.lands, ...all.themes].some((c) => c.title.startsWith("Kometa"))).toBe(false);
+  });
+
+  it("puts a land and a theme collection in their own parts of the list", async () => {
+    await collection("Zzz kraina podziału", { region: "lubelskie", kind: "land" });
+    await collection("Aaa temat podziału", { region: "lubelskie", kind: "theme" });
+
+    const list = await listAllPublishedCollections("lubelskie", deps);
+
+    expect(list.lands.map((c) => c.title)).toContain("Zzz kraina podziału");
+    expect(list.lands.map((c) => c.title)).not.toContain("Aaa temat podziału");
+    expect(list.themes.map((c) => c.title)).toContain("Aaa temat podziału");
+    expect(list.themes.map((c) => c.title)).not.toContain("Zzz kraina podziału");
   });
 
   it("sets a time limit of 2 s for the search transaction only", async () => {
     const inside = await runInGuestContext(app.em, async (tx) => {
       await postgresCatalogRepository.searchPublicCatalog(
         tx,
-        { contains: "%x%", prefix: "x%", namedRegions: [], region: null },
+        {
+          words: [
+            {
+              folded: "xx",
+              stem: null,
+              atStart: " xx%",
+              atWord: "% xx%",
+              stemAtWord: null,
+              inside: "%xx%",
+              namedRegions: [],
+            },
+          ],
+          normalized: " xx",
+          region: null,
+        },
         20,
       );
 
@@ -442,6 +486,24 @@ describe("public search (guest context, RLS on)", () => {
     expect(insideMs).toBeLessThanOrEqual(2000);
     expect(after).not.toBe(inside);
   });
+
+  // The real query (with the relevance counted in it) under one budget of 2 s: a table lock
+  // held by another connection makes it wait until the limit cancels it.
+  it("answers timeout when the real query waits for a locked table, and works again after", async () => {
+    const outcome = await withClient(db.adminUrl, async (client) => {
+      await client.query("begin");
+      await client.query("lock table public.collections in access exclusive mode");
+
+      try {
+        return await search("wieza");
+      } finally {
+        await client.query("rollback");
+      }
+    });
+
+    expect(outcome).toEqual({ status: "timeout" });
+    expect((await search("wieza")).status).toBe("ok");
+  }, 20_000);
 
   it("answers with a message, not an error, when the time limit cancels the query", async () => {
     const slow: CatalogDeps = {

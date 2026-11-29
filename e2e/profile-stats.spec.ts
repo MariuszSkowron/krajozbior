@@ -39,7 +39,7 @@ async function signedInPage(browser: Browser, email: string, width = 390): Promi
   const context = await browser.newContext({ viewport: { width, height: 800 } });
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
 
   await page.getByText("Logowanie hasłem").click();
 
@@ -112,7 +112,7 @@ test.describe("statistics on the profile", () => {
     await expect(stats.getByTestId("stat-places")).toHaveText("0");
     await expect(stats.getByTestId("stat-regions")).toHaveText("0");
     await expect(stats.getByTestId("stat-km")).toHaveText("0");
-    await expect(stats.getByText("km w trasie (w linii prostej)")).toBeVisible();
+    await expect(stats.getByText("Km w trasie", { exact: true })).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText("legendarn");
 
     await page.context().close();

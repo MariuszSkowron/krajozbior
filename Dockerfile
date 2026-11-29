@@ -10,7 +10,6 @@
 # Odświeżenie skrótu: `docker pull node:22-bookworm-slim`, potem
 # `docker inspect --format '{{index .RepoDigests 0}}' node:22-bookworm-slim`.
 # Obraz nie zawiera sekretów ani plików `.env*` (`.dockerignore` to lista dozwolonych plików).
-# Katalogu `public/` repozytorium dziś nie ma; gdy powstanie, dopisz go w etapie runtime.
 ARG NODE_IMAGE=node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
 
 # ---------------------------------------------------------------- deps: pełne zależności
@@ -44,6 +43,8 @@ ENV NODE_ENV=production \
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --chown=node:node package.json next.config.ts tsconfig.json ./
+# Pliki statyczne serwowane przez `next start`, np. /.well-known/security.txt.
+COPY --chown=node:node public ./public
 # next.config.ts importuje nagłówki bezpieczeństwa, więc ten plik musi być w obrazie.
 COPY --chown=node:node src/lib/security-headers.ts ./src/lib/security-headers.ts
 # Zdjęcia (E4): katalog wolumenu `krajozbior-media` i katalog stanu kopii. Nowy, pusty wolumen

@@ -6,7 +6,7 @@ Ten plik opisuje produkt: problem, użytkowników, reguły, zakres pierwszej wer
 
 ## Jaki problem rozwiązuje
 
-Krajozbiór traktuje zbieranie miejsc jak osobisty dziennik: co odwiedziłem, kiedy i ile zostało mi do skończenia kolekcji. Kolekcje kuratorów prowadzą do mało znanych obiektów w małych miejscowościach, takich jak wieże ciśnień, kapliczki czy stare dworce.
+Krajozbiór traktuje zbieranie miejsc jak osobisty dziennik: co już odwiedzone, kiedy i ile zostało do końca kolekcji. Kolekcje kuratorów prowadzą do mało znanych obiektów w małych miejscowościach, takich jak wieże ciśnień, kapliczki czy stare dworce.
 
 ## Dla kogo
 
@@ -24,14 +24,15 @@ Krajozbiór traktuje zbieranie miejsc jak osobisty dziennik: co odwiedziłem, ki
 
 ## Najważniejsze reguły
 
-- **Dwa rodzaje wizyty.** Wizyta na miejscu jest potwierdzana lokalizacją urządzenia: liczy się, gdy odkrywca jest w promieniu ustawionym przez kuratora (od 50 m do 2 km, domyślnie 200 m), a odczyt lokalizacji jest dokładny co najmniej do 150 m. Wizytę z przeszłości odkrywca zaznacza sam, także z laptopa: na ekranie miejsca przyciskiem „Zapisz wizytę z przeszłości”, a na stronie kolekcji w trybie „Zaznacz odwiedzone” (do 100 miejsc naraz, z jedną datą). Data może być dokładnym dniem, miesiącem, rokiem albo „nie pamiętam”; taka wizyta ma odznakę „Z przeszłości”, można ją usunąć, a późniejsze potwierdzenie na miejscu ma pierwszeństwo. Oba rodzaje liczą się do postępu.
+- **Dwa rodzaje wizyty.** Wizyta na miejscu jest potwierdzana lokalizacją urządzenia: liczy się, gdy odkrywca jest w promieniu ustawionym przez kuratora (od 50 m do 2 km, domyślnie 200 m), a błąd odczytu lokalizacji nie przekracza 150 m albo promienia miejsca, jeśli jest większy. Wizytę z przeszłości odkrywca zaznacza sam, także z laptopa: na ekranie miejsca przyciskiem „Zapisz wizytę z przeszłości”, a na stronie kolekcji w trybie „Zaznacz odwiedzone” (do 100 miejsc naraz, z jedną datą). Data może być dokładnym dniem, miesiącem, rokiem albo „nie pamiętam”; taka wizyta ma odznakę „Z przeszłości”, można ją usunąć, a późniejsze potwierdzenie na miejscu ma pierwszeństwo. Oba rodzaje liczą się do postępu.
 - **Poza promieniem** aplikacja nie potwierdza wizyty, tylko pokazuje odległość („Jesteś 6,2 km od miejsca”) i proponuje ponowne sprawdzenie, zapis na liście „Chcę zobaczyć” albo zapisanie wizyty z przeszłości. Przy zbyt niedokładnym odczycie prosi o próbę na zewnątrz albo proponuje zapisanie wizyty z przeszłości.
 - **Prywatność lokalizacji.** Aplikacja nie zapisuje położenia telefonu ani dokładności odczytu, tylko to, które miejsce odwiedzono, kiedy (czas serwera) i jakim rodzajem wizyty. Współrzędne nie trafiają do logów. Zgoda przeglądarki na lokalizację obejmuje całą aplikację, a nie pojedynczą funkcję. To świadomy kompromis na rzecz prostej konfiguracji; lokalizacja jest używana tylko przy potwierdzaniu wizyty i nie jest zapisywana.
-- **Świadomie przyjęte ryzyko.** Lokalizację zgłaszaną przez urządzenie da się podrobić, więc potwierdzenie wizyty opiera się na zaufaniu do odkrywcy. Przyjęliśmy to ryzyko świadomie: wizyta nie daje dziś żadnej nagrody materialnej, a odkrywca i tak może sam zaznaczyć wizytę z przeszłości.
-- **Postęp** pokazujemy jako liczbę odwiedzonych z liczby wszystkich (9/24), nie procentem. Liczą się miejsca, które są obecnie w kolekcji.
+- **Świadomie przyjęte ryzyko.** Lokalizację zgłaszaną przez urządzenie da się podrobić, więc potwierdzenie wizyty opiera się na zaufaniu do odkrywcy. Przyjęliśmy to ryzyko świadomie: wizyta nie daje obecnie żadnej nagrody materialnej, a odkrywca i tak może sam zaznaczyć wizytę z przeszłości.
+- **Postęp** pokazujemy jako liczbę odwiedzonych z liczby wszystkich (9/24), a nie jako procent. Liczą się miejsca, które są obecnie w kolekcji.
 - **Jedno miejsce w wielu kolekcjach.** Jedna wizyta zalicza miejsce we wszystkich kolekcjach, w których ono jest.
 - **Wizyty nie znikają.** Gdy kurator usunie miejsce z kolekcji albo wycofa publikację, wizyty i zapisy odkrywców zostają. Kolekcji, która była kiedykolwiek opublikowana, nie da się usunąć.
 - **Zdjęcia odkrywców** (w planie): można je dodać dopiero po wizycie, a inni widzą je po akceptacji kuratora. Zdjęcia na licencjach Creative Commons mają przy sobie autora, źródło i licencję.
+- **Karta powitalna.** Każde nowe konto dostaje jedną kartę powitalną z datą założenia i odsłania ją raz, po akceptacji regulaminu. Karta nie wymaga wizyty ani wydarzenia i nie jest kartą legendarną.
 - **Karty legendarne** (w planie): za udział w wydarzeniu zorganizowanym przez kuratora odkrywca dostaje wyjątkową kartę, którą ogląda w swojej skrytce.
 
 ## Zakres pierwszej wersji
@@ -46,12 +47,12 @@ Najmniejsza wersja, która pokazuje sens produktu od początku do końca, to jed
 
 1. Administrator nadaje organizacji status kuratora.
 2. Kurator tworzy kolekcję z miejscami, ustala promień potwierdzania i ją publikuje.
-3. Gość znajduje kolekcję na stronie głównej albo w wyszukiwarce i ogląda ją bez konta.
+3. Gość znajduje kolekcję na ekranie Start albo w wyszukiwarce i ogląda ją bez konta.
 4. Odkrywca zakłada konto kodem z e-maila, akceptuje regulamin, zapisuje kolekcję i widzi postęp 0/N.
 5. Odkrywca potwierdza wizytę lokalizacją na miejscu albo zaznacza wizytę z przeszłości, a postęp rośnie.
 6. Kurator innej organizacji ani inny odkrywca nie widzą jego danych.
 
-Do wersji konkursowej należą też strona główna z albumem, wyszukiwarka, kolekcja jako album z mapą, lista „Chcę zobaczyć”, profil ze statystykami, usunięcie konta, regulamin i polityka prywatności. Zdjęcia, zgłoszenia, wydarzenia i karty legendarne, aktualności, własne kolekcje odkrywców i ekrany administratora przychodzą w kolejnych wydaniach. Przed konkursem weszły ich najprostsze części: zdjęcia miejsc z Wikimedia Commons, odnośnik „Zgłoś naruszenie”, aktualności pisane przez zespół Krajozbioru i prywatne kolekcje odkrywców ([Stan realizacji](stan-realizacji.md)).
+Do wersji konkursowej należą też ekran Start z albumem, wyszukiwarka, kolekcja jako album z mapą, lista „Chcę zobaczyć”, profil ze statystykami, usunięcie konta, regulamin i polityka prywatności. Zdjęcia odkrywców, wydarzenia i karty legendarne, aktualności pisane przez kuratorów, publiczne kolekcje odkrywców i ekrany administratora przychodzą w kolejnych wydaniach. Przed konkursem weszły ich najprostsze części: zdjęcia miejsc z Wikimedia Commons, zgłaszanie problemów z miejscami (formularz odkrywcy i kolejka kuratora), aktualności pisane przez zespół Krajozbioru i prywatne kolekcje odkrywców ([Stan realizacji](stan-realizacji.md)).
 
 ## Czego nie robimy
 
@@ -60,4 +61,4 @@ Do wersji konkursowej należą też strona główna z albumem, wyszukiwarka, kol
 
 ## Wygląd i dostępność
 
-Kierunek wizualny to „nocny album kolekcjonerski”: ciemny motyw domyślny, jasny motyw z tych samych tokenów, jeden pomarańczowy akcent i perłowy połysk zarezerwowany dla kart legendarnych. Interfejs jest po polsku i zwraca się do odkrywcy na „Ty”. Obowiązuje standard dostępności WCAG 2.2 na poziomie AA w obu motywach, a ustawienie „ogranicz ruch” w systemie wyłącza animacje. Telefon to osobne układy ekranów do użycia w terenie; na ekranie miejsca główny przycisk („Potwierdzam wizytę”, potem „Odwiedzone”) jest przypięty do dolnej krawędzi, więc zawsze jest pod kciukiem, także po przewinięciu opisu; panel kuratora jest projektowany na komputer. Szczegóły: [docs/design/](../design/README.md).
+Kierunek wizualny to „nocny album kolekcjonerski”: ciemny motyw domyślny, jasny motyw z tych samych tokenów, jeden pomarańczowy akcent i perłowy połysk zarezerwowany dla kart legendarnych. Interfejs jest po polsku i zwraca się do odkrywcy na „Ty”. Obowiązuje standard dostępności WCAG 2.2 na poziomie AA w obu motywach, a ustawienie „ogranicz ruch” w systemie wyłącza animacje. Na telefonie ekrany mają osobne układy, wygodne w terenie; na ekranie miejsca główny przycisk („Potwierdzam wizytę”, potem „Odwiedzone”) jest przypięty do dolnej krawędzi, więc zawsze jest pod kciukiem, także po przewinięciu opisu; panel kuratora jest projektowany na komputer. Szczegóły: [docs/design/](../design/README.md).

@@ -29,6 +29,8 @@ type ListRow = {
   visited: boolean;
 };
 
+type ThumbRow = { placeId: string; photoId: string; width: number; height: number };
+
 export const postgresWantToSeeRepository: WantToSeeRepository = {
   async listPlaces(tx) {
     // "visited" reads only the actor's own visits (owner filter plus the row
@@ -53,7 +55,38 @@ export const postgresWantToSeeRepository: WantToSeeRepository = {
       address: row.address,
       savedAt: new Date(row.savedAt),
       visited: row.visited,
+      thumb: null,
     }));
+  },
+
+  async findThumbs(tx, placeIds) {
+    if (placeIds.length === 0) {
+      return new Map();
+    }
+
+    // Guest context: the photo is what a guest sees on a card of a collection, so a
+    // photo hidden by moderation or not ready never shows, also not to a curator. The hiding is
+    // done by the row policy of `place_photos` (the guest role has no grant on `hidden_at`, so the
+    // query cannot name that column); `want-to-see-access.test.ts` pins it down.
+    const rows = await tx.em.execute<ThumbRow[]>(
+      `select p.id as "placeId", ph.id as "photoId", ph.width, ph.height
+         from unnest(array[?]::uuid[]) as p(id)
+         join lateral (
+           select id, width, height
+             from public.place_photos
+            where place_id = p.id and file_state = 'ready' and storage_key is not null
+            order by position
+            limit 1
+         ) ph on true`,
+      [placeIds],
+    );
+
+    return new Map(
+      rows.map((row) => [
+        row.placeId,
+        { photoId: row.photoId, width: row.width, height: row.height },
+      ]),
+    );
   },
 
   async isPubliclyVisiblePlace(tx, placeId) {

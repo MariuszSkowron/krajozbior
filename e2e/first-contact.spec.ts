@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { skipWelcomeScene } from "./welcome-support";
+
 // Pierwszy kontakt: nowa osoba zakłada konto przez „Załóż konto” (ten sam mechanizm kodu z
 // e-maila co „Zaloguj się”), akceptuje regulamin i ląduje na Starcie z przyciskiem do kolekcji,
 // bez bloku „Twój album” z samymi zerami. Telefon (390) i komputer (1440). Konto zakłada kodem z
@@ -139,7 +141,9 @@ for (const size of [
       const form = page.getByRole("main").locator("form").first();
 
       await expect(photo).toBeVisible();
-      await expect(photo.getByText(/Bezpłatnie i bez reklam/)).toBeVisible();
+      await expect(
+        photo.getByText(/Każda wielka kolekcja zaczyna się od pierwszego kroku/),
+      ).toBeVisible();
 
       const photoBox = (await photo.boundingBox())!;
       const formBox = (await form.boundingBox())!;
@@ -157,9 +161,9 @@ for (const size of [
       await expect(page.getByRole("main").getByRole("status")).toContainText(
         "kod jest już w drodze",
       );
-      // The third way out is the same for every address (D-64 pkt 3): a later try or a message.
+      // The third way out is the same for every address (D-64 pkt 3): a short wait note and a message address.
       await expect(page.getByRole("main").getByRole("status")).toContainText(
-        "Nadal nic? Spróbuj później albo napisz do nas:",
+        "Nadal nic? Napisz do nas:",
       );
       await expect(
         page.getByRole("main").getByRole("status").getByRole("link", { name: /@/ }),
@@ -167,7 +171,7 @@ for (const size of [
       // After the first step the person stays on the signup page.
       await expect(page).toHaveURL(/\/login\/zaloz-konto\?kod=wyslany$/);
       await expect(
-        page.getByRole("heading", { level: 1, name: "Wpisz kod z wiadomości" }),
+        page.getByRole("heading", { level: 1, name: "Wpisz kod z e-maila" }),
       ).toBeVisible();
 
       await page.locator("#code-verify-code").fill(await codeFor(email, known));
@@ -178,24 +182,32 @@ for (const size of [
       const gate = page.getByRole("heading", { level: 1, name: "Zanim zaczniesz" });
 
       await expect(gate).toBeVisible();
-      await expect(page.getByText("Dla tego adresu nie było jeszcze konta")).toHaveCount(0);
+      await expect(page.getByText("Założyliśmy nowe konto dla tego adresu")).toHaveCount(0);
       await expect(page.getByRole("figure", { name: "Zdjęcie miejsca" })).toBeVisible();
       await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
       await expect(page.getByRole("alert").filter({ hasText: "Zaznacz pole" })).toBeVisible();
       await shot(page, `akceptacja-${size.name}`);
-      await page.getByLabel(/Akceptuję Regulamin/).check();
+      await page.getByLabel(/Akceptuję regulamin/).check();
       await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+      await skipWelcomeScene(page);
 
       // The start page of a new explorer: the big banner with the first step; no album of zeros.
       const start = page.getByRole("main");
-      const heading = start.getByRole("heading", { level: 1, name: "Wybierz pierwszą kolekcję" });
+      const heading = start.getByRole("heading", {
+        level: 1,
+        name: "Wybierz swoją pierwszą kolekcję",
+      });
 
       await expect(page).toHaveURL(/\/$/);
       await expect(heading).toBeVisible();
       await expect(start.getByText("Dzień dobry")).toBeVisible();
-      await expect(start.getByText("Zapisz kolekcję, a pokażemy tu Twój postęp")).toBeVisible();
+      await expect(
+        start.getByText("Zacznij od miejsc, które masz niemal na wyciągnięcie ręki"),
+      ).toBeVisible();
       await expect(start.getByRole("region", { name: "Twój album" })).toHaveCount(0);
-      await expect(start.getByText("Nie masz jeszcze zapisanych kolekcji")).toHaveCount(0);
+      await expect(start.getByText("Zapisz pierwszą kolekcję, którą chcesz zbierać")).toHaveCount(
+        0,
+      );
 
       const collections = start.getByRole("link", { name: "Zobacz kolekcje" }).first();
 
@@ -257,10 +269,11 @@ test.describe("„Załóż konto” adresem, który ma już konto", () => {
     await signUpWith(page, email);
     await expect(page.getByRole("heading", { level: 1, name: "Zanim zaczniesz" })).toBeVisible();
     await expect(page.getByText("Masz już konto z tym adresem")).toHaveCount(0);
-    await page.getByLabel(/Akceptuję Regulamin/).check();
+    await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+    await skipWelcomeScene(page);
     await expect(
-      page.getByRole("heading", { level: 1, name: "Wybierz pierwszą kolekcję" }),
+      page.getByRole("heading", { level: 1, name: "Wybierz swoją pierwszą kolekcję" }),
     ).toBeVisible();
     await expect(page.getByText("Masz już konto z tym adresem")).toHaveCount(0);
 
@@ -275,7 +288,7 @@ test.describe("„Załóż konto” adresem, który ma już konto", () => {
 
     await expect(notice).toBeVisible();
     await expect(
-      page.getByRole("heading", { level: 1, name: "Wybierz pierwszą kolekcję" }),
+      page.getByRole("heading", { level: 1, name: "Wybierz swoją pierwszą kolekcję" }),
     ).toBeVisible();
     await shot(page, "istniejace-konto-390");
   });

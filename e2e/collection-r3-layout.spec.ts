@@ -166,7 +166,7 @@ async function signedInPage(browser: Browser, theme: "dark" | "light" = "dark"):
 
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
@@ -259,7 +259,8 @@ test.describe("collection page: the R3 look", () => {
     await waitForHydration(page);
 
     const figure = page.getByRole("main").locator("figure");
-    const cover = figure.getByRole("img", { name: ALT });
+    // The image reads as the name of the place of the cover photo, not as the stored description.
+    const cover = figure.getByRole("img", { name: /^Miejsce R3 1 / });
     const heading = figure.getByRole("heading", { level: 1, name: title });
 
     await expect(cover).toBeVisible();

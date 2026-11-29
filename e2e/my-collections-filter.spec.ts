@@ -66,7 +66,7 @@ async function signedInPage(browser: Browser, options: { width?: number } = {}):
   });
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
 
   await page.getByText("Logowanie hasłem").click();
 
@@ -168,7 +168,7 @@ test.describe("Moje kolekcje: filtr postępu", () => {
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
 
     await choose("Ukończone");
-    await expect(page.getByText("Nie masz jeszcze ukończonych kolekcji.")).toBeVisible();
+    await expect(page.getByText("Pierwszy komplet jeszcze przed Tobą.")).toBeVisible();
 
     await choose("Nierozpoczęte");
     await expect(card()).toBeVisible();

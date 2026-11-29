@@ -28,6 +28,7 @@
 /src/app/api/                      @MariuszSkowron
 /src/app/login/                    @MariuszSkowron
 /src/app/my/                       @MariuszSkowron
+/src/app/witaj/                    @MariuszSkowron
 /src/app/request-actor.ts          @MariuszSkowron
 /src/app/layout.tsx                @MariuszSkowron
 /src/app/shell/                    @MariuszSkowron

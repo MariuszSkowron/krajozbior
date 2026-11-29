@@ -158,16 +158,25 @@ export function createSendSignInCode(deps: SignInCodeDeps) {
 
     // A macrotask: rendering and the start of the hand-over run after the
     // callback has returned, off the answer's path, whatever is delivered.
-    setImmediate(() => void deliverSignInCode(deps, data.email, data.otp));
+    // No account yet at the moment of sending: this code opens a new one, so the message may
+    // welcome the person. The screen after sending stays the same either way.
+    const newAccount = found === null || found === undefined;
+
+    setImmediate(() => void deliverSignInCode(deps, data.email, data.otp, newAccount));
   };
 }
 
 // Set by BetterAuthIdentityProvider.requestSignInCode around the call into better-auth.
 export const signInCodeDelivery = new AsyncLocalStorage<{ deliver: boolean }>();
 
-async function deliverSignInCode(deps: SignInCodeDeps, to: string, code: string): Promise<void> {
+async function deliverSignInCode(
+  deps: SignInCodeDeps,
+  to: string,
+  code: string,
+  newAccount: boolean,
+): Promise<void> {
   try {
-    const email = renderSignInCodeEmail({ code, siteUrl: deps.siteUrl() });
+    const email = renderSignInCodeEmail({ code, siteUrl: deps.siteUrl(), newAccount });
     const result = await deps.emailSender().send({ to, tag: "sign_in_code", ...email });
 
     // A refusal of the account is already logged once by the sender as

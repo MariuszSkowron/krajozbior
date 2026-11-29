@@ -135,7 +135,7 @@ async function signedInPage(browser: Browser, viewport: { width: number; height:
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
@@ -143,7 +143,8 @@ async function signedInPage(browser: Browser, viewport: { width: number; height:
   await form.getByLabel("E-mail").fill(EXPLORER);
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
-  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
+  // Every explorer lands on the start page after signing in, not on the profile.
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
 
   return page;
 }
@@ -287,7 +288,7 @@ test.describe("home page: reasons to return", () => {
   });
 
   for (const size of SIZES) {
-    test(`an explorer with a collection in progress sees what is left in it at ${size.name}`, async ({
+    test(`an explorer with a collection in progress sees the next goal under the banner at ${size.name}`, async ({
       browser,
     }) => {
       await visitOf(1, true, true);
@@ -297,16 +298,20 @@ test.describe("home page: reasons to return", () => {
       await page.goto("/");
       await waitForHydration(page);
 
-      const left = region(page, "Do odkrycia w Twoich kolekcjach");
-      const row = left.getByRole("listitem").filter({ hasText: seeded!.title });
+      // The list "Do odkrycia w Twoich kolekcjach" is gone: the banner carries the next goal.
+      await expect(
+        page.getByRole("heading", { name: "Do odkrycia w Twoich kolekcjach" }),
+      ).toHaveCount(0);
 
-      await expect(row.getByRole("link", { name: seeded!.title })).toHaveAttribute(
+      const mine = region(page, "Moje kolekcje");
+
+      // The banner is the first saved collection of the demo account (not always this one), so only
+      // the shape of the goal is checked: a named place and a link that opens the visit.
+      await expect(mine.getByText(/^Kolejny cel: \S/)).toBeVisible();
+      await expect(mine.getByRole("link", { name: "Jestem na miejscu" })).toHaveAttribute(
         "href",
-        `/collections/${seeded!.slug}`,
+        /^\/places\/[0-9a-f-]{36}\?kolekcja=[a-z0-9-]+&sprawdz=1$/,
       );
-      await expect(row).toContainText("do odkrycia: 2");
-      await expect(row).toContainText("Miejsce powodów 2");
-      await expect(row).toContainText("Miejsce powodów 3");
       // The collection is saved, so there is no nudge to save it.
       await expect(
         page.getByRole("heading", { name: "Masz już miejsca z tej kolekcji" }),
@@ -318,7 +323,57 @@ test.describe("home page: reasons to return", () => {
     });
   }
 
-  test("an explorer who completed every saved collection is asked to choose the next one", async ({
+  // The next goal with "Jestem na miejscu" is in the first screen (on a phone above the bottom bar,
+  // about 64 px).
+  for (const size of [
+    { name: "1024x768", width: 1024, height: 768, reserved: 0 },
+    { name: "1280x800", width: 1280, height: 800, reserved: 0 },
+    { name: "1440x900", width: 1440, height: 900, reserved: 0 },
+    { name: "360x740", width: 360, height: 740, reserved: 72 },
+    { name: "390x844", width: 390, height: 844, reserved: 72 },
+  ]) {
+    test(`"Jestem na miejscu" is in the first screen at ${size.name}`, async ({ browser }) => {
+      await visitOf(1, true, true);
+
+      const page = await signedInPage(browser, size);
+
+      await page.goto("/");
+      await waitForHydration(page);
+      await waitForEntrance(page);
+
+      const button = region(page, "Moje kolekcje").getByRole("link", { name: "Jestem na miejscu" });
+      const box = (await button.boundingBox())!;
+
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(size.height - size.reserved);
+      expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+      await page.context().close();
+    });
+  }
+
+  test("'Jestem na miejscu' opens the place with its name and the confirm button in the window at 390", async ({
+    browser,
+  }) => {
+    await visitOf(1, true, true);
+
+    const page = await signedInPage(browser, { width: 390, height: 844 });
+
+    await page.goto("/");
+    await waitForHydration(page);
+    await region(page, "Moje kolekcje").getByRole("link", { name: "Jestem na miejscu" }).click();
+    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}\?kolekcja=[a-z0-9-]+$/);
+
+    const name = page.getByRole("heading", { level: 1 });
+    // The position is checked at once; this context has no permission, so the button offers a repeat.
+    const confirm = page.getByRole("button", { name: "Sprawdź ponownie" });
+
+    await expect(name).toBeInViewport({ ratio: 1 });
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    expect((await name.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    await page.context().close();
+  });
+
+  test("an explorer who completed every saved collection has no next goal on the banner", async ({
     browser,
   }) => {
     await visitOf(3, true);
@@ -327,15 +382,8 @@ test.describe("home page: reasons to return", () => {
 
     await page.goto("/");
 
-    const left = region(page, "Do odkrycia w Twoich kolekcjach");
-
-    await expect(
-      left.getByText("Wszystkie zapisane kolekcje masz ukończone. Wybierz następną."),
-    ).toBeVisible();
-    await expect(left.getByRole("link", { name: "Zobacz kolekcje" })).toHaveAttribute(
-      "href",
-      "#do-odkrycia",
-    );
+    await expect(region(page, "Moje kolekcje").getByText("Kolejny cel:")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Jestem na miejscu" })).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
     await page.context().close();
   });
@@ -355,7 +403,7 @@ test.describe("home page: reasons to return", () => {
 
       await expect(
         nudge.getByText(
-          `Masz 1 z 3 miejsc kolekcji ${seeded!.title}. Zapisz ją, żeby widzieć postęp.`,
+          `Z kolekcji „${seeded!.title}” masz już 1 z 3 miejsc. Zapisz ją i zbieraj dalej.`,
         ),
       ).toBeVisible();
       await expect(nudge.getByRole("link", { name: "Zobacz kolekcję" })).toHaveAttribute(

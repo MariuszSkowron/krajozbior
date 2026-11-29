@@ -84,8 +84,16 @@ describe("login page, step 1", () => {
     expect(await render()).toContain('<input type="hidden" name="entry" value="login"/>');
   });
 
-  it("keeps the password form under a closed 'Logowanie hasłem'", async () => {
+  it("hides the password form from visitors", async () => {
     const html = await render();
+
+    expect(html).not.toContain("Logowanie hasłem");
+    expect(html).not.toContain('action="/api/auth/login"');
+    expect(await render({ haslo: "0" })).not.toContain("Logowanie hasłem");
+  });
+
+  it("keeps the password form under a closed 'Logowanie hasłem' for the team address", async () => {
+    const html = await render({ haslo: "1" });
 
     expect(html).toMatch(/<details[^>]*><summary>Logowanie hasłem<\/summary>/);
     expect(html).not.toMatch(/<details[^>]* open/);
@@ -107,6 +115,37 @@ describe("login page, step 1", () => {
   });
 });
 
+describe("login page, coming from a report of a problem", () => {
+  const form = "/places/22222222-2222-4222-8222-222222222222/report";
+  const note = "Zgłoszenie wyślesz po zalogowaniu. Odpowiedź kuratora znajdziesz w Profilu.";
+
+  it("says in one sentence why an account is needed, on both entrances", async () => {
+    expect(await render({ returnTo: form })).toContain(note);
+    expect(await renderSignup({ returnTo: form })).toContain(note);
+  });
+
+  it("stays silent for other return paths, a lookalike or an open redirect", async () => {
+    for (const returnTo of [
+      "/places/22222222-2222-4222-8222-222222222222",
+      `${form}/x`,
+      `${form}?a=1`,
+      "/places/abc/report",
+      "//evil.example/places/22222222-2222-4222-8222-222222222222/report",
+      "https://evil.example/report",
+    ]) {
+      expect(await render({ returnTo }), returnTo).not.toContain(note);
+    }
+
+    expect(await render()).not.toContain(note);
+  });
+
+  it("is not shown on the code step", async () => {
+    mocks.cookie.mockReturnValue({ value: "anna@example.com" });
+
+    expect(await render({ kod: "wyslany", returnTo: form })).not.toContain(note);
+  });
+});
+
 describe("login page, step 2", () => {
   beforeEach(() => {
     mocks.cookie.mockReturnValue({ value: "anna@example.com" });
@@ -115,14 +154,15 @@ describe("login page, step 2", () => {
   it("shows the masked address, the code field, resend and change of address", async () => {
     const html = await render({ kod: "wyslany" });
 
-    expect(html).toContain("<h1>Wpisz kod z wiadomości</h1>");
-    expect(html).toMatch(/Kod wysłaliśmy na adres <strong[^>]*>a…@example\.com<\/strong>/);
+    expect(html).toContain("<h1>Wpisz kod z e-maila</h1>");
+    expect(html).toMatch(/Jeśli adres <strong[^>]*>a…@example\.com<\/strong>/);
+    expect(html).not.toContain("Kod wysłaliśmy");
     expect(html).toContain('action="/api/auth/code/verify"');
     expect(html).toContain('id="code-verify-code"');
     expect(html).toContain("autofocus");
     expect(html).toContain("Wyślij kod ponownie");
     expect(html).toContain("Zmień adres");
-    expect(html).toContain("Jeśli adres jest poprawny, kod jest już w drodze.");
+    expect(html).toMatch(/Jeśli adres .+ jest poprawny, kod jest już w drodze\./);
     expect(html).not.toContain("Podaj adres e-mail konta");
     expect(html).not.toContain('id="code-request-email"');
     expect(html).toMatch(/>Zaloguj się<\/button><\/form><div/);
@@ -180,16 +220,36 @@ describe("login page, step 2", () => {
 
     expect(html).toMatch(/<input id="code-verify-code"[^>]*autofocus/);
     expect(html).not.toContain("aria-invalid");
-    expect(html).toMatch(
-      /<input id="code-verify-code"[^>]*aria-describedby="code-hint code-status"/,
-    );
+    expect(html).toMatch(/<input id="code-verify-code"[^>]*aria-describedby="code-status"/);
     expect(html).toContain('id="code-status"');
   });
 
   it("carries the return path through every form", async () => {
-    const html = await render({ kod: "wyslany", returnTo: "/my" });
+    const html = await render({ kod: "wyslany", returnTo: "/my", haslo: "1" });
 
     expect(html.match(/name="returnTo" value="\/my"/g)?.length).toBeGreaterThanOrEqual(4);
+    // Without the team parameter the password form (one of the forms) is not there.
+    expect(
+      (await render({ kod: "wyslany", returnTo: "/my" })).match(/name="returnTo" value="\/my"/g)
+        ?.length,
+    ).toBeGreaterThanOrEqual(3);
+  });
+
+  it("hints at creating an account, the same for every address, keeping the return path", async () => {
+    const hint =
+      /Nie masz jeszcze konta\? <a class="[^"]*" href="\/login\/zaloz-konto">Załóż je<\/a>/;
+    const first = await render({ kod: "wyslany" });
+
+    mocks.cookie.mockReturnValue({ value: "zupelnie.inny@example.org" });
+    const second = await render({ kod: "wyslany" });
+
+    expect(first).toMatch(hint);
+    expect(second).toMatch(hint);
+    // an error of the code step does not change it either
+    expect(await render({ error: "invalid_code" })).toMatch(hint);
+    expect(await render({ kod: "wyslany", returnTo: "/my" })).toContain(
+      'href="/login/zaloz-konto?returnTo=%2Fmy"',
+    );
   });
 
   it("ignores a malformed cookie and shows step 1", async () => {
@@ -223,9 +283,15 @@ describe("signup page (Załóż konto): the same mechanism, its own texts", () =
 
     const html = await renderSignup({ kod: "wyslany" });
 
-    expect(html).toContain("<h1>Wpisz kod z wiadomości</h1>");
+    expect(html).toContain("<h1>Wpisz kod z e-maila</h1>");
     expect(html).toMatch(/>Załóż konto<\/button><\/form><div/);
     expect(html).toContain('<input type="hidden" name="entry" value="signup"/>');
+  });
+
+  it("does not hint at creating an account on the signup entrance", async () => {
+    mocks.cookie.mockReturnValue({ value: "anna@example.com" });
+
+    expect(await renderSignup({ kod: "wyslany" })).not.toContain("Nie masz jeszcze konta?");
   });
 
   it("keeps the return path in the link to the login", async () => {
@@ -239,12 +305,12 @@ describe("login page after the address cookie expired", () => {
   it("explains why it is back at step 1 when the code was sent but the cookie is gone", async () => {
     const html = await render({ kod: "wyslany" });
 
-    expect(html).toContain("Minęło zbyt dużo czasu. Podaj adres jeszcze raz");
+    expect(html).toContain("Minęło za dużo czasu. Podaj adres jeszcze raz.");
     expect(html).toContain('id="code-request-email"');
   });
 
   it("says nothing of the kind on a plain visit", async () => {
-    expect(await render()).not.toContain("Minęło zbyt dużo czasu");
+    expect(await render()).not.toContain("Minęło za dużo czasu");
   });
 });
 

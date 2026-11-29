@@ -16,15 +16,15 @@ import styles from "./settings.module.css";
 // A Map, not an object: the key comes from the URL and `?profil=__proto__` must not
 // reach `Object.prototype`.
 const messages = new Map<string, string>([
-  ["blad", "Nie zapisaliśmy profilu. Popraw zaznaczone pola i spróbuj jeszcze raz."],
-  ["limit", "Za dużo zapisów w krótkim czasie. Spróbuj za chwilę."],
-  ["niedostepny", "Nie udało się zapisać profilu. Spróbuj jeszcze raz za chwilę."],
+  ["blad", "Nie zapisaliśmy profilu. Popraw zaznaczone pola."],
+  ["limit", "Za dużo zapisów. Spróbuj za chwilę."],
+  ["niedostepny", "Nie udało się zapisać profilu. Spróbuj ponownie za chwilę."],
 ]);
 
 // The message at the field itself (tied to it with `aria-describedby`).
 const fieldHints: Record<ProfileField, string> = {
   firstName:
-    "Imię może mieć do 40 liter, także spację, myślnik lub apostrof. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
+    "Imię może mieć do 40 znaków: litery, spacje, łączniki i apostrofy. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
   familyInitial: "Wpisz jedną literę.",
   region: "Wybierz województwo z listy.",
   visibility: "Wybierz jedną z opcji.",
@@ -32,9 +32,9 @@ const fieldHints: Record<ProfileField, string> = {
 
 const fieldMessages: Record<ProfileField, string> = {
   firstName:
-    "Imię może mieć do 40 liter, także spację, myślnik lub apostrof. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
-  familyInitial: "Pierwsza litera nazwiska to jedna litera.",
-  region: "Region: wybierz województwo z listy.",
+    "Imię może mieć do 40 znaków: litery, spacje, łączniki i apostrofy. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
+  familyInitial: "Pierwsza litera nazwiska: wpisz jedną literę.",
+  region: "Województwo: wybierz z listy.",
   visibility: "Widoczność: wybierz jedną z opcji.",
 };
 
@@ -122,7 +122,7 @@ export function ProfileForm({
             aria-invalid={wrong.includes("firstName") ? "true" : undefined}
           />
           <p id="profile-first-name-hint" className={styles.hint}>
-            Bez imienia pokazujemy „Odkrywca”.
+            Bez imienia podpiszemy Cię jako „Odkrywca”.
           </p>
           <FieldError field="firstName" wrong={wrong} />
         </div>
@@ -141,14 +141,14 @@ export function ProfileForm({
             className={styles.short}
           />
           <p id="profile-family-initial-hint" className={styles.hint}>
-            Nieobowiązkowa. Z imienia i tej litery powstaje podpis, np. „Anna K.”. Całego nazwiska
-            nie zapisujemy.
+            Nieobowiązkowa. Z imienia i tej litery powstaje Twój podpis przy zgłoszeniach. Całego
+            nazwiska nie zapisujemy.
           </p>
           <FieldError field="familyInitial" wrong={wrong} />
         </div>
 
         <div className={styles.field}>
-          <label htmlFor="profile-region">Region</label>
+          <label htmlFor="profile-region">Województwo</label>
           <select
             id="profile-region"
             name="region"

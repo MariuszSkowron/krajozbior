@@ -1,36 +1,63 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CURATOR_SEES_NOTICE,
   DAILY_LIMIT_MESSAGE,
   DUPLICATE_OPEN_MESSAGE,
   formatCharactersLeft,
   formatCounterOver,
-  formatFormHeading,
+  formatCuratorSeesNotice,
   formatMessageTooLong,
   MESSAGE_INVALID_ERROR,
+  MESSAGE_LABEL,
+  REPORT_FORM_HEADING,
   formatMyReportState,
   formatPlaceName,
   formatRejectReason,
   formatReportCount,
   formatSubmitFailure,
   formatSubmitted,
+  isReportFormPath,
   OPEN_LIMIT_MESSAGE,
   OWN_ORGANIZATION_NOTICE,
+  REPORT_CONTENT_HINT,
   SUBMIT_UNAVAILABLE_MESSAGE,
 } from "@/features/reports/domain/report-texts";
 import { OPEN_REPORTS_PER_AUTHOR_LIMIT } from "@/features/reports/domain/limits";
 
+describe("isReportFormPath", () => {
+  const id = "22222222-2222-4222-8222-222222222222";
+
+  it("accepts only the exact path of the report form of a place", () => {
+    expect(isReportFormPath(`/places/${id}/report`)).toBe(true);
+    expect(isReportFormPath(null)).toBe(false);
+    expect(isReportFormPath(undefined)).toBe(false);
+    expect(isReportFormPath(`/places/${id}`)).toBe(false);
+    expect(isReportFormPath(`/places/${id}/report?x=1`)).toBe(false);
+    expect(isReportFormPath(`//evil.example/places/${id}/report`)).toBe(false);
+  });
+});
+
 describe("texts of reports for the explorer", () => {
-  it("says before sending what the curator sees (D-62 point 2)", () => {
-    expect(CURATOR_SEES_NOTICE).toBe(
-      "Kurator zobaczy Twoje imię i pierwszą literę nazwiska (np. Anna K.), bez adresu e-mail.",
+  it("invites a report of content without judging it as unlawful (D-64 point 9)", () => {
+    expect(REPORT_CONTENT_HINT).toBe("Masz zastrzeżenia do tej treści? Napisz do nas, sprawdzimy.");
+  });
+
+  it("says before sending what the curator sees: the real signature (D-62 point 2)", () => {
+    expect(formatCuratorSeesNotice("Anna K.")).toBe(
+      "Kurator zobaczy Twój podpis „Anna K.”, ale nie adres e-mail.",
+    );
+    expect(formatCuratorSeesNotice(null)).toBe(
+      "Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail.",
+    );
+    // the profile could not be read: no name, no claim about "Odkrywca"
+    expect(formatCuratorSeesNotice(undefined)).toBe(
+      "Kurator zobaczy Twój podpis z ustawień, ale nie adres e-mail.",
     );
   });
 
   it("names the organization that will look at the report", () => {
     expect(formatSubmitted("Gmina Tczew")).toBe(
-      "Dziękujemy. Zgłoszenie trafiło do: Gmina Tczew. Decyzję zobaczysz w „Moich zgłoszeniach”.",
+      "Dziękujemy. Zgłoszenie trafiło do kuratora (Gmina Tczew). Decyzję zobaczysz w „Moich zgłoszeniach”.",
     );
   });
 
@@ -62,7 +89,7 @@ describe("texts of reports for the explorer", () => {
   it("states the limit of open reports with the number of the limit", () => {
     expect(OPEN_LIMIT_MESSAGE).toContain(String(OPEN_REPORTS_PER_AUTHOR_LIMIT));
     expect(OPEN_LIMIT_MESSAGE).toBe(
-      "Masz już 50 zgłoszeń czekających na kuratorów. Nowe wyślesz, gdy część z nich zostanie rozpatrzona.",
+      "Masz już 50 zgłoszeń czekających na kuratora. Nowe wyślesz, gdy kurator odpowie na część z nich.",
     );
   });
 
@@ -99,8 +126,9 @@ describe("texts of reports for the explorer", () => {
     expect(formatRejectReason(null)).toBeNull();
   });
 
-  it("heads the form with the name of the place", () => {
-    expect(formatFormHeading("Most Tczewski")).toBe("Co jest nie tak z miejscem Most Tczewski?");
+  it("heads the form without the name of the place (it stands in the card under the heading)", () => {
+    expect(REPORT_FORM_HEADING).toBe("Zgłoś problem z miejscem");
+    expect(MESSAGE_LABEL).toBe("Opisz, co się nie zgadza");
   });
 
   it("says why a send failed: the sentence of the route for a limit or a duplicate, else by the status", () => {
@@ -119,8 +147,8 @@ describe("texts of reports for the explorer", () => {
     );
     expect(formatSubmitFailure(403, undefined)).toBe(SUBMIT_UNAVAILABLE_MESSAGE);
     expect(formatSubmitFailure(404, undefined)).toBe("Nie znaleziono tego miejsca.");
-    expect(formatSubmitFailure(413, undefined)).toBe("Popraw opis i spróbuj jeszcze raz.");
-    expect(formatSubmitFailure(422, undefined)).toBe("Popraw opis i spróbuj jeszcze raz.");
+    expect(formatSubmitFailure(413, undefined)).toBe("Popraw opis i spróbuj ponownie.");
+    expect(formatSubmitFailure(422, undefined)).toBe("Popraw opis i spróbuj ponownie.");
     expect(formatSubmitFailure(503, undefined)).toBe(SUBMIT_UNAVAILABLE_MESSAGE);
   });
 

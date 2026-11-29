@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 
 import { useHydrated } from "@/app/use-hydrated";
+import { CollectionProgress } from "@/design-system/components/collection-progress";
 import { VisitMark } from "@/design-system/components/visit-mark";
-import { remainingInCollectionText, visitRecordedText } from "@/features/album/domain/next-place";
+import { nextGoalParts, visitRecordedText } from "@/features/album/domain/next-place";
 import { progressCounts, type Progress } from "@/features/album/domain/progress";
 import {
   geolocationProblemMessage,
@@ -15,9 +16,11 @@ import {
 } from "@/features/visits/domain/visit-outcome";
 
 import { PastVisit } from "./past-visit";
+import { PLACE_CHECK_PARAM } from "./place-context";
 import { PinnedAction } from "./pinned-action";
 import { revealResult } from "./reveal-result";
 import styles from "./visit-confirmation.module.css";
+import { visitRefreshing } from "./stale-collections";
 import { newClientVisitId } from "./visit-id";
 import { WantToSeeButton } from "./want-to-see-button";
 
@@ -37,6 +40,8 @@ type Props = {
   placeName?: string;
   summary?: readonly AfterVisit[];
   showPastMark?: boolean;
+  /** Strona otwarta ze Startu: od razu sprawdź położenie (bez drugiego dotknięcia). */
+  checkNow?: boolean;
 };
 
 export type AfterVisit = Readonly<{
@@ -44,7 +49,7 @@ export type AfterVisit = Readonly<{
   title: string;
   visited: number;
   total: number;
-  next: Readonly<{ id: string; name: string }> | null;
+  next: Readonly<{ id: string; name: string; km: number | null }> | null;
 }>;
 
 type Reading = { latitude: number; longitude: number; accuracy: number };
@@ -136,23 +141,39 @@ function whatNext(items: readonly AfterVisit[]) {
     return null;
   }
 
+  // Osobna sekcja pod przyciskami wizyty: wiersz na kolekcję (nazwa, pasek postępu z licznikiem,
+  // w osobnej linii kolejny cel), żeby nie zlewał się z opisem miejsca.
   return (
-    <ul className={styles.progress} aria-label="Co dalej" id={WHAT_NEXT_ID}>
-      {items.map((item) => (
-        <li key={item.slug}>
-          <span>{remainingInCollectionText(item, item.title)}</span>
-          {item.next === null ? null : (
-            <>
-              {" "}
-              <span>
-                Najbliższe nieodwiedzone:{" "}
-                <Link href={`/places/${item.next.id}`}>{item.next.name}</Link>.
-              </span>
-            </>
-          )}
-        </li>
-      ))}
-    </ul>
+    <section className={styles.whatNext} aria-labelledby="co-dalej-naglowek">
+      <h3 id="co-dalej-naglowek" className={styles.whatNextTitle}>
+        Twoje kolekcje z tym miejscem
+      </h3>
+      <ul className={styles.progress} aria-labelledby="co-dalej-naglowek" id={WHAT_NEXT_ID}>
+        {items.map((item) => {
+          const goal = item.next === null ? null : nextGoalParts(item.next.km);
+
+          return (
+            <li key={item.slug} className={styles.progressItem}>
+              <Link className={styles.progressName} href={`/collections/${item.slug}`}>
+                {item.title}
+              </Link>
+              <CollectionProgress
+                visited={item.visited}
+                total={item.total}
+                discovered
+                label={`Postęp w kolekcji ${item.title}`}
+              />
+              {item.next === null || goal === null ? null : (
+                <p className={styles.nextGoal}>
+                  {goal.lead} <Link href={`/places/${item.next.id}`}>{item.next.name}</Link>
+                  {goal.trail}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -172,8 +193,10 @@ export function VisitConfirmation({
   placeName,
   summary = [],
   showPastMark = true,
+  checkNow = false,
 }: Props) {
   const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const [state, setState] = useState<State>({ kind: "idle" });
   const [seenPast, setSeenPast] = useState(past);
   // The state of "Chcę zobaczyć" changed in this session: the page still has the old one until it
@@ -192,6 +215,14 @@ export function VisitConfirmation({
   const pastRevealed = useRef(false);
   // Wizyta z przeszłości zapisana w tej sesji: dopiero wtedy pod przyciskiem stoi „Co dalej”.
   const [pastSaved, setPastSaved] = useState(false);
+  // The form of a visit from the past is open: only one main (orange) button at a time.
+  const [pastFormOpen, setPastFormOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    visitRefreshing.set(refreshing);
+
+    return () => visitRefreshing.set(false);
+  }, [refreshing]);
 
   // A visit from the past saved in the box below makes an old refusal of the location stale
   // ("Nie mamy zgody…", "Sprawdź ponownie"): the screen starts again from the state of the page.
@@ -238,6 +269,28 @@ export function VisitConfirmation({
     }
   }, [pastSaved, summaryKey]);
 
+  // „Jestem na miejscu” ze Startu: strona otwiera się z poleceniem sprawdzenia położenia (jedno
+  // dotknięcie). Sprawdzenie rusza raz, gdy przycisk jest już żywy; polecenie znika z adresu, więc
+  // odświeżenie strony nie pyta o położenie drugi raz. Odmowa, „za daleko” i inne wyniki to te same
+  // komunikaty co po dotknięciu „Potwierdzam wizytę”.
+  const autoChecked = useRef(false);
+
+  useEffect(() => {
+    if (!checkNow || !hydrated || visited || autoChecked.current) {
+      return;
+    }
+
+    autoChecked.current = true;
+
+    const url = new URL(window.location.href);
+
+    url.searchParams.delete(PLACE_CHECK_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+    void check();
+    // `check` zmienia się w każdym renderze; sprawdzenie ma ruszyć dokładnie raz.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkNow, hydrated, visited]);
+
   async function send(current: Attempt) {
     setState({ kind: "sending" });
 
@@ -261,7 +314,8 @@ export function VisitConfirmation({
           // progress and the next place below); this component stays mounted, so the message
           // and its focus stay too.
           setState({ kind: "recorded", collections: answer.collections });
-          router.refresh();
+          // Do końca odczytu strony lista „Kolekcje z tym miejscem” jest ukryta (stare liczniki).
+          startRefresh(() => router.refresh());
         } else {
           setState(
             answer.result === "out_of_range"
@@ -398,13 +452,21 @@ export function VisitConfirmation({
       <PinnedAction>
         <button
           type="button"
-          className={`button ${past === null ? "button--primary" : "button--outline"} ${styles.action}`}
+          className={`button ${past === null && !pastFormOpen ? "button--primary" : "button--outline"} ${styles.action}`}
           disabled={busy || !hydrated}
           aria-busy={busy}
           onClick={() => void (lost ? retry() : check())}
         >
           {label}
         </button>
+        {/* Zdanie o lokalizacji stoi przy przycisku: w przypiętym pasku (telefon) nad nim. */}
+        {state.kind === "idle" ? (
+          <p className={styles.hint}>
+            {past === null
+              ? "Nie zapisujemy współrzędnych — tylko miejsce, datę i godzinę wizyty."
+              : "Potwierdź wizytę, gdy tu będziesz. Nie zapisujemy współrzędnych."}
+          </p>
+        ) : null}
       </PinnedAction>
       <p
         className={`${styles.feedback} ${
@@ -419,13 +481,6 @@ export function VisitConfirmation({
       >
         {feedbackText(state, radiusM)}
       </p>
-      {state.kind === "idle" ? (
-        <p className={styles.hint}>
-          {past === null
-            ? "Przeglądarka zapyta o zgodę na lokalizację. Nie zapisujemy współrzędnych telefonu, tylko wizytę: miejsce, datę i godzinę."
-            : "Potwierdź na miejscu, gdy tu będziesz. Przeglądarka zapyta o zgodę na lokalizację; nie zapisujemy współrzędnych telefonu."}
-        </p>
-      ) : null}
       {/* Drugorzędne akcje zostają w treści, nie w przypiętym pasku: „Zaznaczam wcześniejszą wizytę”
           (wizyta z przeszłości, decyzja P5) i „Chcę zobaczyć”. */}
       <div className={styles.secondaryActions}>
@@ -434,6 +489,7 @@ export function VisitConfirmation({
           existing={past}
           showMark={showPastMark}
           onSaved={() => setPastSaved(true)}
+          onOpenChange={setPastFormOpen}
         />
         {past !== null && initialWanted !== true ? null : initialWanted === null ? (
           <p className={styles.feedback}>Lista „Chcę zobaczyć” jest chwilowo niedostępna.</p>

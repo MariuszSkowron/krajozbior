@@ -111,7 +111,7 @@ h2 em {
 
 /*
  * Jedna rama strony (D-53): 90 rem. Zmienna układu, nie token; ta sama wartość wyznacza ramę
- * treści, nagłówka, paska „Wersja testowa” i stopki (zob. app-shell.module.css).
+ * treści, nagłówka i stopki (zob. app-shell.module.css).
  */
 :root {
   --layout-frame-max: 90rem;

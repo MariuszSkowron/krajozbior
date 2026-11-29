@@ -45,7 +45,7 @@ async function removeCreatedData() {
 }
 
 async function signInAsCurator(page: Page) {
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
@@ -202,7 +202,7 @@ test.describe("curator editors: unsaved changes, public page link, saves", () =>
     await page.goto(`/curator/collections/${id}`);
     await waitForHydration(page);
 
-    await expect(page.getByText("Szkic nie ma jeszcze strony publicznej.")).toBeVisible();
+    await expect(page.getByText("Strona publiczna powstanie po publikacji.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Zobacz stronę kolekcji" })).toHaveCount(0);
 
     await page.getByRole("button", { name: "Publikuj" }).click();
@@ -211,7 +211,7 @@ test.describe("curator editors: unsaved changes, public page link, saves", () =>
 
     await expect(link).toBeVisible();
     await expect(
-      page.getByText("Opublikowanej kolekcji nie da się usunąć, tylko wycofać."),
+      page.getByText("Opublikowanej kolekcji nie usuniesz, ale możesz ją wycofać."),
     ).toBeVisible();
 
     const opened = context.waitForEvent("page");

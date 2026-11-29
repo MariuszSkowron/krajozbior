@@ -130,8 +130,7 @@ export function CollectionPlaces({ places }: { places: Place[] }) {
             }}
           >
             <p className={pastStyles.note}>
-              Zaznacz miejsca odwiedzone wcześniej (do {MAX_PAST_VISITS_PER_REQUEST} naraz), a potem
-              zapisz je przyciskiem pod listą.
+              Zaznacz miejsca odwiedzone wcześniej (do {MAX_PAST_VISITS_PER_REQUEST} naraz).
             </p>
             <p className={pastStyles.note} aria-live="polite" aria-atomic="true">
               {pickedCountMessage(chosen.length, MAX_PAST_VISITS_PER_REQUEST)}

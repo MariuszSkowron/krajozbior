@@ -59,8 +59,11 @@ export default async function MyReportsPage() {
   const reports = result.items;
 
   return (
-    <div className={`content-width ${styles.page}`}>
+    <div className={`content-width-wide ${styles.page}`}>
       <header className={styles.header}>
+        <Link className={styles.back} href="/my">
+          ← Profil
+        </Link>
         <h1>{MY_REPORTS_TITLE}</h1>
       </header>
       {reports.length === 0 ? (
@@ -88,6 +91,9 @@ export default async function MyReportsPage() {
                   <p className={styles.meta}>
                     {REPORT_CATEGORY_LABELS[report.category]} · {formatSavedDate(report.createdAt)}
                   </p>
+                  {report.message === "" ? null : (
+                    <p className={styles.message}>{report.message}</p>
+                  )}
                   <p>
                     <StatusBadge tone={TONES[report.status]}>
                       {formatMyReportState(report.status)}
@@ -98,7 +104,7 @@ export default async function MyReportsPage() {
                     <p className={styles.note}>Notatka kuratora: {report.decisionNote}</p>
                   )}
                   {report.organizationName === "" ? null : (
-                    <p className={styles.meta}>Zgłoszenie do: {report.organizationName}</p>
+                    <p className={styles.meta}>Kurator: {report.organizationName}</p>
                   )}
                   {report.status === "rejected" ? (
                     <p>

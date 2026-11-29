@@ -2,7 +2,7 @@
 
 ## W skrócie
 
-Kod piszą agenci AI (Claude Code), a właściciel projektu podejmuje decyzje produktowe i zatwierdza zmiany wrażliwe. Każda zmiana przechodzi przez PR (propozycję zmiany w kodzie, którą ktoś sprawdza przed scaleniem) z automatycznymi testami i przeglądem innego agenta niż autor; zmiany dotyczące danych prywatnych, uprawnień i bazy przegląda najmocniejszy model, osobno pod kątem jakości i bezpieczeństwa. Granicą bezpieczeństwa nie jest dobra wola agenta, tylko ustawienia GitHuba: zmian wrażliwych nie da się scalić bez kliknięcia właściciela.
+Kod piszą agenci AI (Claude Code), a właściciel projektu podejmuje decyzje produktowe i zatwierdza każdy PR. Każda zmiana przechodzi przez PR (propozycję zmiany w kodzie, którą ktoś sprawdza przed scaleniem) z automatycznymi testami i przeglądem innego agenta niż autor; zmiany dotyczące danych prywatnych, uprawnień i bazy przegląda najmocniejszy model, osobno pod kątem jakości i bezpieczeństwa. Granicą bezpieczeństwa nie jest dobra wola agenta, tylko ustawienia GitHuba: żadnego PR-a nie da się scalić bez kliknięcia właściciela.
 
 Pełny opis: [docs/agent-workflow.md](../agent-workflow.md) i [SDLC.md](../../SDLC.md).
 
@@ -10,9 +10,9 @@ Pełny opis: [docs/agent-workflow.md](../agent-workflow.md) i [SDLC.md](../../SD
 
 1. **Zadanie i specyfikacja.** Zadania są w prywatnym repozytorium (w publicznych tekstach oznaczone `docs#N`). Większa zmiana ma specyfikację z przeglądem innego modelu (zob. [Specyfikacje](specyfikacje.md)).
 2. **Implementacja.** Agent pracuje we własnej kopii roboczej, uruchamia kontrole lokalnie i otwiera PR jako szkic.
-3. **Przegląd.** Poziom zależy od ryzyka: **A** (logowanie, dane prywatne, uprawnienia, baza, trasy API) to dwa osobne przeglądy najmocniejszego modelu, kodu i bezpieczeństwa; **B** (zwykłe funkcje i ekrany) to jeden przegląd obejmujący oba tematy; **C** (dokumentacja) to przegląd orkiestratora.
+3. **Przegląd.** Poziom zależy od ryzyka: **A** (logowanie, dane prywatne, uprawnienia, baza, trasy API) to dwa osobne przeglądy wykonane przez najmocniejszy model: kodu i bezpieczeństwa; **B** (zwykłe funkcje i ekrany) to jeden przegląd obejmujący oba tematy; **C** (dokumentacja) to przegląd orkiestratora.
 4. **Poprawki** wprowadza świeży agent, a na poziomie A sprawdza je kolejny, niezależny agent.
-5. **Scalenie.** GitHub scala PR sam, gdy przejdą wszystkie wymagane kontrole (testy, skan sekretów, kontrola czystości repozytorium, statusy przeglądów) i, dla ścieżek wrażliwych, gdy właściciel zatwierdzi zmianę. Agent nie może scalić ani zatwierdzić PR-a.
+5. **Scalenie.** GitHub scala PR sam, gdy przejdą wszystkie wymagane kontrole (testy, skan sekretów, kontrola czystości repozytorium, statusy przeglądów) i właściciel zatwierdzi zmianę (od 21 listopada 2026 roku każdy PR). Agent nie może scalić ani zatwierdzić PR-a.
 
 ## Repozytorium gotowe do pracy z agentami
 
@@ -23,14 +23,14 @@ Pełny opis: [docs/agent-workflow.md](../agent-workflow.md) i [SDLC.md](../../SD
 
 ## Zabezpieczenia procesu
 
-- **Osobna tożsamość agentów.** Agenci działają na GitHubie jako aplikacja projektu z wąskimi uprawnieniami, z tokenem ważnym godzinę. Nie mogą zatwierdzać PR-ów ani zmieniać ustawień repozytorium.
-- **Właściciel kodu.** Plik `.github/CODEOWNERS` wskazuje ścieżki wrażliwe; zmiana w nich czeka na zatwierdzenie właściciela, a każdy nowy commit w PR unieważnia to zatwierdzenie.
+- **Osobna tożsamość agentów.** Agenci działają na GitHubie jako aplikacja projektu z wąskimi uprawnieniami, z tokenem ważnym przez godzinę. Nie mogą zatwierdzać PR-ów ani zmieniać ustawień repozytorium.
+- **Właściciel kodu.** Plik `.github/CODEOWNERS` wskazuje właściciela całego repozytorium (od 21 listopada 2026 roku), więc zatwierdzenia wymaga każdy PR, a każdy nowy commit w PR unieważnia to zatwierdzenie. Osobna lista ścieżek wrażliwych wyznacza poziom przeglądu.
 - **Czystość repozytorium publicznego.** Osobne zadanie CI (automatycznych kontroli GitHuba uruchamianych przy każdym PR; zadanie `guard`) odrzuca PR, gdy trafia do niego plik prywatny albo odwołanie do prywatnego repozytorium. Skan sekretów obejmuje całą historię.
-- **Hooki agenta.** Lokalne reguły blokują agentowi m.in. czytanie plików z sekretami, zmianę własnych ustawień i scalanie PR-ów. Od PR #33 blokują też zmianę plików projektu poleceniami terminala (np. dopisywanie tekstu przekierowaniem), bo agenci kilka razy złamali ten zakaz mimo zapisu w zasadach. Zostają im zwykłe narzędzia edycji, których pilnują pozostałe zabezpieczenia. Hook chroni przed pomyłką, nie przed zdeterminowanym obejściem; granicą pozostaje ustawienie GitHuba.
+- **Hooki agenta.** Lokalne reguły blokują agentowi m.in. czytanie plików z sekretami, zmianę własnych ustawień i scalanie PR-ów. Od PR #33 blokują też zmianę plików projektu poleceniami terminala (np. dopisywanie tekstu przekierowaniem), bo agenci kilka razy złamali ten zakaz mimo zapisu w zasadach. Zostają im zwykłe narzędzia edycji, których pilnują pozostałe zabezpieczenia. Hook chroni przed pomyłką, nie przed zdeterminowanym obejściem; ostatnią zaporą pozostaje ustawienie GitHuba.
 
 ## Wyniki przeglądów kodu
 
-Numery to publiczne numery PR-ów w tym repozytorium. Uwagi drobne i kosmetyczne nie blokują scalenia; autor poprawia je w tym samym PR albo przenosi do kolejnych.
+Numery to publiczne numery PR-ów w tym repozytorium. Uwagi mają wagę (od najpoważniejszej): blokująca, ważna, średnia, drobna, kosmetyczna. Uwagi drobne i kosmetyczne nie blokują scalenia; autor poprawia je w tym samym PR albo przenosi do kolejnych.
 
 - **#10, organizacje i polecenie operatora** (poziom A, Opus): zatwierdzony; 0 blokujących, 0 ważnych, 5 drobnych, 4 kosmetyczne.
 - **#11, katalog kolekcji i miejsc** (poziom A, Opus): zatwierdzony; 0 blokujących, 0 ważnych, tylko drobne i kosmetyczne.
@@ -49,7 +49,7 @@ Numery to publiczne numery PR-ów w tym repozytorium. Uwagi drobne i kosmetyczne
 - **#32, przypięty przycisk wizyty na telefonie** (poziom B, Sonnet): uwagi poprawione i sprawdzone niezależnie; zatwierdzony. Zmiana tylko w warstwie wyglądu.
 - **#33, hook blokujący zapis plików z terminala**: trzy rundy poprawek, każda z niezależną weryfikacją; zatwierdzony.
 - **#34, wizyta z przeszłości** (poziom A, Opus, plus przegląd bezpieczeństwa): poprawki sprawdził niezależnie kolejny agent; zatwierdzony.
-- **#38–#41 i #49, epik E12 „Odkrywanie”** (poziom A, Opus): cztery PR-y zatwierdzone przy pierwszym przeglądzie (bez uwag blokujących i średnich), mapa (#49) po poprawce dwóch uwag średnich przed scaleniem. Szczegóły: [Specyfikacja E12](specyfikacja-e12-odkrywanie.md#przeglądy-pr-ów-epiku).
+- **#38–#41 i #49, epik E12 „Odkrywanie”** (poziom A, Opus): cztery PR-y zatwierdzone przy pierwszym przeglądzie (bez uwag blokujących i ważnych), mapa (#49) po poprawce dwóch uwag średnich przed scaleniem. Szczegóły: [Specyfikacja E12](specyfikacja-e12-odkrywanie.md#przeglądy-pr-ów-epiku).
 
 Późniejsze PR-y z kodem miały przegląd innego modelu niż autor (zwykle autor Sonnet, recenzent Opus; przy #60 recenzentem był Claude Fable, czyli inny model Claude). Wynik pierwszego przeglądu:
 
@@ -59,6 +59,10 @@ Późniejsze PR-y z kodem miały przegląd innego modelu niż autor (zwykle auto
 Uwagi blokujące i ważne poprawiono przed scaleniem, a większe poprawki sprawdził niezależny agent. Treść uwag dotyczących bezpieczeństwa publikujemy tylko w tej ogólnej postaci.
 
 Od 21 listopada 2026 roku (decyzja D-39) każdy PR, także zmiana samej dokumentacji, czeka na zatwierdzenie właściciela w przeglądarce. Od #96 zmiany widoczne dla użytkownika przechodzą dodatkowo cztery przeglądy skillami: układ i przepływ ekranu (`om-ux-review-pr`), polszczyzna, ton i wypełniacze (`przeglad-polszczyzny`, `przeglad-tonu`, `przeglad-wypelniaczy`). Część opisów późniejszych PR-ów wymienia przeprowadzone przeglądy (np. #138); pełne wyniki z liczbą uwag są w prywatnych dziennikach pracy.
+
+### Jak powstawało wydanie konkursowe
+
+Przed wdrożeniem agenci przeszli całą aplikację jako persony (nowa osoba, kolekcjoner, kurator) i spisali uwagi. Poprawki przeszły przegląd kodu i bezpieczeństwa (Opus), przegląd interfejsu w przeglądarce i trzy przeglądy tekstów (polszczyzna, ton, wypełniacze), najpierw na zmianach, potem na całej aplikacji. Każdą rundę poprawek sprawdzał kolejny, niezależny agent; w dobie przed wydaniem było siedem takich weryfikacji, z których dwie odesłały zmiany do poprawy. Właściciel oglądał wynik na lokalnym podglądzie i decydował o tym, co zostaje, a co wraca do poprawy (np. Start po zalogowaniu, logo, karta powitalna). Zakres wydania: [Stan realizacji](stan-realizacji.md#wydanie-konkursowe-29-listopada-2026-roku).
 
 ## Przegląd bezpieczeństwa ścieżki konkursowej
 

@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import "@/design-system/tokens/tokens.css";
 import "@/design-system/theme/theme.css";
 
+import { BrandMark } from "@/design-system/icons/icons";
+
 import styles from "./app-shell.module.css";
 import { geist, geistMono, instrumentSerif } from "./fonts";
 import { AccountArea } from "./shell/account-area";
@@ -13,7 +15,6 @@ import { SiteFooter } from "./shell/site-footer";
 import { loadAuthPhoto } from "./auth-photo-loader";
 import { shellTermsAccepted, shellTermsEverAccepted } from "./shell/terms-state";
 import { TermsGuard } from "./shell/terms-guard";
-import { TestVersionBanner } from "./shell/test-version-banner";
 import { requestTheme, themeColor } from "./shell/theme";
 import { ThemeSwitch } from "./shell/theme-switch";
 import { shellAccount } from "./shell/shell-account";
@@ -21,7 +22,7 @@ import { shellAccount } from "./shell/shell-account";
 export const metadata: Metadata = {
   title: "Krajozbiór",
   description:
-    "Kolekcje miejsc do odkrycia w Polsce. Potwierdzaj wizyty na miejscu i zbieraj odwiedzone miejsca w albumie.",
+    "Zbuduj własną mapę Polski: zamki, wieże, synagogi i cerkwie w gotowych kolekcjach. Zapisuj miejsca, które Cię zachwyciły.",
 };
 
 // The bar colour of the browser follows the theme cookie, so the viewport is dynamic.
@@ -70,10 +71,10 @@ export default async function RootLayout({
           Przejdź do treści
         </a>
         <div className={styles.top}>
-          <TestVersionBanner />
           <header className={styles.header}>
             <Link className={styles.brand} href="/">
-              Krajozbiór
+              <BrandMark className={styles.brandMark} />
+              <span className={styles.brandName}>Krajozbiór</span>
             </Link>
             <div className={styles.headerEnd}>
               <ThemeSwitch theme={theme} />

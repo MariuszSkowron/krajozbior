@@ -19,7 +19,7 @@ import { ReportsQueue, type ReportRow } from "./reports-queue";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Zgłoszenia od odkrywców — Panel kuratora" };
+export const metadata: Metadata = { title: "Zgłoszenia od odkrywców — Krajozbiór" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

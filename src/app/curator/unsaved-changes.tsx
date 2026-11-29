@@ -146,7 +146,7 @@ function LeaveGuard({
   return (
     <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="leave-heading">
       <h2 id="leave-heading">{LEAVE_QUESTION}</h2>
-      <p>Wpisane zmiany znikną. Zostań, jeśli chcesz je najpierw zapisać.</p>
+      <p>Wpisane zmiany znikną.</p>
       <div className={styles.actions}>
         <button
           type="button"

@@ -22,7 +22,7 @@ export function AuthTwoColumns({
         aria-label="Zdjęcie miejsca"
       >
         {photo === null ? null : (
-          <BannerPhoto cover={photo} alt={photo.altText} className={styles.photo} />
+          <BannerPhoto cover={photo} alt={photo.placeName} className={styles.photo} />
         )}
         <div className={styles.text}>
           <p className={styles.sentence}>{sentence}</p>

@@ -247,7 +247,7 @@ async function signIn(browser: Browser, name: string): Promise<StorageState> {
   const context = await browser.newContext();
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
   await form.getByLabel("E-mail").fill(`${name}@demo.krajozbior.local`);
@@ -353,11 +353,11 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
 
     paths.place = placeHref ?? "";
     await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
-    await expect(page.getByText("Kolekcja jest zapisana.")).toBeVisible();
+    await expect(page.getByText("Zapisano w „Moich kolekcjach”.")).toBeVisible();
     await page.goto(paths.place);
     await waitForHydration(page);
     await page.getByRole("button", { name: "Chcę zobaczyć", exact: true }).click();
-    await expect(page.getByText("To miejsce jest na Twojej liście")).toBeVisible();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
     await context.close();
 
     const curator = await openScreen(browser, "curator", "dark", DESKTOP, "/curator");
@@ -465,14 +465,15 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
         DESKTOP,
         "/my/want-to-see",
       );
-      const row = page.locator("main ul li").first();
+      // „Chcę zobaczyć” pokazuje kafelki jak w kolekcji (lista numerowana `ol`).
+      const row = page.locator("main li").first();
       const link = row.getByRole("link");
 
       // Strona może jeszcze pokazywać szkielet z loading.tsx: czekamy na prawdziwy wiersz.
       await expect(link).toBeVisible();
       const backgrounds = () =>
         page.evaluate(() => {
-          const li = document.querySelector("main ul li")!;
+          const li = document.querySelector("main li")!;
 
           return [li, li.querySelector("a")!].map((el) => getComputedStyle(el).backgroundColor);
         });
@@ -578,7 +579,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
       browser,
     }) => {
       const { context, page } = await placeWithLocation(browser, FAR, theme);
-      const status = page.getByRole("status").filter({ hasText: /Jesteś .* km od miejsca\./ });
+      const status = page.getByRole("status").filter({ hasText: /Jesteś .*\skm od miejsca\./ });
 
       await expect(status).toBeVisible();
       await expect(page.getByRole("button", { name: "Sprawdź ponownie" })).toBeVisible();
@@ -768,7 +769,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
     const { context, page } = await placeWithLocation(browser, FAR);
 
     await expect(
-      page.getByRole("status").filter({ hasText: /Jesteś .* km od miejsca\./ }),
+      page.getByRole("status").filter({ hasText: /Jesteś .*\skm od miejsca\./ }),
     ).toBeVisible();
     expect(await coveredFocus(page, "dark, za daleko")).toEqual([]);
     await context.close();
@@ -790,7 +791,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
     const { context, page } = await placeWithLocation(browser, null);
 
     await expect(
-      page.getByRole("alert").filter({ hasText: "Nie mamy zgody na lokalizację." }),
+      page.getByRole("alert").filter({ hasText: "Nie mamy dostępu do lokalizacji." }),
     ).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
     await context.close();

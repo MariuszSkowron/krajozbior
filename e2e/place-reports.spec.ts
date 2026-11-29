@@ -19,9 +19,9 @@ import { waitForHydration } from "../tests/support/e2e-hydration";
 // decided (accepted) in the test itself, so the queue that spec counts is left as it was.
 const password = process.env.DEMO_ACCOUNT_PASSWORD;
 const DEMO_SLUG = "demo-mosty-i-zamki-nad-wisla";
-const CATEGORY = "Zła lokalizacja na mapie";
-const NOTICE =
-  "Kurator zobaczy Twoje imię i pierwszą literę nazwiska (np. Anna K.), bez adresu e-mail.";
+const CATEGORY = "Złe położenie na mapie";
+// The signature comes from the own profile: the demo account has a name or it says „Odkrywca”.
+const NOTICE = /Kurator zobaczy (Twój podpis „.+”|podpis „Odkrywca”), ale nie adres e-mail\./;
 
 const emailOf = (name: string) => `${name}@demo.krajozbior.local`;
 
@@ -52,7 +52,7 @@ async function signedInPage(
   const context = await browser.newContext({ viewport, colorScheme });
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
@@ -88,9 +88,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
 
     // from the place page to the form
     // both links stand together, the first with a sentence that tells it from "Zgłoś naruszenie"
-    await expect(
-      explorer.getByText("Coś się nie zgadza na miejscu? Napisz do kuratora."),
-    ).toBeVisible();
+    await expect(explorer.getByText("Coś się nie zgadza? Napisz do kuratora.")).toBeVisible();
     await expect(
       explorer.getByRole("main").getByRole("link", { name: "Zgłoś naruszenie" }),
     ).toBeVisible();
@@ -100,9 +98,12 @@ test.describe("reports of a problem with a place: the explorer", () => {
     await expect(
       explorer.getByRole("heading", {
         level: 1,
-        name: "Co jest nie tak z miejscem Most Tczewski?",
+        name: "Zgłoś problem z miejscem",
       }),
     ).toBeVisible();
+    await expect(explorer.getByRole("complementary", { name: "Miejsce" })).toContainText(
+      "Most Tczewski",
+    );
 
     // the sentence about what the curator sees stands above the send button, before sending
     const notice = explorer.getByText(NOTICE);
@@ -131,12 +132,10 @@ test.describe("reports of a problem with a place: the explorer", () => {
     // a kind that needs words, without words
     await explorer.getByRole("radio", { name: "Inne" }).check();
     await send.click();
-    await expect(
-      explorer.getByText("Opisz problem — przy tym rodzaju kurator potrzebuje kilku słów."),
-    ).toBeVisible();
+    await expect(explorer.getByText("Opisz problem w kilku słowach.")).toBeVisible();
 
     // a description over the limit: the counter turns to words and the error says by how much
-    await explorer.getByLabel("Co jest na miejscu inaczej?").fill("a".repeat(1001));
+    await explorer.getByLabel("Opisz, co się nie zgadza").fill("a".repeat(1001));
     await expect(explorer.getByText("1001 / 1000 — za długi o 1 znak")).toBeVisible();
     await send.click();
     await expect(explorer.getByText("Opis jest za długi o 1 znak. Skróć go.")).toBeVisible();
@@ -145,7 +144,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
     // the real report
     await explorer.getByRole("radio", { name: CATEGORY }).check();
     await explorer
-      .getByLabel("Co jest na miejscu inaczej?")
+      .getByLabel("Opisz, co się nie zgadza")
       .fill("Pinezka stoi po drugiej stronie rzeki.");
     await send.click();
 
@@ -153,7 +152,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
     const thanks = explorer
       .locator("main")
       .getByRole("status")
-      .filter({ hasText: "Dziękujemy. Zgłoszenie trafiło do:" });
+      .filter({ hasText: "Dziękujemy. Zgłoszenie trafiło do kuratora" });
 
     await expect(thanks).toBeVisible();
     await expect(thanks).toContainText("Decyzję zobaczysz w „Moich zgłoszeniach”.");
@@ -196,7 +195,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
     await expect(mine).toHaveCount(1);
     await expect(mine).toContainText("Most Tczewski");
     await expect(mine).toContainText("Czeka na kuratora");
-    await expect(mine).toContainText("Zgłoszenie do:");
+    await expect(mine).toContainText("Kurator:");
     await expectNoAccessibilityViolations(explorer);
 
     // the curator of the organization accepts it

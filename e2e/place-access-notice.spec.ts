@@ -81,7 +81,7 @@ test.describe("access notice of a place", () => {
     browser,
     page,
   }) => {
-    await page.goto("/login");
+    await page.goto("/login?haslo=1");
 
     await page.getByText("Logowanie hasłem").click();
 
@@ -149,7 +149,7 @@ test.describe("access notice of a place", () => {
         notice.getByRole("heading", { level: 2, name: "Wejście na teren" }),
       ).toBeVisible();
       await expect(notice).toContainText("Teren ogrodzony");
-      await expect(notice).toContainText("nie wchodź na teren");
+      await expect(notice).toContainText("nie wchodź");
       await expectNoAccessibilityViolations(guest);
       await context.close();
     }

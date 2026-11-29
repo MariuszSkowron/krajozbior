@@ -66,6 +66,8 @@ Porty są preferowane: zajęty port skrypt zastępuje wolnym portem wskazanym pr
 
 Wymaga uruchomionego Docker Desktop. **Przed każdym przebiegiem środowisko musi być świeże:** najpierw `test-env-down.ps1`, potem `test-env-test.ps1`; ponowne użycie konta demo daje fałszywe porażki.
 
+Logowanie hasłem (administrator, kuratorzy, konta demo) jest ukryte na zwykłym `/login`; formularz pokazuje dopiero adres dla zespołu `/login?haslo=1` (z `returnTo` tak: `/login?returnTo=%2Fsearch&haslo=1`). Parametr tylko pokazuje formularz, niczego nie odblokowuje. Testy E2E logujące hasłem wchodzą na ten adres.
+
 ## Wydajność lokalna (4 rdzenie, 16 GB RAM)
 
 Komputer lokalny wystarcza dla dwóch agentów, które budują lub testują, i kilku lekkich. Więcej równoległej pracy spowalnia wszystkich i daje fałszywe porażki testów zależnych od czasu.

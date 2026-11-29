@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getActor: vi.fn(),
   getEmail: vi.fn(),
+  getCreatedAt: vi.fn(),
   redirect: vi.fn(),
   getMyProfile: vi.fn(),
   getMyStats: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock("@/app/request-organizations", () => ({
 vi.mock("@/app/request-actor", () => ({
   getRequestActor: mocks.getActor,
   getRequestEmail: mocks.getEmail,
+  getRequestAccountCreatedAt: mocks.getCreatedAt,
   loginHref: (path: string) => `/login?returnTo=${encodeURIComponent(path)}`,
 }));
 vi.mock("next/navigation", () => ({
@@ -44,6 +46,7 @@ beforeEach(() => {
   mocks.getActor.mockReset().mockResolvedValue({ id, role: "user" });
   mocks.redirect.mockReset();
   mocks.getEmail.mockReset().mockResolvedValue("anna@example.test");
+  mocks.getCreatedAt.mockReset().mockResolvedValue(new Date("2026-11-20T10:00:00.000Z"));
   mocks.getApprovedOrganizations.mockReset().mockResolvedValue([]);
   mocks.getMyProfile.mockReset().mockResolvedValue({ status: "ok", value: empty });
   mocks.getMyStats
@@ -72,6 +75,55 @@ describe("profile page", () => {
     expect(other).not.toContain("Masz już konto");
   });
 
+  it("shows the vault with one welcome card and the day the account was created", async () => {
+    const html = renderToStaticMarkup(await MyPage());
+
+    expect(html).toMatch(/<h2[^>]*>Skrytka<\/h2>/);
+    expect(html).toMatch(/<h3[^>]*>Witaj w Krajozbiorze<\/h3>/);
+    expect(html).toContain("Powitalna");
+    expect(html).toContain("20.11.2026");
+    expect((html.match(/<article/g) ?? []).length).toBe(1);
+    expect(html).not.toContain("egendarn");
+    // Skrytka to nocny baner: widoczny przycisk z napisem, a nakładka na kartę jest poza
+    // klawiaturą i czytnikiem (tabIndex -1, aria-hidden) i nie ma własnego napisu.
+    const button = html.match(/<a [^>]*data-testid="vault-link"[^>]*>(.*?)<\/a>/);
+
+    expect(button?.[0]).toContain('href="/witaj?dalej=%2Fmy"');
+    expect(button?.[0]).not.toContain("tabindex");
+    expect(button?.[1]).toBe("Obejrzyj kartę powitalną: Witaj w Krajozbiorze");
+    const overlay = html.match(/<a [^>]*data-testid="vault-overlay"[^>]*>(.*?)<\/a>/);
+
+    expect(overlay).not.toBeNull();
+    expect(overlay?.[0]).toContain('tabindex="-1"');
+    expect(overlay?.[0]).toContain('aria-hidden="true"');
+    expect(overlay?.[1]).toBe("");
+    expect(html).toMatch(/<section[^>]*class="theme-dark [^"]*"[^>]*data-testid="profile-vault"/);
+  });
+
+  it("puts the identity and the numbers into one account panel, the vault outside it", async () => {
+    const html = renderToStaticMarkup(await MyPage());
+    const panel = html.match(/<div class="[^"]*accountPanel[^"]*">/);
+
+    expect(panel).not.toBeNull();
+    const start = html.indexOf(panel?.[0] ?? "");
+    const stats = html.indexOf('data-testid="profile-stats"');
+    const vault = html.indexOf('data-testid="profile-vault"');
+
+    expect(html.indexOf('data-testid="profile-name"')).toBeGreaterThan(start);
+    expect(stats).toBeGreaterThan(start);
+    expect(vault).toBeGreaterThan(stats);
+    expect(html.indexOf("<h1")).toBeLessThan(start);
+  });
+
+  it("leaves the vault out when the creation date cannot be read, the rest stays", async () => {
+    mocks.getCreatedAt.mockResolvedValue(null);
+
+    const html = renderToStaticMarkup(await MyPage());
+
+    expect(html).not.toContain("Skrytka");
+    expect(html).toMatch(/<h1[^>]*>Profil<\/h1>/);
+  });
+
   it("shows an explorer no role at all", async () => {
     const html = renderToStaticMarkup(await MyPage());
 
@@ -85,20 +137,20 @@ describe("profile page", () => {
   it("invites an explorer to become a curator by e-mail, marked as in preparation, without a button (D-66)", async () => {
     const html = renderToStaticMarkup(await MyPage());
 
-    expect(html).toMatch(
-      /<h2 id="curator-invite-title"[^>]*>Zostań kuratorem <span[^>]*>W przygotowaniu<\/span><\/h2>/,
-    );
-    expect(html).toContain('<a href="mailto:partnerzy@krajozbior.pl">partnerzy@krajozbior.pl</a>');
+    expect(html).toMatch(/<a href="mailto:partnerzy@krajozbior\.pl"[^>]*>/);
+    expect(html).toMatch(/id="tile-curator-title"[^>]*>Zostań kuratorem<\/span>/);
+    expect(html).toMatch(/id="tile-curator-badge"[^>]*>W przygotowaniu<\/span>/);
+    expect(html).toContain("partnerzy@krajozbior.pl");
     expect(html).not.toMatch(/<button[^>]*>[^<]*kurator/i);
   });
 
   it("does not invite a curator or an administrator to become one", async () => {
     mocks.getApprovedOrganizations.mockResolvedValue([{ id: "o1", name: "Gmina" }]);
-    expect(renderToStaticMarkup(await MyPage())).not.toContain("curator-invite-title");
+    expect(renderToStaticMarkup(await MyPage())).not.toContain("tile-curator-title");
 
     mocks.getApprovedOrganizations.mockResolvedValue([]);
     mocks.getActor.mockResolvedValue({ id, role: "admin" });
-    expect(renderToStaticMarkup(await MyPage())).not.toContain("curator-invite-title");
+    expect(renderToStaticMarkup(await MyPage())).not.toContain("tile-curator-title");
   });
 
   it("says Administrator to an administrator, without a sentence about a panel", async () => {
@@ -168,7 +220,7 @@ describe("profile page", () => {
     expect(renderToStaticMarkup(await MyPage())).not.toContain("profile-email");
   });
 
-  it("does not call a nameless curator or administrator Odkrywca above their role", async () => {
+  it("calls a nameless curator or administrator Odkrywca too, as the settings promise", async () => {
     mocks.getApprovedOrganizations.mockResolvedValue([{ id: "o1", name: "Gmina Wilcza" }]);
     const curator = renderToStaticMarkup(await MyPage());
 
@@ -177,8 +229,8 @@ describe("profile page", () => {
     const admin = renderToStaticMarkup(await MyPage());
 
     for (const html of [curator, admin]) {
-      expect(html).not.toContain("Odkrywca");
-      expect(html).toMatch(/data-testid="profile-name"[^>]*>Bez imienia</);
+      expect(html).not.toContain("Bez imienia");
+      expect(html).toMatch(/data-testid="profile-name"[^>]*>Odkrywca</);
     }
   });
 
@@ -214,9 +266,21 @@ describe("profile page", () => {
     expect(html).toMatch(/<dl[^>]*data-testid="profile-stats"/);
     expect(html).toMatch(/<dt>Odkryte miejsca<\/dt><dd[^>]*>12<\/dd>/);
     expect(html).toMatch(/<dt>Odkryte regiony<\/dt><dd[^>]*>3<\/dd>/);
-    expect(html).toMatch(/<dt>km w trasie \(w linii prostej\)<\/dt><dd[^>]*>148,3<\/dd>/);
+    expect(html).toMatch(/<dt>Km w trasie<\/dt><dd[^>]*>148,3<\/dd>/);
     // The tile of legendary cards waits for E6 (Q14).
     expect(html).not.toContain("legendarn");
+    expect(html).not.toContain("stat-km-note");
+  });
+
+  it("explains a zero of km: only visits on the spot of one day make a leg", async () => {
+    mocks.getMyStats.mockResolvedValue({
+      status: "ok",
+      value: { visitedPlaces: 2, regions: 1, kmInTransit: 0 },
+    });
+
+    const html = renderToStaticMarkup(await MyPage());
+
+    expect(html).toContain("Liczymy w linii prostej między miejscami odwiedzonymi jednego dnia.");
   });
 
   it.each([
@@ -256,10 +320,14 @@ describe("profile page", () => {
     // "Ustawienia" arrived with its screen (E9-5); "Napisz do nas" is a mailto link (E9-6a).
     // The main menu has "Moje kolekcje" and "Chcę zobaczyć", so the profile does not repeat them.
     // The invitation to become a curator (D-66) is a mailto link to the partners' address.
+    // The welcome card in the vault opens the reveal scene again and returns to the profile.
+    // The vault lists the address twice: the overlay on the card (mouse only) and the button.
     expect(hrefs).toEqual([
-      "mailto:partnerzy@krajozbior.pl",
+      "/witaj?dalej=%2Fmy",
+      "/witaj?dalej=%2Fmy",
       "/my/settings",
       "mailto:kontakt@krajozbior.pl",
+      "mailto:partnerzy@krajozbior.pl",
     ]);
     expect(html).not.toContain("Moje kolekcje");
     expect(html).not.toContain("Chcę zobaczyć");
@@ -289,10 +357,12 @@ describe("profile page", () => {
     const hrefs = [...on.matchAll(/<a [^>]*href="([^"]+)"/g)].map((match) => match[1]);
 
     expect(hrefs).toEqual([
-      "mailto:partnerzy@krajozbior.pl",
+      "/witaj?dalej=%2Fmy",
+      "/witaj?dalej=%2Fmy",
       "/my/reports",
       "/my/settings",
       "mailto:kontakt@krajozbior.pl",
+      "mailto:partnerzy@krajozbior.pl",
     ]);
     expect(on).toContain("Moje zgłoszenia");
     vi.unstubAllEnvs();

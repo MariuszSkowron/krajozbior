@@ -195,5 +195,34 @@ function allCategories(withPhotos: boolean): Story {
   };
 }
 
+// Karta powitalna konta (`kind="welcome"`): napis „Powitalna”, sygnet Krajozbioru w oknie.
+export const Welcome: Story = {
+  name: "Powitalna (sygnet Krajozbioru, data założenia konta)",
+  parameters: {
+    docs: {
+      description: {
+        story: "Karta powitalna konta: bez zdjęcia, z sygnetem Krajozbioru i datą założenia konta.",
+      },
+    },
+  },
+  render: () => (
+    <main
+      className={`theme-dark ${styles.page}`}
+      style={{ background: "var(--color-surface-canvas)" }}
+    >
+      <h1>Karta powitalna</h1>
+      <LegendaryCard
+        kind="welcome"
+        category="krajozbior"
+        eventName="Witaj w Krajozbiorze"
+        placeName="Cała Polska przed Tobą"
+        collectionTitle="Pierwszy krok"
+        dateLabel="29.11.2026"
+        headingLevel={2}
+      />
+    </main>
+  ),
+};
+
 export const AllCategoriesWithPhotos = allCategories(true);
 export const AllCategories = allCategories(false);

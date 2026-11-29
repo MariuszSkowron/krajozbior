@@ -83,10 +83,42 @@ describe("acceptCurrentTerms", () => {
     async (field) => {
       const { deps, accept, tx } = makeDeps();
 
-      expect(await acceptCurrentTerms(actor, field, deps)).toEqual({ status: "ok", value: null });
+      expect(await acceptCurrentTerms(actor, field, deps)).toEqual({
+        status: "ok",
+        value: { firstAcceptance: true },
+      });
       expect(accept).toHaveBeenCalledExactlyOnceWith(tx, CURRENT_TERMS_VERSION);
     },
   );
+
+  it("asks about earlier acceptances BEFORE recording, so the first one is recognised", async () => {
+    const { deps, hasAnyAcceptance, accept } = makeDeps(false);
+    const order: string[] = [];
+
+    hasAnyAcceptance.mockImplementation(async () => {
+      order.push("hasAnyAcceptance");
+      return false;
+    });
+    accept.mockImplementation(async () => {
+      order.push("accept");
+    });
+
+    expect(await acceptCurrentTerms(actor, "on", deps)).toEqual({
+      status: "ok",
+      value: { firstAcceptance: true },
+    });
+    expect(order).toEqual(["hasAnyAcceptance", "accept"]);
+  });
+
+  it("says it is not the first acceptance for an account that accepted before", async () => {
+    const { deps, accept } = makeDeps(true);
+
+    expect(await acceptCurrentTerms(actor, "on", deps)).toEqual({
+      status: "ok",
+      value: { firstAcceptance: false },
+    });
+    expect(accept).toHaveBeenCalledTimes(1);
+  });
 
   it.each(["", "off", undefined, null, false])(
     "records nothing and answers invalid when the field is %j",

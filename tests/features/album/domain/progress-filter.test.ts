@@ -18,9 +18,7 @@ const EMPTY: Progress = { kind: "empty" };
 
 describe("noMatchingCollectionsMessage", () => {
   it("says in plain words why each state is empty, without system wording (T-21)", () => {
-    expect(noMatchingCollectionsMessage("ukonczone")).toBe(
-      "Nie masz jeszcze ukończonych kolekcji.",
-    );
+    expect(noMatchingCollectionsMessage("ukonczone")).toBe("Pierwszy komplet jeszcze przed Tobą.");
     expect(noMatchingCollectionsMessage("w-trakcie")).toBe("Nie masz kolekcji w trakcie.");
     expect(noMatchingCollectionsMessage("nierozpoczete")).toBe(
       "Każdą zapisaną kolekcję masz już zaczętą.",

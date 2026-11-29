@@ -62,7 +62,7 @@ describe("WantToSeeButton", () => {
     const html = render(true);
 
     expect(html).toContain("Usuń z „Chcę zobaczyć”");
-    expect(html).toContain("To miejsce jest na Twojej liście „Chcę zobaczyć”.");
+    expect(html).toContain("Zapisane w „Chcę zobaczyć”.");
   });
 
   it("removes the place with DELETE and announces it", async () => {
@@ -101,7 +101,7 @@ describe("WantToSeeButton", () => {
     await click(false);
 
     expect(render(false)).toContain(
-      "Na liście „Chcę zobaczyć” jest już 200 miejsc, to najwięcej. Usuń któreś, by dodać nowe.",
+      "Na liście „Chcę zobaczyć” masz już 200 miejsc. Usuń któreś, żeby dodać nowe.",
     );
   });
 });

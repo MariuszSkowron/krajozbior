@@ -4,10 +4,19 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { getRequestActor, logReadFailure, loginHref, signupHref } from "@/app/request-actor";
+import { CollectionContext } from "@/app/shell/collection-context";
 import { getCollectionProgress } from "@/features/album/application/saved-collections";
 import { getAlbumDeps } from "@/features/album/infrastructure/album-deps";
 import { progressCounts } from "@/features/album/domain/progress";
-import { getPublishedCollection } from "@/features/catalog/application/public-catalog";
+import type {
+  PublishedCollection,
+  RelatedCollection,
+} from "@/features/catalog/application/catalog-types";
+import {
+  getPublishedCollection,
+  listRelatedCollections,
+} from "@/features/catalog/application/public-catalog";
+import type { Actor } from "@/features/identity/domain/actor";
 import {
   STATE_FILTERS,
   STATE_FILTER_LABELS,
@@ -19,8 +28,13 @@ import {
   parseView,
   type VisitKind,
 } from "@/features/catalog/domain/album-view";
-import { regionsLabelOf } from "@/features/catalog/domain/collection";
-import { ogCoverDescription, ogImageUrl } from "@/features/catalog/domain/collection-cover";
+import { landLine, regionsLabelOf } from "@/features/catalog/domain/collection";
+import {
+  metaDescription,
+  ogDescription,
+  ogCoverDescription,
+  ogImageUrl,
+} from "@/features/catalog/domain/collection-cover";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import { listMyVisitKindsOfCollection } from "@/features/visits/application/mark-past-visits";
@@ -34,6 +48,7 @@ import { CollectionCover, CoverProgress } from "./collection-cover";
 import { CollectionMapLoader } from "./collection-map-loader";
 import { CollectionPlaces } from "./collection-places";
 import { PlaceTile } from "./place-tile";
+import { LandLineText, RelatedCollections, type RelatedProgress } from "./related-collections";
 import { SaveCollectionButton } from "./save-collection-button";
 
 // Rendered on every request and never cached by a shared cache (src/proxy.ts
@@ -47,6 +62,9 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // The page and its title share one read per request. A guest read: a draft, a
 // withdrawn collection, one of an unapproved organization and a missing slug all
 // give `not_found`. A failure of the database is `failed`, never a 404.
+/** Najwyżej tyle znaków ma opis w podglądzie linku (streszczenie razem z podpisem okładki). */
+const OG_TOTAL_MAX = 200;
+
 const load = cache(async (slug: string) => {
   try {
     return await getPublishedCollection(slug, getCatalogDeps());
@@ -108,6 +126,44 @@ async function loadAlbum(collectionId: string, slug: string) {
   }
 }
 
+// The second layer: collections of the other kind that share places with this one (a land and
+// its theme collections). Its own `try/catch`: a failed read leaves the page without the
+// section or the line (the class of the error is logged, nothing else).
+async function loadRelated(collection: Pick<PublishedCollection, "id" | "kind">) {
+  try {
+    return await listRelatedCollections(collection, getCatalogDeps());
+  } catch (error) {
+    logReadFailure("Related collections read", error);
+
+    return [];
+  }
+}
+
+// The explorer's progress on each card of a land (at most MAX_RELATED_COLLECTIONS reads); a
+// failed read hides only the progress of that card.
+async function loadRelatedProgress(
+  actor: Actor,
+  related: readonly RelatedCollection[],
+): Promise<RelatedProgress> {
+  const progress = new Map<string, { visited: number; total: number }>();
+
+  await Promise.all(
+    related.map(async ({ id }) => {
+      try {
+        const answer = await getCollectionProgress(actor, id, getAlbumDeps());
+
+        if (answer.status === "ok" && answer.value.progress.kind === "progress") {
+          progress.set(id, progressCounts(answer.value.progress));
+        }
+      } catch (error) {
+        logReadFailure("Related collection progress read", error);
+      }
+    }),
+  );
+
+  return progress;
+}
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const result = await load((await params).slug);
 
@@ -121,22 +177,32 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const image = ogImageUrl(process.env.BETTER_AUTH_URL, result.value.cover);
 
   const cover = result.value.cover;
+  // Opis strony z streszczenia kolekcji (inaczej każda kolekcja pokazywałaby w linku ten sam
+  // slogan serwisu); bez streszczenia zostaje opis serwisu z `layout.tsx`.
+  const summary = metaDescription(result.value.summary);
+  const withSummary = summary === "" ? {} : { description: summary };
 
   if (image === null || cover === null) {
-    return { title };
+    return summary === ""
+      ? { title }
+      : { title, ...withSummary, openGraph: { title, description: summary, type: "website" } };
   }
 
-  // Autor i licencja w opisie podglądu (licencje CC wymagają uznania autorstwa); `alt` obrazu to
-  // opis zdjęcia.
-  const description = ogCoverDescription(cover);
+  // Do opisu podglądu dochodzi autor i licencja okładki (licencje CC wymagają uznania
+  // autorstwa); `alt` obrazu to opis zdjęcia.
+  const credit = ogCoverDescription(cover);
+  // Podpis licencji jest na końcu i musi zostać cały, więc w podglądzie skracamy streszczenie
+  // tak, by całość mieściła się w 200 znakach.
+  const description = ogDescription(result.value.summary, credit, OG_TOTAL_MAX);
 
   return {
     title,
+    ...withSummary,
     openGraph: {
       title,
       description,
       type: "website",
-      images: [{ url: image, alt: cover.altText }],
+      images: [{ url: image, alt: cover.placeName }],
     },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
@@ -163,6 +229,18 @@ export default async function CollectionPage({
   const collection = result.value;
   const query = (await searchParams) ?? {};
   const album = await loadAlbum(collection.id, collection.slug);
+  const related = await loadRelated(collection);
+  const relatedProgress: RelatedProgress =
+    collection.kind === "land" && album.kind === "explorer"
+      ? await loadRelatedProgress(album.actor, related)
+      : new Map();
+  const landLineOfTheme =
+    collection.kind === "land"
+      ? null
+      : landLine(
+          collection.placeCount,
+          related.map(({ slug, title, sharedPlaces }) => ({ slug, title, sharedPlaces })),
+        );
   const kinds = album.kind === "explorer" ? album.kinds : null;
   const stan = kinds === null ? "wszystkie" : parseStateFilter(query.stan);
   const widok = parseView(query.widok);
@@ -177,6 +255,7 @@ export default async function CollectionPage({
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
+      <CollectionContext active={album.kind === "explorer" && album.saved} />
       <CollectionCover
         cover={collection.cover}
         eyebrow={`Kolekcja · ${regionsLabelOf(collection)}`}
@@ -193,6 +272,13 @@ export default async function CollectionPage({
         <div className={panelStyles.introText}>
           {collection.summary === "" ? null : (
             <p className={styles.summary}>{collection.summary}</p>
+          )}
+          {landLineOfTheme === null ? null : (
+            <LandLineText
+              line={landLineOfTheme}
+              placeCount={collection.placeCount}
+              placesInLands={related[0]?.placesInRelated ?? 0}
+            />
           )}
           <p className={panelStyles.curator}>
             <svg
@@ -216,14 +302,17 @@ export default async function CollectionPage({
         </div>
         {album.kind === "guest" ? (
           <div className={`${albumStyles.guestAction} ${panelStyles.introAction}`}>
+            {/* Pytanie jest zwykłym akapitem, nie nagłówkiem: pod `h1` okładki następuje `h2`
+                „Miejsca w kolekcji”. */}
+            <p className={panelStyles.guestQuestion}>Chcesz dodać tę kolekcję do swoich?</p>
             <Link className="button button--primary" href={album.signupHref}>
-              Załóż konto
+              Tak, zakładam konto
             </Link>
             <Link className="button button--outline" href={album.loginHref}>
-              Zaloguj się
+              Mam konto
             </Link>
             <p className={albumStyles.feedback}>
-              Z kontem zapiszesz tę kolekcję i zobaczysz swój postęp. Wrócisz na tę stronę.
+              Wystarczy e-mail. Wrócisz tutaj i dodasz kolekcję jednym kliknięciem.
             </p>
           </div>
         ) : album.kind === "explorer" ? (
@@ -236,6 +325,9 @@ export default async function CollectionPage({
           </p>
         ) : null}
       </div>
+      {collection.kind === "land" && related.length > 0 ? (
+        <RelatedCollections collections={related} progress={relatedProgress} />
+      ) : null}
       <section className={`${styles.section} ${panelStyles.places}`} aria-labelledby="miejsca">
         <div className={panelStyles.listHead}>
           <h2 id="miejsca">Miejsca w kolekcji</h2>
@@ -246,6 +338,8 @@ export default async function CollectionPage({
                   key={option}
                   className={panelStyles.segmentLink}
                   href={albumHref(collection.slug, { stan, widok: option })}
+                  // Przełączenie widoku zostawia stronę w miejscu.
+                  scroll={false}
                   aria-current={option === widok ? "page" : undefined}
                   aria-describedby={option === "mapa" ? "uwaga-mapa" : undefined}
                 >
@@ -260,8 +354,7 @@ export default async function CollectionPage({
         ) : (
           <>
             <p id="uwaga-mapa" className={panelStyles.mapNote}>
-              Mapę dostarcza OpenStreetMap; po jej włączeniu serwer OpenStreetMap widzi adres IP
-              urządzenia i oglądany obszar.
+              Po włączeniu mapy serwer OpenStreetMap widzi adres IP i oglądany obszar.
             </p>
             {widok === "mapa" ? (
               <div className={panelStyles.mapBlock}>
@@ -314,7 +407,13 @@ export default async function CollectionPage({
                   </nav>
                 )}
                 {shown.length === 0 ? (
-                  <p className={panelStyles.empty}>Żadne miejsce nie pasuje do tego filtra.</p>
+                  <p className={panelStyles.empty}>
+                    {stan === "do-odwiedzenia"
+                      ? "Komplet: wszystkie miejsca tej kolekcji są w Twoim albumie."
+                      : stan === "odwiedzone"
+                        ? "Pierwsze miejsce tej kolekcji jeszcze przed Tobą."
+                        : "Żadne miejsce nie pasuje do tego filtra."}
+                  </p>
                 ) : kinds !== null ? (
                   <CollectionPlaces
                     places={shown.map((place) => ({

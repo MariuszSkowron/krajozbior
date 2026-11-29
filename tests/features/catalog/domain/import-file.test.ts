@@ -198,6 +198,15 @@ describe("lines and records", () => {
     ["bidi override end", "‮"],
     ["bidi isolate start", "⁦"],
     ["bidi isolate end", "⁩"],
+    ["LRM", "‎"],
+    ["RLM", "‏"],
+    ["ALM", "؜"],
+    ["zero-width space", "​"],
+    ["zero-width non-joiner", "‌"],
+    ["zero-width joiner", "‍"],
+    ["word joiner", "⁠"],
+    ["soft hyphen", "­"],
+    ["byte order mark", "﻿"],
   ])("refuses %s in titles and texts", (_label, character) => {
     const inName = edited((items) => {
       items[3]!.name = `a${character}b`;
@@ -410,6 +419,36 @@ describe("collection record", () => {
       const errors = errorsOf(withExtra(["SEKRET-12345"]));
 
       expect(JSON.stringify(errors)).not.toContain("SEKRET");
+    });
+  });
+
+  describe("kind of the collection (kind)", () => {
+    const withKind = (value: unknown) =>
+      edited((items) => {
+        items[1]!.kind = value;
+      });
+    const kindOf = (content: string) => {
+      const result = parseImportFile(content);
+
+      return result.ok ? result.collections[0]!.kind : "refused";
+    };
+
+    it("means 'no change' when the field is absent (characterization of a file without it)", () => {
+      const result = parseImportFile(fullFile);
+
+      expect(result.ok).toBe(true);
+      expect(kindOf(fullFile)).toBeNull();
+    });
+
+    it("accepts land and theme", () => {
+      expect(kindOf(withKind("land"))).toBe("land");
+      expect(kindOf(withKind("theme"))).toBe("theme");
+    });
+
+    it("refuses another code or another type, without the text of the file", () => {
+      expect(has(errorsOf(withKind("SEKRET-12345")), 2, "kind", "bad_value")).toBe(true);
+      expect(JSON.stringify(errorsOf(withKind("SEKRET-12345")))).not.toContain("SEKRET");
+      expect(has(errorsOf(withKind(3)), 2, "kind", "wrong_type")).toBe(true);
     });
   });
 

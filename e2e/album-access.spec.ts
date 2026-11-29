@@ -47,7 +47,7 @@ async function signedInPage(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await logIn(page, email);
   await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
 
@@ -104,22 +104,27 @@ test.describe("saved collections", () => {
     // Both entrances are offered; the account sits behind the second one.
     const main = page.getByRole("main");
 
-    await expect(main.getByRole("link", { name: "Załóż konto", exact: true })).toHaveAttribute(
+    await expect(main.getByText("Chcesz dodać tę kolekcję do swoich?")).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: "Tak, zakładam konto", exact: true }),
+    ).toHaveAttribute(
       "href",
       `/login/zaloz-konto?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}`,
     );
-    await main.getByRole("link", { name: "Zaloguj się", exact: true }).click();
+    await main.getByRole("link", { name: "Mam konto", exact: true }).click();
 
     await expect(page).toHaveURL(
       new RegExp(`/login\\?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}$`),
     );
+    // The password form is for the team and sits under its own address.
+    await page.goto(`/login?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}&haslo=1`);
     await logIn(page, EXPLORER_A);
     await expect(page).toHaveURL(new RegExp(`/collections/${DEMO_SLUG}$`));
     await expect(page.getByRole("heading", { level: 1, name: DEMO_TITLE })).toBeVisible();
 
     await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
     await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
-    await expect(page.getByText("Kolekcja jest zapisana.")).toBeVisible();
+    await expect(page.getByText("Zapisano w „Moich kolekcjach”.")).toBeVisible();
     await expectNoAccessibilityViolations(page);
 
     await page.getByRole("button", { name: "Usuń z zapisanych" }).click();

@@ -16,7 +16,7 @@ import { waitForHydration } from "../tests/support/e2e-hydration";
 // usuwa. Wymaga zmigrowanej, zasianej bazy jak inne specyfikacje; bez niej jest pomijana.
 const password = process.env.DEMO_ACCOUNT_PASSWORD;
 const MEDIA_ROOT = resolve(".data/e2e-media");
-const SHOTS = resolve(".ai/tmp/p5/zrzuty");
+const SHOTS = resolve(".ai/tmp/agent-aktualnosci/zrzuty");
 
 const AUTHOR = "Fikcyjny Autor Aktualności";
 const ALT = "Zamek ze zdjęcia aktualności";
@@ -288,25 +288,32 @@ test.describe("aktualności ze zdjęciami", () => {
         await expect(thumb).toHaveAttribute("alt", "");
 
         // S-3, M-1: zwykłe karty biorą miniaturę `w400` na każdej szerokości (kolumna zdjęcia
-        // najwyżej 400 px); plik główny dostaje tylko karta wyróżniona (pierwsza), od 48 rem.
-        for (const [index, card] of cards.entries()) {
-          const image = card.locator("img");
+        // najwyżej 400 px); karta wyróżniona ma to samo pole zdjęcia, więc też bierze `w400`
+        // (przy gęstości 1), a szerokości pól zdjęć w kartach są równe.
+        const fieldWidths: number[] = [];
+
+        for (const card of cards) {
+          const image = card.locator("img").last();
 
           if ((await image.count()) === 0) {
             continue;
           }
 
-          const expectedFile = index === 0 && viewport.width >= 768 ? "main" : "w400";
-
           await image.scrollIntoViewIfNeeded();
           await expect
             .poll(() => image.evaluate((img: HTMLImageElement) => img.currentSrc))
-            .toMatch(new RegExp(`/media/p/[^/]+/${expectedFile}$`));
+            .toMatch(/\/media\/p\/[^/]+\/w400$/);
+          fieldWidths.push((await image.locator("xpath=..").boundingBox())!.width);
 
-          if (index > 0 && viewport.width >= 768) {
-            // Miniatura nie jest rozciągnięta: kolumna zdjęcia zwykłej karty ma najwyżej 400 px.
+          if (viewport.width >= 768) {
+            // Miniatura nie jest rozciągnięta: kolumna zdjęcia ma najwyżej 400 px.
             expect((await image.boundingBox())!.width).toBeLessThanOrEqual(401);
           }
+        }
+
+        expect(fieldWidths.length).toBeGreaterThanOrEqual(2);
+        for (const fieldWidth of fieldWidths) {
+          expect(Math.abs(fieldWidth - fieldWidths[0]!)).toBeLessThanOrEqual(2);
         }
 
         // S-2: na telefonie karta jest niska (na ekranie mieszczą się dwie).
@@ -346,7 +353,8 @@ test.describe("aktualności ze zdjęciami", () => {
 
         const article = page.getByRole("article");
         const figure = article.locator("figure");
-        const cover = figure.getByRole("img", { name: ALT });
+        // Opis zdjęcia to nazwa miejsca, nie opis zapisany przy zdjęciu.
+        const cover = figure.getByRole("img", { name: /^Miejsce aktualności / });
 
         await expect(cover).toHaveAttribute("src", `/media/p/${photoIds[WITH_PHOTO.slug]}/main`);
         await expect
@@ -366,15 +374,15 @@ test.describe("aktualności ze zdjęciami", () => {
         await expect(back).toBeVisible();
         expect((await back.boundingBox())!.y).toBeLessThan((await figure.boundingBox())!.y);
 
-        // D-58 pkt 3: podpis w jednej linii z nazwą miejsca (link), „fot.” i licencją.
+        // Podpis w jednej linii: „tytuł” zdjęcia (link do miejsca), „fot.” i licencja.
         const caption = figure.locator("figcaption");
 
-        await expect(caption.getByRole("link", { name: /^Miejsce aktualności / })).toHaveAttribute(
+        await expect(caption.getByRole("link", { name: "„Zamek aktualności”" })).toHaveAttribute(
           "href",
           /^\/places\/[0-9a-f-]{36}$/,
         );
-        await expect(caption).toContainText(`· fot. ${AUTHOR}`);
-        await expect(caption).toContainText("zdjęcie zmniejszone");
+        await expect(caption).toContainText(`, fot. ${AUTHOR}`);
+        await expect(caption).toContainText("zmieniono");
         await expect(caption).not.toContainText("Autor:");
         expect(await caption.locator("p").count()).toBe(1);
         await shot(page, `wpis-${width}-${theme}`);
@@ -399,6 +407,42 @@ test.describe("aktualności ze zdjęciami", () => {
       });
     }
   }
+
+  test("Start: wpis aktualności ze zdjęciem ma miniaturę, wpis bez zdjęcia nie", async ({
+    browser,
+  }) => {
+    for (const width of [1440, 390] as const) {
+      const context = await browser.newContext({ viewport: VIEWS[width] });
+      const page = await context.newPage();
+
+      await open(page, "light", "/");
+
+      const section = page.locator("section[aria-labelledby='aktualnosci-title']");
+      const withPhoto = section.locator("li", { hasText: LIGHT_PHOTO.title });
+      const without = section.locator("li", { hasText: NO_PHOTO.title });
+
+      await expect(withPhoto.locator("img").last()).toHaveAttribute(
+        "src",
+        /\/media\/p\/[^/]+\/w400$/,
+      );
+      await withPhoto.locator("img").last().scrollIntoViewIfNeeded();
+      await expect
+        .poll(() =>
+          withPhoto
+            .locator("img")
+            .last()
+            .evaluate((img: HTMLImageElement) => img.naturalWidth),
+        )
+        .toBeGreaterThan(0);
+      await expect(without.locator("img")).toHaveCount(0);
+      // Entry without a photo: the text adds no inset of its own to the card's padding.
+      await expect(without.locator("> div")).toHaveCSS("padding", "0px");
+      await section.scrollIntoViewIfNeeded();
+      await mkdir(SHOTS, { recursive: true });
+      await section.screenshot({ path: join(SHOTS, `start-aktualnosci-${width}.png`) });
+      await context.close();
+    }
+  });
 
   for (const theme of THEMES) {
     test(`wpis bez zdjęcia: nagłówek tekstowy bez okładki i tło zastępcze na liście (${theme})`, async ({

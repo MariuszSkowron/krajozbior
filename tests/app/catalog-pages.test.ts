@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   collection: vi.fn(),
+  related: vi.fn(),
   place: vi.fn(),
   actor: vi.fn(),
   visited: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/features/catalog/application/public-catalog", () => ({
   getPublishedCollection: mocks.collection,
+  listRelatedCollections: mocks.related,
   getPublishedPlace: mocks.place,
 }));
 vi.mock("@/features/catalog/infrastructure/catalog-deps", () => ({ getCatalogDeps: () => ({}) }));
@@ -55,6 +57,7 @@ const collection = {
   summary: "Krótki opis",
   region: "pomorskie",
   extraRegions: [] as string[],
+  kind: "theme",
   organization: { name: "Gmina A", slug: "gmina-a" },
   places: [
     {
@@ -112,6 +115,8 @@ const next = () => `adres-${(counter += 1)}`;
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   mocks.collection.mockReset();
+  // Default: no related collections (the page of a collection looks as before the second layer).
+  mocks.related.mockReset().mockResolvedValue([]);
   mocks.place.mockReset();
   mocks.visited.mockReset();
   mocks.kinds.mockReset();
@@ -194,12 +199,66 @@ describe("public catalog pages", () => {
       await collectionPage.generateMetadata({ params: Promise.resolve({ slug: next() }) }),
     ).toEqual({
       title: "Wieże <Tczewa> — Krajozbiór",
+      description: "Krótki opis",
+      openGraph: {
+        title: "Wieże <Tczewa> — Krajozbiór",
+        description: "Krótki opis",
+        type: "website",
+      },
     });
+
+    mocks.collection.mockResolvedValueOnce({
+      status: "ok",
+      value: { ...collection, summary: "" },
+    });
+    expect(
+      await collectionPage.generateMetadata({ params: Promise.resolve({ slug: next() }) }),
+    ).toEqual({ title: "Wieże <Tczewa> — Krajozbiór" });
 
     mocks.collection.mockResolvedValueOnce({ status: "not_found" });
     expect(
       await collectionPage.generateMetadata({ params: Promise.resolve({ slug: next() }) }),
     ).toEqual({});
+  });
+
+  it("keeps the whole licence credit in the link preview and trims the summary to fit 200 characters", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://krajozbior.example");
+    mocks.collection.mockResolvedValueOnce({
+      status: "ok",
+      value: {
+        ...collection,
+        summary: "Bardzo długie streszczenie kolekcji, które opowiada o wielu miejscach. ".repeat(
+          6,
+        ),
+        cover: {
+          photoId: "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b",
+          width: 1280,
+          height: 853,
+          altText: "Most Tczewski",
+          title: null,
+          authorText: "Fikcyjny Autor",
+          authorUrl: null,
+          sourceUrl: null,
+          sourceKind: "commons_import",
+          licenseCode: "cc-by-4.0",
+          licenseUrl: null,
+          licenseLabel: "CC BY 4.0",
+          placeId: "p1",
+          placeName: "Most",
+        },
+      },
+    });
+
+    const metadata = await collectionPage.generateMetadata({
+      params: Promise.resolve({ slug: next() }),
+    });
+    const description = metadata.openGraph?.description ?? "";
+
+    vi.unstubAllEnvs();
+    expect(Array.from(description).length).toBeLessThanOrEqual(200);
+    expect(description.endsWith("Okładka: fot. Fikcyjny Autor, CC BY 4.0, Wikimedia Commons")).toBe(
+      true,
+    );
   });
 
   it("answer a missing collection and a missing place with the 404 page", async () => {
@@ -267,7 +326,7 @@ describe("public catalog pages", () => {
     );
 
     expect(withCover).toContain(`/media/p/${cover.photoId}/main`);
-    expect(withCover).toContain("Autor: Fikcyjny Autor");
+    expect(withCover).toContain("fot. Fikcyjny Autor");
     expect(withCover).toContain(">CC BY 4.0</a>");
 
     mocks.place.mockResolvedValueOnce({ status: "ok", value: place });
@@ -278,6 +337,41 @@ describe("public catalog pages", () => {
 
     expect(without).not.toContain("<figure");
     expect(without).not.toContain(`/media/p/${cover.photoId}/`);
+  });
+
+  it("leaves the collections block of a place without collections a plain div, not an empty region", async () => {
+    mocks.place.mockResolvedValueOnce({ status: "ok", value: { ...place, collections: [] } });
+
+    const html = renderToStaticMarkup(
+      await placePage.default({ params: Promise.resolve({ placeId: next() }) }),
+    );
+
+    expect(html).not.toMatch(/<section[^>]*class="[^"]*collections/);
+    expect(html).not.toContain('id="kolekcje"');
+    expect(html).toContain('<div class="');
+  });
+
+  it("name the collection from the start page in the head, and ignore an unknown one", async () => {
+    const other = { ...place.collections[0]!, slug: "inna-kolekcja", title: "Inna", position: 5 };
+    const both = { ...place, collections: [place.collections[0]!, other] };
+    const head = async (query: Record<string, string>) => {
+      mocks.place.mockResolvedValueOnce({ status: "ok", value: both });
+
+      return renderToStaticMarkup(
+        await placePage.default({
+          params: Promise.resolve({ placeId: next() }),
+          searchParams: Promise.resolve(query),
+        }),
+      );
+    };
+
+    expect(await head({})).toMatch(/Miejsce 2 z 13 · <a [^>]*>Wieże Tczewa<\/a>/);
+    expect(await head({ kolekcja: "inna-kolekcja" })).toMatch(
+      /Miejsce 5 z 13 · <a href="\/collections\/inna-kolekcja">Inna<\/a>/,
+    );
+    expect(await head({ kolekcja: "nie-ma-takiej" })).toMatch(
+      /Miejsce 2 z 13 · <a [^>]*>Wieże Tczewa<\/a>/,
+    );
   });
 
   it("say so when a collection has no places yet", async () => {
@@ -345,7 +439,7 @@ describe("public catalog pages", () => {
       expect(headingId).toBeTruthy();
       expect(html).toContain(`aria-labelledby="${headingId}"`);
       expect(html).toMatch(new RegExp(`<strong[^>]*>${title}</strong>`));
-      expect(html).toContain("nie wchodź na teren");
+      expect(html).toMatch(/nie wchodź|wejście bywa niebezpieczne lub zabronione/i);
     });
   });
 
@@ -441,7 +535,7 @@ describe("public catalog pages", () => {
       expect(html).toContain(">Zaloguj się</a>");
       expect(html).toContain('href="/login/zaloz-konto?returnTo=%2Fplaces%2F');
       expect(html).toContain(
-        "Z kontem potwierdzisz wizytę albo zapiszesz miejsce na „Chcę zobaczyć”. Wrócisz na tę stronę.",
+        "Z kontem potwierdzisz tu wizytę albo zaznaczysz wcześniejszą — miejsce trafi do Twojego albumu. Wrócisz na tę stronę.",
       );
     });
 
@@ -475,7 +569,9 @@ describe("public catalog pages", () => {
 
       const html = await render();
 
-      expect(html).toContain("Miejsce 2 z 13 · Wieże Tczewa");
+      expect(html).toMatch(
+        /Miejsce 2 z 13 · (<!-- -->)?<a href="\/collections\/[^"]+">Wieże Tczewa<\/a>/,
+      );
       expect(html).toContain("Do odkrycia");
       expect(html).toContain("Kolekcja · Pomorskie");
       expect(html).toContain("13 miejsc · aktualizacja 22.11.2026");
@@ -570,7 +666,7 @@ describe("public catalog pages", () => {
       expect(html).toContain("Z przeszłości · marzec 2019");
       expect(html).not.toContain("Wizyta z przeszłości zapisana");
       expect(html).toContain("Potwierdzam wizytę na miejscu");
-      expect(html).toContain("Potwierdź na miejscu, gdy tu będziesz.");
+      expect(html).toContain("Potwierdź wizytę, gdy tu będziesz.");
       expect(html).toContain("Usuń wizytę z przeszłości");
       expect(html).not.toContain("Zaznaczam wcześniejszą wizytę");
       expect(html).not.toContain("Masz już zapisaną wizytę");
@@ -589,6 +685,193 @@ describe("public catalog pages", () => {
       expect(html).not.toContain("Masz już zapisaną wizytę");
       expect(html).not.toContain("Z przeszłości");
       expect(html).not.toContain("Usuń wizytę z przeszłości");
+    });
+  });
+
+  describe("the second layer: lands and theme collections", () => {
+    const render = async () =>
+      renderToStaticMarkup(
+        await collectionPage.default({ params: Promise.resolve({ slug: next() }) }),
+      );
+    const card = (
+      slug: string,
+      title: string,
+      sharedPlaces: number,
+      placesInRelated: number = sharedPlaces,
+    ) => ({
+      id: `id-${slug}`,
+      slug,
+      title,
+      region: "warminsko_mazurskie",
+      extraRegions: [] as string[],
+      placeCount: 9,
+      cover: null,
+      sharedPlaces,
+      placesInRelated,
+    });
+    const land = { ...collection, kind: "land", title: "Warmia" };
+
+    it("shows nothing extra for a collection without related collections (characterization)", async () => {
+      for (const kind of ["land", "theme"]) {
+        mocks.collection.mockResolvedValue({ status: "ok", value: { ...collection, kind } });
+
+        const html = await render();
+
+        expect(html).toContain(">Miejsca w kolekcji</h2>");
+        expect(html).toContain("Kurator: Gmina A");
+        expect(html).not.toContain("Kolekcje w tej krainie");
+        expect(html).not.toContain("Część krainy");
+        expect(html).not.toContain("Miejsca z tej kolekcji leżą");
+      }
+    });
+
+    it("lists the theme collections on the page of a land, with the common places", async () => {
+      mocks.collection.mockResolvedValue({ status: "ok", value: land });
+      mocks.related.mockResolvedValue([
+        card("wieze-aaaaaa", "Wieże ciśnień", 3),
+        card("zamki-bbbbbb", "Zamki", 1),
+      ]);
+
+      const html = await render();
+
+      expect(html).toContain('<h2 id="tez-kolekcje">Kolekcje w tej krainie</h2>');
+      expect(html).toContain('href="/collections/wieze-aaaaaa"');
+      expect(html).toContain('href="/collections/zamki-bbbbbb"');
+      expect(html).toContain("3 z 9 miejsc kolekcji leżą tu");
+      expect(html).toContain("1 z 9 miejsc kolekcji leży tu");
+      expect(html.indexOf("Wieże ciśnień")).toBeLessThan(html.indexOf("Zamki"));
+      // The section comes before the places (owner decision 28.11), after the intro.
+      expect(html.indexOf("tez-kolekcje")).toBeLessThan(html.indexOf("Miejsca w kolekcji"));
+      expect(html.indexOf("Kurator:")).toBeLessThan(html.indexOf("tez-kolekcje"));
+      expect(mocks.related).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "c1", kind: "land" }),
+        expect.anything(),
+      );
+    });
+
+    it("shows the progress of an explorer on every card, and hides only the card that failed", async () => {
+      mocks.collection.mockResolvedValue({ status: "ok", value: land });
+      mocks.related.mockResolvedValue([
+        card("wieze-aaaaaa", "Wieże ciśnień", 3),
+        card("zamki-bbbbbb", "Zamki", 1),
+      ]);
+      mocks.actor.mockResolvedValue({ id: "u1", role: "user" });
+      mocks.progress.mockImplementation(async (_actor: unknown, id: string) => {
+        if (id === "id-zamki-bbbbbb") {
+          throw new Error("db down");
+        }
+
+        return {
+          status: "ok",
+          value: {
+            saved: false,
+            progress: { kind: "progress", visited: id === "c1" ? 1 : 2, total: 9 },
+          },
+        };
+      });
+
+      const html = await render();
+
+      expect(html).toContain("Postęp w kolekcji Wieże ciśnień");
+      expect(html).not.toContain("Postęp w kolekcji Zamki");
+      expect(html).toContain("Zamki");
+    });
+
+    it("shows no progress on the cards for a guest", async () => {
+      mocks.collection.mockResolvedValue({ status: "ok", value: land });
+      mocks.related.mockResolvedValue([card("wieze-aaaaaa", "Wieże ciśnień", 3)]);
+      mocks.actor.mockResolvedValue(null);
+
+      const html = await render();
+
+      expect(html).toContain("Wieże ciśnień");
+      expect(html).not.toContain("Postęp w kolekcji Wieże ciśnień");
+    });
+
+    it("says 'Część krainy' when every place of a theme collection lies in one land", async () => {
+      mocks.collection.mockResolvedValue({ status: "ok", value: { ...collection, placeCount: 4 } });
+      mocks.related.mockResolvedValue([card("warmia-cccccc", "Warmia", 4)]);
+
+      const html = await render();
+
+      expect(html).toContain("Część krainy: ");
+      expect(html).toContain('<a href="/collections/warmia-cccccc">Warmia</a>');
+      expect(html).not.toContain("Miejsca z tej kolekcji leżą");
+      expect(html.indexOf("Część krainy")).toBeLessThan(html.indexOf("Kurator: Gmina A"));
+    });
+
+    it("counts a place lying in two lands once", async () => {
+      mocks.collection.mockResolvedValue({ status: "ok", value: { ...collection, placeCount: 6 } });
+      // 3 + 3 = 6 would read as "all places"; two of them lie in both lands, so 4 distinct.
+      mocks.related.mockResolvedValue([
+        card("warmia-cccccc", "Warmia", 3, 4),
+        card("torun-dddddd", "Toruń i Ziemia Dobrzyńska", 3, 4),
+      ]);
+
+      const html = await render();
+
+      expect(html).toContain("4 z 6 miejsc kolekcji leżą w krainach: ");
+    });
+
+    it("lists the lands, the one with the most common places first, when the places are spread", async () => {
+      mocks.collection.mockResolvedValue({ status: "ok", value: { ...collection, placeCount: 6 } });
+      mocks.related.mockResolvedValue([
+        card("warmia-cccccc", "Warmia", 3, 5),
+        card("torun-dddddd", "Toruń i Ziemia Dobrzyńska", 2, 5),
+      ]);
+
+      const html = await render();
+
+      // 3 + 2 miejsc w krainach z 6: nie wszystkie, więc linia mówi, ile.
+      expect(html).toContain("5 z 6 miejsc kolekcji leży w krainach: ");
+      expect(html).toContain('<a href="/collections/warmia-cccccc">Warmia</a>');
+      expect(html).toContain('<a href="/collections/torun-dddddd">Toruń i Ziemia Dobrzyńska</a>');
+      expect(html.indexOf(">Warmia<")).toBeLessThan(html.indexOf(">Toruń i Ziemia"));
+      expect(html).not.toContain("Część krainy");
+    });
+
+    it("says 'w krainie' for one land that holds only part of the places", async () => {
+      mocks.collection.mockResolvedValue({ status: "ok", value: { ...collection, placeCount: 6 } });
+      mocks.related.mockResolvedValue([card("warmia-cccccc", "Warmia", 1)]);
+
+      const html = await render();
+
+      expect(html).toContain("1 z 6 miejsc kolekcji leży w krainie: ");
+      expect(html).not.toContain("Miejsca z tej kolekcji leżą");
+      expect(html).not.toContain("Część krainy");
+    });
+
+    it("says 'Część krainy' for a collection with one place that lies in the land", async () => {
+      mocks.collection.mockResolvedValue({ status: "ok", value: { ...collection, placeCount: 1 } });
+      mocks.related.mockResolvedValue([card("warmia-cccccc", "Warmia", 1)]);
+
+      const html = await render();
+
+      expect(html).toContain("Część krainy: ");
+    });
+
+    it("says 'Miejsce z tej kolekcji leży w krainie' when the count of places is one but not all lie in the land", async () => {
+      mocks.collection.mockResolvedValue({ status: "ok", value: { ...collection, placeCount: 1 } });
+      mocks.related.mockResolvedValue([card("warmia-cccccc", "Warmia", 0)]);
+
+      const html = await render();
+
+      expect(html).toContain("Miejsce z tej kolekcji leży w krainie: ");
+      expect(html).not.toContain("Miejsca z tej kolekcji");
+    });
+
+    it("keeps the page whole when the read of the related collections fails", async () => {
+      mocks.related.mockRejectedValue(new Error("db down"));
+
+      for (const kind of ["land", "theme"]) {
+        mocks.collection.mockResolvedValue({ status: "ok", value: { ...collection, kind } });
+
+        const html = await render();
+
+        expect(html).toContain(">Miejsca w kolekcji</h2>");
+        expect(html).not.toContain("Kolekcje w tej krainie");
+        expect(html).not.toContain("Część krainy");
+      }
     });
   });
 
@@ -793,7 +1076,7 @@ describe("public catalog pages", () => {
 
         const html = await render({ stan: "do-odwiedzenia" });
 
-        expect(html).toContain("Żadne miejsce nie pasuje do tego filtra.");
+        expect(html).toContain("Komplet: wszystkie miejsca tej kolekcji są w Twoim albumie.");
         expect(html).not.toContain("Zaznacz odwiedzone");
       });
 
@@ -857,11 +1140,14 @@ describe("public catalog pages", () => {
         expect(html).not.toContain("Filtr miejsc");
         expect(html).toContain(`href="/places/${second.id}"`);
         expect(html).toContain("Brama");
-        expect(html).toContain(">Załóż konto</a>");
-        expect(html).toContain(">Zaloguj się</a>");
+        expect(html).toContain("<p");
+        expect(html).toContain(">Chcesz dodać tę kolekcję do swoich?</p>");
+        expect(html).toContain(">Tak, zakładam konto</a>");
+        expect(html).toContain(">Mam konto</a>");
         expect(html).toContain(
-          "Z kontem zapiszesz tę kolekcję i zobaczysz swój postęp. Wrócisz na tę stronę.",
+          "Wystarczy e-mail. Wrócisz tutaj i dodasz kolekcję jednym kliknięciem.</p>",
         );
+        expect(html).not.toContain("Z kontem zapiszesz tę kolekcję");
       });
     });
   });

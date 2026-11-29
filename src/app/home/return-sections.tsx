@@ -2,13 +2,9 @@ import Link from "next/link";
 
 import { CollectionCard } from "@/design-system/components/collection-card";
 import type { HomeReturn } from "@/features/album/application/album-types";
-import {
-  HOME_REMAINING_COLLECTIONS,
-  remainingLabel,
-  saveNudgeText,
-} from "@/features/album/domain/home-return";
+import { saveNudgeText } from "@/features/album/domain/home-return";
 import type { NewCollection, PlaceOfTheDay } from "@/features/catalog/application/catalog-types";
-import { REGION_LABELS } from "@/features/catalog/domain/collection";
+import { regionsLabelOf } from "@/features/catalog/domain/collection";
 import { cardCoverImage } from "@/features/catalog/domain/collection-cover";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
 import { firstSentence } from "@/features/catalog/domain/place-of-day";
@@ -16,69 +12,13 @@ import type { PublicNewsCard } from "@/features/news/application/news-read-types
 import { formatSavedDate } from "@/features/want-to-see/domain/saved-date";
 
 import catalog from "../catalog.module.css";
-import { NewsEventDays, NewsKicker, NewsPublished } from "../news/news-parts";
+import { NewsEventDays, NewsKicker, NewsPhoto, NewsPublished } from "../news/news-parts";
 import styles from "./home-sections.module.css";
 import { SaveNudgeButton } from "./save-nudge-button";
 
 // Powody do powrotu na Starcie (D-58 pkt 4, D3): sekcje z istniejących danych. Każda czyta tylko
 // dane publiczne albo własne dane odkrywcy; nieudany odczyt wyłącza jedną sekcję (`null`), a nie
 // stronę. Teksty: raport audytu, sekcja 6 (zaakceptowane) i [P] oznaczone w raporcie zadania.
-
-/** „Do odkrycia w Twoich kolekcjach”: co zostało w zapisanych kolekcjach (odkrywca z zapisem). */
-// `exceptSlug` to kolekcja z banera na górze Startu: ma tam własną, dużą kartę z postępem, więc
-// nie powtarza się na tej liście. Gdy po jej pominięciu nic nie zostaje, a wcześniej coś było,
-// sekcji nie ma (komunikat „wszystkie ukończone” byłby nieprawdziwy).
-export function RemainingInCollections({
-  value,
-  exceptSlug = null,
-}: Readonly<{ value: HomeReturn; exceptSlug?: string | null }>) {
-  if (!value.hasSaved) {
-    return null;
-  }
-
-  // Odczyt ma o jedną kolekcję więcej niż pokazujemy (`HOME_REMAINING_READ`): po pominięciu
-  // kolekcji z banera zostaje do trzech innych.
-  const remaining = value.remaining
-    .filter((row) => row.slug !== exceptSlug)
-    .slice(0, HOME_REMAINING_COLLECTIONS);
-
-  if (remaining.length === 0 && value.remaining.length > 0) {
-    return null;
-  }
-
-  return (
-    <section className={styles.section} aria-labelledby="zostalo-title">
-      <h2 id="zostalo-title">Do odkrycia w Twoich kolekcjach</h2>
-      {remaining.length === 0 ? (
-        <div className={styles.empty}>
-          <p>Wszystkie zapisane kolekcje masz ukończone. Wybierz następną.</p>
-          <Link className="button button--outline" href="#do-odkrycia">
-            Zobacz kolekcje
-          </Link>
-        </div>
-      ) : (
-        <ul className={styles.visits}>
-          {remaining.map((row) => (
-            <li key={row.slug} className={styles.visit}>
-              <Link
-                className={`${catalog.itemTitle} ${styles.visitName}`}
-                href={`/collections/${row.slug}`}
-              >
-                {row.title}
-              </Link>
-              <span className={styles.visitMeta}>
-                {[
-                  remainingLabel(row.remaining),
-                  ...(row.names.length > 0 ? [row.names.join(", ")] : []),
-                ].join(" · ")}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 /** „Masz już miejsca z tej kolekcji”: zachęta do zapisu zaczętej, niezapisanej kolekcji. */
 export function SaveStartedCollection({ value }: Readonly<{ value: HomeReturn }>) {
@@ -163,7 +103,7 @@ export function NewCollectionsSection({
             <CollectionCard
               href={`/collections/${collection.slug}`}
               title={collection.title}
-              regionLabel={REGION_LABELS[collection.region]}
+              regionLabel={regionsLabelOf(collection)}
               cover={cardCoverImage(collection.cover)}
               note={`dodana ${formatSavedDate(collection.firstPublishedAt)} · ${formatPlaceCount(collection.placeCount)} · ${collection.organization.name}`}
             />
@@ -189,22 +129,32 @@ export function NewsHighlights({ cards }: Readonly<{ cards: readonly PublicNewsC
         </Link>
       </div>
       <ul className={styles.visits}>
-        {cards.map((card) => (
-          <li key={card.slug} className={styles.visit}>
-            <NewsKicker card={card} />
-            <Link
-              className={`${catalog.itemTitle} ${styles.visitName}`}
-              href={`/news/${card.slug}`}
+        {cards.map((card) => {
+          const image = cardCoverImage(card.cover);
+
+          return (
+            <li
+              key={card.slug}
+              className={image === null ? styles.visit : `${styles.visit} ${styles.newsRow}`}
             >
-              {card.title}
-            </Link>
-            {card.eventStartsOn === null ? (
-              <NewsPublished card={card} />
-            ) : (
-              <NewsEventDays card={card} />
-            )}
-          </li>
-        ))}
+              {image === null ? null : <NewsPhoto image={image} className={styles.newsThumb} />}
+              <div className={styles.newsText}>
+                <NewsKicker card={card} />
+                <Link
+                  className={`${catalog.itemTitle} ${styles.visitName}`}
+                  href={`/news/${card.slug}`}
+                >
+                  {card.title}
+                </Link>
+                {card.eventStartsOn === null ? (
+                  <NewsPublished card={card} />
+                ) : (
+                  <NewsEventDays card={card} />
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

@@ -19,7 +19,7 @@ import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 // specs; without it the spec is skipped.
 const password = process.env.DEMO_ACCOUNT_PASSWORD;
 const MEDIA_ROOT = resolve(".data/e2e-media");
-const DEMO_COLLECTION_SLUG = "demo-mosty-i-zamki-nad-wisle";
+const DEMO_COLLECTION_SLUG = "demo-mosty-i-zamki-nad-wisla";
 
 const AUTHOR = "Fikcyjny Autor Okładki";
 const ALT = "Zamek okładkowy nad rzeką";
@@ -52,6 +52,9 @@ type Seeded = {
   collectionId: string;
   slug: string;
   title: string;
+  // The image of the cover reads as the name of the place (the alt text of the page), not as the
+  // description stored with the photo.
+  placeName: string;
 };
 
 let published: Seeded | null = null;
@@ -139,7 +142,7 @@ async function seed(client: Client, organizationId: string, isPublished: boolean
   ]);
   await writeFiles(key);
 
-  return { placeId, photoId, collectionId, slug, title };
+  return { placeId, photoId, collectionId, slug, title, placeName: `Miejsce okładki ${suffix}` };
 }
 
 async function coverOf(collectionId: string): Promise<string | null> {
@@ -194,7 +197,7 @@ async function signedInCurator(browser: Browser, theme: "light" | "dark"): Promi
 
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
 
   await page.getByText("Logowanie hasłem").click();
 
@@ -235,13 +238,13 @@ test.describe("collection cover", () => {
   test("a guest sees the cover in the header with the credit, and its alt text", async ({
     page,
   }) => {
-    const { slug, photoId } = published!;
+    const { slug, photoId, placeName } = published!;
     const response = await page.goto(`/collections/${slug}`);
 
     expect(response?.status()).toBe(200);
 
     const figure = page.getByRole("main").locator("figure");
-    const image = figure.getByRole("img", { name: ALT });
+    const image = figure.getByRole("img", { name: placeName });
 
     await expect(image).toBeVisible();
     await expect(image).toHaveAttribute("src", `/media/p/${photoId}/main`);
@@ -257,12 +260,12 @@ test.describe("collection cover", () => {
   test("the card of the collection shows the cover and a collection without one keeps the placeholder", async ({
     page,
   }) => {
-    const { title, photoId, slug } = published!;
+    const { title, photoId, slug, placeName } = published!;
 
     await page.goto(`/search?q=${encodeURIComponent(title)}`);
 
     const card = page.getByRole("link", { name: new RegExp(title) });
-    const image = card.getByRole("img", { name: ALT });
+    const image = card.getByRole("img", { name: placeName });
 
     await expect(image).toBeVisible();
     await expect(image).toHaveAttribute("src", `/media/p/${photoId}/w400`);
@@ -275,7 +278,8 @@ test.describe("collection cover", () => {
     // Demo collection: no cover, so the card has no photo (the decorative placeholder stays).
     await page.goto("/search?q=Mosty");
 
-    const demoCard = page.getByRole("link", { name: /Mosty i zamki nad Wisłą/ });
+    // The search finds the places of the collection too; only the card of the collection counts.
+    const demoCard = page.locator(`a[href='/collections/${DEMO_COLLECTION_SLUG}']`);
 
     await expect(demoCard).toBeVisible();
     await expect(demoCard.locator("img")).toHaveCount(0);
@@ -315,10 +319,10 @@ test.describe("collection cover", () => {
       "content",
       credit,
     );
-    // The alt of the image stays the description of the photo.
+    // The alt of the image is the name of the place, like the alt text on the page.
     await expect(page.locator('head meta[property="og:image:alt"]')).toHaveAttribute(
       "content",
-      ALT,
+      published!.placeName,
     );
 
     const og = await request.get(`/media/p/${photoId}/og`);
@@ -368,7 +372,7 @@ test.describe("collection cover", () => {
   test("the cover and its credit fit a phone screen", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto(`/collections/${published!.slug}`);
-    await expect(page.getByRole("img", { name: ALT })).toBeVisible();
+    await expect(page.getByRole("img", { name: published!.placeName })).toBeVisible();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -395,7 +399,9 @@ test.describe("collection cover", () => {
 
     await none.check();
     await section.getByRole("button", { name: "Zapisz okładkę" }).click();
-    await expect(section.getByText(/Okładka jest teraz wybierana automatycznie/)).toBeVisible();
+    await expect(
+      section.getByText(/Okładka: zdjęcie pierwszego miejsca \(automatycznie\)/),
+    ).toBeVisible();
     expect(await coverOf(collectionId)).toBeNull();
 
     await chosen.check();
@@ -434,7 +440,7 @@ test.describe("collection cover", () => {
     const context = await browser.newContext();
     const page = await context.newPage();
 
-    await page.goto("/login");
+    await page.goto("/login?haslo=1");
 
     await page.getByText("Logowanie hasłem").click();
 
@@ -468,11 +474,11 @@ test.describe("collection cover", () => {
       const page = await context.newPage();
 
       await page.goto(`/collections/${published!.slug}`);
-      await expect(page.getByRole("img", { name: ALT })).toBeVisible();
+      await expect(page.getByRole("img", { name: published!.placeName })).toBeVisible();
       await expectNoAccessibilityViolations(page);
 
       await page.goto(`/search?q=${encodeURIComponent(published!.title)}`);
-      await expect(page.getByRole("img", { name: ALT })).toBeVisible();
+      await expect(page.getByRole("img", { name: published!.placeName })).toBeVisible();
       await expectNoAccessibilityViolations(page);
       await context.close();
     });

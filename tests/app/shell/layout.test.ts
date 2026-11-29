@@ -84,12 +84,12 @@ beforeEach(() => {
 });
 
 describe("app shell", () => {
-  it("puts the skip link first, then the test bar and header, the main content and the footer", async () => {
+  it("puts the skip link first, then the header, the main content and the footer", async () => {
     const html = await shell();
     const body = html.match(/<body[^>]*>(.*)<\/body>/)?.[1] ?? "";
 
     expect(body).toMatch(
-      /^<a class="[^"]*skipLink[^"]*" href="#tresc">Przejdź do treści<\/a><div class="[^"]*top[^"]*"><div [^>]*testBanner[^>]*>.*<\/div><header/,
+      /^<a class="[^"]*skipLink[^"]*" href="#tresc">Przejdź do treści<\/a><div class="[^"]*top[^"]*"><header/,
     );
     expect(body).toMatch(
       /<\/header><\/div><main id="tresc" tabindex="-1"[^>]*><p>Treść strony<\/p><\/main><footer/,
@@ -97,12 +97,10 @@ describe("app shell", () => {
     expect(html.match(/<main/g)).toHaveLength(1);
   });
 
-  it("shows the test-version bar with a link to the main rules (E11-Q2 A)", async () => {
+  it("has no competition-version bar", async () => {
     const html = await shell();
 
-    expect(html).toMatch(
-      /role="region" aria-label="Wersja konkursowa"><p><strong>Wersja konkursowa<\/strong> — część funkcji uruchomimy później\. <a href="\/zasady">Najważniejsze zasady<\/a><\/p><button type="button"[^>]*>Zamknij<\/button>/,
-    );
+    expect(html).not.toContain("Wersja konkursowa");
   });
 
   it("has a footer with the legal pages and the contact address, for a guest too (F-K3)", async () => {
@@ -246,7 +244,10 @@ describe("app shell", () => {
   });
 
   it("links the application name to the start page", async () => {
-    expect(header(await shell())).toMatch(/^<a class="[^"]*brand[^"]*" href="\/">Krajozbiór<\/a>/);
+    // Znak (svg, aria-hidden) stoi przed napisem; nazwa linku to sam napis.
+    expect(header(await shell())).toMatch(
+      /^<a class="[^"]*brand[^"]*" href="\/"><svg [^>]*aria-hidden="true"[^>]*>.*<\/svg><span class="[^"]*brandName[^"]*">Krajozbiór<\/span><\/a>/,
+    );
   });
 
   it("gives a guest a login link back to the current page", async () => {
@@ -466,8 +467,14 @@ describe("app shell", () => {
     const hrefs = (fragment: string) =>
       [...fragment.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
 
-    it("links the header of a guest to the start page, the news and the login", async () => {
-      expect(hrefs(header(await shell()))).toEqual(["/", "/news", "/login", "/login/zaloz-konto"]);
+    it("links the header of a guest to the start page, collections, news and the login", async () => {
+      expect(hrefs(header(await shell()))).toEqual([
+        "/",
+        "/search",
+        "/news",
+        "/login",
+        "/login/zaloz-konto",
+      ]);
     });
 
     it.each([
@@ -521,11 +528,11 @@ describe("app shell", () => {
       ]);
     });
 
-    it("draws the bar of a signed-in explorer on a public page with the start item current", async () => {
+    it("draws the bar of a signed-in explorer on a collection page with no item current (the page has not said it is saved), not the start item", async () => {
       mocks.getActor.mockResolvedValue(as("user"));
       mocks.pathname = "/collections/demo";
 
-      expect(nav(await shell())).toMatch(/aria-current="page" href="\/"/);
+      expect(nav(await shell())).not.toMatch(/aria-current="page"/);
     });
   });
 

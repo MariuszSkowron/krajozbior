@@ -44,7 +44,7 @@ export function SaveNudgeButton({ collectionId }: Readonly<{ collectionId: strin
         Zapisuję kolekcję
       </button>
       <p className={styles.nudgeStatus} role="status">
-        {pending ? "Zapisuję…" : (error ?? "")}
+        {pending ? "Zapisywanie…" : (error ?? "")}
       </p>
     </>
   );
