@@ -27,15 +27,17 @@ describe("signInDestination", () => {
     expect(signInDestination({ returnTo: null, isCurator: true })).toBe("/curator");
   });
 
-  it("sends everyone else to the account view", () => {
-    expect(signInDestination({ returnTo: null, isCurator: false })).toBe("/my");
-    expect(signInDestination({ returnTo: null, isCurator: false, isNewExplorer: false })).toBe(
-      "/my",
-    );
+  it("sends every explorer to the start page, new or not", () => {
+    expect(signInDestination({ returnTo: null, isCurator: false })).toBe("/");
+    expect(signInDestination({ returnTo: null, isCurator: false, isNewExplorer: false })).toBe("/");
+    expect(signInDestination({ returnTo: null, isCurator: false, isNewExplorer: true })).toBe("/");
   });
 
-  it("sends an account with no visit and no saved collection to the start page", () => {
-    expect(signInDestination({ returnTo: null, isCurator: false, isNewExplorer: true })).toBe("/");
+  it("keeps the old rule for an administrator: the account view unless the account is new", () => {
+    expect(signInDestination({ returnTo: null, isCurator: false, isAdmin: true })).toBe("/my");
+    expect(
+      signInDestination({ returnTo: null, isCurator: false, isAdmin: true, isNewExplorer: true }),
+    ).toBe("/");
   });
 
   it("keeps a returnTo and the curator panel over the start page", () => {
@@ -54,5 +56,7 @@ describe("isNewExplorerAccount", () => {
     expect(isNewExplorerAccount({ discoveredPlaces: 1, savedCollections: 0 })).toBe(false);
     expect(isNewExplorerAccount({ discoveredPlaces: 0, savedCollections: 1 })).toBe(false);
     expect(isNewExplorerAccount({ discoveredPlaces: 3, savedCollections: 2 })).toBe(false);
+    expect(isNewExplorerAccount({ discoveredPlaces: 0, savedCollections: 0 }, 1)).toBe(false);
+    expect(isNewExplorerAccount({ discoveredPlaces: 0, savedCollections: 0 }, 0)).toBe(true);
   });
 });

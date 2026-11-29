@@ -177,7 +177,8 @@ async function signedInPage(browser: Browser, theme: "dark" | "light" = "dark"):
   await form.getByLabel("E-mail").fill(EXPLORER);
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
-  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
+  // Every explorer lands on the start page after signing in, not on the profile.
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
 
   return page;
 }

@@ -109,12 +109,15 @@ export function SavedCollectionBanner({
   eyebrow,
   title,
   progress,
+  nextGoal = null,
 }: Readonly<{
   cover: CollectionBanner | null;
   href: string;
   eyebrow: string;
   title: string;
   progress: Readonly<{ visited: number; total: number }> | null;
+  /** Kolejny cel kolekcji: pod banerem, poza linkiem (linki nie mogą być zagnieżdżone). */
+  nextGoal?: Readonly<{ id: string; name: string }> | null;
 }>) {
   return (
     <div className={styles.saved}>
@@ -151,6 +154,19 @@ export function SavedCollectionBanner({
           )}
         </div>
       </Link>
+      {nextGoal === null ? null : (
+        <div className={styles.nextGoal}>
+          <p className={styles.nextGoalText}>
+            Kolejny cel:{" "}
+            <Link href={`/places/${nextGoal.id}`} className={styles.nextGoalName}>
+              {nextGoal.name}
+            </Link>
+          </p>
+          <Link className="button button--primary" href={`/places/${nextGoal.id}#wizyta`}>
+            Jestem na miejscu
+          </Link>
+        </div>
+      )}
       {cover === null ? null : <BannerCredit cover={cover} className={styles.creditBelow} />}
     </div>
   );

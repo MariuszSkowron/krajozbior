@@ -183,6 +183,8 @@ describe("home page: reasons to return", () => {
         title: "Szlak nad rzeką",
         remaining: 2,
         names: ["Młyn", "Most"],
+        // The next goal of the banner: the first unvisited place, with its id (for the link).
+        next: { id: placeIds[1]!, name: "Młyn" },
         visited: 1,
         total: 3,
       },

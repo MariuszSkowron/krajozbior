@@ -231,7 +231,8 @@ test.describe("with seeded demo accounts", () => {
   test("a signed-in user can log out", async ({ page }) => {
     await page.goto("/login");
     await logIn(page, "user@demo.krajozbior.local", password ?? "");
-    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
+    // An explorer lands on the start page after signing in, not on the profile.
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
 
     // Na komputerze „Wyloguj” jest w nagłówku (D-54 P20 B); na telefonie na profilu.
     await page.getByRole("banner").getByRole("button", { name: "Wyloguj" }).click();

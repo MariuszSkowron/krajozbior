@@ -36,10 +36,10 @@ describe("remainingCollections", () => {
     const rows = remainingCollections(
       [collection("a", 1, 4), collection("b", 0, 1), collection("c", 2, 2)],
       [
-        { collectionId: "a", name: "Trzecie", position: 3 },
-        { collectionId: "a", name: "Drugie", position: 2 },
-        { collectionId: "a", name: "Czwarte", position: 4 },
-        { collectionId: "b", name: "Jedyne", position: 1 },
+        { collectionId: "a", placeId: "p3", name: "Trzecie", position: 3 },
+        { collectionId: "a", placeId: "p2", name: "Drugie", position: 2 },
+        { collectionId: "a", placeId: "p4", name: "Czwarte", position: 4 },
+        { collectionId: "b", placeId: "p1", name: "Jedyne", position: 1 },
       ],
     );
 
@@ -51,6 +51,7 @@ describe("remainingCollections", () => {
         visited: expect.any(Number),
         total: expect.any(Number),
         names: ["Drugie", "Trzecie"],
+        next: { id: "p2", name: "Drugie" },
       },
       {
         slug: "slug-b",
@@ -59,6 +60,7 @@ describe("remainingCollections", () => {
         visited: expect.any(Number),
         total: expect.any(Number),
         names: ["Jedyne"],
+        next: { id: "p1", name: "Jedyne" },
       },
     ]);
   });
@@ -72,6 +74,7 @@ describe("remainingCollections", () => {
         visited: expect.any(Number),
         total: expect.any(Number),
         names: [],
+        next: null,
       },
     ]);
   });
