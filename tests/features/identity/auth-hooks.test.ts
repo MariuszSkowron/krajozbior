@@ -146,6 +146,19 @@ describe("sendVerificationOTP callback", () => {
     expect(sender.lastTo("a@example.com")?.text).toContain("http://localhost:3000");
   });
 
+  it("welcomes only a new account: the line is in the message while no account exists yet", async () => {
+    const welcome = "Każda wielka kolekcja zaczyna się od jednego kroku";
+    const { send, sender } = setup();
+
+    await send({ email: "new@example.com", otp: "123456", type: "sign-in" }, endpoint(null));
+    await send({ email: "old@example.com", otp: "654321", type: "sign-in" }, endpoint("user"));
+    await vi.waitFor(() => expect(sender.lastTo("old@example.com")?.text).toContain("654321"));
+    await vi.waitFor(() => expect(sender.lastTo("new@example.com")?.text).toContain("123456"));
+
+    expect(sender.lastTo("new@example.com")?.text).toContain(welcome);
+    expect(sender.lastTo("old@example.com")?.text).not.toContain(welcome);
+  });
+
   it("hands the message over unless the request context says deliver: false", async () => {
     const { send, sender } = setup();
     const data = { email: "a@example.com", otp: "123456", type: "sign-in" };

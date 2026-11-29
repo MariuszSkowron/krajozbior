@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { pickBannerPhoto } from "@/features/catalog/domain/collection-cover";
 
-const photo = (id: string, width: number, height: number) => ({ id, width, height });
+const photo = (id: string, width: number, height: number, chosenByCurator = false) => ({
+  id,
+  width,
+  height,
+  chosenByCurator,
+});
 
 describe("pickBannerPhoto (poziome zdjęcie na baner kolekcji)", () => {
   it("prefers a landscape photo over an earlier portrait one", () => {
@@ -13,6 +18,15 @@ describe("pickBannerPhoto (poziome zdjęcie na baner kolekcji)", () => {
     ]);
 
     expect(chosen?.id).toBe("poziom");
+  });
+
+  it("keeps the cover chosen by the curator even when it is portrait and a landscape one exists", () => {
+    const chosen = pickBannerPhoto([
+      photo("wybor-pion", 800, 1200, true),
+      photo("poziom", 1600, 1000),
+    ]);
+
+    expect(chosen?.id).toBe("wybor-pion");
   });
 
   it("keeps the first candidate when it is already landscape", () => {

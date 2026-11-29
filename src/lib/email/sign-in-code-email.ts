@@ -9,6 +9,8 @@ export type SignInCodeEmailInput = Readonly<{
   code: string;
   /** Public address of the site (footer, as plain text). */
   siteUrl: string;
+  /** The code opens a new account: only then the message carries the welcome line. */
+  newAccount?: boolean;
 }>;
 
 export type RenderedEmail = Readonly<{ subject: string; text: string; html: string }>;
@@ -34,9 +36,11 @@ export const PRIVACY_POLICY_PATH = "/polityka-prywatnosci";
 // plain text, not links (<a>), so nothing in the message can be rewritten into
 // a tracking redirect by the provider.
 export function renderSignInCodeEmail(input: SignInCodeEmailInput): RenderedEmail {
-  const { code, siteUrl } = input;
+  const { code, siteUrl, newAccount = false } = input;
   const subject = `${code.replace(/[\r\n]+/g, " ")} — kod logowania (${APP_NAME})`;
-  const greeting = `Każda wielka kolekcja zaczyna się od jednego kroku — wpisz kod i ruszaj.`;
+  const greeting = newAccount
+    ? `Każda wielka kolekcja zaczyna się od jednego kroku — wpisz kod i ruszaj.`
+    : null;
   const rest = `Kod jest ważny ${SIGN_IN_CODE_VALIDITY_MINUTES} minut. To nie Ty prosisz o kod? Zignoruj tę wiadomość — bez kodu nikt nie zaloguje się na Twoje konto.`;
   const warning = `Wpisz go tylko na stronie Krajozbioru i nie podawaj nikomu — nie poprosimy o niego e-mailem, telefonem ani wiadomością.`;
   const privacy = `Polityka prywatności: ${siteUrl.replace(/\/+$/, "")}${PRIVACY_POLICY_PATH}`;
@@ -44,8 +48,7 @@ export function renderSignInCodeEmail(input: SignInCodeEmailInput): RenderedEmai
   const text = [
     `Twój kod logowania (${APP_NAME}): ${code}`,
     "",
-    greeting,
-    "",
+    ...(greeting === null ? [] : [greeting, ""]),
     rest,
     "",
     warning,
@@ -64,8 +67,7 @@ export function renderSignInCodeEmail(input: SignInCodeEmailInput): RenderedEmai
 <body style="font-family: sans-serif; line-height: 1.5;">
 <p>Twój kod logowania (${escapeHtml(APP_NAME)}):</p>
 <p style="font-size: 28px; font-weight: bold; letter-spacing: 4px;">${escapeHtml(code)}</p>
-<p>${escapeHtml(greeting)}</p>
-<p>${escapeHtml(rest)}</p>
+${greeting === null ? "" : `<p>${escapeHtml(greeting)}</p>\n`}<p>${escapeHtml(rest)}</p>
 <p>${escapeHtml(warning)}</p>
 <hr>
 <p style="font-size: 13px;">${escapeHtml(FOOTER_NAME)}<br>
