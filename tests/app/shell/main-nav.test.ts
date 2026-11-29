@@ -38,6 +38,13 @@ describe("menu boczne: zwijanie", () => {
     expect(html).toContain("Zwiń menu</span>");
   });
 
+  it("„Moje kolekcje” ma ikonę wachlarza kart (jeden prostokąt i dwie karty pod kątem)", () => {
+    const link = render(true).match(/<a [^>]*href="\/my\/collections"[^>]*>(.*?)<\/a>/)?.[1] ?? "";
+
+    expect((link.match(/<rect /g) ?? []).length).toBe(1);
+    expect((link.match(/<path /g) ?? []).length).toBe(2);
+  });
+
   it("zachowuje aria-current na bieżącej pozycji także po zwinięciu", () => {
     expect(render(true)).toMatch(/<a [^>]*aria-current="page"[^>]*>.*?Moje kolekcje/);
   });

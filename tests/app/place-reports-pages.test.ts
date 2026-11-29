@@ -141,9 +141,7 @@ describe("the form of a report of a problem with a place", () => {
 
     const html = renderToStaticMarkup(await ReportPlacePage({ params }));
 
-    expect(html).toContain(
-      "Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail. Imię dodasz w ustawieniach.",
-    );
+    expect(html).toContain("Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail.");
   });
 
   it("keeps the form without a name in the sentence when the profile cannot be read", async () => {
