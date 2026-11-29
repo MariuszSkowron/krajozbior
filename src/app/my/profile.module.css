@@ -115,6 +115,11 @@
   align-self: stretch;
 }
 
+/* Kafelki przejść na całą szerokość ramy (reszta profilu zostaje przy lewej krawędzi). */
+.page nav {
+  justify-self: stretch;
+}
+
 .section {
   display: grid;
   gap: var(--space-sm);
@@ -135,6 +140,17 @@
   position: absolute;
   inset: 0;
   border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+/* Karta jest linkiem: obrys po najechaniu (tło karty się nie zmienia) i widoczny fokus. */
+.vaultLink:hover {
+  box-shadow: 0 0 0 var(--focus-ring-width) var(--color-border-strong);
+}
+
+.vaultLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .vaultLinkText {
@@ -157,10 +173,11 @@
   list-style: none;
 }
 
+/* Komputer: kafelki wypełniają szerokość treści; kafelek jest dość szeroki, żeby adres e-mail
+   mieścił się w jednym wierszu. */
 @media (min-width: 48rem) {
   .tiles {
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-    max-width: 48rem;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   }
 }
 

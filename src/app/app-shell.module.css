@@ -635,9 +635,10 @@
     cursor: pointer;
   }
 
+  /* Bez zmiany tła: po kliknięciu myszą wskaźnik zostaje nad przyciskiem, a tło wyglądałoby jak
+     wyróżnienie bieżącej pozycji. Zmienia się tylko kolor napisu i ikony. */
   .navToggle:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text-primary);
+    color: var(--color-text-strong);
   }
 
   /* Zwinięte menu: same ikony, napisy zostają w DOM jako nazwy dostępne (ukryte wizualnie). */

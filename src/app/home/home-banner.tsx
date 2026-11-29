@@ -124,7 +124,9 @@ export function SavedCollectionBanner({
   const goal = nextGoalParts(null);
 
   return (
-    <div className={styles.saved}>
+    <div
+      className={`${styles.saved} ${nextGoal === null ? "" : styles.withGoal} ${cover === null ? "" : styles.goalOnPhoto}`}
+    >
       <Link
         className={`${styles.banner} ${styles.compact} ${cover === null ? styles.plain : styles.withPhoto} ${styles.link}`}
         href={href}
@@ -167,7 +169,9 @@ export function SavedCollectionBanner({
             </Link>
             {goal.trail}
           </p>
-          <Link className="button button--primary" href={`/places/${nextGoal.id}#wizyta`}>
+          {/* Bez kotwicy: strona miejsca otwiera się od nazwy, a przycisk potwierdzenia jest na niej
+              przypięty na dole (kotwica przewijała stronę za nazwę miejsca). */}
+          <Link className="button button--primary" href={`/places/${nextGoal.id}`}>
             Jestem na miejscu
           </Link>
         </div>

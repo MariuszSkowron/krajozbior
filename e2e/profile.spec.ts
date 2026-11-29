@@ -154,6 +154,24 @@ test.describe("profile and logout", () => {
     );
 
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(2);
+    // The tiles fill the width of the content column (not only its left half).
+    const navBox = (await page.getByRole("main").getByRole("navigation").boundingBox())!;
+    const lastBox = (await tiles.last().boundingBox())!;
+
+    expect(lastBox.x + lastBox.width).toBeGreaterThanOrEqual(navBox.x + navBox.width - 2);
+    // The e-mail address in the "Zostań kuratorem" tile is not broken in the middle: the text
+    // takes two lines at most (the lead and the whole address).
+    for (const box of await tiles.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const text = node.querySelector<HTMLElement>("[id$='-text']");
+
+        return text === null || !text.textContent?.includes("@")
+          ? 0
+          : text.getBoundingClientRect().height;
+      }),
+    )) {
+      expect(box).toBeLessThan(50);
+    }
     await expectNoAccessibilityViolations(page);
 
     await page

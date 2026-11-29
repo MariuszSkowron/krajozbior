@@ -323,6 +323,10 @@ test.describe("confirming a visit on site", () => {
       const page = await signedInPage(browser, EXPLORER_A);
 
       await page.setViewportSize({ width: 320, height: 640 });
+      // The next goal is said for a saved collection ("Twoje kolekcje z tym miejscem").
+      await page.goto(`/collections/${DEMO_SLUG}`);
+      await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
+      await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
       await openBridge(page);
       await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
 

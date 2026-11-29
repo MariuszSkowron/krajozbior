@@ -391,12 +391,13 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             hasSaveNudge={album.homeReturn.saveNudge !== null}
             ownCollections={shownOwnCollections}
             nextGoal={nextGoal}
-          />
+          >
+            <MoreFavoriteCollections
+              collections={album.favorites}
+              ownCollections={shownOwnCollections}
+            />
+          </FavoriteCollections>
           <AlbumSummary summary={album.summary} />
-          <MoreFavoriteCollections
-            collections={album.favorites}
-            ownCollections={shownOwnCollections}
-          />
         </>
       )}
       {album === null || newExplorer ? null : <SaveStartedCollection value={album.homeReturn} />}

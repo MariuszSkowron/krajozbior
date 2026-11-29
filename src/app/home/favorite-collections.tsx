@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { CollectionCard } from "@/design-system/components/collection-card";
 import { StatusBadge } from "@/design-system/components/status-badge";
@@ -26,7 +27,10 @@ export function FavoriteCollections({
   hasSaveNudge = false,
   ownCollections = [],
   nextGoal = null,
+  children = null,
 }: Readonly<{
+  /** Karty pozostałych kolekcji (zapisanych i własnych): stoją w tej samej sekcji pod banerem. */
+  children?: ReactNode;
   collections: readonly SavedCollectionSummary[];
   /** Własne kolekcje odkrywcy: bez zapisanej kolekcji stoją w sekcji zamiast pustego banera. */
   ownCollections?: readonly OwnCollectionSummary[];
@@ -83,6 +87,7 @@ export function FavoriteCollections({
           nextGoal={nextGoal}
         />
       )}
+      {children}
     </section>
   );
 }
