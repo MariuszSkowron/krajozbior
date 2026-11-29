@@ -697,7 +697,6 @@ function Get-ImportPublishableCount([string]$line) {
 
 # --- Mode zdjecia: photos from Wikimedia Commons (spec 5.11.5, E4-2z) ---------------------------
 
-# Same bounds as photos:fetch (MAX_LIMIT).
 # --- mode jury: demo access to the curator panel --------------------------------------------
 
 # Menu answer -> action sent to the server (KZ_JURY_ACTION). Anything else stops the mode.
@@ -729,6 +728,7 @@ function New-JuryReason([string]$action) {
   return $reason
 }
 
+# Same bounds as photos:fetch (MAX_LIMIT).
 function Test-PhotoLimit([int]$value) { return ($value -ge 1 -and $value -le 5000) }
 
 # Reason stored for ever in the operations audit: fixed text, no file name, no e-mail.

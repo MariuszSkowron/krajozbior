@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -1198,6 +1199,12 @@ describe("mode jury: demo access to the curator panel (remote.sh)", () => {
     return { run, calls, box };
   }
 
+  // The salt an earlier "grant" would have drawn (only grant creates it).
+  const withSalt = (box: { root: string }) => {
+    mkdirSync(join(box.root, "state"), { recursive: true });
+    writeFileSync(join(box.root, "state/jury-salt"), `${"ab".repeat(32)}\n`);
+  };
+
   // The `ops:curator` part of one stubbed docker call (after the `--` that ends npm's options).
   const curatorArgs = (call: string[]) => call.slice(call.indexOf("--") + 1);
 
@@ -1262,11 +1269,14 @@ describe("mode jury: demo access to the curator panel (remote.sh)", () => {
       ["suspend", "suspend"],
       ["approve", "approve"],
     ]) {
-      const { run, calls } = jury({
+      const { run, calls, box } = jury({
         KZ_JURY_ACTION: action,
         KZ_CURATOR_EMAIL: ADDRESS,
         KZ_REASON: `Dostep pokazowy dla jury konkursu: ${action}`,
       });
+
+      withSalt(box);
+
       const result = run({});
 
       expect(result.status, `${action}: ${result.stdout}`).toBe(0);
@@ -1287,12 +1297,14 @@ describe("mode jury: demo access to the curator panel (remote.sh)", () => {
   });
 
   bashIt("a slug from the connection text is never read", () => {
-    const { run, calls } = jury({
+    const { run, calls, box } = jury({
       KZ_JURY_ACTION: "suspend",
       KZ_CURATOR_EMAIL: ADDRESS,
       KZ_ORG_SLUG: "krajozbior-redakcja",
       KZ_ORG_NAME: "Redakcja",
     });
+
+    withSalt(box);
 
     expect(run({}).status).toBe(0);
     expect(calls().flat().join("\n")).not.toContain("krajozbior-redakcja");
@@ -1435,6 +1447,53 @@ describe("mode jury: demo access to the curator panel (remote.sh)", () => {
     expect(sql).toContain("like 'pokaz-jury-%'");
     expect(sql).not.toMatch(/\b(insert|update|delete|drop|alter|truncate|grant|create|copy)\b/i);
     expect(sql).not.toContain(";");
+  });
+
+  bashIt("revoke, suspend and approve without a salt refuse and do not create one", () => {
+    for (const action of ["revoke", "suspend", "approve"]) {
+      const { run, calls, box } = jury({ KZ_JURY_ACTION: action, KZ_CURATOR_EMAIL: ADDRESS });
+      const result = run({});
+
+      expect(result.status, action).toBe(1);
+      expect(result.stdout).toContain("brak soli trybu jury");
+      expect(calls()).toHaveLength(0);
+      expect(existsSync(join(box.root, "state/jury-salt"))).toBe(false);
+    }
+  });
+
+  bashIt("report: the title loses direction and invisible characters and field separators", () => {
+    const { run, calls } = jury({ KZ_JURY_ACTION: "report", KZ_REASON: "" }, { psql: "x\n" });
+
+    expect(run({}).status).toBe(0);
+
+    const call = calls()[0];
+    const sql = call.slice(call.lastIndexOf("-c") + 1).join("\n");
+
+    // Postgres regular expressions: \xhhh takes any number of hex digits (here 4: U+200B ...).
+    for (const escape of ["\\x200b-\\x200f", "\\x202a-\\x202e", "\\x2066-\\x2069", "\\xfeff"]) {
+      expect(sql).toContain(escape);
+    }
+    // `|` and `"` are replaced, so a title cannot pass for a field separator.
+    expect(sql).toMatch(/translate\(/);
+  });
+
+  bashIt("report: the total is not cut off; a truncated list says how many rows exist", () => {
+    const rows = Array.from(
+      { length: 305 },
+      (_, index) => `kolekcja | pokaz-jury-0123456789ab | "k${index}" | draft | brak | brak`,
+    );
+    const total = "razem | organizacji 1 | czlonkow 1 | kolekcji 305 | opublikowanych 0";
+    const { run } = jury(
+      { KZ_JURY_ACTION: "report", KZ_REASON: "" },
+      { psql: `${rows.join("\n")}\n${total}\n` },
+    );
+    const result = run({});
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(total);
+    expect(result.stdout).toContain('"k299"');
+    expect(result.stdout).not.toContain('"k300"');
+    expect(result.stdout).toContain("pokazano 300 z 305");
   });
 
   bashIt("report fails when psql fails, without printing a half report as success", () => {

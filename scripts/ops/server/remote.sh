@@ -587,7 +587,8 @@ select line from (
   where o.slug like 'pokaz-jury-%'
   union all
   select 2, o.slug, c.updated_at,
-    'kolekcja | ' || o.slug || ' | "' || left(regexp_replace(c.title, '[\x01-\x1f\x7f-\x9f]', ' ', 'g'), 80)
+    'kolekcja | ' || o.slug || ' | "' || left(translate(regexp_replace(c.title,
+      '[\x01-\x1f\x7f-\x9f\x200b-\x200f\x202a-\x202e\x2066-\x2069\xfeff]', ' ', 'g'), '|"', '/'''), 80)
       || '" | ' || c.status
       || ' | pierwsza publikacja ' || coalesce(to_char(c.first_published_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC', 'brak')
       || ' | ostatnia ' || coalesce(to_char(c.published_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC', 'brak')
@@ -607,7 +608,6 @@ select line from (
           where o.slug like 'pokaz-jury-%' and c.status = 'published')
 ) rows
 order by (part = 9), org, part, at desc nulls last
-limit 300
 SQL
 )"
 
@@ -641,8 +641,11 @@ kz_jury_check_inputs() {
 # is drawn once on the server, so the slug does not reveal the address and the same address always
 # gives the same slug (a repeated grant is harmless; revoke and suspend need no lookup).
 kz_jury_slug() {
+  # Only "grant" (second argument "create") draws the salt; the other actions refuse without it,
+  # so a rebuilt server cannot silently get a new salt and slugs that match no organisation.
   local file="$KZ_STATE/jury-salt" salt hash
   if [ ! -s "$file" ]; then
+    [ "${2:-}" = "create" ] || kz_fail "brak soli trybu jury ($file): na tym serwerze nikt jeszcze nie dostal dostepu pokazowego albo serwer odtworzono; nic sie nie zmienilo. Do zawieszenia wszystkich sol nie jest potrzebna." >&2
     mkdir -p "$KZ_STATE"
     (umask 077 && kz_secret 32 >"$file")
   fi
@@ -671,10 +674,16 @@ kz_jury_curator() {
 }
 
 kz_jury_report() {
-  local out
+  local out total
+  local max=300
   kz_step "raport organizacji pokazowych (tylko odczyt, adresy zakryte)"
   out="$(kz_jury_psql "$KZ_JURY_REPORT_SQL")" || kz_fail "odczyt raportu nieudany"
-  printf '%s\n' "$out" | kz_mask
+  # The query has no row limit, so the "razem" line is always the true total; the list is cut here.
+  total="$(printf '%s\n' "$out" | awk '!/^razem \| / && NF { n++ } END { print n + 0 }')"
+  printf '%s\n' "$out" | awk -v max="$max" '/^razem \| / { r = r $0 "\n"; next } n < max { print } { n++ } END { printf "%s", r }' | kz_mask
+  if [ "$total" -gt "$max" ]; then
+    kz_step "pokazano $max z $total wierszy (reszta pominieta); liczby w wierszu razem sa pelne"
+  fi
   kz_step "Cofniecie: -Jury -> 2 (zawies te osobe) albo 6 (zawies wszystkich). Odebranie dostepu (4) nie ukrywa kolekcji."
   kz_step "GOTOWE: raport"
 }
@@ -685,7 +694,7 @@ kz_jury_suspend_all() {
   while IFS= read -r slug; do
     [ -n "$slug" ] || continue
     if ! [[ "$slug" =~ $KZ_JURY_SLUG_RE ]]; then
-      kz_step "pominieto organizacje o nieoczekiwanym sluzgu"
+      kz_step "pominieto organizacje o nieoczekiwanym slugu"
       continue
     fi
     count=$((count + 1))
@@ -706,7 +715,7 @@ kz_mode_jury() {
   local slug
   case "$KZ_JURY_ACTION" in
     grant)
-      slug="$(kz_jury_slug "$KZ_CURATOR_EMAIL")"
+      slug="$(kz_jury_slug "$KZ_CURATOR_EMAIL" create)"
       kz_step "nadanie dostepu pokazowego (organizacja $slug, wpis w dzienniku operacji)"
       kz_jury_curator "dostep nadany" grant --org-slug "$slug" --email="${KZ_CURATOR_EMAIL,,}" \
         --name "Pokaz jury ${slug: -6}" --kind other --reason "$KZ_REASON" --operator wlasciciel
