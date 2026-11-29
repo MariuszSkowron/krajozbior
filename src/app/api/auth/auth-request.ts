@@ -239,11 +239,14 @@ export async function signedIn(
   const headers = new Headers(NO_STORE);
   // An explicit returnTo wins, so the membership is read only when it is needed.
   const isCurator = returnTo === null && (await isCuratorAfterSignIn(result.actor));
+  const isAdmin = result.actor.role === "admin";
   const baseDestination = signInDestination({
     returnTo,
     isCurator,
+    isAdmin,
+    // Only the administrator's choice depends on the album; an explorer always lands on the start.
     isNewExplorer:
-      returnTo === null && !isCurator && (await isNewExplorerAfterSignIn(result.actor)),
+      returnTo === null && !isCurator && isAdmin && (await isNewExplorerAfterSignIn(result.actor)),
   });
   // Someone who chose "Zaloguj się" but had no account gets told on the next screen that an
   // account was created (after the code, so nothing is revealed before it). Decided by the

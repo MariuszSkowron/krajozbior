@@ -27,6 +27,8 @@ import { listLatestNews } from "@/features/news/application/public-news";
 import { getNewsReadDeps } from "@/features/news/infrastructure/news-read-deps";
 import { getMyProfile } from "@/features/profile/application/profile";
 import { getProfileDeps } from "@/features/profile/infrastructure/profile-deps";
+import { listOwnCollections } from "@/features/own-collections/application/own-collections";
+import { getOwnCollectionsDeps } from "@/features/own-collections/infrastructure/own-collections-deps";
 
 import { AlbumSummary } from "./home/album-summary";
 import { CollectionsToDiscover } from "./home/collections-to-discover";
@@ -39,7 +41,6 @@ import {
   NewCollectionsSection,
   NewsHighlights,
   PlaceOfTheDaySection,
-  RemainingInCollections,
   SaveStartedCollection,
 } from "./home/return-sections";
 import styles from "./home.module.css";
@@ -154,6 +155,20 @@ async function loadSavedSlugs(actor: Actor): Promise<ReadonlySet<string>> {
   }
 }
 
+// Own collections of the explorer (private, read in the user context like the album). A failed read
+// leaves the page without them, the same as the other personal sections.
+async function loadOwnCollections(actor: Actor) {
+  try {
+    const result = await listOwnCollections(actor, getOwnCollectionsDeps());
+
+    return result.status === "ok" ? result.value : [];
+  } catch (error) {
+    logReadFailure("Home own collections read", error);
+
+    return [];
+  }
+}
+
 // The first name for the greeting (the same profile read as the profile screen). Without a
 // name, or when the read fails, the greeting is said without it; the failure is logged by class.
 async function loadFirstName(actor: Actor): Promise<string | null> {
@@ -192,17 +207,19 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const existingAccount =
     actor !== null && first(params[FIRST_SIGN_IN_PARAM]) === FIRST_SIGN_IN_EXISTING_ACCOUNT;
   const savedRead = actor === null ? Promise.resolve(null) : loadSavedSlugs(actor);
-  const [allDiscover, album, firstName, saved, guestDrawn, publicReads, news] = await Promise.all([
-    loadDiscover(),
-    actor === null ? Promise.resolve(null) : loadAlbum(actor),
-    actor === null ? Promise.resolve(null) : loadFirstName(actor),
-    savedRead,
-    // A guest always gets the draw, so its read starts with the others, not after them.
-    actor === null ? loadDrawnBanner() : Promise.resolve(null),
-    // The saved ones are left out of "Nowe kolekcje" (they have their place in "Moje kolekcje").
-    savedRead.then((slugs) => loadPublicReads(slugs ?? new Set())),
-    loadNews(),
-  ]);
+  const [allDiscover, album, ownCollections, firstName, saved, guestDrawn, publicReads, news] =
+    await Promise.all([
+      loadDiscover(),
+      actor === null ? Promise.resolve(null) : loadAlbum(actor),
+      actor === null ? Promise.resolve([]) : loadOwnCollections(actor),
+      actor === null ? Promise.resolve(null) : loadFirstName(actor),
+      savedRead,
+      // A guest always gets the draw, so its read starts with the others, not after them.
+      actor === null ? loadDrawnBanner() : Promise.resolve(null),
+      // The saved ones are left out of "Nowe kolekcje" (they have their place in "Moje kolekcje").
+      savedRead.then((slugs) => loadPublicReads(slugs ?? new Set())),
+      loadNews(),
+    ]);
   // A saved collection is not "to discover": it has its place in "Moje kolekcje". The list is
   // trimmed to twelve only after the filter, so it does not shrink with every save.
   const unsaved =
@@ -236,7 +253,12 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const banner = drawn ?? (await loadBanner(actor !== null && album === null ? null : bannerSlug));
   // No visit and no saved collection yet: the start page is the big banner with the first step
   // (the album block of zeros and "Moje kolekcje" stay hidden until the first visit or save).
-  const newExplorer = album !== null && isNewExplorerAccount(album.summary);
+  const newExplorer = album !== null && isNewExplorerAccount(album.summary, ownCollections.length);
+  // The next goal of the banner collection: its first unvisited place (no position needed).
+  const nextGoal =
+    favorites.length > 0
+      ? (album?.homeReturn.remaining.find(({ slug }) => slug === favorites[0].slug)?.next ?? null)
+      : null;
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
@@ -360,29 +382,23 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             fallbackBanner={favorites.length > 0 ? null : banner}
             hasVisits={album.summary.discoveredPlaces > 0}
             hasSaveNudge={album.homeReturn.saveNudge !== null}
+            ownCollections={ownCollections}
+            nextGoal={nextGoal}
           />
           <AlbumSummary summary={album.summary} />
-          <MoreFavoriteCollections collections={album.favorites} />
+          <MoreFavoriteCollections collections={album.favorites} ownCollections={ownCollections} />
         </>
       )}
-      {album === null || newExplorer ? null : (
-        <>
-          <SaveStartedCollection value={album.homeReturn} />
-          <RemainingInCollections
-            value={album.homeReturn}
-            exceptSlug={favorites.length > 0 ? favorites[0].slug : null}
-          />
-        </>
-      )}
+      {album === null || newExplorer ? null : <SaveStartedCollection value={album.homeReturn} />}
       {album === null ? null : <RecentVisits visits={album.recentVisits} />}
-      <PlaceOfTheDaySection place={publicReads?.placeOfDay ?? null} />
-      <NewCollectionsSection collections={publicReads?.newCollections ?? null} />
-      <NewsHighlights cards={news} />
       <CollectionsToDiscover
         collections={discover}
         nearestPool={lists?.rest ?? null}
         allSaved={allSaved}
       />
+      <PlaceOfTheDaySection place={publicReads?.placeOfDay ?? null} />
+      <NewCollectionsSection collections={publicReads?.newCollections ?? null} />
+      <NewsHighlights cards={news} />
     </div>
   );
 }

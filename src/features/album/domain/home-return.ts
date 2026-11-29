@@ -27,7 +27,12 @@ type OpenCollection = Omit<RemainingCollectionInput, "progress"> &
   Readonly<{ progress: Extract<Progress, { kind: "progress" }> }>;
 
 /** Nieodwiedzone miejsce zapisanej kolekcji (nazwa publiczna), w kolejności listy kolekcji. */
-export type UnvisitedPlace = Readonly<{ collectionId: string; name: string; position: number }>;
+export type UnvisitedPlace = Readonly<{
+  collectionId: string;
+  placeId: string;
+  name: string;
+  position: number;
+}>;
 
 export type RemainingCollection = Readonly<{
   slug: string;
@@ -37,6 +42,8 @@ export type RemainingCollection = Readonly<{
   total: number;
   /** Pierwsze nieodwiedzone miejsca w kolejności listy kolekcji. */
   names: readonly string[];
+  /** Pierwsze nieodwiedzone miejsce (kolejny cel na Starcie); `null`, gdy nie odczytano żadnego. */
+  next: Readonly<{ id: string; name: string }> | null;
 }>;
 
 /** Kolekcje, w których coś zostało (postęp niepełny), najwyżej `HOME_REMAINING_READ`. */
@@ -58,18 +65,22 @@ export function remainingCollections(
   collections: readonly RemainingCollectionInput[],
   unvisited: readonly UnvisitedPlace[],
 ): readonly RemainingCollection[] {
-  return incompleteCollections(collections).map(({ id, slug, title, progress }) => ({
-    slug,
-    title,
-    remaining: progress.total - progress.visited,
-    visited: progress.visited,
-    total: progress.total,
-    names: unvisited
+  return incompleteCollections(collections).map(({ id, slug, title, progress }) => {
+    const places = unvisited
       .filter((place) => place.collectionId === id)
-      .sort((a, b) => a.position - b.position)
-      .slice(0, HOME_REMAINING_NAMES)
-      .map(({ name }) => name),
-  }));
+      .sort((a, b) => a.position - b.position);
+    const [next] = places;
+
+    return {
+      slug,
+      title,
+      remaining: progress.total - progress.visited,
+      visited: progress.visited,
+      total: progress.total,
+      names: places.slice(0, HOME_REMAINING_NAMES).map(({ name }) => name),
+      next: next === undefined ? null : { id: next.placeId, name: next.name },
+    };
+  });
 }
 
 /**

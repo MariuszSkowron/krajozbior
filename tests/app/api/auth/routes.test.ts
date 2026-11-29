@@ -364,14 +364,14 @@ describe("the two entrances to the code sign-in", () => {
     expect(fromSignup.headers.get("location")).toBe("/?wejscie=istnieje");
     expect(fromLogin.headers.get("location")).toBe("/");
 
-    // An account with data lands on its profile; the mark goes there, next to a returnTo too.
+    // An account with data lands on the start page too; the mark goes there.
     album.summary.mockResolvedValue({ discoveredPlaces: 2, regions: 1, savedCollections: 1 });
 
     const withData = await verifyCode(
       form("/api/auth/code/verify", { email: "anna@example.com", code: "123456", entry: "signup" }),
     );
 
-    expect(withData.headers.get("location")).toBe("/my?wejscie=istnieje");
+    expect(withData.headers.get("location")).toBe("/?wejscie=istnieje");
 
     // A wrong code reveals nothing: the failure is the same for every address.
     provider.signInWithCode.mockResolvedValue(null);
@@ -419,7 +419,7 @@ describe("the two entrances to the code sign-in", () => {
         }),
       );
 
-      expect(existing.headers.get("location")).toBe("/my");
+      expect(existing.headers.get("location")).toBe("/");
     }
   });
 });
@@ -766,8 +766,8 @@ describe("POST /api/auth/login", () => {
 
       const none = await login(formLogin({ email: "a@b.c", password: "pw" }));
 
-      expect(suspended.headers.get("Location")).toBe("/my");
-      expect(none.headers.get("Location")).toBe("/my");
+      expect(suspended.headers.get("Location")).toBe("/");
+      expect(none.headers.get("Location")).toBe("/");
     });
 
     it("signs in anyway and logs when the membership cannot be read", async () => {
@@ -778,9 +778,9 @@ describe("POST /api/auth/login", () => {
       const json = await login(jsonLogin('{"email":"a@b.c","password":"pw"}'));
 
       expect(form.status).toBe(303);
-      expect(form.headers.get("Location")).toBe("/my");
+      expect(form.headers.get("Location")).toBe("/");
       expect(form.headers.getSetCookie()).toContain("s=1");
-      expect(await json.json()).toEqual({ role: "user", returnTo: "/my" });
+      expect(await json.json()).toEqual({ role: "user", returnTo: "/" });
       expect(failures.log).toHaveBeenCalledWith("Sign-in destination", expect.any(Error));
     });
   });
@@ -789,11 +789,13 @@ describe("POST /api/auth/login", () => {
     const user = { id: "22222222-2222-4222-8222-222222222222", role: "user" } as const;
     const noAlbumYet = { discoveredPlaces: 0, regions: 0, savedCollections: 0 };
 
-    it("sends an explorer and an administrator to the start page, without returnTo", async () => {
+    it("sends an explorer (new or not) and a new administrator to the start page, without returnTo", async () => {
       album.summary.mockResolvedValue(noAlbumYet);
       provider.signIn.mockResolvedValue({ actor: user, setCookies: [] });
 
       const explorer = await login(formLogin({ email: "a@b.c", password: "pw" }));
+      // An explorer's landing page does not depend on the album, so it is not read for them.
+      expect(album.summary).toHaveBeenCalledTimes(0);
 
       provider.signIn.mockResolvedValue({ actor, setCookies: [] });
 
@@ -806,8 +808,8 @@ describe("POST /api/auth/login", () => {
       expect(provider.signIn).toHaveBeenCalledTimes(3);
     });
 
-    it("keeps everyone with a visit or a saved collection on the account view", async () => {
-      provider.signIn.mockResolvedValue({ actor: user, setCookies: [] });
+    it("keeps an administrator with a visit or a saved collection on the account view", async () => {
+      provider.signIn.mockResolvedValue({ actor, setCookies: [] });
 
       for (const summary of [
         { discoveredPlaces: 1, regions: 1, savedCollections: 0 },
@@ -841,9 +843,9 @@ describe("POST /api/auth/login", () => {
       expect(album.summary).toHaveBeenCalledTimes(0);
     });
 
-    it("lands on the account view and logs when the album cannot be read", async () => {
+    it("lands an administrator on the account view and logs when the album cannot be read", async () => {
       album.summary.mockRejectedValue(new Error("db down"));
-      provider.signIn.mockResolvedValue({ actor: user, setCookies: ["s=1"] });
+      provider.signIn.mockResolvedValue({ actor, setCookies: ["s=1"] });
 
       const response = await login(formLogin({ email: "a@b.c", password: "pw" }));
 
@@ -853,16 +855,16 @@ describe("POST /api/auth/login", () => {
       expect(failures.log).toHaveBeenCalledWith("Sign-in destination (album)", expect.any(Error));
     });
 
-    it("sends a new account after a code sign-in to the start page", async () => {
+    it("sends a new administrator after a code sign-in to the start page", async () => {
       album.summary.mockResolvedValue(noAlbumYet);
-      provider.signInWithCode.mockResolvedValue({ actor: user, setCookies: [] });
+      provider.signInWithCode.mockResolvedValue({ actor, setCookies: [] });
       provider.signOut.mockResolvedValue([]);
 
       const response = await verifyCode(
         jsonPost("/api/auth/code/verify", { email: "a@b.test", code: "123456" }),
       );
 
-      expect(await response.json()).toEqual({ role: "user", returnTo: "/" });
+      expect(await response.json()).toEqual({ role: "admin", returnTo: "/" });
       // S-2: the page after signing in needs the counts only, not the favourites and visits.
       expect(album.summary).toHaveBeenCalledTimes(1);
       expect(album.favorites).not.toHaveBeenCalled();

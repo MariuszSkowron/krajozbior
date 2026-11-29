@@ -136,6 +136,10 @@
   }
 }
 
+.ownNote {
+  margin: var(--space-xs) 0 0;
+}
+
 @media (max-width: 47.99rem) {
   .phoneHidden {
     display: none;

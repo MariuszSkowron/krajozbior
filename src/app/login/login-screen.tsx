@@ -95,7 +95,10 @@ export async function LoginScreen({
         <ClearStoredEmail />
         <h1>Konto</h1>
         <p>
-          <Link href={signInDestination({ returnTo: null, isCurator })} className={styles.link}>
+          <Link
+            href={signInDestination({ returnTo: null, isCurator, isAdmin: true })}
+            className={styles.link}
+          >
             {isCurator ? "Przejdź do panelu kuratora" : "Przejdź do profilu"}
           </Link>
         </p>
