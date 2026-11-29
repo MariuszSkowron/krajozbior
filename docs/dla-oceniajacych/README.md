@@ -7,9 +7,18 @@ To punkt wejścia dla osób, które oceniają Krajozbiór w konkursie i nie znaj
 ## W dwie minuty
 
 1. **Co to jest?** Album odwiedzonych miejsc: kurator (np. gmina) układa tematyczną kolekcję miejsc, odkrywca potwierdza wizyty lokalizacją telefonu i widzi postęp, np. 9/24. → [Produkt](produkt.md)
-2. **Co działa?** Cała ścieżka od kolekcji kuratora do wizyty odkrywcy, a wokół niej strona główna, wyszukiwarka, mapa, zdjęcia z Wikimedia Commons, aktualności, własne kolekcje i profil. → [Stan realizacji](stan-realizacji.md)
+2. **Co działa?** Cała ścieżka od kolekcji kuratora do wizyty odkrywcy, a wokół niej ekran Start, wyszukiwarka, mapa, zdjęcia z Wikimedia Commons, aktualności, własne kolekcje i profil. Według stanu z 29 listopada 2026 roku serwis ma 125 opublikowanych kolekcji (89 krain i 36 kolekcji tematycznych) i ok. 1300 miejsc w całej Polsce. → [Stan realizacji](stan-realizacji.md)
 3. **Jak powstawało?** Kod piszą agenci AI według specyfikacji; każdą zmianę sprawdzają inny agent i testy w CI, a od 21 listopada 2026 roku właściciel zatwierdza każdy PR. → [Proces, przeglądy i bezpieczeństwo](proces-i-przeglady.md)
 4. **Czy dane są bezpieczne?** Dwie niezależne bariery (serwer i reguły dostępu w samej bazie), a każdą sprawdza test odmowy dostępu. → [Architektura i ochrona danych](architektura-i-dane.md)
+
+## Sprawdź w pięć minut
+
+1. Otwórz <https://krajozbior.pl> bez logowania. Start pokazuje, czym jest Krajozbiór, a link „Kolekcje” prowadzi do listy: krainy (kolekcje obejmujące region) i kolekcje tematyczne.
+2. Wpisz w wyszukiwarce nazwę miejscowości albo regionu. Wyszukiwarka rozumie odmianę i zapis bez polskich znaków.
+3. Otwórz dowolną kolekcję i wybierz „Tak, zakładam konto”. Wpisz e-mail i kod z wiadomości (jeśli nie przyszła w ciągu minuty, sprawdź spam). Po akceptacji regulaminu zobaczysz odsłonięcie karty powitalnej, a potem wrócisz do kolekcji i dodasz ją jednym kliknięciem.
+4. Otwórz dowolne miejsce z tej kolekcji i wybierz „Zapisz wizytę z przeszłości”. Postęp kolekcji rośnie, np. z 0/14 na 1/14. Potwierdzenie wizyty lokalizacją działa tylko na miejscu, w promieniu ustawionym przez kuratora, więc zdalnie sprawdzisz wizytę z przeszłości.
+5. Wróć na Start: zobaczysz swoją kolekcję i kolejny cel. W Profilu są statystyki, „Skrytka” z kartą powitalną i ustawienia, w tym usunięcie konta (działa od razu).
+6. Rola kuratora: nowe konto jej nie dostaje, bo nadaje ją administrator. Panel kuratora sprawdza test [`e2e/competition-path.spec.ts`](../../e2e/competition-path.spec.ts), od utworzenia kolekcji do publikacji. Lokalnie panel otworzysz w pokazie z kontami demonstracyjnymi ([docs/deployment.md](../deployment.md), „Pokaz lokalny”).
 
 ## Który plik odpowiada na które pytanie
 
@@ -19,7 +28,7 @@ To punkt wejścia dla osób, które oceniają Krajozbiór w konkursie i nie znaj
 | Jak podzieliliśmy pracę na epiki i historyjki z kryteriami akceptacji?                  | [Backlog](backlog.md)                                           |
 | Jak wygląda pełna specyfikacja jednego epiku i jej przegląd?                            | [Specyfikacja E12 „Odkrywanie”](specyfikacja-e12-odkrywanie.md) |
 | Według jakich innych specyfikacji powstał kod i które PR-y z nich wyszły?               | [Specyfikacje](specyfikacje.md)                                 |
-| Co już działa, a co jest w toku?                                                        | [Stan realizacji](stan-realizacji.md)                           |
+| Co już działa, a co przyjdzie później?                                                  | [Stan realizacji](stan-realizacji.md)                           |
 | Jak zbudowana jest aplikacja i kto widzi jakie dane?                                    | [Architektura i ochrona danych](architektura-i-dane.md)         |
 | Jak pracują agenci, kto sprawdza ich zmiany i co wykazały przeglądy?                    | [Proces, przeglądy i bezpieczeństwo](proces-i-przeglady.md)     |
 | Jakie uprawnienia ma agent, gdzie są sekrety, jak skończyły się próby prompt injection? | [Notatki bezpieczeństwa](../../security-notes.md)               |
@@ -46,8 +55,8 @@ Kierunek zależności jest zawsze ten sam: **zadanie (`docs#N`) → specyfikacja
 | Wymóg                                                     | Gdzie to jest                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Logowanie i co najmniej dwie role z różnymi uprawnieniami | Logowanie jednorazowym kodem z e-maila (`src/features/identity/`), od #104 w dwóch krokach, od #134 z osobnymi wejściami „Zaloguj się” i „Załóż konto”. Role: gość, odkrywca, kurator organizacji, administrator ([Produkt](produkt.md), „Kto korzysta”). Organizacje kuratorskie i nadawanie roli kuratora: #10; dziennik operacji: #22; kurator po zalogowaniu trafia do swojego panelu: #121.                                                                     |
-| Nikt nie widzi cudzych danych                             | Reguły dostępu do wierszy w bazie (RLS) i role bazy: [docs/data-isolation.md](../data-isolation.md). Test, że każda tabela ma włączone i wymuszone reguły: [`tests/integration/rls-coverage.test.ts`](../../tests/integration/rls-coverage.test.ts).                                                                                                                                                                                                                 |
-| CRUD (dodawanie, podgląd, edycja, usuwanie)               | Panel kuratora: tworzenie, edycja i kolejność kolekcji i miejsc, publikacja, wycofanie publikacji, usuwanie szkiców (#11, #13), pinezka na mapie i wyszukiwanie adresu (#109, #137). Odkrywca: zapis i usunięcie kolekcji z albumu (#15, #16), lista „Chcę zobaczyć” (#18), wizyta z przeszłości z usuwaniem (#34), własne kolekcje z dodawaniem miejsc (#105), profil (#50), usunięcie konta (#43).                                                                 |
+| Nikt nie widzi cudzych danych                             | Reguły dostępu do wierszy w bazie (RLS) i role bazy: [docs/data-isolation.md](../data-isolation.md). Test, który sprawdza, czy każda tabela ma włączone i wymuszone reguły: [`tests/integration/rls-coverage.test.ts`](../../tests/integration/rls-coverage.test.ts).                                                                                                                                                                                                |
+| CRUD (dodawanie, podgląd, edycja, usuwanie)               | Panel kuratora: tworzenie, edycja i kolejność kolekcji i miejsc, publikacja, wycofanie publikacji, usuwanie szkiców (#11, #13), pinezka na mapie i wyszukiwanie adresu (#109, #137). Odkrywca: zapis kolekcji do albumu i usunięcie z niego (#15, #16), lista „Chcę zobaczyć” (#18), wizyta z przeszłości z usuwaniem (#34), własne kolekcje z dodawaniem miejsc (#105), profil (#50), usunięcie konta (#43).                                                        |
 | Logika biznesowa (reguły, walidacje, statusy)             | Statusy kolekcji (szkic, opublikowana, wycofana; kolekcji kiedykolwiek opublikowanej nie da się usunąć) w #11. Potwierdzenie wizyty: odległość i dokładność odczytu sprawdza baza, z promieniem ustawianym przez kuratora (#17). Wizyta z przeszłości z dokładnością daty i pierwszeństwem potwierdzenia na miejscu (#34). Postęp „9/24” i „Kolekcja kompletna” (#16, #135), adres kolekcji ustalany przy pierwszej publikacji (#29). Reguły: [Produkt](produkt.md). |
 
 ### Praca z agentami
@@ -77,14 +86,26 @@ Kierunek zależności jest zawsze ten sam: **zadanie (`docs#N`) → specyfikacja
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Design system                              | [docs/design/](../design/README.md), tokeny i komponenty w `src/design-system/`, podgląd w Storybooku (budowany w CI). Wygląd „nocny album”: #25, #28, #31; nowy wygląd stron kolekcji, miejsca i strony głównej (D-57): #127, #129, #130, #132.                                          |
 | Skanowanie sekretów i zależności w CI      | `gitleaks` na całej historii, `npm audit` dla zależności produkcyjnych (blokujące przy poziomie wysokim i krytycznym), analiza kodu CodeQL ([`.github/workflows/codeql.yml`](../../.github/workflows/codeql.yml)), Dependabot ([`.github/dependabot.yml`](../../.github/dependabot.yml)). |
-| Aplikacja pod publicznym adresem, rollback | Narzędzia są scalone: obraz produkcyjny i konfiguracja serwera (#55), wdrożenie jednym poleceniem z powrotem do poprzedniej wersji (#62). Opis: [docs/deployment.md](../deployment.md). Adres dopiszemy tutaj po uruchomieniu.                                                            |
-| Wydanie 1.0 z listą zmian                  | Lista zmian wydania 1.0.0: [CHANGELOG.md](../../CHANGELOG.md) (wydanie w przygotowaniu).                                                                                                                                                                                                  |
+| Aplikacja pod publicznym adresem, rollback | Narzędzia są scalone: obraz produkcyjny i konfiguracja serwera (#55), wdrożenie jednym poleceniem z powrotem do poprzedniej wersji (#62). Opis: [docs/deployment.md](../deployment.md). Serwis działa pod adresem <https://krajozbior.pl>.                                                |
+| Wydanie 1.0 z listą zmian                  | Lista zmian wydania 1.0.0 z 29 listopada 2026 roku: [CHANGELOG.md](../../CHANGELOG.md).                                                                                                                                                                                                   |
 
 ## Jak sprawdzić samodzielnie
 
 - **Uruchomienie lokalne:** instrukcja w [README.md](../../README.md), sekcja „Uruchomienie lokalne”. Polecenie `npm run db:seed:demo` zakłada konta demonstracyjne (odkrywcy i kuratorzy dwóch organizacji), a strona logowania poza trybem produkcyjnym pokazuje ich listę.
-- **Testy odmowy dostępu:** katalog `tests/integration/` (na prawdziwej bazie PostgreSQL). Test `rls-coverage.test.ts` sprawdza, że każda tabela ma włączone reguły dostępu.
+- **Testy odmowy dostępu:** katalog `tests/integration/` (na prawdziwej bazie PostgreSQL). Test `rls-coverage.test.ts` sprawdza, czy każda tabela ma włączone reguły dostępu.
 - **Historia zmian:** zakładka Pull requests na GitHubie i [dziennik zmian](../../CHANGELOG.md). Każdy PR zaczyna się wprowadzeniem po polsku: co zmienia, dlaczego i z czego wynika.
+
+## Skąd pochodzi kod i jaka jest rola AI
+
+Repozytorium powstało z szablonu `ai-repo-starter`. Część logiki odkrywcy (postęp kolekcji, zapis kolekcji, lista „Chcę zobaczyć”, wzorzec wizyt i dziennika operacji) przenieśliśmy z wcześniejszego projektu właściciela w paczkach, każdą przez osobny PR ze specyfikacją i przeglądem (#10–#18, #34). Od nowa powstały m.in. organizacje i panel kuratora, potwierdzanie wizyty lokalizacją, wyszukiwarka, mapa, zdjęcia, aktualności, własne kolekcje, zgłoszenia, karta powitalna i cały wygląd.
+
+Kod piszą agenci AI (Claude Code: Opus do projektowania i przeglądów, Sonnet do implementacji, Haiku do prac mechanicznych). Właściciel podejmuje decyzje produktowe, ogląda aplikację na lokalnym podglądzie i od 21 listopada 2026 roku zatwierdza każdy PR; scala go GitHub, gdy przejdą wszystkie kontrole.
+
+## Dane, licencje i prywatność
+
+Zastrzeżenie praw w [LICENSE](../../LICENSE) dotyczy kodu. Dane w serwisie mają własne licencje: Narodowy Instytut Dziedzictwa — rejestr zabytków (CC BY 4.0), Wikidane (CC0), zdjęcia z Wikimedia Commons (autor i licencja przy każdym zdjęciu) i mapa OpenStreetMap. Pełna lista: [Źródła danych](https://krajozbior.pl/zrodla) i [Oświadczenie o zdjęciach](https://krajozbior.pl/oswiadczenie-o-zdjeciach).
+
+Do konta wystarczy e-mail. Aplikacja nie zapisuje położenia telefonu, tylko to, które miejsce odwiedzono i kiedy. Konto usuniesz w ustawieniach, a usunięcie działa od razu. Szczegóły: [Polityka prywatności](https://krajozbior.pl/polityka-prywatnosci).
 
 ## Czego tu nie ma i dlaczego
 
@@ -93,6 +114,4 @@ Kierunek zależności jest zawsze ten sam: **zadanie (`docs#N`) → specyfikacja
 - Danych osobowych, sekretów i informacji o infrastrukturze serwera.
 - Dzienników pracy agentów i decyzji właściciela w pełnej treści: tutaj są ich streszczenia.
 
-Część kodu pochodzi z wcześniejszego projektu właściciela.
-
-Dokumentacja opisuje stan z 28 listopada 2026 roku ; pełna, bieżąca lista scalonych zmian jest w [historii PR-ów repozytorium](https://github.com/MariuszSkowron/krajozbior/pulls?q=is%3Apr+is%3Amerged). Gdy opis i kod się różnią, rozstrzyga kod i testy.
+Dokumentacja opisuje stan z 29 listopada 2026 roku; pełna, bieżąca lista scalonych zmian jest w [historii PR-ów repozytorium](https://github.com/MariuszSkowron/krajozbior/pulls?q=is%3Apr+is%3Amerged). Gdy opis i kod się różnią, rozstrzygają kod i testy.

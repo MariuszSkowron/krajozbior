@@ -24,7 +24,7 @@ Oznaczenia z pełnych specyfikacji: wymaganie właściciela, propozycja agenta (
 - Odległość i decyzję o wizycie liczy funkcja w bazie; przeglądarka przysyła tylko odczyt, który nie jest nigdzie zapisywany.
 - Kurator edytuje treści swojej organizacji bezpośrednio, a baza pilnuje zakresu organizacji i listy dozwolonych pól.
 - Nowa kolekcja jest zawsze szkicem; daty publikacji ustawia baza; kolekcji kiedykolwiek opublikowanej nie da się usunąć.
-- Gość czyta przez osobny, tylko do odczytu kontekst bazy.
+- Gość czyta dane przez osobny kontekst bazy, tylko do odczytu.
 - Każdy zapis ma limit liczby prób w czasie.
 
 **Testy, których nie wolno wyciąć.** Testy odmowy dostępu (organizacja A kontra B, odkrywca A kontra B, gość, kurator kontra wizyty), E2E z dwoma kontami, E2E całej ścieżki i przegląd bezpieczeństwa po zakończeniu.
@@ -45,7 +45,7 @@ Oznaczenia z pełnych specyfikacji: wymaganie właściciela, propozycja agenta (
 
 **Cel.** Ekrany, które już działają, mają wyglądać według design systemu właściciela, a ich działanie i testy zostają bez zmian.
 
-**Rozwiązanie.** Tokeny wyglądu (kolory, kroje Instrument Serif, Geist i Geist Mono, odstępy, promienie, ruch) dla dwóch motywów z tych samych nazw: nocnego, w którym aplikacja zawsze startuje, i jasnego, włączanego przełącznikiem w nagłówku. Dostępność WCAG 2.2 AA w obu motywach jest wymaganiem: tam, gdzie wartość z design systemu nie spełniała kontrastu, specyfikacja proponowała poprawkę, a właściciel ją zatwierdzał. Praca jest podzielona na trzy PR-y: tokeny, kroje i przełącznik; nawigacja i wspólne elementy; przeniesienie ekranów z testem dostępności. Liczba tokenów ma górny limit, żeby system nie rozrastał się „na zapas”.
+**Rozwiązanie.** Tokeny wyglądu (kolory, kroje Instrument Serif, Geist i Geist Mono, odstępy, promienie, ruch) dla dwóch motywów o tych samych nazwach tokenów: nocnego, w którym aplikacja zawsze startuje, i jasnego, włączanego przełącznikiem w nagłówku. Dostępność WCAG 2.2 AA w obu motywach jest wymaganiem: tam, gdzie wartość z design systemu nie spełniała wymogu kontrastu, specyfikacja proponowała poprawkę, a właściciel ją zatwierdzał. Praca jest podzielona na trzy PR-y: tokeny, kroje i przełącznik; nawigacja i wspólne elementy; przeniesienie ekranów z testem dostępności. Liczba tokenów ma górny limit, żeby system nie rozrastał się „na zapas”.
 
 **Poza zakresem:** efekty kart legendarnych i skrytki, zdjęcia, pełne ustawienia wyglądu; przyjdą razem z funkcjami, które ich potrzebują.
 
@@ -53,7 +53,7 @@ Publiczny opis design systemu: [docs/design/](../design/README.md).
 
 ## Kolejne specyfikacje i ich PR-y
 
-Specyfikacje kolejnych epików dzielą pracę na fazy. Kod fazy zaczyna się w tytule PR-a (np. `E4-2b`), więc z listy PR-ów widać, z której specyfikacji wynika każda zmiana. Poniżej fazy scalone do 28 listopada 2026 roku. Część zmian wynika nie ze specyfikacji epiku, tylko z decyzji właściciela po obejrzeniu aplikacji (oznaczenia `D-NN` w tytułach PR-ów, np. D-49 dla poprawek tekstów i ekranów, D-57 dla nowego wyglądu, D-58 dla poprawek po pokazie).
+Specyfikacje kolejnych epików dzielą pracę na fazy. Tytuł PR-a zaczyna się od kodu fazy (np. `E4-2b`), więc z listy PR-ów widać, z której specyfikacji wynika każda zmiana. Poniżej fazy scalone do 28 listopada 2026 roku. Część zmian wynika nie ze specyfikacji epiku, tylko z decyzji właściciela po obejrzeniu aplikacji (oznaczenia `D-NN` w tytułach PR-ów, np. D-49 dla poprawek tekstów i ekranów, D-57 dla nowego wyglądu, D-58 dla poprawek po pokazie).
 
 | Specyfikacja                      | Fazy i PR-y                                                                                               |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------- |
