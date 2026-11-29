@@ -19,6 +19,8 @@ To jawne streszczenie pełnej specyfikacji, która leży w prywatnym repozytoriu
 
 Oznaczenia: **[Z]** wymaganie właściciela, **[P]** propozycja agenta (właściciel ją przyjął razem z całą specyfikacją), **decyzja techniczna** to wybór projektowy autora.
 
+Pełny zapis przeglądu tej specyfikacji (uwagi recenzenta, odpowiedź autora, weryfikacja poprawek) jest w osobnym pliku: [Przegląd specyfikacji E12](przeglad-specyfikacji-e12.md).
+
 ## 1. Problem i cel
 
 Kogo dotyczy: gość (np. oceniający albo przypadkowy odwiedzający) oraz odkrywca na telefonie i komputerze. Epik nie dodaje nowych ról.

@@ -31,6 +31,8 @@ Poza epikami jest lista rzeczy odłożonych na później (m.in. aplikacja na And
 
 Zadanie: `docs#13`. Cel: odkrywca i gość od pierwszego wejścia rozumieją produkt i znajdują kolekcje, a strona kolekcji działa jak album z makiet. Epik pochodzi z makiet ekranów („strona główna”, „kolekcja z wybranym miejscem”) i opisu produktu. Agent zaproponował go jako osobny epik, bo te ekrany nie mieściły się w żadnym innym; właściciel to przyjął.
 
+Epik E12 i historyjki S1–S4 są też zadaniami (Issues) w tym repozytorium: epik `TODO-ISSUE-E12`, historyjki `TODO-ISSUE-S1`, `TODO-ISSUE-S2`, `TODO-ISSUE-S3` i `TODO-ISSUE-S4`. Są to zamknięte kopie, odtworzone 29 listopada 2026 roku dla oceniających; oryginały z datami są w prywatnym trackerze projektu.
+
 Dla wszystkich historyjek obowiązuje: interfejs po polsku, projekt najpierw na telefon, dostępność WCAG 2.2 na poziomie AA w obu motywach, test odmowy dostępu przy danych prywatnych.
 
 ### E12-S1. Strona główna (`docs#79`)
@@ -45,7 +47,11 @@ Stan: kryteria 1 (bez zapowiedzi skrytki) i 3 w #38, wyszukiwarka w #39, kryteri
 
 ### E12-S2. Wyszukiwarka miejsc i kolekcji (`docs#80`)
 
-Kryterium akceptacji **[Z]**: KIEDY wpiszę frazę, WTEDY widzę pasujące opublikowane kolekcje i miejsca; szkice i cudze prywatne dane nie pojawiają się w wynikach.
+Kryteria akceptacji **[Z]**:
+
+1. KIEDY wpiszę frazę, WTEDY widzę pasujące opublikowane kolekcje i miejsca.
+2. KIEDY w wynikach są kolekcje i miejsca, WTEDY nie ma wśród nich szkiców.
+3. KIEDY szukam jako zalogowany odkrywca, WTEDY w wynikach nie pojawiają się cudze prywatne dane.
 
 Stan: scalone w #39. Wyszukiwanie nie zależy od wielkości liter ani polskich znaków („lodz” znajduje „Łódź”), a bez frazy strona pokazuje wszystkie kolekcje z filtrem województwa. Od wydania wyszukiwarka rozumie też odmianę polskich nazw.
 
@@ -60,7 +66,10 @@ Stan: kryterium 1 (bez okładki) i panel wybranego miejsca w #41, kryterium 2 w 
 
 ### E12-S4. „Nowa w okolicy” i filtr „Moich kolekcji” (`docs#82`)
 
-Kryterium akceptacji **[Z]**: KIEDY w pobliżu pojawi się nowa kolekcja, WTEDY ma oznaczenie „Nowa w okolicy”; filtr „Moich kolekcji” działa po stanie postępu.
+Kryteria akceptacji **[Z]**:
+
+1. KIEDY w pobliżu pojawi się nowa kolekcja, WTEDY ma oznaczenie „Nowa w okolicy”.
+2. KIEDY wybiorę stan postępu w filtrze „Moich kolekcji”, WTEDY widzę tylko kolekcje w tym stanie.
 
 Zmiana zakresu (22 listopada 2026 roku): z ekranu „Moje kolekcje” usunięto blok „Pokaż nowe w okolicy”, zostaje tylko filtr postępu. Oznaczenie „Nowa w okolicy” działa obecnie na stronie głównej (nie na ekranie „Moje kolekcje”).
 
