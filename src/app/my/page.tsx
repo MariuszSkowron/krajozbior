@@ -147,7 +147,7 @@ export default async function MyPage({
                 </ul>
                 <Link className={styles.curatorLink} href="/curator">
                   Przejdź do panelu kuratora
-                  {/* D-54 (P21): panel jest na komputerze; dopisek znika od progu komputera (display:none, więc także dla czytnika). */}
+                  {/* D-54: panel jest na komputerze; dopisek znika od progu komputera (display:none, więc także dla czytnika). */}
                   <span className={styles.phoneOnly}>&nbsp;(na komputerze)</span>
                 </Link>
               </div>
