@@ -81,6 +81,55 @@ export function cardImageSizes(featured: boolean): string | undefined {
 }
 
 /**
+ * Pole zdjęcia aktualności (lista i Start): ozdoba z pustym `alt`. Zdjęcie spoza proporcji pola
+ * pokazuje się w całości, a wolne pasy wypełnia rozmyta, przyciemniona kopia tego samego zdjęcia
+ * (ten sam adres i srcSet), ukryta przed czytnikiem ekranu. Rozmiar pola ustawia `className`
+ * (karta listy ustawia go w siatce, wiersz na Starcie własną miniaturą).
+ */
+export function NewsPhoto({
+  image,
+  featured = false,
+  className,
+}: Readonly<{
+  image: NonNullable<ReturnType<typeof cardCoverImage>>;
+  featured?: boolean;
+  className?: string;
+}>) {
+  const srcSet = featured ? image.srcSet : undefined;
+  const sizes = featured && image.srcSet !== undefined ? cardImageSizes(featured) : undefined;
+
+  return (
+    <div className={className === undefined ? styles.image : `${styles.image} ${className}`}>
+      {image.whole ? (
+        // eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora
+        <img
+          className={styles.imageBackdrop}
+          src={image.src}
+          srcSet={srcSet}
+          sizes={sizes}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+        />
+      ) : null}
+      {/* eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora */}
+      <img
+        className={image.whole ? styles.imageWhole : undefined}
+        src={image.src}
+        srcSet={srcSet}
+        sizes={sizes}
+        width={image.width}
+        height={image.height}
+        alt=""
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
+  );
+}
+
+/**
  * Karta listy: pozioma, na całą szerokość listy: zdjęcie po lewej (na komputerze 1/3, na telefonie
  * wąska kolumna, żeby na ekranie mieściły się dwie karty), tekst obok. `<article>` z jednym
  * linkiem, tytułem, rozciągniętym na całą kartę. Zdjęcie jest ozdobą (pusty `alt`): tytuł stoi
@@ -98,37 +147,7 @@ export function NewsCard({
 
   return (
     <article className={className}>
-      {image === null ? null : (
-        <div className={styles.image}>
-          {image.whole ? (
-            // Wolne pasy obok zdjęcia w całości wypełnia rozmyta, przyciemniona kopia tego samego
-            // zdjęcia (ten sam adres i srcSet). Ozdoba, ukryta przed czytnikiem ekranu.
-            // eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora
-            <img
-              className={styles.imageBackdrop}
-              src={image.src}
-              srcSet={featured ? image.srcSet : undefined}
-              sizes={featured && image.srcSet !== undefined ? cardImageSizes(featured) : undefined}
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : null}
-          {/* eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora */}
-          <img
-            className={image.whole ? styles.imageWhole : undefined}
-            src={image.src}
-            srcSet={featured ? image.srcSet : undefined}
-            sizes={featured && image.srcSet !== undefined ? cardImageSizes(featured) : undefined}
-            width={image.width}
-            height={image.height}
-            alt=""
-            loading="lazy"
-            decoding="async"
-          />
-        </div>
-      )}
+      {image === null ? null : <NewsPhoto image={image} featured={featured} />}
       <div className={styles.cardBody}>
         <NewsKicker card={card} />
         <h2 className={styles.cardTitle}>

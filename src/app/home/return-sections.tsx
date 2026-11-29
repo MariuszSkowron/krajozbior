@@ -12,7 +12,7 @@ import type { PublicNewsCard } from "@/features/news/application/news-read-types
 import { formatSavedDate } from "@/features/want-to-see/domain/saved-date";
 
 import catalog from "../catalog.module.css";
-import { NewsEventDays, NewsKicker, NewsPublished } from "../news/news-parts";
+import { NewsEventDays, NewsKicker, NewsPhoto, NewsPublished } from "../news/news-parts";
 import styles from "./home-sections.module.css";
 import { SaveNudgeButton } from "./save-nudge-button";
 
@@ -129,22 +129,32 @@ export function NewsHighlights({ cards }: Readonly<{ cards: readonly PublicNewsC
         </Link>
       </div>
       <ul className={styles.visits}>
-        {cards.map((card) => (
-          <li key={card.slug} className={styles.visit}>
-            <NewsKicker card={card} />
-            <Link
-              className={`${catalog.itemTitle} ${styles.visitName}`}
-              href={`/news/${card.slug}`}
+        {cards.map((card) => {
+          const image = cardCoverImage(card.cover);
+
+          return (
+            <li
+              key={card.slug}
+              className={image === null ? styles.visit : `${styles.visit} ${styles.newsRow}`}
             >
-              {card.title}
-            </Link>
-            {card.eventStartsOn === null ? (
-              <NewsPublished card={card} />
-            ) : (
-              <NewsEventDays card={card} />
-            )}
-          </li>
-        ))}
+              {image === null ? null : <NewsPhoto image={image} className={styles.newsThumb} />}
+              <div className={styles.newsText}>
+                <NewsKicker card={card} />
+                <Link
+                  className={`${catalog.itemTitle} ${styles.visitName}`}
+                  href={`/news/${card.slug}`}
+                >
+                  {card.title}
+                </Link>
+                {card.eventStartsOn === null ? (
+                  <NewsPublished card={card} />
+                ) : (
+                  <NewsEventDays card={card} />
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
