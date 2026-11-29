@@ -75,7 +75,7 @@ describe("organization domain", () => {
     expect(normalizeOrganizationName("Koło Góra")).toBe("Koło Góra");
   });
 
-  // C-05: real names the first, narrower set refused (typographic quotes, slash, dash, accents).
+  // Real names the first, narrower set refused (typographic quotes, slash, dash, accents).
   it.each([
     "Stowarzyszenie \u{201e}Nasza Rumia\u{201d}",
     'Fundacja "Lux Veritatis"',

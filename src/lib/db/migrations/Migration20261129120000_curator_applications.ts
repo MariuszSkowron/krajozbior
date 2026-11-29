@@ -21,7 +21,7 @@ import { Migration } from "@mikro-orm/migrations";
 //    route or raw SQL" now holds only together with the identifier AND the live session token of
 //    the administrator. Compensation: role and session checked here, an entry in
 //    `operations_audit`, the panel switch of the application. To be replaced by
-//    `krajozbior_platform` and the second login step (E10-2, DT-E10-9) after the contest.
+//    `krajozbior_platform` and the second login step after the contest.
 // 5. Every function runs with `search_path = ''`, so every name carries its schema. Each function
 //    turns the switch on before its first write and off again before its only exit; a refusal that
 //    is an exception rolls the transaction back together with the variable.
@@ -33,13 +33,14 @@ const organizationKinds = `'municipality', 'pttk', 'local_tourism_org', 'regiona
 // Unicode category Cc (C0, DEL, C1): no line breaks or terminal escapes; and all invisible
 // formatting characters of category Cf (soft hyphen, Arabic marks, zero-width, direction marks and
 // overrides, word joiner, isolates, BOM, interlinear and musical format marks, language tags), as
-// the form refuses with /[\p{Cc}\p{Cf}]/u (C-05 of the audit). Escapes (\UXXXXXXXX) are read by the
+// the form refuses with /[\p{Cc}\p{Cf}]/u. Escapes (\UXXXXXXXX) are read by the
 // PostgreSQL regex engine, so no invisible character sits in this file.
 const controlCharacters = String.raw`'[\U00000001-\U0000001f\U0000007f-\U0000009f\U000000ad\U00000600-\U00000605\U0000061c\U000006dd\U0000070f\U00000890-\U00000891\U000008e2\U0000180e\U0000200b-\U0000200f\U0000202a-\U0000202e\U00002060-\U00002064\U00002066-\U0000206f\U0000feff\U0000fff9-\U0000fffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]'`;
 // The organization name is a closed set (frozen copy of ORGANIZATION_NAME_PATTERN): Latin letters
 // as explicit code ranges (Latin-1 without the signs x and division, Latin Extended-A and B without
-// U+01C0-U+01C3, Latin Extended Additional), digits, a space and . , : ; ! ? ' right quote " low
-// and right double quotes ( ) & / + en dash and hyphen. No other script, so no look-alike letters.
+// U+01C0-U+01C3, Latin Extended Additional), digits, a space and . , : ; ! ? ' the single quotes
+// U+2018, U+2019 and U+201A, the double quotes " U+201C, U+201E and U+201D, ( ) & / +, en and em
+// dash, « », and hyphen. No other script, so no look-alike letters.
 const organizationNamePattern = String.raw`'^[A-Za-z0-9\U000000c0-\U000000d6\U000000d8-\U000000f6\U000000f8-\U000001bf\U000001c4-\U0000024f\U00001e00-\U00001eff .,:;!?''\U00002018\U00002019\U0000201a"\U0000201c\U0000201e\U0000201d()&/+\U00002013\U00002014\U000000ab\U000000bb-]+$'`;
 const slugPattern = `'^[a-z0-9]+(-[a-z0-9]+)*$'`;
 const maxApplicationsPerAccount = 20;
@@ -235,7 +236,7 @@ export class Migration20261129120000_curator_applications extends Migration {
     this.addSql(`revoke all on function app_require_live_admin() from public;`);
 
     // The list: explicit columns only, at most 200 rows. The e-mail of the account is for the
-    // check of the domain of the institution (E10 Q3).
+    // check of the domain of the institution.
     this.addSql(`
       create function app_admin_curator_applications(p_status text)
       returns table (

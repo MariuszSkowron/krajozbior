@@ -497,7 +497,7 @@ describe("curator applications: access, administrator functions, session and gat
     });
   });
 
-  describe("the live session of the administrator (W1)", () => {
+  describe("the live session of the administrator", () => {
     it("refuses every function without a live session of an administrator, and writes nothing", async () => {
       const applicant = await newAccount();
       const id = await submit(applicant);
@@ -737,7 +737,7 @@ describe("curator applications: access, administrator functions, session and gat
       ).toHaveLength(1);
     });
 
-    it("turns the write switch off before the function returns (S1)", async () => {
+    it("turns the write switch off before the function returns", async () => {
       const applicant = await newAccount();
       const id = await submit(applicant);
 
@@ -837,7 +837,7 @@ describe("curator applications: access, administrator functions, session and gat
       expect(await decide(randomUUID(), newOrg("nigdzie"))).toEqual({ status: "not_found" });
     });
 
-    // C-05: invisible characters (Cf) and look-alike letters of another script in the name.
+    // Invisible characters (Cf) and look-alike letters of another script in the name.
     const badNames: [string, string][] = [
       ["zero-width space", "Gmina\u{200b}Testowa"],
       ["right-to-left override", "Gmina \u{202e}atsetoT"],
@@ -875,7 +875,7 @@ describe("curator applications: access, administrator functions, session and gat
       "Gmina \u{c0}\u{d6}\u{d8}\u{f6}\u{f8}\u{1bf}\u{1c4}\u{24f}\u{1e00}\u{1eff}",
     ];
 
-    it("refuses invisible characters and look-alike letters in the name, in the table and in the function (C-05)", async () => {
+    it("refuses invisible characters and look-alike letters in the name, in the table and in the function", async () => {
       const someone = await newAccount();
 
       for (const [label, name] of badNames) {
@@ -913,7 +913,7 @@ describe("curator applications: access, administrator functions, session and gat
       for (const [label, name] of badNames) {
         await expect(
           inApp({ user: admin.id, token: adminToken }, (client) =>
-            client.query(decideSql, approveNew(id, name, "nazwa-c05")),
+            client.query(decideSql, approveNew(id, name, "nazwa-zla")),
           ),
           label,
         ).rejects.toMatchObject({ code: "22023" });
@@ -926,7 +926,7 @@ describe("curator applications: access, administrator functions, session and gat
         const applicationId = await submit(await newAccount());
 
         await inApp({ user: admin.id, token: adminToken }, (client) =>
-          client.query(decideSql, approveNew(applicationId, name, `nazwa-c05-dobra-${index}`)),
+          client.query(decideSql, approveNew(applicationId, name, `nazwa-dobra-${index}`)),
         );
       }
     });
@@ -1068,7 +1068,7 @@ describe("curator applications: access, administrator functions, session and gat
     });
   });
 
-  describe("revoking the role and the newest application of a pair (S3)", () => {
+  describe("revoking the role and the newest application of a pair", () => {
     it("marks only the newest approved application of a pair and refuses an older one", async () => {
       const applicant = await newAccount();
       const first = await submit(applicant);
@@ -1202,7 +1202,7 @@ describe("curator applications: access, administrator functions, session and gat
     });
   });
 
-  describe("the write gate (S1) and the closed tables", () => {
+  describe("the write gate and the closed tables", () => {
     it("refuses krajozbior_app a direct write even with the switch on", async () => {
       const someone = await newAccount();
 

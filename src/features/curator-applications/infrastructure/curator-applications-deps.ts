@@ -7,8 +7,8 @@ import type { CuratorApplicationsDeps } from "../application/curator-application
 import { postgresCuratorApplicationsRepository } from "./postgres-curator-applications";
 
 // The switch of the administrator's panel (D-59). Off unless the variable is exactly "true".
-// PR 3 moves the reading into the configuration of the server (`src/lib/config/`, Zod, default
-// false) and checks it in the pages and routes first; until then the use cases read it here.
+// The reading is meant to move into the configuration of the server (`src/lib/config/`, Zod,
+// default false) and be checked in the pages and routes first; until then the use cases read it here.
 export function isCuratorPanelEnabled(): boolean {
   return process.env.CURATOR_PANEL_ENABLED === "true";
 }

@@ -162,7 +162,7 @@ describe("submitCuratorApplication", () => {
     expect(deps.limiter.reserve).not.toHaveBeenCalled();
   });
 
-  it("explains a refused organization name (C-05)", async () => {
+  it("explains a refused organization name", async () => {
     const { deps } = setup();
 
     expect(

@@ -33,7 +33,7 @@ export type MyCuratorApplicationView = Readonly<{
 }>;
 
 // What the administrator sees of an application (from `app_admin_curator_applications`): explicit
-// columns, the e-mail of the account for the check of the institution's domain (E10 Q3).
+// columns, the e-mail of the account for the check of the institution's domain.
 export type AdminCuratorApplication = Readonly<{
   id: string;
   organizationName: string;
@@ -108,7 +108,7 @@ export type CuratorApplicationsDeps = Readonly<{
   repository: CuratorApplicationsRepository;
   /**
    * `CURATOR_PANEL_ENABLED`: while off, the use cases of the administrator answer `not_found`
-   * before anything is read or written (defence in depth; the pages and routes of PR 3 check it
+   * before anything is read or written (defence in depth; the pages and routes check it
    * first). It does not protect against raw SQL: the functions of the database do not read it.
    */
   panelEnabled: () => boolean;

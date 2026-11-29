@@ -37,7 +37,7 @@ export function isOrganizationSlug(value: unknown): value is string {
 // \p{Script=Latin}, which lets full-width letters through; PostgreSQL has no \p{...} either),
 // digits, a space and . , : ; ! ? ' single and double quotes of every common kind (also « »),
 // ( ) & / + en and em dash and hyphen. No invisible, formatting or control character (Cc, Cf) and no letter of another
-// script (C-05 of the audit). The migration `curator_applications` keeps a frozen copy of this set.
+// script. The migration `curator_applications` keeps a frozen copy of this set.
 export const ORGANIZATION_NAME_PATTERN =
   /^[A-Za-z0-9\u{C0}-\u{D6}\u{D8}-\u{F6}\u{F8}-\u{1BF}\u{1C4}-\u{24F}\u{1E00}-\u{1EFF} .,:;!?'\u{2018}\u{2019}\u{201A}"\u{201C}\u{201E}\u{201D}()&/+\u{2013}\u{2014}\u{AB}\u{BB}-]+$/u;
 

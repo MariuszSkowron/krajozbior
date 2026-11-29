@@ -97,7 +97,7 @@ describe("validateCuratorApplicationInput", () => {
     ["a look-alike of the exclamation mark", "Gmina \u{1c3}"],
     ["a multiplication sign", "Gmina \u{d7}"],
     ["a combining mark", "Gmina \u{301}"],
-  ])("refuses %s in the organization name (C-05)", (_label, organizationName) => {
+  ])("refuses %s in the organization name", (_label, organizationName) => {
     expect(validateCuratorApplicationInput({ ...valid, organizationName })).toEqual({
       ok: false,
       fields: ["organizationName"],
@@ -137,7 +137,7 @@ describe("validateCuratorApplicationInput", () => {
     "Koło \u{2014} Oddział",
     "\u{2018}x\u{2019} \u{201a}y\u{2018}",
     "Towarzystwo Przyjaciół Ziemi Kłodzkiej \u{2013} Oddział Nysa",
-  ])("accepts the real name %s (C-05)", (organizationName) => {
+  ])("accepts the real name %s", (organizationName) => {
     expect(validateCuratorApplicationInput({ ...valid, organizationName })).toMatchObject({
       ok: true,
       value: { organizationName },

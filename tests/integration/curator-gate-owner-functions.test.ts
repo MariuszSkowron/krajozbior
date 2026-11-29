@@ -6,7 +6,7 @@ import {
   type ScratchDatabase,
 } from "../support/database-harness";
 
-// X3 (audit P-09): a permanent catalog guard for the write gate of the curator panel.
+// A permanent catalog guard for the write gate of the curator panel.
 let db: ScratchDatabase;
 
 const admin$ = <T>(sql: string, params: unknown[] = []) =>
@@ -24,7 +24,7 @@ const ownerFunctionsSql = `select p.proname as name, pg_catalog.pg_get_functiond
 const writesGatedTable =
   /\b(insert\s+into|update|delete\s+from|truncate(\s+table)?|merge\s+into)\s+(only\s+)?("?public"?\.)?"?(organizations|organization_members|operations_audit|curator_applications)\b/i;
 
-describe("the write gate of the curator panel and the owner functions (X3)", () => {
+describe("the write gate of the curator panel and the owner functions", () => {
   beforeAll(async () => {
     db = await createScratchDatabase("krajozbior_integration_curator_gate_owner");
     await db.migrate();
