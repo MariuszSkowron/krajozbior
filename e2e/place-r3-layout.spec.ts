@@ -20,6 +20,7 @@ const SHOTS = process.env.R3_PLACE_SHOTS_DIR;
 
 const created = { collections: [] as string[], places: [] as string[], keys: [] as string[] };
 let placeId = "";
+let widePlaceId = "";
 let collectionSlug = "";
 
 const adminClient = () =>
@@ -92,6 +93,44 @@ async function seed() {
     await writeFiles(key);
     created.collections.push(collectionId);
     created.places.push(placeId);
+
+    // Miejsce z dużym zdjęciem poziomym (4000 px) i długim słowem bez spacji w opisie, adresie i
+    // dostępie (np. adres internetowy): jednokolumnowa siatka nie może się przez nie poszerzać.
+    const longWord = "Dlugi".repeat(24);
+    const wide = await client.query<{ id: string }>(
+      `insert into public.places
+         (organization_id, name, description, address, access_info, access_restriction, latitude, longitude)
+       values ($1, $2, $3, $4, $5, 'fenced', 54.1, 18.7)
+       returning id`,
+      [
+        organizationId,
+        `Zamek poziomy ${suffix}`,
+        `Opis z długim słowem bez spacji: ${longWord}`,
+        `ul. ${longWord} 1, Szczecin`,
+        `Wejście: ${longWord}`,
+      ],
+    );
+    const wideKey = randomUUID();
+
+    widePlaceId = wide.rows[0]!.id;
+    await client.query(
+      `insert into public.collection_places (collection_id, place_id, organization_id, position)
+       values ($1, $2, $3, 2)`,
+      [collectionId, widePlaceId, organizationId],
+    );
+    await client.query(
+      `insert into public.place_photos
+         (organization_id, place_id, position, file_state, storage_key, width, height, alt_text,
+          source_kind, title, author_text, source_url, license_code, license_url, license_label,
+          rights_statement, commons_file)
+       values ($1, $2, 1, 'ready', $3, 4000, 2667, 'Zamek poziomy', 'commons_import', 'Zamek',
+               'Fikcyjny Autor', 'https://commons.wikimedia.org/wiki/File:Zamek.jpg', 'cc-by-sa-3.0',
+               'https://creativecommons.org/licenses/by-sa/3.0/pl/', 'CC BY-SA 3.0 PL',
+               'commons-import/2', 'Zamek.jpg')`,
+      [organizationId, widePlaceId, wideKey],
+    );
+    await writeFiles(wideKey);
+    created.places.push(widePlaceId);
   } finally {
     await client.end();
   }
@@ -121,7 +160,13 @@ async function removeSeeded() {
 
 async function open(
   browser: Browser,
-  options: { width: number; height: number; theme: "light" | "dark"; explorer: boolean },
+  options: {
+    width: number;
+    height: number;
+    theme: "light" | "dark";
+    explorer: boolean;
+    wide?: boolean;
+  },
 ): Promise<Page> {
   const context = await browser.newContext({
     viewport: { width: options.width, height: options.height },
@@ -145,7 +190,7 @@ async function open(
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
   }
 
-  await page.goto(`/places/${placeId}`);
+  await page.goto(`/places/${options.wide === true ? widePlaceId : placeId}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   // The entrance of the sections dims the content (axe counts contrast, and a screenshot would
   // show it faded): wait until every animation, also one started after hydration, has ended.
@@ -194,6 +239,102 @@ test.describe("place page, R3 layout", () => {
 
   test.beforeAll(seed);
   test.afterAll(removeSeeded);
+
+  // Zgłoszenie z serwera: przy 1024–1279 px z menu bocznym treść wystawała poza prawą krawędź okna.
+  for (const width of [1024, 1180, 1265, 1280, 1440]) {
+    test(`${width} px: strona miejsca nie wystaje poza okno (gość, odkrywca z menu zwiniętym i rozwiniętym)`, async ({
+      browser,
+    }) => {
+      for (const mode of ["gość", "zwinięte", "rozwinięte"] as const) {
+        const page = await open(browser, {
+          width,
+          height: 900,
+          theme: "light",
+          explorer: mode !== "gość",
+          wide: true,
+        });
+
+        if (mode === "rozwinięte") {
+          await page.getByRole("button", { name: "Rozwiń menu" }).click();
+          await expect(page.getByRole("button", { name: "Zwiń menu" })).toBeVisible();
+        }
+
+        await shot(page, `przepelnienie-${width}-${mode}`);
+
+        const measured = await page.evaluate(() => {
+          const right = (selector: string) =>
+            document.querySelector(selector)?.getBoundingClientRect().right ?? 0;
+          const photo = Array.from(document.querySelectorAll("img")).find((img) =>
+            (img.getAttribute("alt") ?? "").startsWith("Zamek"),
+          );
+
+          return {
+            scrollWidth: document.documentElement.scrollWidth,
+            inner: window.innerWidth,
+            main: right("main"),
+            photo: photo?.getBoundingClientRect().right ?? 0,
+          };
+        });
+
+        expect(measured.scrollWidth, `${mode}: przewijanie poziome`).toBeLessThanOrEqual(
+          measured.inner,
+        );
+        expect(measured.main, `${mode}: prawa krawędź treści`).toBeLessThanOrEqual(measured.inner);
+        expect(measured.photo, `${mode}: prawa krawędź zdjęcia`).toBeLessThanOrEqual(
+          measured.inner,
+        );
+
+        const confirm = page.getByRole("button", { name: "Potwierdzam wizytę" });
+
+        if (mode !== "gość") {
+          await expect(confirm).toBeVisible();
+          expect(
+            (await confirm.boundingBox())!.x + (await confirm.boundingBox())!.width,
+          ).toBeLessThanOrEqual(measured.inner);
+        }
+
+        await page.context().close();
+      }
+    });
+  }
+
+  // Dwie kolumny zależą od szerokości obszaru treści, nie okna: menu zwinięte oddaje miejsce treści.
+  for (const scenario of [
+    { width: 1265, menu: "zwinięte", columns: true },
+    { width: 1265, menu: "rozwinięte", columns: false },
+    { width: 1440, menu: "rozwinięte", columns: true },
+  ] as const) {
+    test(`${scenario.width} px, menu ${scenario.menu}: ${scenario.columns ? "zdjęcie obok nagłówka" : "zdjęcie pod nagłówkiem"}`, async ({
+      browser,
+    }) => {
+      const page = await open(browser, {
+        width: scenario.width,
+        height: 900,
+        theme: "light",
+        explorer: true,
+      });
+
+      if (scenario.menu === "rozwinięte") {
+        await page.getByRole("button", { name: "Rozwiń menu" }).click();
+        await expect(page.getByRole("button", { name: "Zwiń menu" })).toBeVisible();
+      }
+
+      await shot(page, `kontener-${scenario.width}-${scenario.menu}`);
+
+      const photoBox = (await page.getByRole("img", { name: /^Zamek układu/ }).boundingBox())!;
+      const headBox = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+
+      if (scenario.columns) {
+        expect(headBox.x).toBeGreaterThan(photoBox.x + photoBox.width);
+      } else {
+        // Jedna kolumna: tytuł stoi nad zdjęciem (kolejność z DOM), nic nie leży obok.
+        expect(photoBox.y).toBeGreaterThanOrEqual(headBox.y + headBox.height);
+        expect(photoBox.x).toBeLessThan(headBox.x + headBox.width);
+      }
+
+      await page.context().close();
+    });
+  }
 
   for (const theme of ["dark", "light"] as const) {
     test(`laptop 1440, guest, ${theme}: photo left, facts right, collections below`, async ({

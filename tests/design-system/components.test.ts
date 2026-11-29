@@ -24,7 +24,7 @@ import {
 } from "@/design-system/components/legendary-card-reveal";
 import {
   BookmarkIcon,
-  CardsIcon,
+  CardFanIcon,
   ColumnCapitalIcon,
   CompassRoseIcon,
   HomeIcon,
@@ -132,6 +132,43 @@ describe("CollectionCard", () => {
     // miniatura 4,5 rem: przeglądarka nie bierze dużego pliku
     expect(row).toContain('sizes="(min-width: 48rem) 25rem, 4.5rem"');
     expect(card).not.toContain("_row_");
+  });
+
+  it("zdjęcie w całości ma rozmyte tło z tego samego pliku, ozdobne i ukryte przed czytnikiem", () => {
+    const cover = {
+      src: "/media/p/1/w400",
+      srcSet: "/media/p/1/w400 400w, /media/p/1/main 1600w",
+      sizes: "100vw",
+      width: 400,
+      height: 500,
+      alt: "Pionowa wieża",
+    };
+    const whole = render(
+      createElement(CollectionCard, {
+        href: "/collections/x",
+        title: "X",
+        regionLabel: "Śląskie",
+        cover: { ...cover, whole: true },
+      }),
+    );
+    const cropped = render(
+      createElement(CollectionCard, {
+        href: "/collections/x",
+        title: "X",
+        regionLabel: "Śląskie",
+        cover,
+      }),
+    );
+
+    const backdrop = whole.match(/<img[^>]*coverBackdrop[^>]*>/)?.[0] ?? "";
+    expect(backdrop).toContain('alt=""');
+    expect(backdrop).toContain('aria-hidden="true"');
+    expect(backdrop).toContain('src="/media/p/1/w400"');
+    expect(backdrop).toMatch(/srcset="\/media\/p\/1\/w400 400w, \/media\/p\/1\/main 1600w"/i);
+    expect(whole.match(/<img/g)).toHaveLength(2);
+    expect(whole).toContain('alt="Pionowa wieża"');
+    expect(cropped.match(/<img/g)).toHaveLength(1);
+    expect(cropped).not.toContain("coverBackdrop");
   });
 
   it("kilka województw: każda nazwa osobno, kropka ukryta, czytnik ekranu słyszy przecinek", () => {
@@ -777,10 +814,19 @@ describe("scena odsłonięcia: gest i czas", () => {
   });
 });
 
+describe("ikona wachlarza kart", () => {
+  it("rysuje trzy karty (jeden prostokąt i dwie karty pod kątem), nie dwa prostokąty „kopiuj”", () => {
+    const html = render(createElement(CardFanIcon, { size: 24 }));
+
+    expect((html.match(/<rect /g) ?? []).length).toBe(1);
+    expect((html.match(/<path /g) ?? []).length).toBe(2);
+  });
+});
+
 describe("ikony", () => {
   it.each([
     HomeIcon,
-    CardsIcon,
+    CardFanIcon,
     BookmarkIcon,
     ProfileIcon,
     PinIcon,

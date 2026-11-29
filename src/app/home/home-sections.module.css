@@ -191,6 +191,39 @@
   box-shadow: var(--shadow-card);
 }
 
+/* Wpis aktualności ze zdjęciem: miniatura po lewej, tekst po prawej (zdjęcie spoza proporcji
+   pola pokazuje się w całości na rozmytym tle, `NewsPhoto`). Karta ma wysokość tekstu. */
+.newsRow {
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: stretch;
+  overflow: hidden;
+  padding: 0;
+}
+
+.newsThumb {
+  min-height: 5.5rem;
+}
+
+.newsText {
+  display: grid;
+  gap: var(--space-xs);
+  align-content: center;
+  min-width: 0;
+}
+
+/* Wcięcie tylko w wierszu ze zdjęciem (karta ma tam `padding: 0`); wpis bez zdjęcia zostaje
+   przy wcięciu samej karty. */
+.newsRow .newsText {
+  padding: var(--space-md) var(--space-md) var(--space-md) 0;
+}
+
+@media (min-width: 48rem) {
+  .newsRow {
+    grid-template-columns: 8rem minmax(0, 1fr);
+  }
+}
+
 .visitName {
   color: var(--color-text-strong);
   font-weight: var(--font-weight-strong);

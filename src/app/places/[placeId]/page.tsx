@@ -227,6 +227,9 @@ export default async function PlacePage({
   const inYours =
     visit.kind === "explorer" ? new Set(visit.summary.map(({ slug }) => slug)) : new Set<string>();
   const listedCollections = place.collections.filter(({ slug }) => !inYours.has(slug));
+  // Bez listy kolekcji blok nie ma nazwy (stoją w nim tylko odnośniki zgłoszeń), więc to zwykły
+  // `div`: czytnik ekranu nie ogłasza pustego regionu.
+  const CollectionsWrapper = listedCollections.length === 0 ? "div" : "section";
   // A past visit counts as visited (D-10, same as the progress and the collection page).
   const photoState =
     visit.kind === "explorer"
@@ -317,7 +320,7 @@ export default async function PlacePage({
           </div>
         </div>
       </div>
-      <section
+      <CollectionsWrapper
         className={styles.collections}
         aria-labelledby={listedCollections.length === 0 ? undefined : "kolekcje"}
       >
@@ -351,7 +354,7 @@ export default async function PlacePage({
             </p>
           </div>
         </div>
-      </section>
+      </CollectionsWrapper>
     </div>
   );
 }

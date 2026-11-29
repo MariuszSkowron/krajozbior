@@ -34,6 +34,7 @@
 
 /* Pole okładki 2:1 na telefonie, 5:2 od 48 rem (R3), tło tint. */
 .cover {
+  position: relative;
   display: block;
   overflow: hidden;
   aspect-ratio: 2 / 1;
@@ -82,10 +83,25 @@
   background: var(--color-surface-tint);
 }
 
-/* Panoramy i zdjęcia pionowe (Q4) w całości; wolne pasy wypełnia tło tint. */
+/* Panoramy i zdjęcia pionowe (Q4) w całości; wolne pasy wypełnia rozmyta, przyciemniona kopia
+   tego samego zdjęcia (`.coverBackdrop`), jak na banerze kolekcji. Zdjęcie główne jest nad nią
+   (`position: relative`) i bez własnego tła, żeby tło było widać. */
 .coverWhole {
+  position: relative;
   object-fit: contain;
   object-position: center;
+  background: transparent;
+}
+
+.coverBackdrop {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  filter: blur(var(--space-lg)) brightness(0.6);
+  transform: scale(1.15);
 }
 
 .body {

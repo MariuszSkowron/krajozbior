@@ -58,21 +58,21 @@ W repozytorium nie ma żadnych sekretów. Są tylko nazwy zmiennych w `.env.exam
 | Magazyn poświadczeń systemu                                  | Godzinny token aplikacji GitHub.                                                                         | Narzędzia `git` i `gh`; agent nie może go wypisać (reguły `deny`, hook `guard-pr-merge`).                                         |
 | GitHub Actions (CI)                                          | Brak zapisanych sekretów. Testy używają jednorazowych haseł do bazy tworzonej na czas jednego przebiegu. | Token Actions ma tylko odczyt i nie zatwierdza PR-ów; checkout nie zostawia go w repozytorium.                                    |
 
-### Wdrożenie produkcyjne (od 24.11.2026): plan, jeszcze nie stan obecny
+### Wdrożenie produkcyjne (od 29.11.2026)
 
-Skrypty wdrożenia (zadanie F-K4) nie są jeszcze scalone do `main`, więc poniższego układu nie da się dziś sprawdzić w kodzie. Opisujemy go jako zobowiązanie; po wdrożeniu zastąpimy czas przyszły opisem tego, co faktycznie działa, i odsyłaczami do skryptów i testów.
+Skrypty wdrożenia są scalone do `main` (#55, #62), a serwis jest wdrożony na serwerze pod adresem <https://krajozbior.pl>; do chwili otwarcia, czyli 29.11.2026, działa za hasłem. Układ sekretów opisuje [`docs/deployment.md`](docs/deployment.md); poniżej jego skrót.
 
-- **Menedżer haseł właściciela** będzie przechowywał hasło wdrożeniowe i klucz do odtwarzania kopii zapasowych (dodatkowo kopię poza komputerem). Dostęp: tylko właściciel.
-- **Zaszyfrowany magazyn wdrożeniowy na komputerze właściciela** będzie zawierał hasła ról administracyjnych bazy produkcyjnej i klucz dostępu do serwera. Odblokuje go tylko hasło wdrożeniowe, a wdrożenie będzie uruchamiał wyłącznie właściciel, w swoim oknie terminala.
-- **Pliki na serwerze** będą zawierały sekrety działającej aplikacji (hasła ról bazy, sekret sesji, klucz do wysyłki e-maili). Będą powstawać na serwerze i nie będą go opuszczać; odczytać je będzie mogło tylko konto usługi.
-- **Hasło roli operatora** ma trafiać do pliku w pamięci operacyjnej serwera (RAM) na czas jednego polecenia administracyjnego i znikać po nim, bez zapisu na dysk. Pierwszy zapis tego założenia jest w [`docs/deployment.md`](docs/deployment.md).
-- **Kopie zapasowe bazy** mają być szyfrowane od razu przy zrzucie, a na serwerze ma leżeć tylko klucz publiczny, więc kopii nie da się odczytać bez klucza z menedżera haseł właściciela. Skryptów kopii zapasowych w repozytorium jeszcze nie ma.
+- **Menedżer haseł właściciela** przechowuje hasło wdrożeniowe i klucz do odtwarzania kopii zapasowych (dodatkowo kopię poza komputerem). Dostęp: tylko właściciel.
+- **Zaszyfrowany magazyn wdrożeniowy na komputerze właściciela** zawiera hasła ról administracyjnych bazy produkcyjnej i klucz dostępu do serwera. Odblokowuje go tylko hasło wdrożeniowe, a wdrożenie uruchamia wyłącznie właściciel, w swoim oknie terminala.
+- **Pliki na serwerze** zawierają sekrety działającej aplikacji (hasła ról bazy, sekret sesji, klucz do wysyłki e-maili). Powstają na serwerze i nie opuszczają go; odczytać je może tylko konto usługi.
+- **Hasło roli operatora** trafia do pliku w pamięci operacyjnej serwera (RAM) na czas jednego polecenia administracyjnego i znika po nim, bez zapisu na dysk (zapis tego założenia: [`docs/deployment.md`](docs/deployment.md)).
+- **Kopie zapasowe bazy** są szyfrowane od razu przy zrzucie, a na serwerze leży tylko klucz publiczny, więc kopii nie da się odczytać bez klucza z menedżera haseł właściciela.
 
 ### Granica bezpieczeństwa
 
 Reguły i hooki agenta chronią przed pomyłką i przed prostym wstrzyknięciem poleceń, ale czytają tylko tekst polecenia. Właściwymi granicami są:
 
-1. **Hasło wdrożeniowe** (od wdrożenia produkcyjnego, patrz wyżej), którego agent nie będzie znał. Do tego czasu sekretów produkcyjnych jeszcze nie ma.
+1. **Hasło wdrożeniowe** (patrz wyżej), którego agent nie zna.
 2. **Zatwierdzenie właściciela na GitHubie** (`CODEOWNERS` i ochrona gałęzi). Bez niego żadna zmiana nie trafi na `main`.
 3. **Wąski zakres aplikacji GitHub**: dwa repozytoria, bez administracji i bez zmiany workflow, token na godzinę.
 
