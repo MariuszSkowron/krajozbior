@@ -104,11 +104,12 @@ test.describe("saved collections", () => {
     // Both entrances are offered; the account sits behind the second one.
     const main = page.getByRole("main");
 
-    await expect(main.getByRole("link", { name: "Załóż konto", exact: true })).toHaveAttribute(
+    await expect(main.getByText("Chcesz dodać tę kolekcję do swoich?")).toBeVisible();
+    await expect(main.getByRole("link", { name: "Tak, dodaj", exact: true })).toHaveAttribute(
       "href",
       `/login/zaloz-konto?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}`,
     );
-    await main.getByRole("link", { name: "Zaloguj się", exact: true }).click();
+    await main.getByRole("link", { name: "Mam konto", exact: true }).click();
 
     await expect(page).toHaveURL(
       new RegExp(`/login\\?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}$`),
