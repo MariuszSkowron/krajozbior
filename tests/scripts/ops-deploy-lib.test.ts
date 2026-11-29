@@ -1030,11 +1030,131 @@ describe("host key pinning", () => {
     },
   );
 
-  it("deploy.ps1 scans the host key only through Invoke-HostKeyScan", () => {
+  it("deploy.ps1 reads the host key only through Get-ServerHostKey", () => {
     const text = readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8");
 
-    expect(text).toContain("Invoke-HostKeyScan $scanTool");
+    expect(text).toContain("Get-ServerHostKey $scanTool $remoteShell");
     expect(text).not.toMatch(/&\s*\$scanTool/);
+  });
+
+  // First deployment, 29.11: the Windows ssh-keyscan cannot negotiate the Ubuntu 24.04 key exchange
+  // and prints only the comment and "choose_kex: unsupported KEX method" (no key). The fake scan
+  // tool below does exactly that; the fake client stores a key in the temporary known_hosts file.
+  const kexError =
+    "# 192.0.2.10:22 SSH-2.0-OpenSSH_9.6p1 Ubuntu`nchoose_kex: unsupported KEX method sntrup761x25519-sha512@openssh.com";
+
+  psIt("finds no key in a scan that has only a comment and a KEX error", () => {
+    const result = ps(`ConvertFrom-HostKeyScan "${kexError}"`);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("no ED25519 host key");
+    expect(psJson<boolean>(`$null -eq (Find-HostKey "${kexError}")`)).toBe(true);
+  });
+
+  psIt("finds the key in known_hosts lines: address without port and [address]:port", () => {
+    const result = psJson<{ A: string; B: string }>(
+      `@{ A = (Find-HostKey "192.0.2.10 ssh-ed25519 ${blob}").Key; B = (Find-HostKey "# c\`n[192.0.2.10]:2222 ssh-ed25519 ${blob}\`n").Key }`,
+    );
+
+    expect(result).toEqual({ A: blob, B: blob });
+  });
+
+  function fakeTools(directory: string, scanFails: boolean, clientWritesKey: boolean) {
+    const isWindows = process.platform === "win32";
+    const scan = join(directory, isWindows ? "fake-keyscan.cmd" : "fake-keyscan");
+    const client = join(directory, isWindows ? "fake-ssh.cmd" : "fake-ssh");
+    const script = join(directory, "fake-ssh.js");
+
+    writeFileSync(
+      script,
+      `const fs = require("fs");\nconst a = process.argv.slice(2);\nconst o = a.find((x) => x.startsWith("UserKnownHostsFile="));\nif (${clientWritesKey} && o) fs.writeFileSync(o.slice(19), "192.0.2.10 ssh-ed25519 ${blob}\\n");\nfs.writeFileSync(require("path").join(__dirname, "args.json"), JSON.stringify(a));\nprocess.exit(255);\n`,
+    );
+    writeFileSync(
+      scan,
+      isWindows
+        ? `@echo off\r\necho # 192.0.2.10:22 SSH-2.0-OpenSSH_9.6p1 Ubuntu 1>&2\r\n${scanFails ? "echo choose_kex: unsupported KEX method 1>&2" : `echo 192.0.2.10 ssh-ed25519 ${blob}`}\r\n`
+        : `#!/bin/sh\necho '# c' >&2\n${scanFails ? "echo 'choose_kex: unsupported KEX method' >&2" : `echo '192.0.2.10 ssh-ed25519 ${blob}'`}\n`,
+      { mode: 0o755 },
+    );
+    writeFileSync(
+      client,
+      isWindows
+        ? `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`
+        : `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`,
+      { mode: 0o755 },
+    );
+
+    return { scan, client, temp: join(directory, "known_hosts.tmp") };
+  }
+
+  psIt(
+    "falls back to the ssh client when the scan returns no key, then removes the temp file",
+    () => {
+      const directory = mkdtempSync(join(tmpdir(), "krajozbior-keyscan-"));
+      const t = fakeTools(directory, true, true);
+      const result = ps(
+        `$k = Get-ServerHostKey ${psString(t.scan)} ${psString(t.client)} 22 '192.0.2.10' ${psString(t.temp)}; "$($k.Key)|$(Test-Path -LiteralPath ${psString(t.temp)})"`,
+      );
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(`${blob}|False`);
+    },
+  );
+
+  // Security review: the probe goes to a host the owner has not confirmed yet, so it must not
+  // offer keys, use the agent, forward anything or read the user's ssh config.
+  psIt("probe connection offers no keys, agent, forwarding or user config", () => {
+    const directory = mkdtempSync(join(tmpdir(), "krajozbior-keyscan-"));
+    const t = fakeTools(directory, true, true);
+    const result = ps(
+      `$null = Get-ServerHostKey ${psString(t.scan)} ${psString(t.client)} 22 '192.0.2.10' ${psString(t.temp)}`,
+    );
+    const args = JSON.parse(readFileSync(join(directory, "args.json"), "utf8")) as string[];
+    const joined = args.join(" ");
+
+    expect(result.status).toBe(0);
+    expect(joined).toContain("-F none");
+    expect(args).toContain("-T");
+    for (const option of [
+      "StrictHostKeyChecking=accept-new",
+      "HostKeyAlgorithms=ssh-ed25519",
+      "BatchMode=yes",
+      "PasswordAuthentication=no",
+      "KbdInteractiveAuthentication=no",
+      "PubkeyAuthentication=no",
+      "IdentityAgent=none",
+      "IdentitiesOnly=yes",
+      "ForwardAgent=no",
+      "ClearAllForwardings=yes",
+      "PermitLocalCommand=no",
+      "ProxyCommand=none",
+      "ProxyJump=none",
+    ]) {
+      expect(args, option).toContain(option);
+    }
+  });
+
+  psIt("does not use the client when the scan returns the key", () => {
+    const directory = mkdtempSync(join(tmpdir(), "krajozbior-keyscan-"));
+    const t = fakeTools(directory, false, false);
+    const result = ps(
+      `(Get-ServerHostKey ${psString(t.scan)} ${psString(t.client)} 22 '192.0.2.10' ${psString(t.temp)}).Key`,
+    );
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(blob);
+  });
+
+  psIt("gives a readable error with the manual workaround when both ways fail", () => {
+    const directory = mkdtempSync(join(tmpdir(), "krajozbior-keyscan-"));
+    const t = fakeTools(directory, true, false);
+    const result = ps(
+      `Get-ServerHostKey ${psString(t.scan)} ${psString(t.client)} 22 '192.0.2.10' ${psString(t.temp)}`,
+    );
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("Nie udalo sie odczytac klucza serwera");
+    expect(result.stderr).toContain("known_hosts");
   });
 
   psIt("refuses a scan without an ED25519 key", () => {
