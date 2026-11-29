@@ -1,4 +1,4 @@
-// Invented data of the preview of the curator panel (spec "Rola kuratora", DT-P7-4). It lives in
+// Invented data of the preview of the curator panel (spec "Rola kuratora"). It lives in
 // code: the preview reads no database, so it cannot show a real draft or give any permission.
 // The names cannot be mistaken for a real institution.
 

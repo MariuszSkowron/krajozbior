@@ -31,7 +31,7 @@ import type {
   MyCuratorApplicationView,
 } from "./curator-application-types";
 
-// Curator applications (spec "Rola kuratora", P7/P8). Every use case checks the role first and
+// Curator applications (spec "Rola kuratora"). Every use case checks the role first and
 // only then opens the database context; none takes an account id: the applicant is the actor of
 // the session, and the administrator's functions read the identity from the context. The
 // application writes its own row through row security; every decision about someone else's
@@ -167,7 +167,7 @@ export async function getMyCuratorApplication(
   };
 }
 
-/** P7: the explorer sends an application. Only `user`; an administrator does not apply. */
+/** The explorer sends an application. Only `user`; an administrator does not apply. */
 export async function submitCuratorApplication(
   actor: Actor | null,
   body: unknown,
@@ -307,7 +307,7 @@ export async function listCuratorApplications(
   }
 }
 
-/** P7: the administrator approves (new or existing organization) or rejects with a reason. */
+/** The administrator approves (new or existing organization) or rejects with a reason. */
 export async function decideCuratorApplication(
   session: ActorSession | null,
   applicationId: string,
@@ -369,7 +369,7 @@ export async function decideCuratorApplication(
   }
 }
 
-/** P8: the administrator takes the curator role through an approved application. */
+/** The administrator takes the curator role through an approved application. */
 export async function revokeCuratorRole(
   session: ActorSession | null,
   applicationId: string,

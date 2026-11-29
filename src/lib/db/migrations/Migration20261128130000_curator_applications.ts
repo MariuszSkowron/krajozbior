@@ -1,6 +1,6 @@
 import { Migration } from "@mikro-orm/migrations";
 
-// P7/P8 (spec "Rola kuratora", sections 5.1 and 6; decision D-59): applications for the curator
+// Curator role (spec "Rola kuratora", sections 5.1 and 6; decision D-59): applications for the curator
 // role and the three functions of the administrator that grant or take the role.
 //
 // 1. `curator_applications` is class CUR (the applicant and, through functions only, the

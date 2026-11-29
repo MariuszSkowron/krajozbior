@@ -60,11 +60,11 @@ const foreignKeys: Record<string, { behaviour: Behaviour; why: string }> = {
   },
   "public.curator_applications.applicant_user_id": {
     behaviour: "cascade",
-    why: "the application for the curator role, with the contact of the applicant; an approved one goes with the account (P7, DT-P7-7)",
+    why: "the application for the curator role, with the contact of the applicant; an approved one goes with the account",
   },
   "public.curator_applications.decided_by": {
     behaviour: "set null",
-    why: "which administrator decided; the decision, the reason and the audit entry stay without the person (P7, lesson E10 S5: no NOT NULL here)",
+    why: "which administrator decided; the decision, the reason and the audit entry stay without the person (no NOT NULL here)",
   },
   "public.saved_collections.user_id": { behaviour: "cascade", why: "private list of the explorer" },
   "public.visits.user_id": { behaviour: "cascade", why: "private visits of the explorer" },

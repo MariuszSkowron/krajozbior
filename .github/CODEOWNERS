@@ -144,7 +144,7 @@
 /tests/integration/own-collections-access.test.ts @MariuszSkowron
 /e2e/own-collections.spec.ts       @MariuszSkowron
 
-# Wnioski o rolę kuratora i panel wniosków administratora (P7/P8, dane CUR: kontakt wnioskodawcy;
+# Wnioski o rolę kuratora i panel wniosków administratora (dane CUR: kontakt wnioskodawcy;
 # decyzje administratora funkcjami bazy z wpisem w dzienniku). Trasy w /src/app/api/, migracja
 # i kontekst bazy w /src/lib/db/, przełącznik w /src/lib/config/, testy dostępu
 # w /tests/integration/ i ekrany w /src/app/my/ mają już właściciela.

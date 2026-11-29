@@ -23,7 +23,7 @@ import {
   type ScratchDatabase,
 } from "../support/database-harness";
 
-// P8 (spec "Rola kuratora", section 6): a person whose curator role was taken keeps the account
+// Taking the curator role (spec "Rola kuratora", section 6): a person whose curator role was taken keeps the account
 // of an explorer, and loses the panel only. The curator is made the way the product makes one:
 // an application, approved by an administrator with a live session; the role is taken by the
 // same functions. Everything runs as krajozbior_app (one pooled connection) on the real database.

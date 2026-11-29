@@ -95,7 +95,7 @@ async function populate(user: { id: string; email: string }) {
     `insert into public.profiles (first_name, family_initial, region, visibility)
      values ('Anna', 'K', 'pomorskie', 'public')`,
   );
-  // An application for the curator role (P7): a pending one written by the applicant, and a
+  // An application for the curator role: a pending one written by the applicant, and a
   // decided one of the same account (it goes with the applicant by cascade; the rule
   // `decided_by` set null is tried separately, in "keeps the application of another account").
   await as(

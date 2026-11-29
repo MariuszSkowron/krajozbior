@@ -28,7 +28,7 @@ import {
 } from "../support/database-harness";
 import { findApplicationRoleGaps, findRowLevelSecurityGaps } from "../support/rls-guard";
 
-// P7/P8 (spec "Rola kuratora", section 6; D-59): applications for the curator role and the
+// Curator role (spec "Rola kuratora", section 6; D-59): applications for the curator role and the
 // three functions of the administrator, proven on the real database. `app` is a pooled
 // connection as krajozbior_app (max 1 connection, so a leaked context would show); raw
 // transactions on krajozbior_app prove what the database itself refuses; the superuser
