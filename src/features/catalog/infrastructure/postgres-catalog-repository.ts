@@ -681,18 +681,17 @@ export const postgresCatalogRepository: CatalogRepository = {
     }));
     // The cover with its credit. The guest context leaves only a photo everyone may see; the
     // application role has no grant on the `hidden_*` columns, so the query does not read them.
-    // The banner is wide, so a landscape photo of the collection wins over a portrait one; the
-    // candidates come in the usual order (the curator's choice, then the places by position).
+    // The banner is wide, so a landscape photo of the collection wins over a portrait one, but
+    // never over the cover chosen by the curator; the candidates come in the usual order (the
+    // curator's choice, then the places by position).
     const picked = pickBannerPhoto(
       await tx.em.execute<
         (NonNullable<PublishedCollection["cover"]> & {
-          k: number;
-          place_pos: number;
-          photo_pos: number;
+          chosenByCurator: boolean;
         })[]
       >(
         `select ${coverCreditColumns("ph")},
-                ph.place_id as "placeId", pl.name as "placeName"
+                ph.place_id as "placeId", pl.name as "placeName", (ph.k = 0) as "chosenByCurator"
            from public.collections c
            ${collectionCoverLateral("ph", BANNER_COVER_CANDIDATES)}
            join public.places pl on pl.id = ph.place_id
@@ -701,13 +700,13 @@ export const postgresCatalogRepository: CatalogRepository = {
         [collection.id],
       ),
     );
-    // The ordering columns are not part of the cover.
+    // The marker of the curator's choice is not part of the cover.
     let cover: PublishedCollection["cover"] = null;
 
     if (picked !== null) {
-      const { k, place_pos, photo_pos, ...photo } = picked;
+      const { chosenByCurator, ...photo } = picked;
 
-      void [k, place_pos, photo_pos];
+      void chosenByCurator;
       cover = photo;
     }
     const { organizationName, organizationSlug, contentUpdatedAt, ...rest } = collection;

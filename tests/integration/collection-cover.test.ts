@@ -99,6 +99,7 @@ const photo = async (
   placeId: string,
   organizationId: string,
   state: "ready" | "pending_fetch" = "ready",
+  size: { width: number; height: number } = { width: 1280, height: 853 },
 ): Promise<string> => {
   const n = (counter += 1);
 
@@ -119,8 +120,8 @@ const photo = async (
         n,
         state,
         state === "ready" ? randomUUID() : null,
-        state === "ready" ? 1280 : null,
-        state === "ready" ? 853 : null,
+        state === "ready" ? size.width : null,
+        state === "ready" ? size.height : null,
         `Plik ${n}.jpg`,
       ],
     )
@@ -683,6 +684,24 @@ describe("collection cover", () => {
 
       expect(await pageCover(collection.slug)).toMatchObject({ photoId: chosen });
       expect(await cardCover(collection.id)).toMatchObject({ photoId: chosen });
+    });
+
+    it("gives the banner a landscape photo over a portrait first one, but never over the choice of the curator", async () => {
+      const portrait = { width: 800, height: 1200 };
+      const first = await newPlace(orgA);
+      const second = await newPlace(orgA);
+      const firstPhoto = await photo(first, orgA, "ready", portrait);
+      const landscape = await photo(second, orgA);
+      const automatic = await newCollection(orgA, [first, second], true);
+
+      // No choice: the banner takes the landscape photo, the card keeps the first one.
+      expect(await pageCover(automatic.slug)).toMatchObject({ photoId: landscape });
+      expect(await cardCover(automatic.id)).toMatchObject({ photoId: firstPhoto });
+
+      // A portrait choice of the curator stays on the banner, though a landscape photo exists.
+      await setCollectionCover(asActor(curA), automatic.id, { placePhotoId: firstPhoto }, deps);
+      expect(await pageCover(automatic.slug)).toMatchObject({ photoId: firstPhoto });
+      expect(await cardCover(automatic.id)).toMatchObject({ photoId: firstPhoto });
     });
 
     it("never takes the photo of a place that is not in the collection, nor of a collection without photos", async () => {

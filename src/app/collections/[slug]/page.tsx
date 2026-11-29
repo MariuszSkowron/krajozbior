@@ -60,6 +60,9 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // The page and its title share one read per request. A guest read: a draft, a
 // withdrawn collection, one of an unapproved organization and a missing slug all
 // give `not_found`. A failure of the database is `failed`, never a 404.
+/** Najwyżej tyle znaków ma opis w podglądzie linku (streszczenie razem z podpisem okładki). */
+const OG_TOTAL_MAX = 200;
+
 const load = cache(async (slug: string) => {
   try {
     return await getPublishedCollection(slug, getCatalogDeps());
@@ -186,7 +189,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   // Do opisu podglądu dochodzi autor i licencja okładki (licencje CC wymagają uznania
   // autorstwa); `alt` obrazu to opis zdjęcia.
   const credit = ogCoverDescription(cover);
-  const description = summary === "" ? credit : `${summary} ${credit}`;
+  // Podpis licencji jest na końcu i musi zostać cały, więc w podglądzie skracamy streszczenie
+  // tak, by całość mieściła się w 200 znakach.
+  const ogSummary = metaDescription(
+    result.value.summary,
+    Math.max(0, OG_TOTAL_MAX - Array.from(credit).length - 1),
+  );
+  const description = ogSummary === "" ? credit : `${ogSummary} ${credit}`;
 
   return {
     title,
@@ -298,12 +307,14 @@ export default async function CollectionPage({
                 „Miejsca w kolekcji”. */}
             <p className={panelStyles.guestQuestion}>Chcesz dodać tę kolekcję do swoich?</p>
             <Link className="button button--primary" href={album.signupHref}>
-              Tak, dodaj
+              Tak, załóż konto
             </Link>
             <Link className="button button--outline" href={album.loginHref}>
               Mam konto
             </Link>
-            <p className={albumStyles.feedback}>Wystarczy e-mail. Wrócisz prosto tutaj.</p>
+            <p className={albumStyles.feedback}>
+              Wystarczy e-mail. Wrócisz tutaj i dodasz ją jednym kliknięciem.
+            </p>
           </div>
         ) : album.kind === "explorer" ? (
           <div className={panelStyles.introAction}>

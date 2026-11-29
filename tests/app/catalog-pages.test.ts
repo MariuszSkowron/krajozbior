@@ -221,6 +221,46 @@ describe("public catalog pages", () => {
     ).toEqual({});
   });
 
+  it("keeps the whole licence credit in the link preview and trims the summary to fit 200 characters", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://krajozbior.example");
+    mocks.collection.mockResolvedValueOnce({
+      status: "ok",
+      value: {
+        ...collection,
+        summary: "Bardzo długie streszczenie kolekcji, które opowiada o wielu miejscach. ".repeat(
+          6,
+        ),
+        cover: {
+          photoId: "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b",
+          width: 1280,
+          height: 853,
+          altText: "Most Tczewski",
+          title: null,
+          authorText: "Fikcyjny Autor",
+          authorUrl: null,
+          sourceUrl: null,
+          sourceKind: "commons_import",
+          licenseCode: "cc-by-4.0",
+          licenseUrl: null,
+          licenseLabel: "CC BY 4.0",
+          placeId: "p1",
+          placeName: "Most",
+        },
+      },
+    });
+
+    const metadata = await collectionPage.generateMetadata({
+      params: Promise.resolve({ slug: next() }),
+    });
+    const description = metadata.openGraph?.description ?? "";
+
+    vi.unstubAllEnvs();
+    expect(Array.from(description).length).toBeLessThanOrEqual(200);
+    expect(description.endsWith("Okładka: fot. Fikcyjny Autor, CC BY 4.0, Wikimedia Commons")).toBe(
+      true,
+    );
+  });
+
   it("answer a missing collection and a missing place with the 404 page", async () => {
     mocks.collection.mockResolvedValue({ status: "not_found" });
     mocks.place.mockResolvedValue({ status: "not_found" });
@@ -1067,9 +1107,11 @@ describe("public catalog pages", () => {
         expect(html).toContain("Brama");
         expect(html).toContain("<p");
         expect(html).toContain(">Chcesz dodać tę kolekcję do swoich?</p>");
-        expect(html).toContain(">Tak, dodaj</a>");
+        expect(html).toContain(">Tak, załóż konto</a>");
         expect(html).toContain(">Mam konto</a>");
-        expect(html).toContain(">Wystarczy e-mail. Wrócisz prosto tutaj.</p>");
+        expect(html).toContain(
+          "Wystarczy e-mail. Wrócisz tutaj i dodasz ją jednym kliknięciem.</p>",
+        );
         expect(html).not.toContain("Z kontem zapiszesz tę kolekcję");
       });
     });

@@ -141,12 +141,19 @@ export function showsWhole(width: number, height: number): boolean {
 }
 
 /**
- * Zdjęcie na poziomy baner kolekcji: pierwsze, które nie wymaga pokazania w całości
- * (proporcje 4:3–16:9), z kandydatów w dotychczasowej kolejności (wybór kuratora, potem miejsca
- * wg pozycji). Gdy takiego nie ma, zostaje pierwszy kandydat, czyli dotychczasowy wybór.
+ * Zdjęcie na poziomy baner kolekcji. Wybór kuratora ma zawsze pierwszeństwo (także pionowy:
+ * baner pokaże go w całości). Gdy kurator nie wybrał okładki, bierzemy pierwsze zdjęcie, które
+ * nie wymaga pokazania w całości (proporcje 4:3–16:9), z kandydatów w dotychczasowej kolejności
+ * (miejsca wg pozycji); gdy takiego nie ma, zostaje pierwszy kandydat.
  */
-export function pickBannerPhoto<T extends Readonly<{ width: number; height: number }>>(
-  candidates: readonly T[],
-): T | null {
+export function pickBannerPhoto<
+  T extends Readonly<{ width: number; height: number; chosenByCurator: boolean }>,
+>(candidates: readonly T[]): T | null {
+  const chosen = candidates.find((c) => c.chosenByCurator);
+
+  if (chosen !== undefined) {
+    return chosen;
+  }
+
   return candidates.find((c) => !showsWhole(c.width, c.height)) ?? candidates[0] ?? null;
 }
