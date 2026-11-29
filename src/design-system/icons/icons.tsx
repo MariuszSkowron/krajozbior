@@ -141,6 +141,24 @@ export function SignetIcon(props: IconProps) {
   );
 }
 
+// Logo Krajozbioru („Pieczęć”): pełniejszy pierścień z kropką do nagłówka i ikon karty.
+// Siatka 32 px, kontur 4 px; barwę niesie `currentColor`. Dekoracja: obok stoi napis.
+export function BrandMark({ className, size }: IconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" strokeWidth="4" />
+      <circle cx="16" cy="16" r="4.5" fill="currentColor" />
+    </svg>
+  );
+}
+
 // Miejsce: pinezka.
 export function PinIcon(props: IconProps) {
   return (
