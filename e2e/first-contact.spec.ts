@@ -163,7 +163,7 @@ for (const size of [
       );
       // The third way out is the same for every address (D-64 pkt 3): a later try or a message.
       await expect(page.getByRole("main").getByRole("status")).toContainText(
-        "Nadal nic? Spróbuj później albo napisz do nas:",
+        "Nadal nic? Napisz do nas:",
       );
       await expect(
         page.getByRole("main").getByRole("status").getByRole("link", { name: /@/ }),
