@@ -76,6 +76,17 @@ export function NewsIcon(props: IconProps) {
   );
 }
 
+// Zwijanie menu bocznego: ramka z lewym panelem i strzałką w jego stronę (obracana w CSS po zwinięciu).
+export function SidebarCollapseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M9.5 4.5v15" />
+      <path d="m16 9.5-2.5 2.5 2.5 2.5" />
+    </Icon>
+  );
+}
+
 // Symbole kategorii kart legendarnych (E6-4a, D-52): proste kontury rysowane od zera, bez godła,
 // herbów i znaków wydarzeń.
 

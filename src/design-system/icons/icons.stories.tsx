@@ -14,6 +14,7 @@ import {
   PinIcon,
   ProfileIcon,
   RosetteIcon,
+  SidebarCollapseIcon,
   SignetIcon,
 } from "./icons";
 
@@ -28,6 +29,7 @@ const icons = [
   ["Chcę zobaczyć", BookmarkIcon],
   ["Profil", ProfileIcon],
   ["Aktualności", NewsIcon],
+  ["Zwiń menu", SidebarCollapseIcon],
   ["Miejsce", PinIcon],
   ["Noc kultury", MoonStarIcon],
   ["Dziedzictwo", ColumnCapitalIcon],

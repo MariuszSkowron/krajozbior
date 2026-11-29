@@ -9,7 +9,11 @@ import {
   loginHref,
 } from "@/app/request-actor";
 import { LegendaryCard } from "@/design-system/components/legendary-card";
-import { buildWelcomeCard } from "@/features/welcome/domain/welcome-card";
+import {
+  buildWelcomeCard,
+  WELCOME_TEXTS,
+  welcomePath,
+} from "@/features/welcome/domain/welcome-card";
 import { getApprovedOrganizations } from "@/app/request-organizations";
 import { LogoutForm } from "@/app/shell/logout-form";
 import { REGION_LABELS } from "@/features/catalog/domain/collection";
@@ -178,9 +182,14 @@ export default async function MyPage({
           data-testid="profile-vault"
         >
           <h2 id="vault-title">Skrytka</h2>
-          <div className={styles.vaultCard}>
+          {/* Karta otwiera ponownie scenę odsłonięcia; „Ruszam w drogę” wraca tu, do Profilu. */}
+          <Link
+            className={styles.vaultCard}
+            href={welcomePath("/my")}
+            aria-label={`Obejrzyj kartę powitalną: ${WELCOME_TEXTS.eventName}`}
+          >
             <LegendaryCard {...buildWelcomeCard(accountCreatedAt)} headingLevel={3} />
-          </div>
+          </Link>
         </section>
       )}
       {/* D-66: wniosek „Zostań kuratorem” uruchomimy później; do tego czasu zapraszamy e-mailem. Nie

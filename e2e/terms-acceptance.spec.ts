@@ -490,6 +490,21 @@ test.describe("karta powitalna", () => {
     ).toBeVisible();
     await expect(vault).toContainText(today);
     await expect(vault).toContainText("Powitalna");
+
+    // Karta w Skrytce jest linkiem: otwiera scenę, a „Ruszam w drogę” wraca do Profilu.
+    const vaultLink = vault.getByRole("link", {
+      name: "Obejrzyj kartę powitalną: Witaj w Krajozbiorze",
+    });
+
+    await expect(vaultLink).toHaveAttribute("href", "/witaj?dalej=%2Fmy");
+    await vaultLink.focus();
+    await expect(vaultLink).toBeFocused();
+    await vaultLink.click();
+    await expect(page).toHaveURL(/\/witaj\?dalej=%2Fmy$/);
+    await waitForHydration(page);
+    await veil(page).click();
+    await page.getByRole("link", { name: "Ruszam w drogę" }).click();
+    await expect(page).toHaveURL(/\/my$/);
   });
 
   test("ograniczony ruch: karta jest od razu odsłonięta, fokus na karcie, Tab na „Ruszam w drogę”", async ({
