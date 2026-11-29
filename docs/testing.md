@@ -28,7 +28,7 @@ Testy szkieletu:
 - `brevo-sign-in-code` — kod logowania przez transport `brevo` z atrapą `fetch` (bez sieci): przy awarii Brevo odpowiedź jest taka sama dla nowego adresu, konta i administratora, a w logu nie ma adresu ani kodu; odmowa klucza daje `brevo_rejected` bez ponowienia.
 - `private-data-isolation` — wzorzec PRIV na technicznej tabeli kontrolnej: brak kontekstu = zero wierszy i odrzucony zapis, izolacja A/B, `WITH CHECK` dla cudzego `user_id`, rollback, brak wycieku kontekstu na tym samym połączeniu, odmowa zagnieżdżonego kontekstu; strażnik katalogu `tests/support/rls-guard.ts`.
 
-Każda nowa tabela z danymi prywatnymi dodaje w swojej zmianie test na harnessie: `findRowLevelSecurityGaps` dla tabeli oraz odmowę odczytu i zapisu cudzych wierszy przez połączenie `krajozbior_app`. Każda funkcja używająca danych prywatnych lub roli z zakresem wymaga testu integracyjnego potwierdzającego odmowę dostępu bez uprawnień (`docs/data-isolation.md`, sekcja 5).
+Każda nowa tabela z danymi prywatnymi dodaje w swojej zmianie test na harnessie: `findRowLevelSecurityGaps` dla tabeli oraz odmowę odczytu i zapisu cudzych wierszy przez połączenie `krajozbior_app`. Każda funkcja używająca danych prywatnych lub roli z zakresem wymaga testu integracyjnego potwierdzającego odmowę dostępu bez uprawnień (`docs/data-isolation.md`, sekcja 7).
 
 Test wgrywania kolekcji z pliku (`tests/integration/catalog-import.test.ts`) tworzy własne bazy na tym samym serwerze; opis polecenia jest w `docs/catalog-import.md`.
 
@@ -52,11 +52,11 @@ Skrypty w `scripts/test-env/` odtwarzają lokalnie joby `integration` i `e2e` z 
 
 **Stanowiska.** Każda kopia repozytorium ma własne środowisko, więc dwa stanowiska mogą testować jednocześnie. Nazwę stanowiska, porty i katalog stanu wylicza `scripts/test-env/test-env-station.mjs` (testy: `tests/scripts/test-env-station.test.ts`):
 
-| Kopia                        | Stanowisko     | Kontenery                                         | Aplikacja | Integracja  | E2E   |
-| ---------------------------- | -------------- | ------------------------------------------------- | --------- | ----------- | ----- |
-| główna (`.git` to katalog)   | `main`         | `krajozbior-testenv-main-e2e-pg`, `…-main-int-pg` | 3100      | 55432       | 55433 |
-| `.worktrees/ws-N` (N = 1–49) | `ws-N`         | `krajozbior-testenv-ws-N-e2e-pg`, `…-ws-N-int-pg` | 3100+N    | 55432+10·N  | +1    |
-| inna nazwa katalogu worktree | nazwa katalogu | `krajozbior-testenv-<nazwa>-e2e-pg`, `…-int-pg`   | 3150–3199 | 55932–56422 | +1    |
+| Kopia                                                  | Stanowisko     | Kontenery                                         | Aplikacja | Integracja  | E2E   |
+| ------------------------------------------------------ | -------------- | ------------------------------------------------- | --------- | ----------- | ----- |
+| główna (`.git` to katalog)                             | `main`         | `krajozbior-testenv-main-e2e-pg`, `…-main-int-pg` | 3100      | 55432       | 55433 |
+| `.worktrees/ws-N` (N = 1–49)                           | `ws-N`         | `krajozbior-testenv-ws-N-e2e-pg`, `…-ws-N-int-pg` | 3100+N    | 55432+10·N  | +1    |
+| inna nazwa katalogu worktree (także `ws-N` dla N ≥ 50) | nazwa katalogu | `krajozbior-testenv-<nazwa>-e2e-pg`, `…-int-pg`   | 3150–3199 | 55932–56422 | +1    |
 
 Porty są preferowane: zajęty port skrypt zastępuje wolnym portem wskazanym przez system (z zakresu 49152–65535). Zmienna `TEST_ENV_STATION` nadpisuje nazwę stanowiska (np. drugie środowisko z jednej kopii do diagnozy). Kontenery sprzed podziału na stanowiska (`krajozbior-testenv-e2e-pg`, `krajozbior-testenv-int-pg`) skrypty pomijają; usuń je ręcznie, gdy nikt ich nie używa.
 
@@ -75,7 +75,7 @@ Komputer lokalny wystarcza dla dwóch agentów, które budują lub testują, i k
 - **Naraz najwyżej 2 agenty z testami lub buildem** i 1–2 lekkie (przegląd, dokumentacja). Kolejne zadanie startuje, gdy zwolni się miejsce.
 - **Jeden lokalny przebieg E2E naraz.** Playwright lokalnie zawsze w jednym workerze (skrypty z `scripts/test-env/` to wymuszają). Kolejkę lokalnego E2E prowadzi orkiestrator. Agent nie czeka na wolne środowisko: dostaje E2E w zleceniu tylko wtedy, gdy orkiestrator przydzielił mu kolejkę; inaczej kończy na kodzie, `npm run check` i testach integracyjnych, a dotknięte spece E2E przed pushem uruchamia orkiestrator albo osobny agent.
 - **Przed pushem autor uruchamia lokalnie** `npm run check`, testy integracyjne plików dotykających zmienionego przypadku użycia (`npm run test:integration -- <pliki>`) i spece E2E dotkniętych ekranów, przez `scripts/test-env/` w kolejce E2E orkiestratora. **Pełne zestawy integracji i E2E idą w CI jako potwierdzenie.** Samo `npm run test:unit` (`npx vitest run <pliki>`) służy do szybkich przebiegów w trakcie pracy, nie jako kontrola końcowa. Recenzent uruchamia tylko testy związane z diffem. Gdy agent musi uruchomić integrację lokalnie, używa środowiska swojego stanowiska (`test-env-test.ps1 integration`) albo jednorazowego kontenera na wolnym porcie spoza zakresów stanowisk (np. 57442) i usuwa go po przebiegu.
-- **Pula stanowisk `ws-1`, `ws-2`.** Stałe worktree (np. `.claude/worktrees/ws-1`) z zainstalowanym `node_modules`. Agent dostaje wolne stanowisko i przełącza w nim gałąź (`git switch -c <gałąź> origin/main`), zamiast tworzyć worktree i uruchamiać `npm ci` od nowa. Po zmianie `package-lock.json` na `main` stanowisko robi `npm ci` raz.
+- **Stanowiska `ws-N`.** Stałe worktree w `.worktrees/ws-N` (zakłada je orkiestrator) z zainstalowanym `node_modules`. Agent dostaje wolne stanowisko i przełącza w nim gałąź (`git switch -c <gałąź> origin/main`), zamiast tworzyć worktree i uruchamiać `npm ci` od nowa. Po zmianie `package-lock.json` na `main` stanowisko robi `npm ci` raz.
 - **Vitest uruchamiaj ze ścieżki zaczynającej się od `C:\`** (wielka litera dysku, np. `Set-Location 'C:\...'` w PowerShell). Przebiegi uruchomione ze ścieżki `c:\` (mała litera, tak otwiera folder m.in. VS Code) kończyły się błędami, których nie było przy `C:\`; przyczyna nie jest zbadana. Liczbę wątków ogranicz, gdy działa drugi agent: `npx vitest run --maxWorkers=2`.
 - **Docker z limitem pamięci.** Kontenery `scripts/test-env/` startują z `--memory=1g` (dwa na stanowisko); jednorazowe kontenery uruchamiane ręcznie też dostają `--memory=1g`. Docker Desktop ma ustawiony limit pamięci (np. 6 GB), żeby nie zabrał jej przeglądarce i Node.
 - **Poprawki po przeglądzie sprawdza pełny `npm run check`** (zawiera `test:coverage`), nie tylko testy zmienionego pliku: poprawka często psuje coś obok, a samo `test:unit` nie łapie spadku poniżej progu pokrycia.
