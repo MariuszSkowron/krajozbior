@@ -69,7 +69,7 @@ const ENTRY_TEXTS = {
     title: "Załóż konto",
     intro: "Podaj adres e-mail. Wyślemy Ci kod, którym założysz konto. Hasła nie potrzebujesz.",
     sentence:
-      "Każda wielka kolekcja zaczyna się od pierwszego kroku. Gdziekolwiek dotrzesz, to miejsce zostanie z Tobą na dłużej.",
+      "Każda wielka kolekcja zaczyna się od jednego kroku. Gdziekolwiek dotrzesz, to miejsce zostanie z Tobą na dłużej.",
   },
 } as const;
 

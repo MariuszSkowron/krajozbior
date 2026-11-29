@@ -37,16 +37,19 @@ export const PRIVACY_POLICY_PATH = "/polityka-prywatnosci";
 // a tracking redirect by the provider.
 export function renderSignInCodeEmail(input: SignInCodeEmailInput): RenderedEmail {
   const { code, siteUrl, newAccount = false } = input;
-  const subject = `${code.replace(/[\r\n]+/g, " ")} — kod logowania (${APP_NAME})`;
+  const codeName = newAccount ? "kod do założenia konta" : "kod logowania";
+  const subject = `${code.replace(/[\r\n]+/g, " ")} — ${codeName} (${APP_NAME})`;
   const greeting = newAccount
     ? `Każda wielka kolekcja zaczyna się od jednego kroku — wpisz kod i ruszaj.`
     : null;
-  const rest = `Kod jest ważny ${SIGN_IN_CODE_VALIDITY_MINUTES} minut. To nie Ty prosisz o kod? Zignoruj tę wiadomość — bez kodu nikt nie zaloguje się na Twoje konto.`;
+  const rest = newAccount
+    ? `Kod jest ważny ${SIGN_IN_CODE_VALIDITY_MINUTES} minut. To nie Ty prosisz o kod? Zignoruj tę wiadomość — bez tego kodu nikt nie założy konta na ten adres.`
+    : `Kod jest ważny ${SIGN_IN_CODE_VALIDITY_MINUTES} minut. To nie Ty prosisz o kod? Zignoruj tę wiadomość — bez kodu nikt nie zaloguje się na Twoje konto.`;
   const warning = `Wpisz go tylko na stronie Krajozbioru i nie podawaj nikomu — nie poprosimy o niego e-mailem, telefonem ani wiadomością.`;
   const privacy = `Polityka prywatności: ${siteUrl.replace(/\/+$/, "")}${PRIVACY_POLICY_PATH}`;
 
   const text = [
-    `Twój kod logowania (${APP_NAME}): ${code}`,
+    `Twój ${codeName} (${APP_NAME}): ${code}`,
     "",
     ...(greeting === null ? [] : [greeting, ""]),
     rest,
@@ -65,7 +68,7 @@ export function renderSignInCodeEmail(input: SignInCodeEmailInput): RenderedEmai
 <html lang="pl">
 <head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>
 <body style="font-family: sans-serif; line-height: 1.5;">
-<p>Twój kod logowania (${escapeHtml(APP_NAME)}):</p>
+<p>Twój ${codeName} (${escapeHtml(APP_NAME)}):</p>
 <p style="font-size: 28px; font-weight: bold; letter-spacing: 4px;">${escapeHtml(code)}</p>
 ${greeting === null ? "" : `<p>${escapeHtml(greeting)}</p>\n`}<p>${escapeHtml(rest)}</p>
 <p>${escapeHtml(warning)}</p>

@@ -17,7 +17,7 @@ describe("buildWelcomeCard", () => {
       category: "krajozbior",
       eventName: "Witaj w Krajozbiorze",
       placeName: "Cała Polska przed Tobą",
-      collectionTitle: "Karta powitalna",
+      collectionTitle: "Pierwszy krok",
       dateLabel: "29.11.2026",
     });
   });

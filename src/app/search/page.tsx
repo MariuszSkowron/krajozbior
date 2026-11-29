@@ -11,7 +11,12 @@ import {
   listAllPublishedCollections,
   searchPublicCatalog,
 } from "@/features/catalog/application/public-search";
-import { REGION_LABELS, regionsLabelOf, type Region } from "@/features/catalog/domain/collection";
+import {
+  REGIONS,
+  REGION_LABELS,
+  regionsLabelOf,
+  type Region,
+} from "@/features/catalog/domain/collection";
 import { cardCoverImage } from "@/features/catalog/domain/collection-cover";
 import { MAX_COLLECTIONS_PER_LIST } from "@/features/catalog/domain/limits";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
@@ -49,9 +54,15 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const phrase = (first((await searchParams).q) ?? "").trim();
   const usable = phrase.length >= 2 && phrase.length <= SEARCH_MAX_LENGTH;
+  const rawRegion = first((await searchParams).region);
+  const region = REGIONS.find((code) => code === rawRegion);
+  const listTitle =
+    region === undefined
+      ? "Wszystkie kolekcje"
+      : `Kolekcje: ${REGION_LABELS[region].toLowerCase()}`;
 
   return {
-    title: usable ? `Wyniki dla „${phrase}” — Krajozbiór` : "Wszystkie kolekcje — Krajozbiór",
+    title: usable ? `Wyniki dla „${phrase}” — Krajozbiór` : `${listTitle} — Krajozbiór`,
   };
 }
 

@@ -105,7 +105,9 @@ test.describe("saved collections", () => {
     const main = page.getByRole("main");
 
     await expect(main.getByText("Chcesz dodać tę kolekcję do swoich?")).toBeVisible();
-    await expect(main.getByRole("link", { name: "Tak, załóż konto", exact: true })).toHaveAttribute(
+    await expect(
+      main.getByRole("link", { name: "Tak, zakładam konto", exact: true }),
+    ).toHaveAttribute(
       "href",
       `/login/zaloz-konto?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}`,
     );
