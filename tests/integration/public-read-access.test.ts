@@ -542,15 +542,18 @@ describe("public read of collections and places (guest context)", () => {
       title: "Publiczna strony głównej",
       region: "pomorskie",
       extraRegions: [],
+      kind: "theme",
       organization: { name: "Gmina B" },
       placeCount: 2,
       cover: null,
     });
-    // The fields are public ones only: no organization id, no version, no status.
+    // The fields are public ones only (the kind, land or theme, is shown in the public list of
+    // all collections): no organization id, no version, no status.
     expect(Object.keys(list[0]!).sort()).toEqual([
       "cover",
       "extraRegions",
       "id",
+      "kind",
       "organization",
       "placeCount",
       "region",
