@@ -15,6 +15,8 @@ Repozytorium powstało z szablonu `ai-repo-starter`.
 
 ## Dla oceniających: zacznij tutaj
 
+**Serwis działa pod adresem <https://krajozbior.pl>**, na telefonie i komputerze. Konto założysz bez zaproszenia: wpisujesz e-mail i dostajesz kod. Jak w pięć minut sprawdzić najważniejsze ścieżki, opisuje sekcja [„Sprawdź w pięć minut”](docs/dla-oceniajacych/README.md#sprawdź-w-pięć-minut).
+
 Jeden punkt wejścia: **[docs/dla-oceniajacych/](docs/dla-oceniajacych/README.md)**. Znajdziesz tam opis w dwie minuty, spis „który plik odpowiada na które pytanie” i mapę wymogów konkursu z odnośnikami do kodu, testów i PR-ów. Pozostałe ważne pliki:
 
 | Plik                                   | Na jakie pytanie odpowiada                                                                |
@@ -30,14 +32,14 @@ Jeden punkt wejścia: **[docs/dla-oceniajacych/](docs/dla-oceniajacych/README.md
 - **Wizyty.** Odkrywca potwierdza wizytę lokalizacją telefonu na miejscu albo dopisuje wcześniejsze wizyty. Postęp w kolekcji widzi jako liczbę zebranych miejsc, np. 9/24.
 - **Kuratorzy.** Gotowe kolekcje przygotowują kuratorzy: gminy, organizacje turystyczne i lokalni przewodnicy. Użytkownicy mogą też tworzyć własne kolekcje.
 
-Działa pełna ścieżka: kurator publikuje kolekcję, gość ją ogląda, a odkrywca zakłada konto, zapisuje kolekcję, potwierdza wizytę lokalizacją i widzi postęp. Do tego działają strona główna, wyszukiwarka, mapa, zdjęcia miejsc z Wikimedia Commons, aktualności, profil ze statystykami i usunięcie konta. Szczegóły i lista PR-ów: [Stan realizacji](docs/dla-oceniajacych/stan-realizacji.md). Aplikacja działa w przeglądarce na komputerze i telefonie.
+Działa pełna ścieżka: kurator publikuje kolekcję, gość ją ogląda, a odkrywca zakłada konto, zapisuje kolekcję, potwierdza wizytę lokalizacją i widzi postęp. Nowy odkrywca dostaje kartę powitalną i odsłania ją raz, po akceptacji regulaminu. Do tego działają ekran Start, wyszukiwarka, mapa, zdjęcia miejsc z Wikimedia Commons, aktualności, profil ze statystykami i usunięcie konta. Szczegóły i lista PR-ów: [Stan realizacji](docs/dla-oceniajacych/stan-realizacji.md). Aplikacja działa w przeglądarce na komputerze i telefonie.
 
 ## Codzienny start (Visual Studio Code)
 
 1. Oba foldery leżą obok siebie: `krajozbior` i `krajozbior-docs`.
 2. W folderze dokumentacji kliknij dwukrotnie plik `krajozbior.code-workspace` (albo w VS Code: **File → Open Workspace from File…** i wskaż ten plik). ✅ Po lewej widać dwa foldery: najpierw kod, potem dokumentację.
 3. Otwórz panel Claude Code: ikona Claude na pasku bocznym albo `Ctrl+Shift+P` → „Claude Code: Open”. Agent pracuje w folderze kodu i ma dostęp do folderu dokumentacji.
-4. Przy pierwszym otwarciu VS Code zaproponuje rekomendowane rozszerzenia (Claude Code, Prettier, ESLint, Playwright) — kliknij **Install**.
+4. Przy pierwszym otwarciu VS Code zaproponuje zalecane rozszerzenia (Claude Code, Prettier, ESLint, Playwright) — kliknij **Install**.
 
 ## Uruchomienie lokalne
 
@@ -69,7 +71,7 @@ Aplikacja działa pod adresem `http://localhost:3000`. Uwaga: `compose.yaml` jes
 | `npm run auth:create-admin -- --email <e-mail>`                         | konto administratora (hasło z `ADMIN_PASSWORD`)               |
 | `npm run auth:throttle -- <polecenie>`                                  | blokada i odblokowanie limitów logowania i próśb o kod        |
 
-Na Windows lokalne środowisko testowe (integracja i E2E): `powershell -ExecutionPolicy Bypass -File scripts/test-env/test-env-test.ps1`.
+W systemie Windows lokalne środowisko testowe (integracja i E2E): `powershell -ExecutionPolicy Bypass -File scripts/test-env/test-env-test.ps1`.
 
 ## Struktura
 
@@ -80,7 +82,7 @@ docs/                     architektura, standardy, testy, izolacja danych, desig
 .ai/                      publiczna konfiguracja skilli agentów (reszta .ai/ jest lokalna i ignorowana)
 .claude/                  uprawnienia (settings.json), hooki strażnicze, skille
 .github/                  CI, guard, CodeQL, CODEOWNERS, szablon PR, Dependabot, ruleset ochrony main, bot.json
-.vscode/extensions.json   rekomendowane rozszerzenia VS Code
+.vscode/extensions.json   zalecane rozszerzenia VS Code
 scripts/                  db-roles, setup-github.ps1, bot-token.ps1, test-env/
 LICENSE                   wszelkie prawa zastrzeżone (kod publiczny tylko do wglądu)
 src/                      app (routing), features (domeny), design-system, lib (infrastruktura)
@@ -89,7 +91,7 @@ tests/, e2e/              testy jednostkowe i integracyjne, testy przeglądarkow
 
 ## Zasady w skrócie
 
-Agent nigdy nie pushuje do `main`, nie scala i nie zatwierdza PR. Wolno mu tylko włączyć auto-merge; GitHub scala PR, gdy przejdą testy, przeglądy agentów i, dla zmian wrażliwych, zatwierdzenie właściciela. Agenci pracują na GitHub jako aplikacja GitHub projektu (bot), a token odnawia `scripts/bot-token.ps1`. Szczegóły: `AGENTS.md`, `SDLC.md`, `docs/agent-workflow.md`.
+Agent nigdy nie wysyła zmian bezpośrednio do `main`, nie scala i nie zatwierdza PR. Wolno mu tylko włączyć auto-merge; GitHub scala PR, gdy przejdą testy i przeglądy agentów, a właściciel go zatwierdzi (dotyczy każdego PR). Agenci pracują na GitHubie jako aplikacja projektu (bot), a token odnawia `scripts/bot-token.ps1`. Szczegóły: `AGENTS.md`, `SDLC.md`, `docs/agent-workflow.md`.
 
 ## Licencja
 

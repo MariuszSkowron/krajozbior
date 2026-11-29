@@ -32,14 +32,14 @@ Poza zakresem tego epiku (należy do innych): zapowiedź skrytki (E6), okładki 
 ### S1. Strona główna
 
 - **[Z]** Odkrywca widzi podsumowanie albumu, ulubione kolekcje, kolekcje w okolicy, ostatnio odwiedzone i wyszukiwarkę.
-- **[Z]** „W okolicy” liczy się z lokalizacji, a pozycja nie jest zapisywana.
+- **[Z]** Gdy sekcja „W okolicy” korzysta z lokalizacji, pozycja nie jest zapisywana.
 - **[Z]** „Ulubione kolekcje” to kolekcje zapisane przez odkrywcę, ostatnio używane na górze.
 - **[Z]** Postęp jako liczba „9/24”, nie procent.
 - **[Z]** Gość widzi krótkie przedstawienie produktu, wyszukiwarkę, „W okolicy” po kliknięciu i sześć ostatnio opublikowanych kolekcji z linkiem „Wszystkie kolekcje”.
 - **[P]** „Ostatnio używana” kolekcja to późniejsza z dwóch dat: zapisu kolekcji i ostatniej własnej wizyty w którymkolwiek jej miejscu.
 - **[P]** Sekcje osobiste pokazują tylko kolekcje i miejsca, które widzi gość, także wtedy, gdy odkrywca jest kuratorem i mógłby odczytać więcej (np. szkic własnej organizacji).
 - **[P]** Podsumowanie albumu: liczba odkrytych miejsc (wizyty obu rodzajów, także w miejscach, które wypadły z kolekcji), liczba województw i liczba zapisanych kolekcji.
-- **[P]** „Ostatnio odwiedzone”: pięć ostatnich wizyt; wizyta miejsca, którego nie ma już w żadnej publicznej kolekcji, zostaje na liście jako „Miejsce niedostępne w katalogu”, bez nazwy i linku, żeby lista zgadzała się z liczbą odkrytych miejsc.
+- **[P]** „Ostatnio odwiedzone”: pięć ostatnich wizyt; wizyta w miejscu, którego nie ma już w żadnej publicznej kolekcji, zostaje na liście jako „Miejsce niedostępne w katalogu”, bez nazwy i linku, żeby lista zgadzała się z liczbą odkrytych miejsc.
 
 ### S2. Wyszukiwarka
 
@@ -55,18 +55,18 @@ Poza zakresem tego epiku (należy do innych): zapowiedź skrytki (E6), okładki 
 - **[Z]** Panel wybranego miejsca obok listy na komputerze; na telefonie karta prowadzi do strony miejsca.
 - **[Z]** Na mapie odwiedzone miejsca różnią się kształtem i tekstem, nie tylko kolorem; lista kart zostaje widokiem domyślnym i pełnym zamiennikiem mapy.
 - **[Z]** Zaznaczanie wielu wizyt z przeszłości na liście działa dalej.
-- **[P]** Filtr ma trzy pozycje z liczbami: „Wszystkie (24)”, „Odwiedzone (9)”, „Do odwiedzenia (15)”, widzi go tylko zalogowany odkrywca i działa także bez JavaScriptu.
+- **[P]** Filtr ma trzy pozycje z liczbami: „Wszystkie (24)”, „Odwiedzone (9)”, „Do odwiedzenia (15)”, działa także bez JavaScriptu i widzi go tylko zalogowany odkrywca.
 
 ### S4. „Nowa w okolicy” i filtr „Moich kolekcji”
 
 - **[Z]** Oznaczenie „Nowa w okolicy” i filtr „Moich kolekcji” według postępu. Termin: po konkursie, za zgodą właściciela.
-- **[Z]** Zmiana zakresu (decyzja właściciela z 22.11.2026): blok „Pokaż nowe w okolicy” zniknął z „Moich kolekcji”. Zostaje filtr według postępu, jako przyciski stanu działające bez JavaScriptu; oznaczenie „Nowa w okolicy” zostaje tylko na stronie głównej.
+- **[Z]** Zmiana zakresu (decyzja właściciela z 22 listopada 2026 roku): blok „Pokaż nowe w okolicy” zniknął z „Moich kolekcji”. Zostaje filtr według postępu, jako przyciski stanu działające bez JavaScriptu; oznaczenie „Nowa w okolicy” zostaje tylko na stronie głównej.
 
 ## 3. Najważniejsze decyzje techniczne
 
-- **Bez nowego modułu i bez zmian w bazie.** Odczyty publiczne (lista kolekcji, wyszukiwarka, punkty środkowe dla „W okolicy”, współrzędne miejsc) trafiły do modułu katalogu i zawsze działają w kontekście gościa, więc zalogowany kurator widzi tam dokładnie to co gość. Odczyty prywatne (podsumowanie, ulubione, ostatnie wizyty) trafiły do modułu albumu i działają w kontekście użytkownika.
+- **Bez nowego modułu i bez zmian w bazie.** Odczyty publiczne (lista kolekcji, wyszukiwarka, punkty środkowe dla „W okolicy”, współrzędne miejsc) trafiły do modułu katalogu i zawsze działają w kontekście gościa, więc zalogowany kurator widzi tam dokładnie to, co gość. Odczyty prywatne (podsumowanie, ulubione, ostatnie wizyty) trafiły do modułu albumu i działają w kontekście użytkownika.
 - **Jawny filtr publiczności w odczytach prywatnych.** Reguły bazy przepuszczają kuratorowi szkice jego organizacji, więc każde zapytanie strony głównej ma własny warunek „kolekcja opublikowana przez zatwierdzoną organizację”. Reguły dostępu w bazie są drugą, niezależną warstwą.
-- **Polskie znaki bez rozszerzeń bazy.** Tekst i fraza są sprowadzane do liter bez znaków diakrytycznych tą samą tabelą znaków w bazie i w kodzie aplikacji; wspólny test na prawdziwej bazie porównuje oba wyniki. Wyszukiwanie ma limit czasu, a jego wydajność zmierzono na danych syntetycznych (200 kolekcji, 5 000 miejsc).
+- **Polskie znaki bez rozszerzeń bazy.** Tekst i fraza są sprowadzane do liter bez znaków diakrytycznych tą samą tabelą znaków w bazie i w kodzie aplikacji; wspólny test na prawdziwej bazie porównuje oba wyniki. Wyszukiwanie ma limit czasu, a jego wydajność zmierzono na danych syntetycznych (200 kolekcji, 5000 miejsc).
 - **Stan widoku w adresie strony.** Filtr, wybrane miejsce i widok mapy to parametry adresu: działają bez JavaScriptu, link można udostępnić, a przycisk „Wstecz” działa.
 - **Panel miejsca jako ulepszenie.** Karta jest zwykłym linkiem do strony miejsca; na komputerze mały skrypt zamienia kliknięcie na otwarcie panelu.
 - **„W okolicy” liczone w przeglądarce.** Serwer wysyła publiczną listę kolekcji z punktem środkowym ich miejsc, a odległość liczy przeglądarka. Lokalizację aplikacja odczytuje wyłącznie po kliknięciu „Pokaż kolekcje w okolicy”, także wtedy, gdy przeglądarka ma już zgodę.
@@ -97,7 +97,7 @@ Wymagane testy odmowy dostępu (wszystkie istnieją w repozytorium):
 
 ## Podział na PR-y
 
-Każdy PR zostawia działającą aplikację bez martwych linków i był scalany osobno, po pełnym CI i przeglądzie.
+Każdy PR zostawiał działającą aplikację bez martwych linków i był scalany osobno, po pełnym CI i przeglądzie.
 
 | Krok  | Zakres                                                                   | Historyjka       | PR  |
 | ----- | ------------------------------------------------------------------------ | ---------------- | --- |
@@ -115,7 +115,7 @@ Specyfikacja określiła też kolejność cięcia przy braku czasu (najpierw map
 **Recenzent:** Claude Sonnet, inny model niż autor (Opus). **Werdykt:** prośba o zmiany przed pierwszym PR-em.
 
 - **0 uwag blokujących.**
-- **2 ważne.** (1) Zapytania osobistych sekcji strony głównej nie miały jawnego warunku publiczności, więc kurator mógłby zobaczyć tam własny szkic albo wycofaną kolekcję, a lista ostatnich wizyt mogłaby rozjechać się z ich liczbą. (2) Pierwszy PR zostawiałby martwy link do wyszukiwarki, która powstawała dopiero w drugim, a harmonogram nie miał punktu decyzji o cięciu.
+- **2 ważne.** (1) Zapytania osobistych sekcji strony głównej nie miały jawnego warunku publiczności, więc kurator mógłby zobaczyć tam własny szkic albo wycofaną kolekcję, a lista ostatnich wizyt mogłaby nie zgadzać się z ich liczbą. (2) Pierwszy PR zostawiałby martwy link do wyszukiwarki, która powstawała dopiero w drugim, a harmonogram nie miał punktu decyzji o cięciu.
 - **6 średnich**, m.in.: wyszukiwanie polskich znaków zależne od ustawień językowych bazy, pomiar wydajności na zbyt małych danych, odczyt lokalizacji bez gestu użytkownika przy wcześniej udzielonej zgodzie, wymagania serwera kafelków mapy.
 - **6 drobnych**, m.in. numeracja pytań i jedno zdanie o nagłówkach.
 
@@ -127,12 +127,12 @@ Specyfikacja określiła też kolejność cięcia przy braku czasu (najpierw map
 
 Każdy PR epiku miał przegląd poziomu A (dane prywatne i zakres dostępu; zob. [Proces](proces-i-przeglady.md)) wykonany przez agenta Opus, innego niż autor, z osobną oceną bezpieczeństwa i izolacji danych. Poprawki po przeglądzie sprawdzał kolejny, niezależny agent.
 
-| PR  | Zakres              | Pierwszy przegląd                                                    | Po poprawkach                                                                                                                                                       |
-| --- | ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #38 | strona główna       | zatwierdzony; 0 blokujących, 0 ważnych, 4 drobne, 7 kosmetycznych    | drobne poprawione (m.in. liczenie województw tylko z publicznych kolekcji, pomiar czasu strony); weryfikacja: zatwierdzony                                          |
-| #39 | wyszukiwarka        | zatwierdzony; 0 blokujących, 0 ważnych, 6 drobnych, 4 kosmetyczne    | drobne poprawione (m.in. limit czasu na całe wyszukiwanie, odmiana nazw województw); weryfikacja: zatwierdzony                                                      |
-| #40 | „W okolicy”         | zatwierdzony; 0 blokujących, 0 ważnych, 3 drobne, 4 kosmetyczne      | własny limit czasu odczytu lokalizacji z testem regresji; weryfikacja: zatwierdzony                                                                                 |
-| #41 | kolekcja jako album | zatwierdzony; 0 blokujących, 0 ważnych, 2 drobne, 3 kosmetyczne      | panel nie pokazuje przycisku listy, gdy nie udało się wczytać wizyt (z testem regresji)                                                                             |
-| #49 | mapa                | prośba o zmiany; 0 blokujących, 2 średnie, 5 drobnych, 2 kosmetyczne | poprawione przed scaleniem: obszar mapy liczony zawsze z całej kolekcji (ważne dla prywatności) i obsługa klawiatury w okienku znacznika; weryfikacja: zatwierdzony |
+| PR  | Zakres              | Pierwszy przegląd                                                    | Po poprawkach                                                                                                                                                         |
+| --- | ------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #38 | strona główna       | zatwierdzony; 0 blokujących, 0 ważnych, 4 drobne, 7 kosmetycznych    | drobne poprawione (m.in. liczenie województw tylko z publicznych kolekcji, pomiar czasu strony); weryfikacja: zatwierdzony                                            |
+| #39 | wyszukiwarka        | zatwierdzony; 0 blokujących, 0 ważnych, 6 drobnych, 4 kosmetyczne    | drobne poprawione (m.in. limit czasu na całe wyszukiwanie, odmiana nazw województw); weryfikacja: zatwierdzony                                                        |
+| #40 | „W okolicy”         | zatwierdzony; 0 blokujących, 0 ważnych, 3 drobne, 4 kosmetyczne      | własny limit czasu odczytu lokalizacji z testem regresji; weryfikacja: zatwierdzony                                                                                   |
+| #41 | kolekcja jako album | zatwierdzony; 0 blokujących, 0 ważnych, 2 drobne, 3 kosmetyczne      | panel nie pokazuje przycisku listy, gdy nie udało się wczytać wizyt (z testem regresji)                                                                               |
+| #49 | mapa                | prośba o zmiany; 0 blokujących, 2 średnie, 5 drobnych, 2 kosmetyczne | poprawione przed scaleniem: obszar mapy liczony zawsze z całej kolekcji (istotne dla prywatności) i obsługa klawiatury w okienku znacznika; weryfikacja: zatwierdzony |
 
-Każdy przegląd zawiera osobną ocenę bezpieczeństwa i izolacji danych; we wszystkich pięciu PR-ach ta ocena przeszła albo jej uwagi poprawiono przed scaleniem.
+Każdy przegląd zawiera osobną ocenę bezpieczeństwa i izolacji danych; we wszystkich pięciu PR-ach ta ocena wypadła pozytywnie albo jej uwagi poprawiono przed scaleniem.
