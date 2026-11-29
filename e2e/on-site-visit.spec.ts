@@ -159,7 +159,7 @@ test.describe("confirming a visit on site", () => {
       "href",
       malborkHref,
     );
-    await expect(next).toContainText("1 z 3 odkrytych.");
+    await expect(next).toContainText("1/3");
     await expect(next).toContainText("Kolejny cel");
     await expect(next.getByRole("link", { name: "Zamek w Gniewie" })).toHaveCount(0);
     await expect(message).toBeFocused();

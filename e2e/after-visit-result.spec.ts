@@ -293,7 +293,7 @@ test.describe("the result of a visit is visible", () => {
 
     const next = page.getByRole("list", { name: "Co dalej" });
 
-    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
+    await expect(next).toContainText("Kolekcja kompletna");
     await expect(next).not.toContainText("Kolejny cel");
     await expectCompleteEverywhere(page);
     await page.context().close();
@@ -311,7 +311,7 @@ test.describe("the result of a visit is visible", () => {
 
     const next = page.getByRole("list", { name: "Co dalej" });
 
-    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
+    await expect(next).toContainText("Kolekcja kompletna");
     await expect(next).not.toContainText("Kolejny cel");
     await expectCompleteEverywhere(page);
     await page.context().close();

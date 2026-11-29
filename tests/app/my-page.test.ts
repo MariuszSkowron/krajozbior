@@ -108,20 +108,20 @@ describe("profile page", () => {
   it("invites an explorer to become a curator by e-mail, marked as in preparation, without a button (D-66)", async () => {
     const html = renderToStaticMarkup(await MyPage());
 
-    expect(html).toMatch(
-      /<h2 id="curator-invite-title"[^>]*>Zostań kuratorem <span[^>]*>W przygotowaniu<\/span><\/h2>/,
-    );
-    expect(html).toContain('<a href="mailto:partnerzy@krajozbior.pl">partnerzy@krajozbior.pl</a>');
+    expect(html).toMatch(/<a href="mailto:partnerzy@krajozbior\.pl"[^>]*>/);
+    expect(html).toMatch(/id="tile-curator-title"[^>]*>Zostań kuratorem<\/span>/);
+    expect(html).toMatch(/id="tile-curator-badge"[^>]*>W przygotowaniu<\/span>/);
+    expect(html).toContain("partnerzy@krajozbior.pl");
     expect(html).not.toMatch(/<button[^>]*>[^<]*kurator/i);
   });
 
   it("does not invite a curator or an administrator to become one", async () => {
     mocks.getApprovedOrganizations.mockResolvedValue([{ id: "o1", name: "Gmina" }]);
-    expect(renderToStaticMarkup(await MyPage())).not.toContain("curator-invite-title");
+    expect(renderToStaticMarkup(await MyPage())).not.toContain("tile-curator-title");
 
     mocks.getApprovedOrganizations.mockResolvedValue([]);
     mocks.getActor.mockResolvedValue({ id, role: "admin" });
-    expect(renderToStaticMarkup(await MyPage())).not.toContain("curator-invite-title");
+    expect(renderToStaticMarkup(await MyPage())).not.toContain("tile-curator-title");
   });
 
   it("says Administrator to an administrator, without a sentence about a panel", async () => {
@@ -292,9 +292,9 @@ describe("profile page", () => {
     // The main menu has "Moje kolekcje" and "Chcę zobaczyć", so the profile does not repeat them.
     // The invitation to become a curator (D-66) is a mailto link to the partners' address.
     expect(hrefs).toEqual([
-      "mailto:partnerzy@krajozbior.pl",
       "/my/settings",
       "mailto:kontakt@krajozbior.pl",
+      "mailto:partnerzy@krajozbior.pl",
     ]);
     expect(html).not.toContain("Moje kolekcje");
     expect(html).not.toContain("Chcę zobaczyć");
@@ -324,10 +324,10 @@ describe("profile page", () => {
     const hrefs = [...on.matchAll(/<a [^>]*href="([^"]+)"/g)].map((match) => match[1]);
 
     expect(hrefs).toEqual([
-      "mailto:partnerzy@krajozbior.pl",
       "/my/reports",
       "/my/settings",
       "mailto:kontakt@krajozbior.pl",
+      "mailto:partnerzy@krajozbior.pl",
     ]);
     expect(on).toContain("Moje zgłoszenia");
     vi.unstubAllEnvs();

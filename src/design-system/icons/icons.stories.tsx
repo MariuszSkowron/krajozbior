@@ -7,14 +7,17 @@ import {
   CardsIcon,
   ColumnCapitalIcon,
   CompassRoseIcon,
+  FlagIcon,
   HomeIcon,
   LeafIcon,
+  MailIcon,
   MoonStarIcon,
   NewsIcon,
   PinIcon,
   ProfileIcon,
   RosetteIcon,
   SignetIcon,
+  SlidersIcon,
 } from "./icons";
 
 const meta = { title: "Foundation/Ikony" } satisfies Meta;
@@ -35,6 +38,9 @@ const icons = [
   ["Przyroda i niebo", LeafIcon],
   ["Szlak i wspólnota", CompassRoseIcon],
   ["Krajozbiór", SignetIcon],
+  ["Moje zgłoszenia", FlagIcon],
+  ["Ustawienia", SlidersIcon],
+  ["Napisz do nas", MailIcon],
 ] as const;
 
 export const Logo: Story = {

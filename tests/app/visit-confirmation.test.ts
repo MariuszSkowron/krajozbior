@@ -275,7 +275,20 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     const text = textOf(root);
 
     expect(text).toContain("Most Tczewski jest w Twoim albumie.");
-    expect(text).toContain("Mosty i zamki · 1 z 3 odkrytych.");
+    expect(text).toContain("Twoje kolekcje z tym miejscem");
+    expect(text).toContain("Mosty i zamki");
+    expect(
+      flatten(root).some((node) => {
+        const props = node.props as { visited?: number; total?: number };
+
+        return props?.visited === 1 && props?.total === 3;
+      }),
+    ).toBe(true);
+    expect(
+      flatten(root).some(
+        (node) => (node.props as { href?: string })?.href === "/collections/mosty",
+      ),
+    ).toBe(true);
     expect(text).toContain("Kolejny cel jest blisko: Zamek w Gniewie");
     expect(text).toContain("Odwiedzone");
     expect(
@@ -300,7 +313,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     const text = textOf(VisitConfirmation({ placeId: "p1", initialWanted: false }));
 
     expect(text).toContain("To miejsce jest w Twoim albumie.");
-    expect(text).toContain("Mosty i zamki · 1 z 3 odkrytych.");
+    expect(text).toContain("Mosty i zamki");
     expect(text).not.toContain("Kolejny cel");
   });
 

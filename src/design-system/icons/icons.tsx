@@ -159,6 +159,37 @@ export function BrandMark({ className, size }: IconProps) {
   );
 }
 
+// Moje zgłoszenia: chorągiewka na maszcie.
+export function FlagIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 21V4" />
+      <path d="M6 5h11l-2.5 3.5L17 12H6" />
+    </Icon>
+  );
+}
+
+// Ustawienia: dwa suwaki.
+export function SlidersIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 8h9M17 8h3M4 16h3M11 16h9" />
+      <circle cx="15" cy="8" r="2" />
+      <circle cx="9" cy="16" r="2" />
+    </Icon>
+  );
+}
+
+// Napisz do nas: koperta.
+export function MailIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+      <path d="m4.5 7.5 7.5 6 7.5-6" />
+    </Icon>
+  );
+}
+
 // Miejsce: pinezka.
 export function PinIcon(props: IconProps) {
   return (
