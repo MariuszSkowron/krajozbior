@@ -4,8 +4,13 @@
  * faktów 5/12 z linią z lewej; pod spodem sekcja „Kolekcje z tym miejscem” na całą szerokość ramy.
  * Do 64 rem jedna kolumna (12 kolumn nie mieści tekstu). Tylko tokeny z tokens.css.
  */
+/*
+ * Siatki jednokolumnowe mają jawną ścieżkę `minmax(0, 1fr)`: bez niej ścieżka `auto` rośnie do
+ * najszerszej niełamliwej treści (długi adres, słowo, zdjęcie) i wypycha stronę poza okno.
+ */
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-xl);
   padding-block: var(--space-md) var(--space-xl);
   /* Szerokość etykiety w wierszu faktów (88 px z makiety), wspólna dla faktów i źródeł. */
@@ -14,11 +19,14 @@
 
 .top {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);
 }
 
 .head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: var(--space-sm);
   align-content: start;
 }
@@ -70,12 +78,14 @@
 
 .rest {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-lg);
   align-content: start;
 }
 
 .visit {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
 }
 
@@ -111,6 +121,7 @@
 .fact dd {
   margin: 0;
   max-width: 40rem;
+  overflow-wrap: anywhere;
   white-space: pre-line;
 }
 
