@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cardCoverImage,
+  metaDescription,
   ogCoverDescription,
   ogImageUrl,
   showsWhole,
@@ -69,6 +70,23 @@ describe("ogImageUrl (E4-3)", () => {
     expect(ogImageUrl(undefined, { photoId: ID })).toBeNull();
     expect(ogImageUrl("  ", { photoId: ID })).toBeNull();
     expect(ogImageUrl("nie adres", { photoId: ID })).toBeNull();
+  });
+});
+
+describe("metaDescription (opis strony kolekcji)", () => {
+  it("keeps a short summary and collapses white space", () => {
+    expect(metaDescription("  Zamki \n  Pomorza ")).toBe("Zamki Pomorza");
+  });
+
+  it("is empty for an empty summary", () => {
+    expect(metaDescription("  ")).toBe("");
+  });
+
+  it("cuts a long summary at a word with an ellipsis, within the limit", () => {
+    const text = metaDescription("słowo ".repeat(60));
+
+    expect(Array.from(text).length).toBeLessThanOrEqual(155);
+    expect(text.endsWith("słowo…")).toBe(true);
   });
 });
 

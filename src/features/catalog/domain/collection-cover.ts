@@ -84,6 +84,28 @@ export function ogCoverDescription(cover: CoverCreditInput): string {
   return `${prefix}${Array.from(author).slice(0, room).join("")}…${suffix}`;
 }
 
+const META_DESCRIPTION_MAX = 155;
+
+/**
+ * Opis strony kolekcji dla wyszukiwarek i podglądu linku: streszczenie kolekcji z pojedynczymi
+ * spacjami, przycięte na granicy słowa (z wielokropkiem) do ok. 155 znaków. Pusty tekst, gdy
+ * kolekcja nie ma streszczenia (strona zostaje wtedy przy opisie serwisu).
+ */
+export function metaDescription(summary: string, max = META_DESCRIPTION_MAX): string {
+  const text = summary.replace(/\s+/g, " ").trim();
+  const chars = Array.from(text);
+
+  if (chars.length <= max) {
+    return text;
+  }
+
+  const cut = chars.slice(0, max - 1).join("");
+  const space = cut.lastIndexOf(" ");
+  const word = space > max / 2 ? cut.slice(0, space) : cut;
+
+  return `${word.replace(/[\s,;:.\-–—]+$/, "")}…`;
+}
+
 /**
  * Adres obrazu do `og:image` (JPEG 1200 px) pod adresem serwisu albo `null`, gdy kolekcja nie ma
  * okładki albo serwis nie zna swojego adresu (`BETTER_AUTH_URL`): podgląd linku wymaga adresu
@@ -116,4 +138,15 @@ export function showsWhole(width: number, height: number): boolean {
   const ratio = width / height;
 
   return ratio < 4 / 3 || ratio > 16 / 9;
+}
+
+/**
+ * Zdjęcie na poziomy baner kolekcji: pierwsze, które nie wymaga pokazania w całości
+ * (proporcje 4:3–16:9), z kandydatów w dotychczasowej kolejności (wybór kuratora, potem miejsca
+ * wg pozycji). Gdy takiego nie ma, zostaje pierwszy kandydat, czyli dotychczasowy wybór.
+ */
+export function pickBannerPhoto<T extends Readonly<{ width: number; height: number }>>(
+  candidates: readonly T[],
+): T | null {
+  return candidates.find((c) => !showsWhole(c.width, c.height)) ?? candidates[0] ?? null;
 }
