@@ -4,7 +4,7 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: wydanie konkursowe z 29 listopada 2026 roku jest opisane niżej jako 1.0.0, ale repozytorium nie ma jeszcze znacznika wersji (tagu) ani wydania (Release) na GitHubie, a `package.json` ma wersję 0.1.0.
+Stan formalny: wydanie konkursowe z 29 listopada 2026 roku jest opisane niżej jako 1.0.0, a `package.json` ma wersję 1.0.0. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu tej zmiany.
 
 ## [Nieopublikowane]
 
@@ -13,6 +13,11 @@ Zmiany scalone po wydaniu konkursowym, tego samego dnia:
 - Dokumentacja dla oceniających po wydaniu: stan z 29 listopada, sprawdzenie w pięć minut i mapa wymogów konkursu (#159).
 - Rozmyte tło za zdjęciem na kartach kolekcji i aktualności oraz strona miejsca w dwóch kolumnach, bez wystawania poza okno (#160).
 - Nowy Profil ze Skrytką obok panelu konta, równe pola zdjęć w aktualnościach, miniatury aktualności na Starcie i nowa ikona „Moich kolekcji” w menu (#161).
+- Opis początku projektu i sprawdzone dowody wymogów konkursu w dokumentacji dla oceniających (#162).
+- Pierwsze wdrożenie z klienta połączeń w Windows i sprawdzanie stanu bazy bez fałszywych błędów w dzienniku (#163).
+- Zaplecze roli kuratora: wnioski, decyzje administratora i odebranie roli (#155).
+- Dostęp pokazowy do panelu kuratora dla oceniających, nadawany i odbierany jednym poleceniem wdrożenia (#164).
+- Wersja 1.0.0 w `package.json` i aktualny opis skryptu statusów przeglądu.
 
 ## [1.0.0] — 2026-11-29
 

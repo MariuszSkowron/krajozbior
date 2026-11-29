@@ -27,10 +27,10 @@ Zadanie jest issue w repozytorium dokumentacji (publiczne repozytorium ma wyłą
 
 ### Etap 2. Implementacja
 
-1. Orkiestrator przydziela autorowi wolne stanowisko (`ws-1` albo `ws-2`, `docs/testing.md`, „Wydajność lokalna”) i gałąź od aktualnego `origin/main`.
+1. Orkiestrator przydziela autorowi wolne stanowisko (`.worktrees/ws-N`, `docs/testing.md`, „Wydajność lokalna”) i gałąź od aktualnego `origin/main`.
 2. Autor implementuje, a przed oddaniem uruchamia lokalnie `npm run check` (zawiera `test:coverage` i próg pokrycia domeny), testy integracyjne plików dotykających zmienionego przypadku użycia i spece E2E dotkniętych ekranów (`docs/testing.md`). Plan i run zapisuje w `<docs>/.ai/runs/`. Kolejkę lokalnego E2E prowadzi orkiestrator: autor nie czeka na wolne środowisko, a E2E dostaje w zleceniu tylko wtedy, gdy orkiestrator przydzielił mu kolejkę; inaczej kończy na kodzie, `npm run check` i testach integracyjnych, a dotknięte spece E2E przed pushem uruchamia orkiestrator albo osobny agent.
 3. Autor otwiera **draft** PR (`gh pr create --draft`) według `.github/pull_request_template.md`. CI uruchamia pełny zestaw także dla draftu (repozytorium jest publiczne, minuty są bezpłatne, a żaden job nie ma warunku pomijania). Draft oznacza tylko „jeszcze nie do scalenia”. Mimo to wypychaj zmiany w paczkach, bo każdy push to kilkanaście minut kolejki.
-4. Nowa funkcja z danymi prywatnymi albo nowa trasa API dopisuje swoje ścieżki do `.github/CODEOWNERS` w tym samym PR (sekcja 3).
+4. Nowa funkcja z danymi prywatnymi albo nowa trasa API dopisuje swoje ścieżki do `.github/CODEOWNERS` w tym samym PR (sekcja 3) jako jawny spis miejsc z danymi prywatnymi; zatwierdzenie właściciela i tak obejmuje każdy PR (wpis `*`).
 
 ### Etap 3. Przegląd
 
