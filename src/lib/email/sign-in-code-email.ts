@@ -25,6 +25,8 @@ export function escapeHtml(value: string): string {
 /** Footer line required by the privacy policy (D-36 pkt 1, E11 5.8). */
 export const DATA_CONTROLLER_LINE = `Administrator danych: Mariusz Skowron, ${CONTACT_ADDRESSES.privacy}`;
 
+const FOOTER_NAME = `${APP_NAME} — album odwiedzonych miejsc`;
+
 export const PRIVACY_POLICY_PATH = "/polityka-prywatnosci";
 
 // The only data in the message is the code, the site address and the fixed
@@ -34,6 +36,7 @@ export const PRIVACY_POLICY_PATH = "/polityka-prywatnosci";
 export function renderSignInCodeEmail(input: SignInCodeEmailInput): RenderedEmail {
   const { code, siteUrl } = input;
   const subject = `${code.replace(/[\r\n]+/g, " ")} — kod logowania (${APP_NAME})`;
+  const greeting = `Każda wielka kolekcja zaczyna się od jednego kroku — wpisz kod i ruszaj.`;
   const rest = `Kod jest ważny ${SIGN_IN_CODE_VALIDITY_MINUTES} minut. To nie Ty prosisz o kod? Zignoruj tę wiadomość — bez kodu nikt nie zaloguje się na Twoje konto.`;
   const warning = `Wpisz go tylko na stronie Krajozbioru i nie podawaj nikomu — nie poprosimy o niego e-mailem, telefonem ani wiadomością.`;
   const privacy = `Polityka prywatności: ${siteUrl.replace(/\/+$/, "")}${PRIVACY_POLICY_PATH}`;
@@ -41,12 +44,14 @@ export function renderSignInCodeEmail(input: SignInCodeEmailInput): RenderedEmai
   const text = [
     `Twój kod logowania (${APP_NAME}): ${code}.`,
     "",
+    greeting,
+    "",
     rest,
     "",
     warning,
     "",
     "--",
-    APP_NAME,
+    FOOTER_NAME,
     siteUrl,
     DATA_CONTROLLER_LINE,
     privacy,
@@ -59,10 +64,11 @@ export function renderSignInCodeEmail(input: SignInCodeEmailInput): RenderedEmai
 <body style="font-family: sans-serif; line-height: 1.5;">
 <p>Twój kod logowania (${escapeHtml(APP_NAME)}):</p>
 <p style="font-size: 28px; font-weight: bold; letter-spacing: 4px;">${escapeHtml(code)}</p>
+<p>${escapeHtml(greeting)}</p>
 <p>${escapeHtml(rest)}</p>
 <p>${escapeHtml(warning)}</p>
 <hr>
-<p style="font-size: 13px;">${escapeHtml(APP_NAME)}<br>
+<p style="font-size: 13px;">${escapeHtml(FOOTER_NAME)}<br>
 ${escapeHtml(siteUrl)}<br>
 ${escapeHtml(DATA_CONTROLLER_LINE)}<br>
 ${escapeHtml(privacy)}</p>

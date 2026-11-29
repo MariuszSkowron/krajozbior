@@ -24,6 +24,15 @@ describe("renderSignInCodeEmail", () => {
     expect(email.html).toContain('lang="pl"');
   });
 
+  it("opens with one line in the voice of the app, in both bodies, and a descriptive footer name", () => {
+    const greeting = "Każda wielka kolekcja zaczyna się od jednego kroku — wpisz kod i ruszaj.";
+
+    expect(email.text).toContain(greeting);
+    expect(email.html).toContain(greeting);
+    expect(email.text).toContain(`--\n${APP_NAME} — album odwiedzonych miejsc\n`);
+    expect(email.html).toContain(`${APP_NAME} — album odwiedzonych miejsc<br>`);
+  });
+
   it("warns in both bodies not to give the code to anyone (D-08)", () => {
     const warning = `Wpisz go tylko na stronie Krajozbioru i nie podawaj nikomu — nie poprosimy o niego e-mailem, telefonem ani wiadomością.`;
 
