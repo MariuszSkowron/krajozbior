@@ -2,7 +2,7 @@
 
 ## W skrócie
 
-Praca przechodzi od zadania w prywatnym repozytorium dokumentacji, przez specyfikację, implementację, dwa przeglądy (kod i bezpieczeństwo) i poprawki, do automatycznego scalenia w GitHub. Zmiany wrażliwe czekają na zatwierdzenie właściciela. Role, poziomy przeglądu, statusy i polecenia opisuje [docs/agent-workflow.md](docs/agent-workflow.md); ten plik podaje kolejność i warunki przejścia. Streszczenie dla osób spoza projektu, z wynikami przeglądów: [Proces, przeglądy i bezpieczeństwo](docs/dla-oceniajacych/proces-i-przeglady.md).
+Praca przechodzi od zadania w prywatnym repozytorium dokumentacji, przez specyfikację, implementację, dwa przeglądy (kod i bezpieczeństwo) i poprawki, do automatycznego scalenia w GitHub. Od 21.11.2026 każdy PR czeka na zatwierdzenie właściciela (wcześniej tylko zmiany wrażliwe). Role, poziomy przeglądu, statusy i polecenia opisuje [docs/agent-workflow.md](docs/agent-workflow.md); ten plik podaje kolejność i warunki przejścia. Streszczenie dla osób spoza projektu, z wynikami przeglądów: [Proces, przeglądy i bezpieczeństwo](docs/dla-oceniajacych/proces-i-przeglady.md).
 
 <!-- discovery:start -->
 
