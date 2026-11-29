@@ -126,11 +126,24 @@
 
 /* Skrytka: jedna karta powitalna, ta sama szerokość na telefonie i na komputerze. */
 .vaultCard {
-  display: block;
+  position: relative;
   inline-size: min(100%, 16rem);
-  color: inherit;
-  text-decoration: none;
+}
+
+/* Link na całą kartę: pokrywa ją, a jego napis jest ukryty wizualnie (karta niesie widoczny tekst). */
+.vaultLink {
+  position: absolute;
+  inset: 0;
   border-radius: var(--radius-md);
+}
+
+.vaultLinkText {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 /* D-66: blok „Zostań kuratorem” z etykietą „W przygotowaniu”; bez przycisku, sam tekst i link. */

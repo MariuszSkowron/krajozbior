@@ -14,6 +14,11 @@ const DESKTOP = { width: 1280, height: 800 };
 const NAV = 'nav[aria-label="Główna"]';
 
 async function expectNoViolations(page: Page) {
+  // Kontrast liczymy po zakończeniu animacji wejścia strony i przejść menu.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
+  await page.waitForTimeout(400);
   await page.addScriptTag({ content: axe.source });
   const violations = await page.evaluate(async () => {
     const result = await (window as unknown as { axe: typeof axe }).axe.run();

@@ -73,6 +73,7 @@ test.describe("profile and logout", () => {
     // without the switch the list is the two entries below (tests/app/my-page.test.ts).
     // The "Zostań kuratorem — w przygotowaniu" block (documents 1.1) adds the partners' address.
     await expect(main.getByRole("link")).toHaveText([
+      "Obejrzyj kartę powitalną: Witaj w Krajozbiorze",
       "partnerzy@krajozbior.pl",
       "Moje zgłoszenia",
       "Ustawienia",

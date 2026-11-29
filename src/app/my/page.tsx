@@ -183,13 +183,14 @@ export default async function MyPage({
         >
           <h2 id="vault-title">Skrytka</h2>
           {/* Karta otwiera ponownie scenę odsłonięcia; „Ruszam w drogę” wraca tu, do Profilu. */}
-          <Link
-            className={styles.vaultCard}
-            href={welcomePath("/my")}
-            aria-label={`Obejrzyj kartę powitalną: ${WELCOME_TEXTS.eventName}`}
-          >
+          <div className={styles.vaultCard}>
             <LegendaryCard {...buildWelcomeCard(accountCreatedAt)} headingLevel={3} />
-          </Link>
+            <Link className={styles.vaultLink} href={welcomePath("/my")}>
+              <span className={styles.vaultLinkText}>
+                {`Obejrzyj kartę powitalną: ${WELCOME_TEXTS.eventName}`}
+              </span>
+            </Link>
+          </div>
         </section>
       )}
       {/* D-66: wniosek „Zostań kuratorem” uruchomimy później; do tego czasu zapraszamy e-mailem. Nie

@@ -85,7 +85,7 @@ describe("profile page", () => {
     expect((html.match(/<article/g) ?? []).length).toBe(1);
     expect(html).not.toContain("egendarn");
     expect(html).toMatch(
-      /<a [^>]*aria-label="Obejrzyj kartę powitalną: Witaj w Krajozbiorze"[^>]*href="\/witaj\?dalej=%2Fmy"|<a [^>]*href="\/witaj\?dalej=%2Fmy"[^>]*aria-label="Obejrzyj kartę powitalną: Witaj w Krajozbiorze"/,
+      /<a [^>]*href="\/witaj\?dalej=%2Fmy"[^>]*><span[^>]*>Obejrzyj kartę powitalną: Witaj w Krajozbiorze<\/span><\/a>/,
     );
   });
 
