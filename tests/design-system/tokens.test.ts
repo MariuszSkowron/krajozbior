@@ -370,7 +370,7 @@ describe("pasek nawigacji (color.surface.glass)", () => {
 
   it.each(themes)("%s: strong i primary na glass nad elementem o przeciwnej jasności", (theme) => {
     const solid = over(color("color.surface.glass", theme), opposite[theme]);
-    for (const fg of ["color.text.strong", "color.text.primary"]) {
+    for (const fg of ["color.text.strong", "color.text.primary", "color.text.label"]) {
       expect(ratio(color(fg, theme), solid)).toBeGreaterThanOrEqual(4.5);
     }
   });
