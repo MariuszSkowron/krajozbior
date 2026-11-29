@@ -298,6 +298,44 @@ test.describe("place page, R3 layout", () => {
     });
   }
 
+  // Dwie kolumny zależą od szerokości obszaru treści, nie okna: menu zwinięte oddaje miejsce treści.
+  for (const scenario of [
+    { width: 1265, menu: "zwinięte", columns: true },
+    { width: 1265, menu: "rozwinięte", columns: false },
+    { width: 1440, menu: "rozwinięte", columns: true },
+  ] as const) {
+    test(`${scenario.width} px, menu ${scenario.menu}: ${scenario.columns ? "zdjęcie obok nagłówka" : "zdjęcie pod nagłówkiem"}`, async ({
+      browser,
+    }) => {
+      const page = await open(browser, {
+        width: scenario.width,
+        height: 900,
+        theme: "light",
+        explorer: true,
+      });
+
+      if (scenario.menu === "rozwinięte") {
+        await page.getByRole("button", { name: "Rozwiń menu" }).click();
+        await expect(page.getByRole("button", { name: "Zwiń menu" })).toBeVisible();
+      }
+
+      await shot(page, `kontener-${scenario.width}-${scenario.menu}`);
+
+      const photoBox = (await page.getByRole("img", { name: /^Zamek układu/ }).boundingBox())!;
+      const headBox = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+
+      if (scenario.columns) {
+        expect(headBox.x).toBeGreaterThan(photoBox.x + photoBox.width);
+      } else {
+        // Jedna kolumna: tytuł stoi nad zdjęciem (kolejność z DOM), nic nie leży obok.
+        expect(photoBox.y).toBeGreaterThanOrEqual(headBox.y + headBox.height);
+        expect(photoBox.x).toBeLessThan(headBox.x + headBox.width);
+      }
+
+      await page.context().close();
+    });
+  }
+
   for (const theme of ["dark", "light"] as const) {
     test(`laptop 1440, guest, ${theme}: photo left, facts right, collections below`, async ({
       browser,
