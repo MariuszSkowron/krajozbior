@@ -24,11 +24,18 @@ describe("renderSignInCodeEmail", () => {
     expect(email.html).toContain('lang="pl"');
   });
 
-  it("opens with one line in the voice of the app, in both bodies, and a descriptive footer name", () => {
+  it("welcomes only a person who opens a new account, in both bodies", () => {
     const greeting = "Każda wielka kolekcja zaczyna się od jednego kroku — wpisz kod i ruszaj.";
+    const welcome = renderSignInCodeEmail({ ...input, newAccount: true });
 
-    expect(email.text).toContain(greeting);
-    expect(email.html).toContain(greeting);
+    expect(welcome.text).toContain(greeting);
+    expect(welcome.html).toContain(greeting);
+    expect(email.text).not.toContain(greeting);
+    expect(email.html).not.toContain(greeting);
+    expect(email.text).toContain("Kod jest ważny 10 minut.");
+  });
+
+  it("keeps a descriptive footer name", () => {
     expect(email.text).toContain(`--\n${APP_NAME} — album odwiedzonych miejsc\n`);
     expect(email.html).toContain(`${APP_NAME} — album odwiedzonych miejsc<br>`);
   });
