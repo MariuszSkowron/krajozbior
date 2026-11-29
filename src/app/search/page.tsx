@@ -260,7 +260,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         <SearchForm id="search" phrase={outcome.phrase} region={region} withRegion />
         {outcome.moreCollections || outcome.morePlaces ? (
           <p role="status" className={styles.notice}>
-            Pokazujemy pierwsze {SEARCH_RESULT_LIMIT}. Doprecyzuj wyszukiwanie.
+            Pokazujemy pierwszych {SEARCH_RESULT_LIMIT}. Doprecyzuj wyszukiwanie.
           </p>
         ) : null}
         {empty ? (
@@ -299,8 +299,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       )}
       {all.truncated ? (
         <p role="status" className={styles.notice}>
-          Pokazujemy pierwsze {formatCollectionCount(MAX_COLLECTIONS_PER_LIST)}. Wybierz województwo
-          albo wpisz frazę.
+          Pokazujemy pierwszych {formatCollectionCount(MAX_COLLECTIONS_PER_LIST)}. Wybierz
+          województwo albo wpisz frazę.
         </p>
       ) : null}
       <AllCollections lands={all.lands} themes={all.themes} region={region} />

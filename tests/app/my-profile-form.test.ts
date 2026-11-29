@@ -92,7 +92,7 @@ describe("ProfileForm", () => {
     expect((html.match(/aria-invalid="true"/g) ?? []).length).toBe(3);
     expect(html).toContain("Imię może mieć do 40 znaków: litery, spacje");
     expect(html).toContain("Pierwsza litera nazwiska: wpisz jedną literę.");
-    expect(html).toContain("Województwo: wybierz je z listy.");
+    expect(html).toContain("Województwo: wybierz z listy.");
     expect(html).toContain("Widoczność: wybierz jedną z opcji.");
     expect(html).not.toContain("nonsense");
   });

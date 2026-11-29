@@ -34,7 +34,7 @@ const fieldMessages: Record<ProfileField, string> = {
   firstName:
     "Imię może mieć do 40 znaków: litery, spacje, łączniki i apostrofy. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
   familyInitial: "Pierwsza litera nazwiska: wpisz jedną literę.",
-  region: "Województwo: wybierz je z listy.",
+  region: "Województwo: wybierz z listy.",
   visibility: "Widoczność: wybierz jedną z opcji.",
 };
 

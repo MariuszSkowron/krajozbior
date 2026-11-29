@@ -75,7 +75,7 @@ export const SUBMIT_LABEL = "Wyślij zgłoszenie";
 
 /** On the sign-in screen, when the person came from "Zgłoś problem z miejscem". */
 export const REPORT_LOGIN_NOTE =
-  "Zgłoszenie wysyłasz z konta. Odpowiedź kuratora znajdziesz w Profilu.";
+  "Zgłoszenie wyślesz po zalogowaniu. Odpowiedź kuratora znajdziesz w Profilu.";
 
 const REPORT_FORM_PATH =
   /^\/places\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/report$/i;

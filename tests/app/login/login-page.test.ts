@@ -109,7 +109,7 @@ describe("login page, step 1", () => {
 
 describe("login page, coming from a report of a problem", () => {
   const form = "/places/22222222-2222-4222-8222-222222222222/report";
-  const note = "Zgłoszenie wysyłasz z konta. Odpowiedź kuratora znajdziesz w Profilu.";
+  const note = "Zgłoszenie wyślesz po zalogowaniu. Odpowiedź kuratora znajdziesz w Profilu.";
 
   it("says in one sentence why an account is needed, on both entrances", async () => {
     expect(await render({ returnTo: form })).toContain(note);

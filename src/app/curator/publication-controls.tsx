@@ -114,7 +114,7 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
           Szkic widzi tylko zespół Twojej organizacji. Po publikacji kolekcję zobaczą wszyscy. Do
           publikacji potrzebne jest co najmniej jedno miejsce.
           {collection.wasPublished
-            ? " Kolekcja była już opublikowana, więc nie usuniesz jej."
+            ? " Kolekcja była już opublikowana, więc jej nie usuniesz."
             : null}
         </p>
       ) : (

@@ -297,7 +297,7 @@ test.describe("deleting the account", () => {
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
 
     await page.goto(SCREEN);
-    await expect(page.getByText("Konto administratora usuwa zespół")).toBeVisible();
+    await expect(page.getByText("Usuwa je zespół")).toBeVisible();
     await expect(page.getByLabel(/Wpisz USUŃ/)).toHaveCount(0);
 
     // Whatever the screen shows, the route refuses (409), and the account stays.

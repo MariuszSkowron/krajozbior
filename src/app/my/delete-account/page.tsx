@@ -25,7 +25,7 @@ const messages: Record<string, string> = {
   managed_account: `Tego konta nie usuniesz samodzielnie: jesteś jedyną osobą w zespole organizacji. Napisz do nas na adres ${CONTACT_ADDRESSES.partners} — dodamy do zespołu inną osobę albo ustalimy, co zrobić z kolekcjami organizacji.`,
   invalid_confirmation: `Wpisz dokładnie: ${DELETE_CONFIRMATION_WORD}.`,
   stale_session: "Minęło ponad 15 minut od logowania. Zaloguj się ponownie, żeby usunąć konto.",
-  invalid_request: "Nie udało się usunąć konta. Spróbuj ponownie.",
+  invalid_request: "Nie udało się usunąć konta. Konto zostało bez zmian. Spróbuj ponownie.",
   unavailable: "Nie udało się usunąć konta. Konto zostało bez zmian. Spróbuj ponownie za chwilę.",
 };
 
@@ -54,7 +54,7 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
     return (
       <div className={`content-width ${styles.page}`}>
         <h1>Usuń konto</h1>
-        <p>Konto administratora usuwa zespół.</p>
+        <p>Konta administratora nie usuniesz tutaj. Usuwa je zespół.</p>
         <Link className="button button--outline" href="/my/settings">
           Wróć do ustawień
         </Link>

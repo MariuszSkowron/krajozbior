@@ -160,6 +160,6 @@ describe("the page of all collections", () => {
       themes: [],
       truncated: true,
     });
-    expect(await render()).toContain("Pokazujemy pierwsze 200 kolekcji.");
+    expect(await render()).toContain("Pokazujemy pierwszych 200 kolekcji.");
   });
 });
