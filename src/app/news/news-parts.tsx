@@ -100,6 +100,21 @@ export function NewsCard({
     <article className={className}>
       {image === null ? null : (
         <div className={styles.image}>
+          {image.whole ? (
+            // Wolne pasy obok zdjęcia w całości wypełnia rozmyta, przyciemniona kopia tego samego
+            // zdjęcia (ten sam adres i srcSet). Ozdoba, ukryta przed czytnikiem ekranu.
+            // eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora
+            <img
+              className={styles.imageBackdrop}
+              src={image.src}
+              srcSet={featured ? image.srcSet : undefined}
+              sizes={featured && image.srcSet !== undefined ? cardImageSizes(featured) : undefined}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : null}
           {/* eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora */}
           <img
             className={image.whole ? styles.imageWhole : undefined}

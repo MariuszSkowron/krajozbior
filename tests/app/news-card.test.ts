@@ -43,6 +43,21 @@ describe("NewsCard", () => {
     );
   });
 
+  it("fills the free strips of a whole photo with a blurred decorative copy, and only then", () => {
+    const whole = show({ photoId: "abc", width: 2000, height: 500, altText: "Pano" });
+    const backdrop = whole.match(/<img[^>]*imageBackdrop[^>]*>/)?.[0] ?? "";
+
+    expect(backdrop).toContain('alt=""');
+    expect(backdrop).toContain('aria-hidden="true"');
+    expect(backdrop).toContain('src="/media/p/abc/w400"');
+    expect(whole.match(/<img/g)).toHaveLength(2);
+
+    const cropped = show({ photoId: "abc", width: 1280, height: 853, altText: "Most" });
+
+    expect(cropped).not.toContain("imageBackdrop");
+    expect(cropped.match(/<img/g)).toHaveLength(1);
+  });
+
   it("without a photo is a text card: no image field at all, a single link (S-1)", () => {
     const html = show(null);
 
