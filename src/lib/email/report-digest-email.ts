@@ -31,7 +31,7 @@ export function renderReportDigestEmail(input: ReportDigestEmailInput): Rendered
   const subject = `${formatNewReports(newCount)} od odkrywców: ${organization}`;
   const summary = `Nowe: ${newCount}. Czeka razem: ${openCount}.`;
   const check = `Sprawdź w panelu: ${link}`;
-  const reason = `Dostajesz tę wiadomość, bo jesteś w zespole ${organization}. Wyłączysz ją w panelu zgłoszeń.`;
+  const reason = `Dostajesz tę wiadomość, bo jesteś w zespole ${organization}. Możesz ją wyłączyć w panelu zgłoszeń.`;
   const privacy = `Polityka prywatności: ${base}${PRIVACY_POLICY_PATH}`;
 
   const text = [
