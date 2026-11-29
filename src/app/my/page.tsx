@@ -216,7 +216,7 @@ export default async function MyPage({
               href="/my/settings"
               icon={<SlidersIcon size={24} />}
               title="Ustawienia"
-              description="Imię, wygląd, konto"
+              description="Imię, konto"
             />
           </li>
           <li>

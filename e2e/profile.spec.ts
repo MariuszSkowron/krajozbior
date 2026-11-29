@@ -266,6 +266,34 @@ test.describe("profile data: name, region, visibility", () => {
       await desktop.context().close();
     }
 
+    for (const width of [1280, 1440]) {
+      const wide = await signedInPage(browser, width);
+
+      try {
+        await wide.goto("/my/settings");
+
+        const firstField = await wide.getByRole("textbox").first().boundingBox();
+        const heading = await wide.getByRole("heading", { name: "Konto" }).boundingBox();
+        const email = await wide.getByTestId("account-email").boundingBox();
+        const link = await wide.getByRole("link", { name: "Usuń konto" }).boundingBox();
+
+        // The account column starts at the top, level with the profile column, and its items sit
+        // one under the other with ordinary gaps instead of being spread over the column height.
+        const profileHeading = await wide
+          .getByRole("heading", { name: "Profil", exact: true })
+          .first()
+          .boundingBox();
+
+        expect(firstField).not.toBeNull();
+        expect(Math.abs(heading!.y - (profileHeading ?? firstField!).y)).toBeLessThanOrEqual(8);
+        // Tops, not bottoms: a stretched grid row makes the element box itself tall.
+        expect(email!.y - heading!.y).toBeLessThanOrEqual(80);
+        expect(link!.y - email!.y).toBeLessThanOrEqual(80);
+      } finally {
+        await wide.context().close();
+      }
+    }
+
     const phone = await signedInPage(browser, 390);
 
     try {
