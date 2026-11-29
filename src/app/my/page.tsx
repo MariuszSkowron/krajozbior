@@ -94,107 +94,131 @@ export default async function MyPage({
   const statsValue = stats !== null && stats.status === "ok" ? stats.value : null;
 
   return (
-    <div className={`content-width-wide ${styles.page}`}>
+    <div className={`content-width-wide ${styles.page} ${styles.profile}`}>
       {(Array.isArray(wejscie) ? wejscie[0] : wejscie) === FIRST_SIGN_IN_EXISTING_ACCOUNT ? (
         <p role="status" className={styles.notice}>
           {EXISTING_ACCOUNT_NOTICE}
         </p>
       ) : null}
-      <header className={styles.header}>
-        <h1 id="profile-title">Profil</h1>
-        <div className={styles.identity}>
-          {/* The circle stands in for a photo until E4; the name beside it says the same. */}
-          <span className={styles.avatar} aria-hidden="true">
-            {avatarLetter(profile.firstName)}
-          </span>
-          <div className={styles.identityText}>
-            <p className={styles.name} data-testid="profile-name">
-              {formatDisplayName(profile.firstName, profile.familyInitial)}
-            </p>
-            {profile.region === null ? null : (
-              <p className={styles.role}>{REGION_LABELS[profile.region]}</p>
-            )}
-            {email === null ? null : (
-              <p className={styles.visibility} data-testid="profile-email">
-                {email}
-              </p>
-            )}
-            <p className={styles.visibility}>Tylko Ty widzisz swój profil.</p>
-          </div>
-        </div>
-        {actor.role === "admin" ? (
-          <p className={styles.role} data-testid="profile-admin">
-            <strong>Administrator</strong>
-          </p>
-        ) : null}
-        {organizations.length === 0 ? null : (
-          <div className={styles.curator} data-testid="profile-curator">
-            <ul className={styles.curatorList}>
-              {organizations.map((organization) => (
-                <li key={organization.id}>
-                  <strong>Kurator · {organization.name}</strong>
-                </li>
-              ))}
-            </ul>
-            <Link className={styles.curatorLink} href="/curator">
-              Przejdź do panelu kuratora
-              {/* D-54 (P21): panel jest na komputerze; dopisek znika od progu komputera (display:none, więc także dla czytnika). */}
-              <span className={styles.phoneOnly}>&nbsp;(na komputerze)</span>
-            </Link>
-          </div>
-        )}
-      </header>
-      <section className={styles.section} aria-labelledby="stats-title">
-        <h2 id="stats-title">Twój album w liczbach</h2>
-        {statsValue === null ? (
-          <p className={styles.statsError} data-testid="profile-stats-error">
-            Nie udało się wczytać Twoich liczb. Odśwież stronę za chwilę.
-          </p>
-        ) : (
-          <>
-            {/* One definition list: a reader says "Odkryte miejsca, 12", the tiles only look like cards. */}
-            <dl className={styles.stats} data-testid="profile-stats">
-              <div className={styles.stat}>
-                <dt>Odkryte miejsca</dt>
-                <dd data-testid="stat-places">{statsValue.visitedPlaces}</dd>
+      <h1 id="profile-title" className={styles.title}>
+        Profil
+      </h1>
+      {/* Górna część: panel konta i Skrytka (od 64 rem w jednym rzędzie, poniżej jedno pod drugim). */}
+      <div
+        className={
+          accountCreatedAt === null ? styles.topRow : `${styles.topRow} ${styles.topRowVault}`
+        }
+      >
+        <div className={styles.accountPanel}>
+          <div className={styles.identityZone}>
+            <div className={styles.identity}>
+              {/* The circle stands in for a photo until E4; the name beside it says the same. */}
+              <span className={styles.avatar} aria-hidden="true">
+                {avatarLetter(profile.firstName)}
+              </span>
+              <div className={styles.identityText}>
+                <p className={styles.name} data-testid="profile-name">
+                  {formatDisplayName(profile.firstName, profile.familyInitial)}
+                </p>
+                {profile.region === null ? null : (
+                  <p className={styles.role}>{REGION_LABELS[profile.region]}</p>
+                )}
+                {email === null ? null : (
+                  <p className={styles.visibility} data-testid="profile-email">
+                    {email}
+                  </p>
+                )}
+                <p className={styles.visibility}>Tylko Ty widzisz swój profil.</p>
               </div>
-              <div className={styles.stat}>
-                <dt>Odkryte regiony</dt>
-                <dd data-testid="stat-regions">{statsValue.regions}</dd>
-              </div>
-              <div className={styles.stat}>
-                <dt>Km w trasie</dt>
-                <dd data-testid="stat-km">{formatKm(statsValue.kmInTransit)}</dd>
-              </div>
-            </dl>
-            {statsValue.kmInTransit === 0 ? (
-              <p className={styles.statsNote} data-testid="stat-km-note">
-                Liczymy w linii prostej między miejscami odwiedzonymi jednego dnia.
+            </div>
+            {actor.role === "admin" ? (
+              <p className={styles.role} data-testid="profile-admin">
+                <strong>Administrator</strong>
               </p>
             ) : null}
-          </>
-        )}
-      </section>
-      {/* Karta powitalna konta: wynika z konta i daty jego założenia, nic nie jest zapisywane.
-          Bez daty (odczyt się nie udał) sekcji nie ma: to ozdoba, nie dane do działania. */}
-      {accountCreatedAt === null ? null : (
-        <section
-          className={styles.section}
-          aria-labelledby="vault-title"
-          data-testid="profile-vault"
-        >
-          <h2 id="vault-title">Skrytka</h2>
-          {/* Karta otwiera ponownie scenę odsłonięcia; „Ruszam w drogę” wraca tu, do Profilu. */}
-          <div className={styles.vaultCard}>
-            <LegendaryCard {...buildWelcomeCard(accountCreatedAt)} headingLevel={3} />
-            <Link className={styles.vaultLink} href={welcomePath("/my")}>
-              <span className={styles.vaultLinkText}>
-                {`Obejrzyj kartę powitalną: ${WELCOME_TEXTS.eventName}`}
-              </span>
-            </Link>
+            {organizations.length === 0 ? null : (
+              <div className={styles.curator} data-testid="profile-curator">
+                <ul className={styles.curatorList}>
+                  {organizations.map((organization) => (
+                    <li key={organization.id}>
+                      <strong>Kurator · {organization.name}</strong>
+                    </li>
+                  ))}
+                </ul>
+                <Link className={styles.curatorLink} href="/curator">
+                  Przejdź do panelu kuratora
+                  {/* D-54 (P21): panel jest na komputerze; dopisek znika od progu komputera (display:none, więc także dla czytnika). */}
+                  <span className={styles.phoneOnly}>&nbsp;(na komputerze)</span>
+                </Link>
+              </div>
+            )}
           </div>
-        </section>
-      )}
+          <section className={styles.statsZone} aria-labelledby="stats-title">
+            <h2 id="stats-title">Twój album w liczbach</h2>
+            {statsValue === null ? (
+              <p className={styles.statsError} data-testid="profile-stats-error">
+                Nie udało się wczytać Twoich liczb. Odśwież stronę za chwilę.
+              </p>
+            ) : (
+              <>
+                {/* One definition list: a reader says "Odkryte miejsca, 12", the tiles only look like cards. */}
+                <dl className={styles.stats} data-testid="profile-stats">
+                  <div className={styles.stat}>
+                    <dt>Odkryte miejsca</dt>
+                    <dd data-testid="stat-places">{statsValue.visitedPlaces}</dd>
+                  </div>
+                  <div className={styles.stat}>
+                    <dt>Odkryte regiony</dt>
+                    <dd data-testid="stat-regions">{statsValue.regions}</dd>
+                  </div>
+                  <div className={styles.stat}>
+                    <dt>Km w trasie</dt>
+                    <dd data-testid="stat-km">{formatKm(statsValue.kmInTransit)}</dd>
+                  </div>
+                </dl>
+                {statsValue.kmInTransit === 0 ? (
+                  <p className={styles.statsNote} data-testid="stat-km-note">
+                    Liczymy w linii prostej między miejscami odwiedzonymi jednego dnia.
+                  </p>
+                ) : null}
+              </>
+            )}
+          </section>
+        </div>
+        {/* Karta powitalna konta: wynika z konta i daty jego założenia, nic nie jest zapisywane.
+          Bez daty (odczyt się nie udał) sekcji nie ma: to ozdoba, nie dane do działania. */}
+        {accountCreatedAt === null ? null : (
+          <section
+            className={`theme-dark ${styles.vaultPanel}`}
+            aria-labelledby="vault-title"
+            data-testid="profile-vault"
+          >
+            <h2 id="vault-title" className={styles.vaultTitle}>
+              Skrytka
+            </h2>
+            {/* Karta otwiera ponownie scenę odsłonięcia; „Ruszam w drogę” wraca tu, do Profilu.
+              Nakładka na kartę jest tylko dla myszy i dotyku (poza klawiaturą i czytnikiem):
+              jedynym celem klawiatury jest widoczny przycisk obok, z tym samym adresem. */}
+            <div className={styles.vaultCard}>
+              <LegendaryCard {...buildWelcomeCard(accountCreatedAt)} headingLevel={3} />
+              <Link
+                className={styles.vaultOverlay}
+                href={welcomePath("/my")}
+                tabIndex={-1}
+                aria-hidden="true"
+                data-testid="vault-overlay"
+              />
+            </div>
+            <Link
+              className={`button button--outline ${styles.vaultButton}`}
+              href={welcomePath("/my")}
+              data-testid="vault-link"
+            >
+              {`Obejrzyj kartę powitalną: ${WELCOME_TEXTS.eventName}`}
+            </Link>
+          </section>
+        )}
+      </div>
       {/* Przejścia jako kafelki: ikona, tytuł, jedna linia opisu, cały kafelek to link. */}
       <nav aria-labelledby="profile-title">
         <ul className={styles.tiles}>
