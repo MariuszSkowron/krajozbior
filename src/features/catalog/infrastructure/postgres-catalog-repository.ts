@@ -833,12 +833,11 @@ export const postgresCatalogRepository: CatalogRepository = {
         photoId: string;
         width: number;
         height: number;
-        altText: string;
       }[]
     >(
       `select p.id, p.name, p.description,
               pc.slug as "collectionSlug", pc.title as "collectionTitle",
-              ph.id as "photoId", ph.width, ph.height, ph.alt_text as "altText"
+              ph.id as "photoId", ph.width, ph.height
          from public.places p
          join lateral (
            select c.slug, c.title
@@ -850,7 +849,7 @@ export const postgresCatalogRepository: CatalogRepository = {
             limit 1
          ) pc on true
          join lateral (
-           select x.id, x.width, x.height, x.alt_text
+           select x.id, x.width, x.height
              from public.place_photos x
             where x.place_id = p.id and x.file_state = 'ready' and x.storage_key is not null
             order by x.position
@@ -874,7 +873,8 @@ export const postgresCatalogRepository: CatalogRepository = {
             photoId: row.photoId,
             width: row.width,
             height: row.height,
-            altText: row.altText,
+            // Opis zdjęcia to nazwa miejsca (D-71), nie tytuł pliku z Commons.
+            altText: row.name,
           },
         };
   },
