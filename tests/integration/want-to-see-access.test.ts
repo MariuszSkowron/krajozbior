@@ -83,7 +83,15 @@ describe("the want-to-see use cases", () => {
       expect(mine[0]).toMatchObject({ name: "Miejsce" });
       expect(mine[0]!.savedAt).toBeInstanceOf(Date);
       expect(Math.abs(mine[0]!.savedAt.getTime() - Date.now())).toBeLessThan(60_000);
-      expect(Object.keys(mine[0]!).sort()).toEqual(["address", "id", "name", "savedAt", "visited"]);
+      expect(Object.keys(mine[0]!).sort()).toEqual([
+        "address",
+        "id",
+        "name",
+        "savedAt",
+        "thumb",
+        "visited",
+      ]);
+      expect(mine[0]!.thumb).toBeNull();
       expect(mine[0]!.visited).toBe(false);
     }
 
