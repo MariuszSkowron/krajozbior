@@ -1,4 +1,5 @@
-// Zgłoszenie treści bezprawnej e-mailem (E5-0, regulamin rozdz. 8 ust. 1): do czasu formularza
+// Zgłoszenie treści e-mailem (E5-0, regulamin rozdz. 8 ust. 1); wiadomość nie sugeruje, że treść
+// jest bezprawna, bo powód zgłoszenia podaje zgłaszający (D-64 pkt 9): do czasu formularza
 // (E5-6) odnośnik „Zgłoś naruszenie” otwiera program pocztowy z gotowym tematem i treścią. Adres
 // zgłaszanej strony trafia do wiadomości, żeby zgłoszenie wskazywało treść. Nie ma tu żadnych
 // danych osobowych: imię, nazwisko i adres e-mail zgłaszający wpisuje sam w programie pocztowym.
@@ -37,12 +38,12 @@ export function reportContentBody(url: string, title?: string): string {
   return [
     "Dzień dobry,",
     "",
-    "zgłaszam treść, którą uważam za bezprawną albo niezgodną z regulaminem.",
+    "zgłaszam treść w serwisie Krajozbiór.",
     "",
-    `1. Wskazanie treści: ${url}${name === "" ? "" : ` (${name})`}`,
-    "   Opis treści (np. którego zdjęcia lub fragmentu dotyczy zgłoszenie):",
+    `1. Gdzie jest treść: ${url}${name === "" ? "" : ` (${name})`}`,
+    "   Czego dotyczy (np. które zdjęcie lub który fragment):",
     "",
-    "2. Dlaczego treść jest bezprawna albo niezgodna z regulaminem:",
+    "2. Dlaczego zgłaszasz (np. narusza prawo, czyjeś prawa autorskie albo regulamin):",
     "",
     "3. Imię i nazwisko oraz adres e-mail zgłaszającego (pomiń je przy zgłoszeniu przestępstw z art. 3–7 dyrektywy 2011/93/UE):",
     "",
