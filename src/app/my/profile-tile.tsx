@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import styles from "./profile.module.css";
 
 // Kafelek przejścia na profilu: ikona, tytuł i jedna linia opisu. Cały kafelek to jeden link;
-// nazwa dostępna to tytuł (opis czytnik podaje jako opis). Mailto to zwykły <a>, reszta <Link>.
+// nazwa dostępna zaczyna się od tytułu. Mailto to zwykły <a>, reszta <Link>.
 export function ProfileTile({
   id,
   href,
@@ -36,18 +36,15 @@ export function ProfileTile({
       </span>
     </>
   );
-  const props = {
-    className: styles.tile,
-    "aria-labelledby": `${id}-title`,
-    "aria-describedby": badge === undefined ? `${id}-text` : `${id}-badge ${id}-text`,
-  };
 
+  // Nazwa dostępna to cały widoczny tekst kafelka (tytuł, plakietka, opis): WCAG 2.5.3 wymaga,
+  // żeby nazwa zawierała widoczny napis, więc bez aria-labelledby na samym tytule.
   return href.startsWith("mailto:") ? (
-    <a href={href} {...props}>
+    <a href={href} className={styles.tile}>
       {content}
     </a>
   ) : (
-    <Link href={href} {...props}>
+    <Link href={href} className={styles.tile}>
       {content}
     </Link>
   );

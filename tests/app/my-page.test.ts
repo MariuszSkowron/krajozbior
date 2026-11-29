@@ -108,9 +108,7 @@ describe("profile page", () => {
   it("invites an explorer to become a curator by e-mail, marked as in preparation, without a button (D-66)", async () => {
     const html = renderToStaticMarkup(await MyPage());
 
-    expect(html).toMatch(
-      /<a [^>]*href="mailto:partnerzy@krajozbior\.pl"[^>]*aria-labelledby="tile-curator-title"[^>]*>|<a [^>]*aria-labelledby="tile-curator-title"[^>]*href="mailto:partnerzy@krajozbior\.pl"/,
-    );
+    expect(html).toMatch(/<a href="mailto:partnerzy@krajozbior\.pl"[^>]*>/);
     expect(html).toMatch(/id="tile-curator-title"[^>]*>Zostań kuratorem<\/span>/);
     expect(html).toMatch(/id="tile-curator-badge"[^>]*>W przygotowaniu<\/span>/);
     expect(html).toContain("partnerzy@krajozbior.pl");

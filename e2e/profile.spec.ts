@@ -80,7 +80,7 @@ test.describe("profile and logout", () => {
       "Napisz do nas",
       "Zostań kuratorem",
     ].entries()) {
-      await expect(tiles.nth(index)).toHaveAccessibleName(name);
+      await expect(tiles.nth(index)).toHaveAccessibleName(new RegExp(`^${name}`));
     }
     await expect(main.getByRole("link", { name: "Moje kolekcje" })).toHaveCount(0);
     await expect(main.getByRole("link", { name: "Chcę zobaczyć" })).toHaveCount(0);
@@ -145,7 +145,6 @@ test.describe("profile and logout", () => {
     const tiles = page.getByRole("main").getByRole("navigation").getByRole("link");
 
     await expect(tiles).toHaveCount(4);
-
     const ys = await tiles.evaluateAll((nodes) =>
       nodes.map((node) => Math.round(node.getBoundingClientRect().top)),
     );
