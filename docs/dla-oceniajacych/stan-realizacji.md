@@ -2,7 +2,7 @@
 
 ## W skrócie
 
-Ten plik mówi, co w Krajozbiorze już działa (każdy punkt to scalony PR, czyli zmiana w kodzie, którą można otworzyć na GitHubie), co jest w toku i co przyjdzie później. Działa pełna ścieżka konkursowa: kurator tworzy i publikuje kolekcję, gość znajduje ją na ekranie Start albo w wyszukiwarce, odkrywca zakłada konto, zapisuje kolekcję, potwierdza wizytę lokalizacją (albo zapisuje wizytę z przeszłości) i widzi postęp, a testy potwierdzają, że kurator innej organizacji i inny odkrywca dostają odmowę. Wokół tej ścieżki działają też zdjęcia miejsc z Wikimedia Commons, aktualności redakcji, własne prywatne kolekcje odkrywców, profil ze statystykami i usunięcie konta. Stan na 29 listopada 2026 roku, po wydaniu; pełna, bieżąca lista scalonych zmian jest w [historii PR-ów repozytorium](https://github.com/MariuszSkowron/krajozbior/pulls?q=is%3Apr+is%3Amerged).
+Ten plik mówi, co w Krajozbiorze już działa (każdy punkt to scalony PR, czyli zmiana w kodzie, którą można otworzyć na GitHubie) i co przyjdzie później. Działa pełna ścieżka konkursowa: kurator tworzy i publikuje kolekcję, gość znajduje ją na ekranie Start albo w wyszukiwarce, odkrywca zakłada konto, zapisuje kolekcję, potwierdza wizytę lokalizacją (albo zapisuje wizytę z przeszłości) i widzi postęp, a testy potwierdzają, że kurator innej organizacji i inny odkrywca dostają odmowę. Wokół tej ścieżki działają też zdjęcia miejsc z Wikimedia Commons, aktualności redakcji, własne prywatne kolekcje odkrywców, profil ze statystykami i usunięcie konta. Stan na 29 listopada 2026 roku, po wydaniu; pełna, bieżąca lista scalonych zmian jest w [historii PR-ów repozytorium](https://github.com/MariuszSkowron/krajozbior/pulls?q=is%3Apr+is%3Amerged).
 
 Epiki (E1–E12) i ich historyjki opisuje [Backlog](backlog.md); listę zmian w formie dziennika: [CHANGELOG.md](../../CHANGELOG.md).
 
@@ -43,7 +43,7 @@ Epiki (E1–E12) i ich historyjki opisuje [Backlog](backlog.md); listę zmian w 
 ### Pierwszy kontakt i ścieżka po wizycie (decyzja D-58, poprawki po pokazie)
 
 - Teksty bez form zależnych od płci, spójne nazwy i daty (#98), jaśniejszy stan wizyty na stronie miejsca (#106), prostsza strona kolekcji (#108), poprawki po przeglądzie całej aplikacji (#122, #125).
-- Logowanie kodem w dwóch krokach (#104), nagłówek z imieniem i opisem roli (#115).
+- Logowanie kodem w dwóch krokach z odnośnikiem do logowania hasłem (#104; od #158 hasło służy tylko zespołowi i ma osobny adres), nagłówek z imieniem i opisem roli (#115).
 - Wejścia „Zaloguj się” i „Załóż konto”, ekran Start dla nowej osoby i test E2E „złotej ścieżki” (#134).
 - Po wizycie od razu odświeżony postęp, podpowiedź „Co dalej” i jeden stan „Kolekcja kompletna” (#135).
 - Krótkie podpisy zdjęć, przycisk „Pokaż najbliższe” i drobne poprawki (#136).
@@ -123,12 +123,13 @@ Epiki (E1–E12) i ich historyjki opisuje [Backlog](backlog.md); listę zmian w 
 - Dokumenty prawne w wersji 1.1, strona umowy powierzenia i włączone zgłoszenia problemów z miejscami (#151, D-66, D-67).
 - Publikacja kolekcji z pliku na serwerze po podglądzie i potwierdzeniu (#152); druga warstwa kolekcji: krainy i kolekcje tematyczne powiązane na stronach kolekcji (#153).
 - Drobne poprawki: wyszukiwanie adresu, wizyty na miejscu, województwa na karcie (#154); regulamin i źródła danych mówią wprost, skąd pochodzą opisy miejsc i zdjęcia (#156).
-- Start po zalogowaniu: zapisane kolekcje, kolejny cel z przyciskiem „Jestem na miejscu”, kolekcje w okolicy i miejsce dnia; Start gościa pokazuje, po co jest Krajozbiór.
-- Karta powitalna: po pierwszej akceptacji regulaminu odkrywca odsłania ją raz, a potem znajduje w Profilu, w „Skrytce”.
-- Logo, ikona w karcie przeglądarki i ikona na ekran główny telefonu; menu boczne zwinięte do ikon; link „Kolekcje” dla gościa.
+- Start po zalogowaniu: zapisane kolekcje, kolejny cel z przyciskiem „Jestem na miejscu”, kolekcje w okolicy i miejsce dnia; Start gościa pokazuje, po co jest Krajozbiór (#157).
+- Karta powitalna: po pierwszej akceptacji regulaminu odkrywca odsłania ją raz, a potem znajduje w Profilu, w „Skrytce” (#157).
+- Logo, ikona w karcie przeglądarki i ikona na ekran główny telefonu; menu boczne zwinięte do ikon; link „Kolekcje” dla gościa (#157).
 - Wyszukiwarka rozumie odmianę polskich nazw, a lista kolekcji ma dwie grupy: krainy i kolekcje tematyczne.
 - Próg dokładności lokalizacji dopasowany do promienia miejsca.
-- Ujednolicone teksty aplikacji: krótsze komunikaty i podpisy zdjęć; ustawienia w dwóch kolumnach.
+- Ujednolicone teksty aplikacji: krótsze komunikaty i podpisy zdjęć; ustawienia w dwóch kolumnach (#157).
+- Start i strona miejsca podają ten sam kolejny cel, „Jestem na miejscu” działa jednym dotknięciem, logowanie hasłem zostało tylko dla zespołu pod osobnym adresem, a menu podświetla „Moje kolekcje” tylko na zapisanych kolekcjach (#158).
 
 Według stanu z 29 listopada 2026 roku serwis ma 125 opublikowanych kolekcji (89 krain i 36 kolekcji tematycznych) i ok. 1300 miejsc.
 

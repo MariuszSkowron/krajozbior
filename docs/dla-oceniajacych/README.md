@@ -16,9 +16,9 @@ To punkt wejścia dla osób, które oceniają Krajozbiór w konkursie i nie znaj
 1. Otwórz <https://krajozbior.pl> bez logowania. Start pokazuje, czym jest Krajozbiór, a link „Kolekcje” prowadzi do listy: krainy (kolekcje obejmujące region) i kolekcje tematyczne.
 2. Wpisz w wyszukiwarce nazwę miejscowości albo regionu. Wyszukiwarka rozumie odmianę i zapis bez polskich znaków.
 3. Otwórz dowolną kolekcję i wybierz „Tak, zakładam konto”. Wpisz e-mail i kod z wiadomości (jeśli nie przyszła w ciągu minuty, sprawdź spam). Po akceptacji regulaminu zobaczysz odsłonięcie karty powitalnej, a potem wrócisz do kolekcji i dodasz ją jednym kliknięciem.
-4. Na stronie miejsca wybierz „Zapisz wizytę z przeszłości”. Postęp kolekcji rośnie, np. z 0/14 na 1/14. Potwierdzenie wizyty lokalizacją działa tylko na miejscu, w promieniu ustawionym przez kuratora, więc zdalnie sprawdzisz wizytę z przeszłości.
+4. Otwórz dowolne miejsce z tej kolekcji i wybierz „Zapisz wizytę z przeszłości”. Postęp kolekcji rośnie, np. z 0/14 na 1/14. Potwierdzenie wizyty lokalizacją działa tylko na miejscu, w promieniu ustawionym przez kuratora, więc zdalnie sprawdzisz wizytę z przeszłości.
 5. Wróć na Start: zobaczysz swoją kolekcję i kolejny cel. W Profilu są statystyki, „Skrytka” z kartą powitalną i ustawienia, w tym usunięcie konta (działa od razu).
-6. Rola kuratora: nowe konto jej nie dostaje, bo nadaje ją administrator. Panel kuratora przechodzi test [`e2e/competition-path.spec.ts`](../../e2e/competition-path.spec.ts), od utworzenia kolekcji do publikacji. Lokalnie panel otworzysz w pokazie z kontami demonstracyjnymi ([docs/deployment.md](../deployment.md), „Pokaz lokalny”).
+6. Rola kuratora: nowe konto jej nie dostaje, bo nadaje ją administrator. Panel kuratora sprawdza test [`e2e/competition-path.spec.ts`](../../e2e/competition-path.spec.ts), od utworzenia kolekcji do publikacji. Lokalnie panel otworzysz w pokazie z kontami demonstracyjnymi ([docs/deployment.md](../deployment.md), „Pokaz lokalny”).
 
 ## Który plik odpowiada na które pytanie
 
@@ -28,7 +28,7 @@ To punkt wejścia dla osób, które oceniają Krajozbiór w konkursie i nie znaj
 | Jak podzieliliśmy pracę na epiki i historyjki z kryteriami akceptacji?                  | [Backlog](backlog.md)                                           |
 | Jak wygląda pełna specyfikacja jednego epiku i jej przegląd?                            | [Specyfikacja E12 „Odkrywanie”](specyfikacja-e12-odkrywanie.md) |
 | Według jakich innych specyfikacji powstał kod i które PR-y z nich wyszły?               | [Specyfikacje](specyfikacje.md)                                 |
-| Co już działa, a co jest w toku?                                                        | [Stan realizacji](stan-realizacji.md)                           |
+| Co już działa, a co przyjdzie później?                                                  | [Stan realizacji](stan-realizacji.md)                           |
 | Jak zbudowana jest aplikacja i kto widzi jakie dane?                                    | [Architektura i ochrona danych](architektura-i-dane.md)         |
 | Jak pracują agenci, kto sprawdza ich zmiany i co wykazały przeglądy?                    | [Proces, przeglądy i bezpieczeństwo](proces-i-przeglady.md)     |
 | Jakie uprawnienia ma agent, gdzie są sekrety, jak skończyły się próby prompt injection? | [Notatki bezpieczeństwa](../../security-notes.md)               |
@@ -97,7 +97,7 @@ Kierunek zależności jest zawsze ten sam: **zadanie (`docs#N`) → specyfikacja
 
 ## Skąd pochodzi kod i jaka jest rola AI
 
-Repozytorium powstało z szablonu `ai-repo-starter`. Część logiki odkrywcy (postęp kolekcji, zapis kolekcji, lista „Chcę zobaczyć”, wzorzec wizyt i dziennika operacji) przenieśliśmy z wcześniejszego projektu właściciela, paczkami, każdą przez PR ze specyfikacją i przeglądem (#10–#18, #34). Od nowa powstały m.in. organizacje i panel kuratora, potwierdzanie wizyty lokalizacją, wyszukiwarka, mapa, zdjęcia, aktualności, własne kolekcje, zgłoszenia, karta powitalna i cały wygląd.
+Repozytorium powstało z szablonu `ai-repo-starter`. Część logiki odkrywcy (postęp kolekcji, zapis kolekcji, lista „Chcę zobaczyć”, wzorzec wizyt i dziennika operacji) przenieśliśmy z wcześniejszego projektu właściciela w paczkach, każdą przez osobny PR ze specyfikacją i przeglądem (#10–#18, #34). Od nowa powstały m.in. organizacje i panel kuratora, potwierdzanie wizyty lokalizacją, wyszukiwarka, mapa, zdjęcia, aktualności, własne kolekcje, zgłoszenia, karta powitalna i cały wygląd.
 
 Kod piszą agenci AI (Claude Code: Opus do projektowania i przeglądów, Sonnet do implementacji, Haiku do prac mechanicznych). Właściciel podejmuje decyzje produktowe, ogląda aplikację na lokalnym podglądzie i od 21 listopada 2026 roku zatwierdza każdy PR; scala go GitHub, gdy przejdą wszystkie kontrole.
 

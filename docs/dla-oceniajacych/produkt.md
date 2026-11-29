@@ -32,7 +32,8 @@ Krajozbiór traktuje zbieranie miejsc jak osobisty dziennik: co już odwiedzone,
 - **Jedno miejsce w wielu kolekcjach.** Jedna wizyta zalicza miejsce we wszystkich kolekcjach, w których ono jest.
 - **Wizyty nie znikają.** Gdy kurator usunie miejsce z kolekcji albo wycofa publikację, wizyty i zapisy odkrywców zostają. Kolekcji, która była kiedykolwiek opublikowana, nie da się usunąć.
 - **Zdjęcia odkrywców** (w planie): można je dodać dopiero po wizycie, a inni widzą je po akceptacji kuratora. Zdjęcia na licencjach Creative Commons mają przy sobie autora, źródło i licencję.
-- **Karty legendarne** (w planie): za udział w wydarzeniu zorganizowanym przez kuratora odkrywca dostaje wyjątkową kartę, którą ogląda w swojej skrytce. Każde nowe konto dostaje jedną kartę powitalną z datą założenia. To nie jest karta legendarna: nie wymaga wizyty ani wydarzenia.
+- **Karta powitalna.** Każde nowe konto dostaje jedną kartę powitalną z datą założenia i odsłania ją raz, po akceptacji regulaminu. Karta nie wymaga wizyty ani wydarzenia i nie jest kartą legendarną.
+- **Karty legendarne** (w planie): za udział w wydarzeniu zorganizowanym przez kuratora odkrywca dostaje wyjątkową kartę, którą ogląda w swojej skrytce.
 
 ## Zakres pierwszej wersji
 

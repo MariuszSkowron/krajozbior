@@ -13,14 +13,14 @@ Na razie nie ma zmian w przygotowaniu: wszystkie scalone zmiany są opisane w wy
 ### Dodano
 
 - Dokumenty prawne w wersji 1.1, strona umowy powierzenia i włączone zgłoszenia problemów z miejscami (#151).
+- Wydanie konkursowe: nowy Start, karta powitalna i głos aplikacji (#157), a po nim poprawki Startu, wizyty na miejscu i logowania (#158).
 - Publikacja kolekcji z pliku na serwerze po podglądzie i potwierdzeniu (#152) oraz druga warstwa kolekcji: krainy i kolekcje tematyczne powiązane na stronach kolekcji (#153).
 - Kolejka zgłoszeń problemów z miejscami w panelu kuratora (#144), formularz zgłoszenia i „Moje zgłoszenia” dla odkrywcy (#149).
 - Kolekcje obejmujące kilka województw (krainy): filtr, wyszukiwanie, karty i import (#145).
-- Ekran Start z miejscem dnia, nowymi kolekcjami, aktualnościami i tym, co zostało do odwiedzenia (#148); po zalogowaniu także kolejny cel z przyciskiem „Jestem na miejscu” i kolekcje w okolicy.
-- Karta powitalna: po pierwszej akceptacji regulaminu odkrywca odsłania ją raz, a potem znajduje w Profilu, w „Skrytce”.
-- Logo, ikona w karcie przeglądarki i ikona na ekran główny telefonu; menu boczne zwinięte do ikon; link „Kolekcje” dla gościa.
+- Ekran Start z miejscem dnia, nowymi kolekcjami, aktualnościami i tym, co zostało do odwiedzenia (#148); po zalogowaniu także kolejny cel z przyciskiem „Jestem na miejscu” i kolekcje w okolicy (#157, #158).
+- Karta powitalna: po pierwszej akceptacji regulaminu odkrywca odsłania ją raz, a potem znajduje w Profilu, w „Skrytce” (#157).
+- Logo, ikona w karcie przeglądarki i ikona na ekran główny telefonu; menu boczne zwinięte do ikon; link „Kolekcje” dla gościa (#157).
 - Jeden punkt wejścia dla oceniających z mapą wymogów konkursu (#146) oraz adresy kontaktowe i plik `security.txt` (#143).
-
 - Organizacje kuratorskie oraz polecenie, które nadaje uprawnienia kuratora (#10).
 - Katalog kolekcji i miejsc prowadzony przez kuratora, z publikacją (#11) i panelem z edytorem kolekcji i miejsc (#13).
 - Adres kolekcji powstaje z jej aktualnego tytułu przy pierwszej publikacji (#29).
@@ -66,12 +66,12 @@ Na razie nie ma zmian w przygotowaniu: wszystkie scalone zmiany są opisane w wy
 - Wyszukiwarka rozumie odmianę polskich nazw, a lista kolekcji ma dwie grupy: krainy i kolekcje tematyczne (#154).
 - Próg dokładności lokalizacji dopasowany do promienia miejsca (#154).
 - Regulamin, zasady i źródła danych mówią wprost, skąd pochodzą opisy miejsc i zdjęcia (#156).
-- Ujednolicone teksty aplikacji: krótsze komunikaty i podpisy zdjęć; ustawienia w dwóch kolumnach.
+- Ujednolicone teksty aplikacji: krótsze komunikaty i podpisy zdjęć; ustawienia w dwóch kolumnach (#157).
+- Start i strona miejsca podają ten sam kolejny cel, „Jestem na miejscu” działa jednym dotknięciem, logowanie hasłem zostało tylko dla zespołu pod osobnym adresem, a menu podświetla „Moje kolekcje” tylko na zapisanych kolekcjach (#158).
 - Odmowa akceptacji regulaminu usuwa konto od razu, a konta bez akceptacji znikają po 7 dniach (#150).
 - Wyższy dzienny limit kodów logowania na adres IP z komunikatem po jego wyczerpaniu (#141), osobne dzienne pule kodów i limit kodów na skrzynkę (#147).
 - Potwierdzenie wizyty działa też w starszych przeglądarkach, a odnośniki do autorów zdjęć mają `rel="ugc nofollow"` (#142).
 - Stabilny test filtra „Moich kolekcji” i wyglądu listy „Chcę zobaczyć” (#140).
-
 - Statusy przeglądu zmian ustawiane jednym poleceniem właściciela (#66).
 - Testy z bazą danych można uruchamiać na kilku stanowiskach naraz bez kolizji (#67), a pojedyncze pliki testów uruchamia się tym samym skryptem środowiska testowego (#80).
 - Stabilniejsze testy, które nie zawodzą przy obciążonym komputerze ani serwerze CI: czas blokady zdalnego dostępu (#72, #87), oczekiwanie testów przeglądarkowych na konkretny stan strony (#73) oraz tytuły stron i dostęp do wizyt (#75).
@@ -83,7 +83,7 @@ Na razie nie ma zmian w przygotowaniu: wszystkie scalone zmiany są opisane w wy
 - Automatyczna analiza kodu CodeQL sprawdza także szkice pull requestów (#45, #48).
 - Automatyczne aktualizacje zależności są łączone w grupy, co zmniejsza liczbę osobnych zmian (#12).
 - Wyniki testów całych ścieżek w przeglądarce (E2E) nie trafiają do repozytorium ani do formatowania (#19).
-- Logowanie kodem w dwóch krokach, a formularz hasła jest schowany pod odnośnikiem (#104); nagłówek pokazuje imię i rolę, a profil nie powtarza menu (#115).
+- Logowanie kodem w dwóch krokach z odnośnikiem do logowania hasłem (#104; od #158 hasło służy tylko zespołowi i ma osobny adres); nagłówek pokazuje imię i rolę, a profil nie powtarza menu (#115).
 - Teksty bez form zależnych od płci, ze spójnymi nazwami i datami (#98); prostsza strona miejsca z jednym stanem wizyty (#106), strona kolekcji bez pustej karty (#108), filtr „Moich kolekcji” jednym kliknięciem (#112) i jedna sekcja kolekcji na stronie głównej (#114).
 - Poprawki po przeglądach interfejsu i tekstów (#122, #125), nazwa „Do odkrycia” na mapie kolekcji (#131), krótkie podpisy zdjęć i przycisk „Pokaż najbliższe” (#136).
 - Polityka prywatności potwierdza wyłączone śledzenie wiadomości e-mail (#102).
@@ -93,7 +93,6 @@ Na razie nie ma zmian w przygotowaniu: wszystkie scalone zmiany są opisane w wy
 ### Naprawiono
 
 - Drobne poprawki: wyszukiwanie adresu, wizyty na miejscu i województwa na karcie (#154).
-
 - Zapisy do albumu są bezpieczniejsze, a listy i zapisy mają limity (#27).
 - Dzienniki (logi) aplikacji i bazy nie zawierają danych osobowych, a limity wielkości żądań i pamięci działają już przed otwarciem serwisu (#60).
 - Zapytania aplikacji i logowania do bazy danych mają limit czasu, więc jedno zawieszone albo bardzo kosztowne zapytanie nie blokuje pozostałych użytkowników (#61).

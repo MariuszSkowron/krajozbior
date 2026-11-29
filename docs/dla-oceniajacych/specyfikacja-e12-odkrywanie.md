@@ -59,7 +59,7 @@ Poza zakresem tego epiku (należy do innych): zapowiedź skrytki (E6), okładki 
 
 ### S4. „Nowa w okolicy” i filtr „Moich kolekcji”
 
-- **[Z]** Oznaczenie „Nowa w okolicy” i filtr „Moich kolekcji” według postępu. Termin: po konkursie, za zgodą właściciela.
+- **[Z]** Oznaczenie „Nowa w okolicy” i filtr „Moich kolekcji” według postępu. Termin w specyfikacji: po konkursie; właściciel przyspieszył ją przed konkursem (#79).
 - **[Z]** Zmiana zakresu (decyzja właściciela z 22 listopada 2026 roku): blok „Pokaż nowe w okolicy” zniknął z „Moich kolekcji”. Zostaje filtr według postępu, jako przyciski stanu działające bez JavaScriptu; oznaczenie „Nowa w okolicy” zostaje tylko na stronie głównej.
 
 ## 3. Najważniejsze decyzje techniczne
