@@ -160,8 +160,7 @@ $remoteShell = Get-Tool 'ssh.exe'
 if (-not (Test-Path -LiteralPath $knownHosts)) {
   $scanTool = Get-Tool 'ssh-keyscan.exe'
   Write-Say 'Pierwsze polaczenie: pobieram odcisk klucza serwera.'
-  $scan = Invoke-HostKeyScan $scanTool $config.Port $config.Address
-  $hostKey = ConvertFrom-HostKeyScan $scan
+  $hostKey = Get-ServerHostKey $scanTool $remoteShell $config.Port $config.Address "$knownHosts.tmp"
   $fingerprint = Get-HostKeyFingerprint $hostKey.Key
   Write-Say ''
   Write-Say "  Odcisk klucza serwera:  ED25519 $fingerprint" 'Yellow'

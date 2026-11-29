@@ -53,8 +53,11 @@ services:
       - log_disconnections=off
     volumes:
       - pgdata:/var/lib/postgresql/data
+    # Sprawdzenie idzie przez gniazdo, a pg_hba dopuszcza tam tylko `peer`: jako root z `-U postgres`
+    # baza odrzucałaby je co interwał wpisem FATAL w dzienniku. Dlatego `gosu postgres` (bez hasła,
+    # bez `-U`); niedziałająca baza nadal daje kod wyjścia różny od 0.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d krajozbior"]
+      test: ["CMD-SHELL", "gosu postgres pg_isready -d krajozbior"]
       interval: 5s
       timeout: 5s
       retries: 20
