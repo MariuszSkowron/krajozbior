@@ -224,7 +224,7 @@ test.describe("confirming a visit on site", () => {
     await openBridge(page);
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: /Jesteś .* km od miejsca\./ }),
+      page.getByRole("status").filter({ hasText: /Jesteś .*\skm od miejsca\./ }),
     ).toBeVisible();
     expect(await visitCount(EXPLORER_A)).toBe(0);
     await expectNoAccessibilityViolations(page);
@@ -355,7 +355,7 @@ test.describe("confirming a visit on site", () => {
     await page.context().setGeolocation({ ...FAR, accuracy: 20 });
     await openBridge(page);
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
-    await expect(page.getByText(/Jesteś .* km od miejsca\./)).toBeVisible();
+    await expect(page.getByText(/Jesteś .*\skm od miejsca\./)).toBeVisible();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

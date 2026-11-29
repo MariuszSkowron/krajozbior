@@ -465,14 +465,15 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
         DESKTOP,
         "/my/want-to-see",
       );
-      const row = page.locator("main ul li").first();
+      // „Chcę zobaczyć” pokazuje kafelki jak w kolekcji (lista numerowana `ol`).
+      const row = page.locator("main li").first();
       const link = row.getByRole("link");
 
       // Strona może jeszcze pokazywać szkielet z loading.tsx: czekamy na prawdziwy wiersz.
       await expect(link).toBeVisible();
       const backgrounds = () =>
         page.evaluate(() => {
-          const li = document.querySelector("main ul li")!;
+          const li = document.querySelector("main li")!;
 
           return [li, li.querySelector("a")!].map((el) => getComputedStyle(el).backgroundColor);
         });
@@ -578,7 +579,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
       browser,
     }) => {
       const { context, page } = await placeWithLocation(browser, FAR, theme);
-      const status = page.getByRole("status").filter({ hasText: /Jesteś .* km od miejsca\./ });
+      const status = page.getByRole("status").filter({ hasText: /Jesteś .*\skm od miejsca\./ });
 
       await expect(status).toBeVisible();
       await expect(page.getByRole("button", { name: "Sprawdź ponownie" })).toBeVisible();
@@ -768,7 +769,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
     const { context, page } = await placeWithLocation(browser, FAR);
 
     await expect(
-      page.getByRole("status").filter({ hasText: /Jesteś .* km od miejsca\./ }),
+      page.getByRole("status").filter({ hasText: /Jesteś .*\skm od miejsca\./ }),
     ).toBeVisible();
     expect(await coveredFocus(page, "dark, za daleko")).toEqual([]);
     await context.close();

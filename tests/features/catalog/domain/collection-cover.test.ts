@@ -88,6 +88,13 @@ describe("metaDescription (opis strony kolekcji)", () => {
     expect(Array.from(text).length).toBeLessThanOrEqual(155);
     expect(text.endsWith("słowo…")).toBe(true);
   });
+
+  it("cuts inside a very long word when no space is in the second half", () => {
+    const text = metaDescription(`Krótko ${"a".repeat(200)}`);
+
+    expect(Array.from(text).length).toBe(155);
+    expect(text.endsWith("a…")).toBe(true);
+  });
 });
 
 describe("ogCoverDescription (E4-3, uznanie autorstwa w podglądzie linku)", () => {

@@ -140,7 +140,9 @@ test.describe("own collections", () => {
       "Dodano do kolekcji.",
     );
     // One state in the row: "Dodano do kolekcji." is only read out, the screen shows "Już w kolekcji".
-    await expect(page.getByText("Dodano do kolekcji.")).not.toBeVisible();
+    // Visually hidden text still counts as "visible" for Playwright, so check its 1 px box.
+    const announcedBox = await page.getByText("Dodano do kolekcji.").boundingBox();
+    expect(announcedBox?.width ?? 0).toBeLessThanOrEqual(1);
     await expect(page.getByRole("heading", { level: 2, name: "Miejsca (1)" })).toBeVisible();
     await expect(page.getByText("Postęp 0/1")).toBeVisible();
     // The place is in the collection now: the hit offers no second add.

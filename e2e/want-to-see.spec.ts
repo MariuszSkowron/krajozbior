@@ -262,7 +262,7 @@ test.describe("the want-to-see list", () => {
     await openBridge(page);
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
 
-    const message = page.getByRole("status").filter({ hasText: /Jesteś .* km od miejsca\./ });
+    const message = page.getByRole("status").filter({ hasText: /Jesteś .*\skm od miejsca\./ });
 
     await expect(message).toBeVisible();
     await wantButton(page).click();

@@ -162,7 +162,7 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     // distance. A plain string matches a substring of the accessible name, so no regular
     // expression is needed.
     await expect(section(page).getByRole("link", { name: DEMO_TITLE })).toBeVisible();
-    await expect(section(page).getByText(/^\d+ km · /)).toHaveCount(0);
+    await expect(section(page).getByText(/^\d+\skm · /)).toHaveCount(0);
     expect(await geoCalls(page)).toEqual([]);
     await shot(page, "idle");
     await inBothThemes(page, async (theme) => {
@@ -178,7 +178,7 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await expect(section(page).getByRole("status")).toContainText(
       "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
     );
-    await expect(section(page).getByText(/^\d+ km · 3 miejsca · /)).toBeVisible();
+    await expect(section(page).getByText(/^\d+\skm · 3 miejsca · /)).toBeVisible();
     // E12-S4: the demo collection was published a moment ago and lies within 50 km.
     await expect(section(page).getByText("Nowa w okolicy", { exact: true })).toBeVisible();
     await expect(section(page).getByRole("button", { name: "Sprawdź ponownie" })).toBeVisible();
@@ -243,7 +243,7 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
       section(page).getByRole("link", { name: "Wszystkie kolekcje", exact: true }),
     ).toHaveAttribute("href", "/search");
     await expect(section(page).getByRole("link", { name: DEMO_TITLE })).toBeVisible();
-    await expect(section(page).getByText(/^\d{3,} km · 3 miejsca · /)).toBeVisible();
+    await expect(section(page).getByText(/^\d{3,}\skm · 3 miejsca · /)).toBeVisible();
     await expect(section(page).getByText("Nowa w okolicy", { exact: true })).toHaveCount(0);
     await shot(page, "far");
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
