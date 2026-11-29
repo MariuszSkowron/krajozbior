@@ -111,7 +111,7 @@ Reguły i hooki agenta chronią przed pomyłką i przed prostym wstrzyknięciem 
 
 ## 5. Znane ograniczenia
 
-- Hooki czytają tylko tekst polecenia, więc bywają też nadgorliwe: blokowały polecenia tylko do odczytu, w których napis `.claude` albo wzorzec z gwiazdką występował wyłącznie w tekście. Agent nie obchodzi takiej blokady, tylko ją zgłasza. Z tego samego powodu nie wykryją sekretu odczytanego przez własny skrypt, nazwy pliku złożonej z kawałków ani scalenia wykonanego własnym programem. Dlatego granicą jest ochrona gałęzi i zatwierdzenie właściciela (a od wdrożenia produkcyjnego także hasło wdrożeniowe), a nie ustawienia agenta.
+- Hooki czytają tylko tekst polecenia, więc bywają też nadgorliwe: blokowały polecenia tylko do odczytu, w których napis `.claude` albo wzorzec z gwiazdką występował wyłącznie w tekście. Agent nie obchodzi takiej blokady, tylko ją zgłasza. Z tego samego powodu hooki nie wykryją sekretu odczytanego przez własny skrypt, nazwy pliku złożonej z kawałków ani scalenia wykonanego własnym programem. Dlatego granicą jest ochrona gałęzi i zatwierdzenie właściciela (a od wdrożenia produkcyjnego także hasło wdrożeniowe), a nie ustawienia agenta.
 - Narzędzia przeszukujące katalogi rekurencyjnie mogłyby wypisać linie z pliku `.env`, bo hook widzi polecenie, a nie otwierane pliki. Agent musi wykluczać te pliki.
 - Skrypt wydający token musi czytać klucz aplikacji, więc agent uruchamiający własny kod też mógłby go odczytać. Skutki ogranicza wąski zakres aplikacji i zatwierdzenie właściciela. Klucz wymieniamy co najmniej co 6 miesięcy.
 - Statusy `agent-review` i `security-review` ustawia bot, także na własnym PR. Chronią przed pomyłką, a nie przed złośliwym agentem; tę rolę pełni zatwierdzenie właściciela.

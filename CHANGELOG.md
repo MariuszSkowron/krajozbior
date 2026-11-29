@@ -4,7 +4,7 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: wydanie konkursowe z 29 listopada 2026 roku jest opisane niżej jako 1.0.0, ale repozytorium nie ma jeszcze znacznika wersji (tagu) ani wydania (Release) na GitHubie, a `package.json` ma wersję 0.1.0. Pisząc „1.0.0”, mamy na myśli stan aplikacji z tego dnia.
+Stan formalny: wydanie konkursowe z 29 listopada 2026 roku jest opisane niżej jako 1.0.0, ale repozytorium nie ma jeszcze znacznika wersji (tagu) ani wydania (Release) na GitHubie, a `package.json` ma wersję 0.1.0.
 
 ## [Nieopublikowane]
 
@@ -12,7 +12,7 @@ Zmiany scalone po wydaniu konkursowym, tego samego dnia:
 
 - Dokumentacja dla oceniających po wydaniu: stan z 29 listopada, sprawdzenie w pięć minut i mapa wymogów konkursu (#159).
 - Rozmyte tło za zdjęciem na kartach kolekcji i aktualności oraz strona miejsca w dwóch kolumnach, bez wystawania poza okno (#160).
-- Nowy Profil ze Skrytką obok panelu konta, równe pola zdjęć w aktualnościach, miniatury aktualności na Start i nowa ikona „Moich kolekcji” w menu (#161).
+- Nowy Profil ze Skrytką obok panelu konta, równe pola zdjęć w aktualnościach, miniatury aktualności na Starcie i nowa ikona „Moich kolekcji” w menu (#161).
 
 ## [1.0.0] — 2026-11-29
 
@@ -78,7 +78,7 @@ Zmiany scalone po wydaniu konkursowym, tego samego dnia:
 - Wyższy dzienny limit kodów logowania na adres IP z komunikatem po jego wyczerpaniu (#141), osobne dzienne pule kodów i limit kodów na skrzynkę (#147).
 - Potwierdzenie wizyty działa też w starszych przeglądarkach, a odnośniki do autorów zdjęć mają `rel="ugc nofollow"` (#142).
 - Stabilny test filtra „Moich kolekcji” i wyglądu listy „Chcę zobaczyć” (#140).
-- Statusy przeglądu zmian ustawiane jednym poleceniem (#66); od #139 ustawia je orkiestrator, czyli główna sesja agenta, w roli aplikacji projektu, a scalenie nadal wymaga zatwierdzenia właściciela.
+- Statusy przeglądu zmian ustawiane jednym poleceniem (#66); od #139 ustawia je orkiestrator, czyli główna sesja agenta, jako aplikacja projektu, a scalenie nadal wymaga zatwierdzenia właściciela.
 - Testy z bazą danych można uruchamiać na kilku stanowiskach naraz bez kolizji (#67), a pojedyncze pliki testów uruchamia się tym samym skryptem środowiska testowego (#80).
 - Stabilniejsze testy, które nie zawodzą przy obciążonym komputerze ani serwerze CI: czas blokady zdalnego dostępu (#72, #87), oczekiwanie testów przeglądarkowych na konkretny stan strony (#73) oraz tytuły stron i dostęp do wizyt (#75).
 - Aplikacja informuje w polityce prywatności, że przy wyświetlaniu mapy dane trafiają do serwerów OpenStreetMap (#64).

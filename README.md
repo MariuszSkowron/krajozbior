@@ -11,7 +11,7 @@ Projekt ma **dwa repozytoria, w dwóch folderach obok siebie**:
 | `krajozbior`      | publiczne    | kod, testy, CI, zasady pracy agentów (to repozytorium)                        |
 | `krajozbior-docs` | prywatne     | produkt, decyzje, specyfikacje, runy, lekcje, raporty bezpieczeństwa, zadania |
 
-Repozytorium powstało z szablonu `ai-repo-starter`. Pierwszy commit i PR #7 przenoszą do niego fundament wcześniejszej wersji aplikacji (logowanie, role bazy, reguły dostępu) i weszły do `main` bez PR-a i bez zatwierdzenia; od PR-a #8 każda zmiana idzie przez PR. Szczegóły: [Skąd pochodzi kod](docs/dla-oceniajacych/README.md#skąd-pochodzi-kod-i-jaka-jest-rola-ai).
+Repozytorium powstało z szablonu `ai-repo-starter`. Pierwszy commit przenosi do niego fundament wcześniejszej wersji aplikacji (logowanie, role bazy, reguły dostępu), a PR #7 dodaje głównie skille agentów; oba weszły do `main` bez zatwierdzenia (pierwszy commit nawet bez PR-a); od PR-a #8 każda zmiana idzie przez PR. Szczegóły: [Skąd pochodzi kod](docs/dla-oceniajacych/README.md#skąd-pochodzi-kod-i-jaka-jest-rola-ai).
 
 ## Dla oceniających: zacznij tutaj
 
