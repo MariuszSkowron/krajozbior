@@ -62,11 +62,7 @@ export const CLEAR_STATE_BODY = {
   unavailableMessage: null,
 } as const;
 
-/** Said by a polite live region only when it changes: at the minimum and at the limit. */
-export function counterAnnouncement(length: number, min: number, max: number): string {
-  if (length >= max) {
-    return `Osiągnięto limit ${max} znaków.`;
-  }
-
-  return length >= min ? "Komunikat ma wystarczającą długość." : "";
+/** Said by a polite live region only when it matters: at the limit and above it. */
+export function counterAnnouncement(length: number, max: number): string {
+  return length >= max ? `Limit: ${max} znaków.` : "";
 }

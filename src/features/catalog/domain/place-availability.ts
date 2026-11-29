@@ -132,6 +132,18 @@ export function normalizeUnavailableMessage(value: string): string {
 
 const LINK_OR_ADDRESS = /https?:\/\/|www\.|\S@\S/i;
 
+// Control characters (tab, line feed and carriage return stay) and invisible formatting characters
+// (zero width, direction marks): they could reorder the text or hide a link from the filter above.
+const FORBIDDEN_CHARACTER = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\p{Cf}]/u;
+
+/**
+ * The length of a message the way the database counts it: in characters (code points) of the
+ * normalized text, not in UTF-16 units. The counter of the form uses the same function.
+ */
+export function unavailableMessageLength(value: string): number {
+  return [...normalizeUnavailableMessage(value)].length;
+}
+
 export type UnavailabilityValidation =
   | Readonly<{ ok: true; value: Unavailability }>
   | Readonly<{ ok: false; errors: readonly UnavailabilityField[] }>;
@@ -163,14 +175,15 @@ export function validateUnavailability(
   }
 
   const message =
-    typeof input.message === "string" && !input.message.includes("\u0000")
+    typeof input.message === "string" && !FORBIDDEN_CHARACTER.test(input.message)
       ? normalizeUnavailableMessage(input.message)
       : null;
+  const length = message === null ? 0 : [...message].length;
 
   if (
     message === null ||
-    message.length < UNAVAILABLE_MESSAGE_MIN_LENGTH ||
-    message.length > UNAVAILABLE_MESSAGE_MAX_LENGTH ||
+    length < UNAVAILABLE_MESSAGE_MIN_LENGTH ||
+    length > UNAVAILABLE_MESSAGE_MAX_LENGTH ||
     LINK_OR_ADDRESS.test(message)
   ) {
     errors.push("unavailableMessage");

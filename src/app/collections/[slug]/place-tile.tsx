@@ -97,7 +97,7 @@ export function PlaceTile({
                 )}
               </>
             ) : null}
-            {plain || closedMark === null ? null : <> · {closedMark}</>}
+            {plain || closedMark === null ? null : closedMark}
           </span>
         )}
         <span className={styles.tileName}>{place.name}</span>

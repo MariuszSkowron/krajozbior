@@ -172,6 +172,8 @@ function PlaceFields({
   const missingNotice = useRef<HTMLParagraphElement>(null);
   const mapHolder = useRef<HTMLDivElement>(null);
   const focusShowButton = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const clearRequested = useRef(false);
   const coordinatesRefused = ["latitude", "longitude", "visitRadiusM"].some((name) =>
     refused.includes(name),
   );
@@ -194,6 +196,19 @@ function PlaceFields({
       mapHolder.current?.focus();
     }
   }, [mapShown]);
+
+  // A refused closure field takes the focus (the summary above names it too): the first refused
+  // field in the order of the form, when it belongs to the closure part.
+  useEffect(() => {
+    const fields = feedback?.kind === "error" ? feedback.fields : [];
+    const first = (Object.keys(FIELDS) as (keyof typeof FIELDS)[]).find((name) =>
+      fields.includes(name),
+    );
+
+    if (first?.startsWith("unavailable")) {
+      document.getElementById(FIELDS[first][0])?.focus();
+    }
+  }, [feedback]);
 
   // The fields are remounted on a new version: nothing typed is left, so nothing is unsaved.
   useEffect(() => () => setDirty(false), [setDirty]);
@@ -256,6 +271,10 @@ function PlaceFields({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    const clearing = clearRequested.current;
+
+    clearRequested.current = false;
 
     if (pending) {
       return;
@@ -320,7 +339,7 @@ function PlaceFields({
     const result = await callApi("PATCH", `/api/curator/places/${props.place.id}`, "place", {
       version: props.place.version,
       ...values,
-      ...draftBody(draft, wasActive),
+      ...(clearing ? CLEAR_STATE_BODY : draftBody(draft, wasActive)),
     });
 
     if (result.ok) {
@@ -333,30 +352,20 @@ function PlaceFields({
     }
   }
 
-  // "Miejsce znów dostępne" saves at once: only the state is sent, then the guard is lifted.
-  async function clearState() {
+  // "Miejsce znów dostępne" saves the whole form (nothing typed is lost) with the closure taken
+  // away, the same way and with the same checks as "Zapisz zmiany".
+  function clearState() {
     if (pending || props.mode !== "edit") {
       return;
     }
 
-    setPending(true);
-
-    const result = await callApi("PATCH", `/api/curator/places/${props.place.id}`, "place", {
-      version: props.place.version,
-      ...CLEAR_STATE_BODY,
-    });
-
-    if (result.ok) {
-      setDirty(false);
-      router.push(`/curator/collections/${props.collectionId}?saved=${props.place.id}`);
-    } else {
-      setPending(false);
-      onFeedback(failed(result.failure));
-    }
+    clearRequested.current = true;
+    formRef.current?.requestSubmit();
   }
 
   return (
     <form
+      ref={formRef}
       className={styles.form}
       onSubmit={submit}
       onChange={(event) => {

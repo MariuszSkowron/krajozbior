@@ -115,6 +115,20 @@ describe("nextPlaceToVisit", () => {
       });
     });
 
+    it("gives the closed place that opens first, not the nearest, when only closed ones are left", () => {
+      const places = [
+        place("a", 1, 54.0, 18.0),
+        place("b", 2, 54.01, 18.0, "2027-03-15"),
+        place("c", 3, 54.5, 18.0, "2027-01-02"),
+      ];
+
+      expect(nextPlaceToVisit(places, new Set(["a"]), FROM, TODAY)).toMatchObject({
+        id: "c",
+        closedUntil: "2027-01-02",
+      });
+      expect(nextPlaceToVisit(places, new Set(["a"]), null, TODAY)).toMatchObject({ id: "c" });
+    });
+
     it("does not offer a closed place that was visited", () => {
       const places = [place("a", 1, 54.0, 18.0, "2027-03-15")];
 

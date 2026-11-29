@@ -7,6 +7,7 @@ import {
   UNAVAILABLE_REASON_LABELS,
   formatUnavailableDay,
   maxUnavailableUntil,
+  unavailableMessageLength,
   type StoredUnavailability,
 } from "@/features/catalog/domain/place-availability";
 
@@ -45,7 +46,8 @@ export function PlaceUnavailabilityFields({
 }>) {
   const hint = (name: string) => (refused.includes(name) ? fieldHints[name] : undefined);
   const expired = !active && stored.until !== null;
-  const length = draft.message.length;
+  // Counted as the server and the database count: characters of the normalized text.
+  const length = unavailableMessageLength(draft.message);
 
   return (
     <fieldset className={styles.fieldset}>
@@ -57,7 +59,7 @@ export function PlaceUnavailabilityFields({
         </p>
       ) : null}
       {expired && stored.until !== null ? (
-        <p className={styles.muted}>Stan wygasł {formatUnavailableDay(stored.until)}.</p>
+        <p className={styles.muted}>Zamknięcie wygasło {formatUnavailableDay(stored.until)}.</p>
       ) : null}
       {expired && stored.message !== null ? (
         <details>
@@ -79,7 +81,11 @@ export function PlaceUnavailabilityFields({
             <Field
               id="place-unavailable-until"
               label="Do kiedy (włącznie)"
-              invalidHint={hint("unavailableUntil")}
+              invalidHint={
+                draft.until === "" && refused.includes("unavailableUntil")
+                  ? "Wybierz datę."
+                  : hint("unavailableUntil")
+              }
             >
               {(aria) => (
                 <input
@@ -127,7 +133,6 @@ export function PlaceUnavailabilityFields({
                 aria-describedby={`${aria["aria-describedby"] ?? ""} ${COUNT_ID}`.trim()}
                 rows={3}
                 value={draft.message}
-                maxLength={UNAVAILABLE_MESSAGE_MAX_LENGTH}
                 required
                 onChange={(event) => onChange({ message: event.target.value, touched: true })}
               />
@@ -137,11 +142,7 @@ export function PlaceUnavailabilityFields({
             {length}/{UNAVAILABLE_MESSAGE_MAX_LENGTH} (najmniej {UNAVAILABLE_MESSAGE_MIN_LENGTH})
           </p>
           <p role="status" aria-live="polite" className={styles.visuallyHidden}>
-            {counterAnnouncement(
-              length,
-              UNAVAILABLE_MESSAGE_MIN_LENGTH,
-              UNAVAILABLE_MESSAGE_MAX_LENGTH,
-            )}
+            {counterAnnouncement(length, UNAVAILABLE_MESSAGE_MAX_LENGTH)}
           </p>
         </>
       ) : null}

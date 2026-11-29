@@ -104,11 +104,11 @@ describe("remainingCollections", () => {
     });
     // The closure ended yesterday: the place counts as open again.
     expect(next([place("p1", 1, "2026-12-09"), place("p2", 2, null)])).toMatchObject({ id: "p1" });
-    // Only closed places are left: the first one, with its last day.
+    // Only closed places are left: the one that opens first, with its last day.
     expect(next([place("p1", 1, "2027-02-01"), place("p2", 2, "2027-01-01")])).toEqual({
-      id: "p1",
-      name: "p1",
-      closedUntil: "2027-02-01",
+      id: "p2",
+      name: "p2",
+      closedUntil: "2027-01-01",
     });
   });
 });

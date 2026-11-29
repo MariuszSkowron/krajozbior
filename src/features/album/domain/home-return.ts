@@ -77,8 +77,10 @@ export function remainingCollections(
     const places = unvisited
       .filter((place) => place.collectionId === id)
       .sort((a, b) => a.position - b.position);
+    // The first open place; when all are closed, the one that opens first (the list is by position).
     const next =
-      places.find((place) => closedUntil(place.unavailableUntil, today) === null) ?? places[0];
+      places.find((place) => closedUntil(place.unavailableUntil, today) === null) ??
+      [...places].sort((a, b) => a.unavailableUntil!.localeCompare(b.unavailableUntil!))[0];
 
     return {
       slug,

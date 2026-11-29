@@ -72,11 +72,10 @@ describe("draftBody", () => {
 });
 
 describe("counterAnnouncement", () => {
-  it("is silent below the minimum and speaks only at the minimum and at the limit", () => {
-    expect(counterAnnouncement(0, 10, 280)).toBe("");
-    expect(counterAnnouncement(9, 10, 280)).toBe("");
-    expect(counterAnnouncement(10, 10, 280)).toBe("Komunikat ma wystarczającą długość.");
-    expect(counterAnnouncement(279, 10, 280)).toBe("Komunikat ma wystarczającą długość.");
-    expect(counterAnnouncement(280, 10, 280)).toBe("Osiągnięto limit 280 znaków.");
+  it("is silent until the limit and then names it", () => {
+    expect(counterAnnouncement(0, 280)).toBe("");
+    expect(counterAnnouncement(10, 280)).toBe("");
+    expect(counterAnnouncement(279, 280)).toBe("");
+    expect(counterAnnouncement(280, 280)).toBe("Limit: 280 znaków.");
   });
 });

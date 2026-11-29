@@ -15,6 +15,7 @@ import {
   getPublishedPlace,
 } from "@/features/catalog/application/public-catalog";
 import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
+import { closedUntil } from "@/features/catalog/domain/place-availability";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import {
   LINK_REPORT_PROBLEM,
@@ -413,6 +414,7 @@ function VisitSection({
           showPastMark={place.cover === null}
           radiusM={place.visitRadiusM}
           checkNow={checkNow}
+          closedUntil={closedUntil(place.unavailableUntil, warsawToday(new Date()))}
         />
       ) : visit.kind === "unavailable" ? (
         <p className={albumStyles.feedback}>

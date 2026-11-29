@@ -43,7 +43,9 @@ export function PlaceUnavailableNotice({
         </h2>
       </div>
       <p>
-        <strong>{UNAVAILABLE_REASON_LABELS[reason]}.</strong> {message}
+        {/* „Inny powód” nic nie mówi odkrywcy: przy nim stoi sam komunikat. */}
+        {reason === "other" ? null : <strong>{UNAVAILABLE_REASON_LABELS[reason]}. </strong>}
+        {message}
       </p>
     </section>
   );

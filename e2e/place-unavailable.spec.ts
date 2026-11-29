@@ -183,8 +183,10 @@ test.describe("temporary closure of a place", () => {
 
     // Refused: no date and no reason; the errors stand next to the fields.
     await page.getByRole("button", { name: "Zapisz zmiany" }).click();
-    await expect(section.getByText("Data musi być dzisiejsza albo późniejsza")).toBeVisible();
+    // An empty date asks for a date (not for a range) and takes the focus, the first refused field.
+    await expect(section.getByText("Wybierz datę.")).toBeVisible();
     await expect(section.getByText("Wybierz powód z listy.")).toBeVisible();
+    await expect(until).toBeFocused();
 
     await until.fill(warsawDay(7));
     await section.getByLabel("Powód").selectOption("works");
@@ -241,6 +243,8 @@ test.describe("temporary closure of a place", () => {
       const tileBox = (await tile.boundingBox())!;
       const markBox = (await mark.boundingBox())!;
 
+      // The date stays in one line on a phone (it does not split beside the number).
+      expect(markBox.height).toBeLessThan(28);
       expect(markBox.x).toBeGreaterThanOrEqual(tileBox.x - 1);
       expect(markBox.x + markBox.width).toBeLessThanOrEqual(tileBox.x + tileBox.width + 1);
       expect(markBox.y + markBox.height).toBeLessThanOrEqual(tileBox.y + tileBox.height + 1);
@@ -260,12 +264,30 @@ test.describe("temporary closure of a place", () => {
       section.getByText(/^(Od \d{1,2} \p{L}+ \d{4} do|Do) \d{1,2} \p{L}+ \d{4} włącznie\.$/u),
     ).toBeVisible();
     await expect(toggle).toBeChecked();
+    // Another field changed and not saved yet: "Miejsce znów dostępne" saves it too (nothing is lost).
+    await page.getByLabel("Nazwa").fill("Zamek nad rzeką Wisłą");
     await section.getByRole("button", { name: "Miejsce znów dostępne" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: "Zapisano zmiany miejsca" }),
     ).toBeVisible();
-    // No question about unsaved changes: the button saved at once.
+    // No question about unsaved changes: the whole form was saved.
     await expect(page).toHaveURL(new RegExp(`/curator/collections/${collectionId}`));
+
+    const stored = adminClient();
+
+    await stored.connect();
+    try {
+      expect(
+        (
+          await stored.query(
+            `select name, unavailable_until as until from public.places where id = $1`,
+            [castleId],
+          )
+        ).rows[0],
+      ).toEqual({ name: "Zamek nad rzeką Wisłą", until: null });
+    } finally {
+      await stored.end();
+    }
 
     const after = await browser.newContext();
     const guest = await after.newPage();
@@ -323,7 +345,7 @@ test.describe("temporary closure of a place", () => {
 
     const section = page.getByRole("group", { name: "Stan miejsca" });
 
-    await expect(section.getByText(/^Stan wygasł \d{1,2} \p{L}+ \d{4}\.$/u)).toBeVisible();
+    await expect(section.getByText(/^Zamknięcie wygasło \d{1,2} \p{L}+ \d{4}\.$/u)).toBeVisible();
     await expect(section.getByLabel("Miejsce jest tymczasowo niedostępne")).not.toBeChecked();
     await expect(section.getByRole("button", { name: "Miejsce znów dostępne" })).toHaveCount(0);
 

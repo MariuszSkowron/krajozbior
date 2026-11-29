@@ -223,6 +223,20 @@ describe("updatePlace and the temporary closure of the place", () => {
     expect(lastAvailability(updatePlaceRow)).toEqual({ kind: "clear" });
   });
 
+  it("answers with the field when the database refuses the closure", async () => {
+    const { save, updatePlaceRow } = setupClosure(open);
+
+    updatePlaceRow.mockResolvedValueOnce({ rejected: "unavailableUntil" } as never);
+
+    expect(
+      await save({
+        unavailableUntil: "2027-02-01",
+        unavailableReason: "seasonal",
+        unavailableMessage: "Zamek zamknięty na zimę.",
+      }),
+    ).toEqual({ status: "invalid", errors: ["unavailableUntil"] });
+  });
+
   it("writes a new closure with the text normalized", async () => {
     const { save, updatePlaceRow } = setupClosure(open);
 

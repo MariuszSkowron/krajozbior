@@ -178,6 +178,25 @@ describe("VisitConfirmation texts (D-49)", () => {
     expect(button.props?.className).toContain("button--primary");
   });
 
+  it("says beside the button, in the pinned bar, that the place is closed (and only then)", () => {
+    store.values = [{ kind: "idle" }];
+
+    const closed = VisitConfirmation({
+      placeId: "p1",
+      initialWanted: false,
+      closedUntil: "2027-03-15",
+    });
+
+    expect(textOf(closed)).toContain("Zamknięte do 15 marca 2027");
+
+    store.cursor = 0;
+    store.refCursor = 0;
+
+    expect(textOf(VisitConfirmation({ placeId: "p1", initialWanted: false }))).not.toContain(
+      "Zamknięte do",
+    );
+  });
+
   it("after a visit from the past: state on top and a secondary button 'na miejscu'", () => {
     store.values = [{ kind: "idle" }];
 

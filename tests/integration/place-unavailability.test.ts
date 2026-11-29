@@ -404,6 +404,29 @@ describe("temporary closure of a place", () => {
       expect((await closureOf(placeId)).until).toBe(last);
     });
 
+    it("answers with the field, not a server error, when the trigger refuses a day the application accepted", async () => {
+      const placeId = await publishedPlace();
+      const version = await versionOf(placeId);
+      // The application clock is three days behind the clock of the database (the edge of a
+      // new day), so the application accepts a day the trigger refuses.
+      const behind = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+      const result = await updatePlace(
+        curA,
+        placeId,
+        {
+          version,
+          unavailableUntil: await dayInPoland(-2),
+          unavailableReason: "works",
+          unavailableMessage: MESSAGE,
+        },
+        deps,
+        behind,
+      );
+
+      expect(result).toEqual({ status: "invalid", errors: ["unavailableUntil"] });
+      expect(await closureOf(placeId)).toMatchObject({ until: null, version });
+    });
+
     it("lets an expired closure stay while the description changes, and does not touch it", async () => {
       const placeId = await publishedPlace();
 

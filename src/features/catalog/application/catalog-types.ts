@@ -414,7 +414,7 @@ export interface CatalogRepository {
     values: PlaceInput,
     /** What to do with the closure: keep it, clear it or write a new one. */
     availability: Exclude<UnavailabilityChange, { kind: "invalid" }>,
-  ): Promise<PlaceRow | null>;
+  ): Promise<PlaceRow | null | Readonly<{ rejected: "unavailableUntil" | "unavailableMessage" }>>;
   /**
    * After a curator changed the description: the source row of the place (if it has one)
    * says the description was written by a person (`curator`).

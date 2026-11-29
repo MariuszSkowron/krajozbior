@@ -173,6 +173,10 @@ export async function updatePlace(
       return { status: "conflict", reason: "stale_version" } as const;
     }
 
+    if ("rejected" in updated) {
+      return { status: "invalid", errors: [updated.rejected] } as const;
+    }
+
     // A description a person changed is no longer the one the file loaded (D-33).
     if (form.value.description !== current.description) {
       await deps.repository.markDescriptionCurated(tx, placeId);

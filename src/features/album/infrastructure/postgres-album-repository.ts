@@ -228,6 +228,8 @@ export const postgresAlbumRepository: AlbumRepository = {
                       row_number() over (
                         partition by cp.collection_id
                         order by coalesce(p.unavailable_until >= public.app_warsaw_date(now()), false),
+                                 case when p.unavailable_until >= public.app_warsaw_date(now())
+                                      then p.unavailable_until end,
                                  cp.position
                       ) as rn
                  from public.saved_collections sc

@@ -10,6 +10,7 @@ import {
   mergeUnavailability,
   normalizeUnavailableMessage,
   placeAvailability,
+  unavailableMessageLength,
   validateUnavailability,
 } from "@/features/catalog/domain/place-availability";
 import { warsawToday } from "@/lib/time/warsaw-today";
@@ -161,6 +162,38 @@ describe("validateUnavailability", () => {
     expect(validateUnavailability(input(TODAY, "works", `${text(12)}\u0000`), TODAY, null).ok).toBe(
       false,
     );
+  });
+
+  it("refuses invisible formatting and control characters in the message", () => {
+    for (const mark of ["​", "‮", "⁦", "﻿", "\u0007", "\u0085"]) {
+      expect(
+        validateUnavailability(input(TODAY, "works", `Remont${mark} potrwa dłużej.`), TODAY, null),
+      ).toEqual({ ok: false, errors: ["unavailableMessage"] });
+    }
+
+    // Line breaks stay (they become one space).
+    expect(
+      validateUnavailability(input(TODAY, "works", "Remont\r\npotrwa dłużej."), TODAY, null).ok,
+    ).toBe(true);
+  });
+
+  it("counts characters, not UTF-16 units, as the database does", () => {
+    // Five emoji are ten UTF-16 units but five characters: too short for the database check.
+    expect(validateUnavailability(input(TODAY, "works", "😀".repeat(5)), TODAY, null)).toEqual({
+      ok: false,
+      errors: ["unavailableMessage"],
+    });
+    expect(validateUnavailability(input(TODAY, "works", "😀".repeat(10)), TODAY, null).ok).toBe(
+      true,
+    );
+    // 280 emoji are 560 units but exactly the limit; 281 is over it.
+    expect(validateUnavailability(input(TODAY, "works", "😀".repeat(280)), TODAY, null).ok).toBe(
+      true,
+    );
+    expect(validateUnavailability(input(TODAY, "works", "😀".repeat(281)), TODAY, null).ok).toBe(
+      false,
+    );
+    expect(unavailableMessageLength("  😀😀\n\n😀  ")).toBe(4);
   });
 
   it("refuses links and e-mail addresses in the message", () => {

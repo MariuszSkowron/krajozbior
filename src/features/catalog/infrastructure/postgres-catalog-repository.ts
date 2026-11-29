@@ -53,11 +53,15 @@ const collectionColumns = `c.id, c.slug, c.organization_id as "organizationId", 
 const returningCollection = `id, slug, organization_id as "organizationId", title,
   summary, region, extra_regions as "extraRegions", kind, status,
   first_published_at as "firstPublishedAt", version`;
+// The day the closure was set, in Poland (one definition for every read of it).
+const unavailableSetOnText = (column: string) =>
+  `to_char(${column} at time zone 'Europe/Warsaw', 'YYYY-MM-DD')`;
+
 const placeColumns = `id, organization_id as "organizationId", name, description, address,
   access_info as "accessInfo", access_restriction as "accessRestriction",
   to_char(unavailable_until, 'YYYY-MM-DD') as "unavailableUntil",
   unavailable_reason as "unavailableReason", unavailable_message as "unavailableMessage",
-  to_char(unavailable_set_at at time zone 'Europe/Warsaw', 'YYYY-MM-DD') as "unavailableSetOn",
+  ${unavailableSetOnText("unavailable_set_at")} as "unavailableSetOn",
   latitude, longitude, visit_radius_m as "visitRadiusM", version`;
 
 // The last day of a closure as text, for a place `p`; compared with today in Poland by the caller.
@@ -129,6 +133,31 @@ export function isCoverRejected(error: unknown): boolean {
     code === "23503" ||
     (cause !== undefined && isCoverRejected(cause))
   );
+}
+
+// A closure the database refuses (23514): the length check of the message, or the trigger that
+// keeps the last day between today and a year ahead (it sees its own clock, so a save right
+// after midnight can differ from the clock of the application). Names the field to fix.
+export function closureRejectedField(
+  error: unknown,
+): "unavailableMessage" | "unavailableUntil" | null {
+  const { code, constraint, cause } = (error ?? {}) as {
+    code?: unknown;
+    constraint?: unknown;
+    cause?: unknown;
+  };
+
+  if (code === "23514") {
+    if (constraint === "places_unavailable_message_length") {
+      return "unavailableMessage";
+    }
+
+    if (constraint === undefined || constraint === null || constraint === "") {
+      return "unavailableUntil";
+    }
+  }
+
+  return cause === undefined ? null : closureRejectedField(cause);
 }
 
 // PostgreSQL error 57014: the statement was cancelled (the time limit of the search).
@@ -467,7 +496,7 @@ export const postgresCatalogRepository: CatalogRepository = {
               ${unavailableUntilText} as "unavailableUntil",
               p.unavailable_reason as "unavailableReason",
               p.unavailable_message as "unavailableMessage",
-              to_char(p.unavailable_set_at at time zone 'Europe/Warsaw', 'YYYY-MM-DD') as "unavailableSetOn",
+              ${unavailableSetOnText("p.unavailable_set_at")} as "unavailableSetOn",
               p.latitude, p.longitude,
               p.visit_radius_m as "visitRadiusM", p.version, cp.position
          from public.collection_places cp
@@ -589,29 +618,49 @@ export const postgresCatalogRepository: CatalogRepository = {
             }
           : { sql: "", params: [] };
 
-    return first(
-      await tx.em.execute<PlaceRow[]>(
-        `update public.places
-            set name = ?, description = ?, address = ?, access_info = ?,
-                access_restriction = ?, latitude = ?, longitude = ?, visit_radius_m = ?${closure.sql},
-                version = version + 1, updated_at = now()
-          where id = ? and version = ?
-          returning ${placeColumns}`,
-        [
-          values.name,
-          values.description,
-          values.address,
-          values.accessInfo,
-          values.accessRestriction,
-          values.latitude,
-          values.longitude,
-          values.visitRadiusM,
-          ...closure.params,
-          id,
-          version,
-        ],
-      ),
-    );
+    // A savepoint keeps the transaction usable when the database refuses the closure (23514): the
+    // answer names the field instead of failing the request.
+    await tx.em.execute(`savepoint place_update`);
+
+    try {
+      const row = first(
+        await tx.em.execute<PlaceRow[]>(
+          `update public.places
+              set name = ?, description = ?, address = ?, access_info = ?,
+                  access_restriction = ?, latitude = ?, longitude = ?, visit_radius_m = ?${closure.sql},
+                  version = version + 1, updated_at = now()
+            where id = ? and version = ?
+            returning ${placeColumns}`,
+          [
+            values.name,
+            values.description,
+            values.address,
+            values.accessInfo,
+            values.accessRestriction,
+            values.latitude,
+            values.longitude,
+            values.visitRadiusM,
+            ...closure.params,
+            id,
+            version,
+          ],
+        ),
+      );
+
+      await tx.em.execute(`release savepoint place_update`);
+
+      return row;
+    } catch (error) {
+      const field = closureRejectedField(error);
+
+      if (field === null) {
+        throw error;
+      }
+
+      await tx.em.execute(`rollback to savepoint place_update`);
+
+      return { rejected: field };
+    }
   },
 
   async linkPlace(tx, collectionId, placeId, organizationId, position) {

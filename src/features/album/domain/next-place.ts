@@ -38,7 +38,7 @@ function distanceKm(
  * Następne miejsce kolekcji: najbliższe nieodwiedzone od miejsca `from` (równe odległości
  * rozstrzyga numer na liście). Bez `from` pierwsze nieodwiedzone z listy. Miejsce tymczasowo
  * zamknięte w dniu `today` (dzień w Polsce) wybierane jest tylko wtedy, gdy innych nieodwiedzonych
- * brak; wtedy wynik niesie dzień końca zamknięcia. Gdy wszystkie miejsca są odwiedzone, `null`.
+ * brak: wtedy to, które otwiera się najwcześniej, a wynik niesie dzień końca zamknięcia. Gdy wszystkie miejsca są odwiedzone, `null`.
  */
 export function nextPlaceToVisit(
   places: readonly NextPlaceCandidate[],
@@ -54,9 +54,14 @@ export function nextPlaceToVisit(
     return null;
   }
 
+  // Only closed places are left: the one that opens first comes first, then the nearest one.
+  const opensFirst = (a: NextPlaceCandidate, b: NextPlaceCandidate) =>
+    open.length > 0 ? 0 : a.unavailableUntil!.localeCompare(b.unavailableUntil!);
   const ranked = [...pool].sort(
     (a, b) =>
-      (from === null ? 0 : distanceKm(from, a) - distanceKm(from, b)) || a.position - b.position,
+      opensFirst(a, b) ||
+      (from === null ? 0 : distanceKm(from, a) - distanceKm(from, b)) ||
+      a.position - b.position,
   );
   const next = ranked[0]!;
 
