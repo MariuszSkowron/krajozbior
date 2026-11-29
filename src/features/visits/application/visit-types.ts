@@ -32,6 +32,11 @@ export interface VisitRepository {
     tx: TransactionContext,
     collectionId: string,
   ): Promise<readonly Readonly<{ placeId: string; kind: VisitKind }>[]>;
+  /** The place of the actor's latest visit among the places of the collection, or null. */
+  lastVisitedPlaceOfCollection(
+    tx: TransactionContext,
+    collectionId: string,
+  ): Promise<string | null>;
   /**
    * Marks the places as visited in the past, in ONE statement under an advisory
    * lock of the actor: nothing is written unless every place is publicly

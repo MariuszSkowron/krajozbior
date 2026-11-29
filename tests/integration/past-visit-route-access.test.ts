@@ -361,6 +361,18 @@ describe("/api/me/visits/past", () => {
 
     expect(kinds).toHaveLength(2);
     expect(kinds.every((k) => k.kind === "past")).toBe(true);
+
+    // The place of the last visit is one of the two, and it is the explorer's own: another
+    // explorer (A) has no visit in this collection and gets nothing.
+    const last = await runInUserContext(app.em, b, (tx) =>
+      postgresVisitRepository.lastVisitedPlaceOfCollection(tx, made.collectionId),
+    );
+    const lastOfOther = await runInUserContext(app.em, a, (tx) =>
+      postgresVisitRepository.lastVisitedPlaceOfCollection(tx, made.collectionId),
+    );
+
+    expect(made.placeIds.slice(0, 2)).toContain(last);
+    expect(lastOfOther).toBeNull();
   });
 
   it("A does not see, and cannot remove, the visits of B, and the curator sees none (R-09)", async () => {

@@ -53,6 +53,22 @@ export function nextPlaceToVisit(
   return { id: next.id, name: next.name, km: from === null ? null : distanceKm(from, next) };
 }
 
+/**
+ * Kolejny cel na Starcie po wizycie: ta sama reguła co na stronie miejsca (najbliższe nieodwiedzone
+ * miejsce), liczona od miejsca ostatniej wizyty w kolekcji. Gdy tego miejsca nie ma na liście,
+ * pierwsze nieodwiedzone z listy.
+ */
+export function nextGoalFromLastVisit(
+  places: readonly NextPlaceCandidate[],
+  visitedIds: ReadonlySet<string>,
+  lastVisitedId: string,
+): Readonly<{ id: string; name: string }> | null {
+  const from = places.find((place) => place.id === lastVisitedId) ?? null;
+  const next = nextPlaceToVisit(places, visitedIds, from);
+
+  return next === null ? null : { id: next.id, name: next.name };
+}
+
 /** Do tylu kilometrów (włącznie) następny cel to „blisko”. */
 export const NEXT_GOAL_NEAR_KM = 15;
 

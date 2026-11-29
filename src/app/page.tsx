@@ -5,11 +5,13 @@ import { getRequestActor, logActorFailure, logReadFailure } from "@/app/request-
 import { getHomeAlbum } from "@/features/album/application/home-album";
 import { listMySavedCollectionSlugs } from "@/features/album/application/saved-collections";
 import { HOME_FAVORITES_LIMIT } from "@/features/album/domain/home-album";
+import { nextGoalFromLastVisit } from "@/features/album/domain/next-place";
 import { getAlbumDeps } from "@/features/album/infrastructure/album-deps";
 import {
   getCollectionBanner,
   getHomeBanner,
   getHomePublicReads,
+  getPublishedCollection,
   listRecentlyPublishedCollections,
 } from "@/features/catalog/application/public-catalog";
 import { MAX_COLLECTIONS_PER_LIST } from "@/features/catalog/domain/limits";
@@ -26,6 +28,11 @@ import { isNewExplorerAccount } from "@/features/identity/domain/role-home";
 import { CONTACT_ADDRESSES } from "@/features/legal/domain/legal-pages";
 import { listLatestNews } from "@/features/news/application/public-news";
 import { getNewsReadDeps } from "@/features/news/infrastructure/news-read-deps";
+import {
+  getMyLastVisitedPlaceOfCollection,
+  listMyVisitKindsOfCollection,
+} from "@/features/visits/application/mark-past-visits";
+import { getVisitDeps } from "@/features/visits/infrastructure/visit-deps";
 import { getMyProfile } from "@/features/profile/application/profile";
 import { getProfileDeps } from "@/features/profile/infrastructure/profile-deps";
 import { listOwnCollections } from "@/features/own-collections/application/own-collections";
@@ -129,6 +136,43 @@ async function loadPublicReads(saved: ReadonlySet<string>) {
     logReadFailure("Home public reads", error);
 
     return null;
+  }
+}
+
+// The next goal of the banner collection after a visit: the same rule as the place page (the
+// nearest place not visited yet), counted from the place of the explorer's last visit in the
+// collection. Without a visit in it, or when a read fails, `fallback` (the first unvisited place of
+// the list) stays.
+async function loadNextGoal(
+  actor: Actor,
+  collection: Readonly<{ id: string; slug: string }>,
+  fallback: Readonly<{ id: string; name: string }> | null,
+) {
+  try {
+    const last = await getMyLastVisitedPlaceOfCollection(actor, collection.id, getVisitDeps());
+
+    if (last.status !== "ok" || last.value === null) {
+      return fallback;
+    }
+
+    const [published, kinds] = await Promise.all([
+      getPublishedCollection(collection.slug, getCatalogDeps()),
+      listMyVisitKindsOfCollection(actor, collection.id, getVisitDeps()),
+    ]);
+
+    if (published.status !== "ok" || kinds.status !== "ok") {
+      return fallback;
+    }
+
+    return nextGoalFromLastVisit(
+      published.value.places,
+      new Set(kinds.value.map((kind) => kind.placeId)),
+      last.value,
+    );
+  } catch (error) {
+    logReadFailure("Home next goal read", error);
+
+    return fallback;
   }
 }
 
@@ -262,10 +306,20 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   // (the album block of zeros and "Moje kolekcje" stay hidden until the first visit or save).
   const newExplorer = album !== null && isNewExplorerAccount(album.summary, ownCollections.length);
   // The next goal of the banner collection: its first unvisited place (no position needed).
+  const bannerCollection = favorites[0];
+  const firstUnvisited =
+    bannerCollection === undefined
+      ? null
+      : (album?.homeReturn.remaining.find(({ slug }) => slug === bannerCollection.slug)?.next ??
+        null);
+  // A complete collection has no goal; otherwise the goal follows the last visit in it.
   const nextGoal =
-    favorites.length > 0
-      ? (album?.homeReturn.remaining.find(({ slug }) => slug === favorites[0].slug)?.next ?? null)
-      : null;
+    actor === null ||
+    bannerCollection === undefined ||
+    (bannerCollection.progress.kind === "progress" &&
+      bannerCollection.progress.visited >= bannerCollection.progress.total)
+      ? firstUnvisited
+      : await loadNextGoal(actor, bannerCollection, firstUnvisited);
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
