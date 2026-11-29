@@ -126,7 +126,9 @@ services:
     # wystawionego do internetu. Poleceniom `auth:create-admin` i `auth:throttle` plik musi też
     # dać DATABASE_AUTH_URL, BETTER_AUTH_SECRET (identyczny jak w aplikacji), BETTER_AUTH_URL
     # i AUTH_CLIENT_IP_HEADER (przy NODE_ENV=production ustawienia logowania wymagają obu, jak w aplikacji);
-    # klucza poczty nie potrzebuje żadne polecenie operatora (lista: docs/deployment.md).
+    # klucza poczty potrzebuje wyłącznie `reports:digest` (dzienny e-mail do zespołów o nowych
+    # zgłoszeniach, bez sekretu sesji): plik z kluczem istnieje tylko na czas tego polecenia
+    # (lista poleceń: docs/deployment.md).
     # Domyślnie w /run (pamięć RAM, znika po restarcie): skrypt wdrożenia kładzie go na czas poleceń.
     env_file:
       - path: ${KRAJOZBIOR_OPS_ENV_FILE:-/run/krajozbior/ops.env}
@@ -137,9 +139,12 @@ services:
     # `news:import` (tryb `-Aktualnosci`, E7-R2) dostaje plik tak samo, w katalogu tylko do odczytu.
     # Kontener nie dzieli sieci z bazą (pilnuje tego test); tylko nakładka pokazu nadpisuje NODE_ENV.
     # MEDIA_ROOT przychodzi stąd, nie z pliku operatora; wolumen zdjęć z zapisem (`photos:fetch`, `photos:sweep`).
+    # FEATURE_REPORT_DIGEST (D-77): przełącznik dziennego e-maila o zgłoszeniach; wyłączenie to zmiana
+    # tej linii i wdrożenie (bez niego polecenie kończy się od razu, bez połączenia z bazą).
     environment:
       NODE_ENV: production
       MEDIA_ROOT: /var/lib/krajozbior/media
+      FEATURE_REPORT_DIGEST: "true"
     volumes:
       - media:/var/lib/krajozbior/media
     depends_on:

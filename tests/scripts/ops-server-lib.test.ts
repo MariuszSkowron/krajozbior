@@ -30,6 +30,7 @@ const SCRIPTS = [
   "restore-test.sh",
   "health-report.sh",
   "cleanup-abandoned.sh",
+  "report-digest.sh",
   "showcase.sh",
 ];
 
@@ -116,6 +117,7 @@ const ENV_PRODUCTION = [
   "AUTH_CLIENT_IP_HEADER=x-real-ip",
   "EMAIL_TRANSPORT=brevo",
   "BREVO_API_KEY=brevo-key-never-in-ops",
+  "EMAIL_FROM=noreply@krajozbior.example",
   "",
 ].join("\n");
 
@@ -158,6 +160,14 @@ const OPS_ENV: Record<string, string[]> = {
   "news:import": ["DATABASE_OPS_URL", "BETTER_AUTH_URL"],
   "catalog:import": ["DATABASE_URL", "DATABASE_OPS_URL", "BETTER_AUTH_URL"],
   "photos:fetch": ["DATABASE_OPS_URL", "BETTER_AUTH_URL"],
+  // The only command with the mail key; no session secret (tests/lib/config/operator-env.test.ts).
+  "reports:digest": [
+    "DATABASE_AUTH_URL",
+    "BETTER_AUTH_URL",
+    "EMAIL_TRANSPORT",
+    "BREVO_API_KEY",
+    "EMAIL_FROM",
+  ],
   "legal:final": [],
 };
 
@@ -213,7 +223,14 @@ describe("operator file /run/krajozbior/ops.env (kz_ops_env_write)", () => {
       const lines = readFileSync(file, "utf8").split("\n").filter(Boolean);
 
       expect(lines.map((line) => line.split("=")[0])).toEqual(names);
-      expect(lines.join("\n")).not.toContain("brevo-key-never-in-ops");
+      // The mail key reaches only the file of the command that sends mail.
+      if (command === "reports:digest") {
+        expect(lines).toContain("BREVO_API_KEY=brevo-key-never-in-ops");
+        expect(lines.join("\n")).not.toContain("BETTER_AUTH_SECRET");
+      } else {
+        expect(lines.join("\n")).not.toContain("brevo-key-never-in-ops");
+        expect(lines.map((line) => line.split("=")[0])).not.toContain("BREVO_API_KEY");
+      }
 
       if (process.platform !== "win32") {
         expect(statSync(file).mode & 0o777).toBe(0o600);
@@ -1594,6 +1611,89 @@ describe("hourly resource check: daily pool of sign-in codes (health-report.sh)"
     const output = runReport(`{"event":"auth.otp_send_skipped","pool":"sent"}\n`);
 
     expect(output).not.toContain("pominieto wysylke");
+  });
+});
+
+describe("daily e-mail about new reports (report-digest.sh and its timer)", () => {
+  const DOCKER_LOG =
+    'printf \'%s\\n\' "$*" >>"$DOCKER_LOG"\ncp "$KRAJOZBIOR_OPS_ENV_FILE" "$ENV_COPY"\n';
+
+  bashIt("runs the operator command with no condition on the hour or the date", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const script = join(SERVER_DIR, "report-digest.sh").replaceAll("\\", "/");
+    const result = spawnSync(bash ?? "bash", ["-c", `${WITH_STUBS} bash "$SCRIPT"`], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        SCRIPT: script,
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        STUB_BIN: stubBin({ docker: DOCKER_LOG }),
+        DOCKER_LOG: `${box.root}/docker.log`,
+        ENV_COPY: `${box.root}/ops-env-copy`,
+      },
+    });
+    const output = `${result.stdout}${result.stderr}`;
+
+    expect(result.status, output).toBe(0);
+    expect(readFileSync(join(box.root, "docker.log"), "utf8")).toContain(
+      "--profile ops run --rm -T ops npm run --silent reports:digest",
+    );
+    // The file of the command held the mail key while it ran and is gone afterwards.
+    const during = readFileSync(join(box.root, "ops-env-copy"), "utf8");
+
+    expect(during).toContain("BREVO_API_KEY=brevo-key-never-in-ops");
+    expect(during).not.toContain("BETTER_AUTH_SECRET");
+    expect(existsSync(join(box.run, "ops.env"))).toBe(false);
+    expect(output).not.toContain("brevo-key-never-in-ops");
+
+    // The database decides the day and the hour: no clock in the script (comments aside).
+    const code = readFileSync(join(SERVER_DIR, "report-digest.sh"), "utf8")
+      .split("\n")
+      .filter((row) => !row.trimStart().startsWith("#"))
+      .join("\n");
+
+    expect(code).not.toMatch(/\bdate\b|\bhour\b|\[\[?\s.*-(ge|le|lt|gt)\b/);
+    expect(code).toContain("kz_ops reports:digest");
+  });
+
+  bashIt("kz_bootstrap_timers writes the timer at 07:05 in the Polish zone and enables it", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const units = `${box.run}/units`;
+    const result = runLib(
+      `${WITH_STUBS} . "${join(SERVER_DIR, "bootstrap.sh").replaceAll("\\", "/")}"; mkdir -p "$KZ_SYSTEMD_DIR"; kz_bootstrap_timers`,
+      {
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        KZ_SYSTEMD_DIR: units,
+        STUB_BIN: stubBin({ systemctl: 'printf \'%s\\n\' "$*" >>"$SYSTEMCTL_LOG"\n' }),
+        SYSTEMCTL_LOG: `${box.root}/systemctl.log`,
+      },
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+
+    const timer = readFileSync(join(units, "krajozbior-report-digest.timer"), "utf8");
+    const service = readFileSync(join(units, "krajozbior-report-digest.service"), "utf8");
+
+    expect(timer).toContain("OnCalendar=*-*-* 07:05:00 Europe/Warsaw\n");
+    expect(timer).toContain("Persistent=true\n");
+    expect(service).toContain("User=deploy\n");
+    expect(service).toContain(
+      `ExecStart=/bin/bash ${box.root}/src/scripts/ops/server/report-digest.sh\n`,
+    );
+    // The schedules with spaces of the other timers are kept as they were.
+    expect(readFileSync(join(units, "krajozbior-restore-test.timer"), "utf8")).toContain(
+      "OnCalendar=Sun *-*-* 04:00:00\n",
+    );
+    expect(readFileSync(join(units, "krajozbior-cleanup-abandoned.timer"), "utf8")).toContain(
+      "OnCalendar=*-*-* 04:30:00\n",
+    );
+
+    const calls = readFileSync(join(box.root, "systemctl.log"), "utf8");
+
+    expect(calls).toContain("daemon-reload");
+    expect(calls).toMatch(/enable --now .*krajozbior-report-digest\.timer/);
   });
 });
 

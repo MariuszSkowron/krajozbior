@@ -75,6 +75,9 @@ kz_ops_env_vars() {
     auth:create-admin) echo "DATABASE_OPS_URL DATABASE_AUTH_URL BETTER_AUTH_SECRET BETTER_AUTH_URL AUTH_CLIENT_IP_HEADER" ;;
     auth:throttle) echo "DATABASE_AUTH_URL BETTER_AUTH_SECRET BETTER_AUTH_URL AUTH_CLIENT_IP_HEADER" ;;
     auth:cleanup-abandoned) echo "DATABASE_AUTH_URL BETTER_AUTH_SECRET BETTER_AUTH_URL AUTH_CLIENT_IP_HEADER" ;;
+    # The only command with the mail key: the daily e-mail to the teams (timer krajozbior-report-digest).
+    # No session secret and no sign-in settings: it only sends mail and reads the addresses.
+    reports:digest) echo "DATABASE_AUTH_URL BETTER_AUTH_URL EMAIL_TRANSPORT BREVO_API_KEY EMAIL_FROM" ;;
     news:import) echo "DATABASE_OPS_URL BETTER_AUTH_URL" ;;
     catalog:import) echo "DATABASE_URL DATABASE_OPS_URL BETTER_AUTH_URL" ;;
     photos:fetch) echo "DATABASE_OPS_URL BETTER_AUTH_URL" ;;

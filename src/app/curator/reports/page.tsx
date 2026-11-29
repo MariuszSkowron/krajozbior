@@ -4,16 +4,19 @@ import { notFound, redirect } from "next/navigation";
 
 import { loginHref } from "@/app/request-actor";
 import { getReportQueue } from "@/features/reports/application/curator-reports";
+import { getReportDigestSetting } from "@/features/reports/application/report-digest-optout";
 import {
   formatQueueOverflow,
   isReportQueueState,
   REJECT_REASON_LABELS,
   REPORT_CATEGORY_LABELS,
 } from "@/features/reports/domain/report";
+import { getDigestOptOutDeps } from "@/features/reports/infrastructure/postgres-digest-optout-repository";
 import { getReportsDeps } from "@/features/reports/infrastructure/reports-deps";
 
 import curator from "../curator.module.css";
 import { firstParam, formatDate, requireCurator } from "../curator-session";
+import { setDigestSetting } from "./actions";
 import styles from "./reports.module.css";
 import { ReportsQueue, type ReportRow } from "./reports-queue";
 
@@ -34,6 +37,7 @@ export default async function CuratorReports({
   const organization = organizations.find((item) => item.id === requested) ?? organizations[0];
   const requestedState = firstParam(params.state);
   const state = isReportQueueState(requestedState) ? requestedState : "open";
+  const digestFailed = firstParam(params.digest) === "error";
   const outcome = await getReportQueue(actor, organization.id, state, getReportsDeps());
 
   if (outcome.status === "unauthenticated") {
@@ -44,6 +48,7 @@ export default async function CuratorReports({
     notFound();
   }
 
+  const digest = await getReportDigestSetting(actor, organization.id, getDigestOptOutDeps());
   const { items, openTotal } = outcome.value;
   const overflow = state === "open" ? formatQueueOverflow(openTotal) : null;
   const rows: ReportRow[] = items.map((item) => ({
@@ -94,6 +99,24 @@ export default async function CuratorReports({
           <button type="submit" className="button button--outline">
             Pokaż organizację
           </button>
+        </form>
+      ) : null}
+
+      {digest.status === "ok" ? (
+        <form className={styles.digest} action={setDigestSetting}>
+          <input type="hidden" name="organizationId" value={organization.id} />
+          <input type="hidden" name="enabled" value={digest.enabled ? "false" : "true"} />
+          <p className={styles.digestState} aria-live="polite">
+            E-mail o nowych zgłoszeniach: {digest.enabled ? "włączony" : "wyłączony"}
+          </p>
+          <button type="submit" className="button button--outline">
+            {digest.enabled ? "Wyłącz" : "Włącz"}
+          </button>
+          {digestFailed ? (
+            <p className={styles.digestError} role="alert">
+              Nie udało się zapisać. Spróbuj ponownie.
+            </p>
+          ) : null}
         </form>
       ) : null}
 

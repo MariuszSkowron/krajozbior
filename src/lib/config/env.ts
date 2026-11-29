@@ -104,6 +104,33 @@ export function isPlaceReportsEnabled(
   }
 }
 
+// The switch of the daily e-mail about new reports (command `reports:digest`): off unless it says
+// "true" (set in deploy/compose.yaml for the `ops` service). Read on its own, so a missing or wrong
+// value only means "off" and never breaks the rest of the configuration.
+export function isReportDigestEnabled(
+  source: Record<string, string | undefined> = process.env,
+): boolean {
+  return source.FEATURE_REPORT_DIGEST?.trim() === "true";
+}
+
+// The settings of `reports:digest`: the connection of the sign-in role (it reads the addresses of
+// the members) and the public address of the site for the link in the message. The mail settings
+// are read by parseEmailEnv. Deliberately NOT the session secret: this command sends e-mail and
+// must not be able to forge a session, so it does not read the sign-in settings at all.
+const reportDigestEnvSchema = z.object({
+  DATABASE_AUTH_URL: postgresUrl,
+  BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
+});
+
+export type ReportDigestEnv = z.infer<typeof reportDigestEnvSchema>;
+
+export function parseReportDigestEnv(source: Record<string, string | undefined>): ReportDigestEnv {
+  return parseEnv(reportDigestEnvSchema, {
+    DATABASE_AUTH_URL: source.DATABASE_AUTH_URL,
+    BETTER_AUTH_URL: source.BETTER_AUTH_URL,
+  });
+}
+
 export class ServerConfigError extends Error {
   constructor(readonly invalidNames: string[]) {
     // Names only: values may be secrets and must not reach logs or responses.
