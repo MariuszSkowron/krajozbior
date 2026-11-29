@@ -71,6 +71,10 @@ test.describe("profile and logout", () => {
     await expect(main).not.toContainText("Użytkownik");
     // P4b: "Moje zgłoszenia" is there because the E2E server runs with FEATURE_PLACE_REPORTS=true;
     // without the switch the list is the two entries below (tests/app/my-page.test.ts).
+    // The welcome card in the vault is a link that opens the reveal scene again.
+    await expect(
+      main.getByRole("link", { name: "Obejrzyj kartę powitalną: Witaj w Krajozbiorze" }),
+    ).toBeVisible();
     // The links are tiles (name = title); the "Zostań kuratorem" tile (documents 1.1) is last.
     const tiles = main.getByRole("navigation").getByRole("link");
     await expect(tiles).toHaveCount(4);

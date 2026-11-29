@@ -126,7 +126,24 @@
 
 /* Skrytka: jedna karta powitalna, ta sama szerokość na telefonie i na komputerze. */
 .vaultCard {
+  position: relative;
   inline-size: min(100%, 16rem);
+}
+
+/* Link na całą kartę: pokrywa ją, a jego napis jest ukryty wizualnie (karta niesie widoczny tekst). */
+.vaultLink {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+
+.vaultLinkText {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 /* Kafelki przejść: telefon 2 kolumny (od ok. 330 px szerokości treści; węższy ekran: 1),

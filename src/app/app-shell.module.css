@@ -171,6 +171,11 @@
   min-width: 0;
 }
 
+/* Poniżej progu komputera przycisku zwijania nie ma: dolny pasek jest zawsze rozwinięty. */
+.navToggle {
+  display: none;
+}
+
 /* Pozycja rozpoznaje się po kształcie i położeniu, więc bez podkreślenia (wyjątek z własną klasą). */
 .navLink {
   position: relative;
@@ -607,6 +612,88 @@
     inset-block-start: 50%;
     inset-inline-start: var(--space-sm);
     transform: translateY(-50%);
+  }
+
+  /* Przycisk zwijania menu: od progu komputera, wygląda jak pozycja menu (44 px, fokus z globalnego stylu). */
+  .navToggle {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    width: 100%;
+    min-height: var(--size-touch-min);
+    margin-block-end: var(--space-sm);
+    padding: 0 var(--space-md);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-medium);
+    text-align: start;
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  .navToggle:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+  }
+
+  /* Zwinięte menu: same ikony, napisy zostają w DOM jako nazwy dostępne (ukryte wizualnie). */
+  .nav[data-collapsed="true"] {
+    inline-size: 5.5rem;
+    padding-inline: var(--space-sm);
+  }
+
+  .nav[data-collapsed="true"] .navLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .nav[data-collapsed="true"] .navLink,
+  .nav[data-collapsed="true"] .navToggle {
+    position: relative;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  /* Podpis po najechaniu i na fokusie klawiatury: dymek obok ikony (tekst ten sam, co nazwa dostępna). */
+  .nav[data-collapsed="true"] .navLink:hover .navLabel,
+  .nav[data-collapsed="true"] .navLink:focus-visible .navLabel,
+  .nav[data-collapsed="true"] .navToggle:hover .navLabel,
+  .nav[data-collapsed="true"] .navToggle:focus-visible .navLabel {
+    z-index: 10;
+    inset-block-start: 50%;
+    inset-inline-start: calc(100% + var(--space-sm));
+    width: auto;
+    height: auto;
+    padding: var(--space-xs) var(--space-sm);
+    overflow: visible;
+    background: var(--color-surface-card);
+    color: var(--color-text-strong);
+    font-size: var(--font-size-sm);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    clip-path: none;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .nav[data-collapsed="true"] .navToggle .navIcon {
+    transform: scaleX(-1);
+  }
+
+  /* Prawy koniec nagłówka kończy się na ramie treści, więc przy węższym menu liczy się od niego. */
+  .shell:has(.nav[data-collapsed="true"]) .header {
+    padding-inline-end: max(
+      var(--space-page-inline),
+      calc(100% - 5.5rem - var(--layout-frame-max) + var(--space-page-inline))
+    );
   }
 }
 

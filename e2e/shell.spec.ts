@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import axe from "axe-core";
 
 import { waitForHydration } from "../tests/support/e2e-hydration";
 
@@ -11,6 +12,25 @@ const password = process.env.DEMO_ACCOUNT_PASSWORD;
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
 const NAV = 'nav[aria-label="Główna"]';
+
+async function expectNoViolations(page: Page) {
+  // Kontrast liczymy po zakończeniu animacji wejścia strony i przejść menu.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
+  await page.waitForTimeout(400);
+  await page.addScriptTag({ content: axe.source });
+  const violations = await page.evaluate(async () => {
+    const result = await (window as unknown as { axe: typeof axe }).axe.run();
+
+    return result.violations.map((violation) => ({
+      id: violation.id,
+      nodes: violation.nodes.map((node) => node.target.join(" ")),
+    }));
+  });
+
+  expect(violations).toEqual([]);
+}
 const emailOf = (name: string) => `${name}@demo.krajozbior.local`;
 
 async function signedInPage(
@@ -266,13 +286,79 @@ test.describe("dolny pasek na telefonie", () => {
 test.describe("menu boczne na komputerze", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
 
+  const widthOf = (page: Page) =>
+    page.evaluate((s) => document.querySelector(s)!.getBoundingClientRect().width, NAV);
+
+  for (const viewport of [
+    { width: 1024, height: 800 },
+    { width: 1440, height: 900 },
+  ]) {
+    for (const theme of ["dark", "light"] as const) {
+      test(`menu jest domyślnie zwinięte do ikon, podpisy po fokusie, rozwijanie przyciskiem, bez zapamiętania (${viewport.width} px, motyw ${theme})`, async ({
+        browser,
+      }) => {
+        const page = await signedInPage(browser, "user", viewport, theme);
+        await page.goto("/my/collections");
+        await waitForHydration(page);
+        const nav = page.locator(NAV);
+        const toggle = nav.getByRole("button", { name: "Rozwiń menu" });
+
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        await expect(toggle).toHaveAttribute("aria-controls", "main-nav-list");
+        expect(await widthOf(page)).toBe(88);
+        // Nazwy dostępne zostają, aktywna pozycja ma aria-current i kropkę.
+        for (const name of ["Start", "Moje kolekcje", "Chcę zobaczyć", "Profil", "Aktualności"]) {
+          await expect(nav.getByRole("link", { name })).toBeVisible();
+        }
+        await expect(nav.locator('a[aria-current="page"]')).toHaveText("Moje kolekcje");
+        await expect(nav.locator('a[aria-current="page"] span[aria-hidden="true"]')).toBeVisible();
+
+        // Treść zajmuje zwolnione miejsce.
+        const collapsedMainWidth = await page.evaluate(
+          () => document.querySelector("main")!.getBoundingClientRect().width,
+        );
+
+        // Podpis pojawia się na fokusie klawiatury.
+        const profile = nav.getByRole("link", { name: "Profil" });
+        await profile.focus();
+        await expect(profile.locator("span").last()).toBeVisible();
+        const labelBox = await profile.locator("span").last().boundingBox();
+        expect(labelBox!.width).toBeGreaterThan(20);
+        await page.locator("main").focus();
+
+        await expectNoViolations(page);
+
+        await toggle.click();
+        const expanded = nav.getByRole("button", { name: "Zwiń menu" });
+        await expect(expanded).toHaveAttribute("aria-expanded", "true");
+        expect(await widthOf(page)).toBe(272);
+        const expandedMainWidth = await page.evaluate(
+          () => document.querySelector("main")!.getBoundingClientRect().width,
+        );
+        expect(expandedMainWidth).toBeLessThan(collapsedMainWidth);
+        await expectNoViolations(page);
+
+        // Bez zapamiętania: po przeładowaniu znów zwinięte, brak ciasteczka i localStorage.
+        await page.reload();
+        await waitForHydration(page);
+        expect(await widthOf(page)).toBe(88);
+        const cookies = await page.context().cookies();
+        expect(cookies.map((c) => c.name).filter((n) => /nav|menu/i.test(n))).toEqual([]);
+        expect(await page.evaluate(() => window.localStorage.length)).toBe(0);
+        await page.context().close();
+      });
+    }
+  }
+
   test("menu stoi obok treści, ma 5 pozycji po 46 px i bieżącą z aria-current", async ({
     browser,
   }) => {
     const page = await signedInPage(browser, "user", DESKTOP);
     await page.goto("/my/collections");
+    await waitForHydration(page);
     const nav = page.locator(NAV);
 
+    await nav.getByRole("button", { name: "Rozwiń menu" }).click();
     await expect(nav.getByRole("link")).toHaveCount(5);
     await expect(nav.locator('a[aria-current="page"]')).toHaveText("Moje kolekcje");
 

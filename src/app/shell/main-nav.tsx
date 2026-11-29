@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   BookmarkIcon,
@@ -10,6 +10,7 @@ import {
   HomeIcon,
   NewsIcon,
   ProfileIcon,
+  SidebarCollapseIcon,
 } from "@/design-system/icons/icons";
 
 import styles from "../app-shell.module.css";
@@ -27,10 +28,18 @@ const icons = {
 // boczne (ten sam DOM, jeden próg 64 rem). Bieżąca pozycja ma aria-current="page"; jej napis
 // jest w kolorze strong, a akcentem są tylko ikona i kropka (D-23: akcentowy napis na szkle
 // nie zawsze ma 4,5:1). Link nie ma podkreślenia: rozpoznaje się go po kształcie i położeniu.
-export function MainNav() {
+export function MainNav({ initialCollapsed = true }: Readonly<{ initialCollapsed?: boolean }>) {
   const pathname = usePathname() ?? "";
   const active = activeNavHref(pathname);
   const navRef = useRef<HTMLElement>(null);
+  // Menu boczne (tylko od 1024 px; niżej CSS to ignoruje) jest domyślnie zwinięte do ikon. Wybór
+  // żyje wyłącznie w pamięci strony (nic nie trafia do przeglądarki), więc rozwinięcie trwa do
+  // przeładowania, a po nim menu znów jest zwinięte.
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+
+  function toggle() {
+    setCollapsed(!collapsed);
+  }
 
   // Przy tekście powiększonym do 200% etykiety zawijają się i pasek rośnie ponad stałe minimum,
   // więc rezerwę pod pasek (`--shell-bottom-bar-height`) ustawiamy na jego zmierzoną wysokość.
@@ -75,8 +84,19 @@ export function MainNav() {
       className={styles.nav}
       aria-label="Główna"
       data-area={isCuratorPath(pathname) ? "curator" : undefined}
+      data-collapsed={collapsed ? "true" : undefined}
     >
-      <ul className={styles.navList}>
+      <button
+        type="button"
+        className={styles.navToggle}
+        aria-expanded={!collapsed}
+        aria-controls="main-nav-list"
+        onClick={toggle}
+      >
+        <SidebarCollapseIcon className={styles.navIcon} />
+        <span className={styles.navLabel}>{collapsed ? "Rozwiń menu" : "Zwiń menu"}</span>
+      </button>
+      <ul id="main-nav-list" className={styles.navList}>
         {navItems.map((item) => {
           const Icon = icons[item.icon];
           const current = item.href === active;
@@ -90,7 +110,7 @@ export function MainNav() {
               >
                 {current ? <span className={styles.navDot} aria-hidden="true" /> : null}
                 <Icon className={styles.navIcon} />
-                <span>{item.label}</span>
+                <span className={styles.navLabel}>{item.label}</span>
               </Link>
             </li>
           );

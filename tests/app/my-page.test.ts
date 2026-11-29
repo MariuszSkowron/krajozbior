@@ -84,6 +84,9 @@ describe("profile page", () => {
     expect(html).toContain("20.11.2026");
     expect((html.match(/<article/g) ?? []).length).toBe(1);
     expect(html).not.toContain("egendarn");
+    expect(html).toMatch(
+      /<a [^>]*href="\/witaj\?dalej=%2Fmy"[^>]*><span[^>]*>Obejrzyj kartę powitalną: Witaj w Krajozbiorze<\/span><\/a>/,
+    );
   });
 
   it("leaves the vault out when the creation date cannot be read, the rest stays", async () => {
@@ -291,7 +294,9 @@ describe("profile page", () => {
     // "Ustawienia" arrived with its screen (E9-5); "Napisz do nas" is a mailto link (E9-6a).
     // The main menu has "Moje kolekcje" and "Chcę zobaczyć", so the profile does not repeat them.
     // The invitation to become a curator (D-66) is a mailto link to the partners' address.
+    // The welcome card in the vault opens the reveal scene again and returns to the profile.
     expect(hrefs).toEqual([
+      "/witaj?dalej=%2Fmy",
       "/my/settings",
       "mailto:kontakt@krajozbior.pl",
       "mailto:partnerzy@krajozbior.pl",
@@ -324,6 +329,7 @@ describe("profile page", () => {
     const hrefs = [...on.matchAll(/<a [^>]*href="([^"]+)"/g)].map((match) => match[1]);
 
     expect(hrefs).toEqual([
+      "/witaj?dalej=%2Fmy",
       "/my/reports",
       "/my/settings",
       "mailto:kontakt@krajozbior.pl",
