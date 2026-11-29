@@ -115,8 +115,14 @@
   align-self: stretch;
 }
 
+/* Kafelki przejść na całą szerokość ramy (reszta profilu zostaje przy lewej krawędzi). */
+.page nav {
+  justify-self: stretch;
+}
+
 .section {
   display: grid;
+  align-content: start;
   gap: var(--space-sm);
 }
 
@@ -124,69 +130,105 @@
   margin: 0;
 }
 
-/* D-66: blok „Zostań kuratorem” z etykietą „W przygotowaniu”; bez przycisku, sam tekst i link. */
-.invite {
+/* Skrytka: jedna karta powitalna, ta sama szerokość na telefonie i na komputerze. */
+.vaultCard {
+  position: relative;
+  inline-size: min(100%, 16rem);
+}
+
+/* Link na całą kartę: pokrywa ją, a jego napis jest ukryty wizualnie (karta niesie widoczny tekst). */
+.vaultLink {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+/* Karta jest linkiem: obrys po najechaniu (tło karty się nie zmienia) i widoczny fokus. */
+.vaultLink:hover {
+  box-shadow: 0 0 0 var(--focus-ring-width) var(--color-border-strong);
+}
+
+.vaultLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.vaultLinkText {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+/* Kafelki przejść: telefon 2 kolumny (od ok. 330 px szerokości treści; węższy ekran: 1),
+   komputer 3–4 kolumny. Kafelek to jeden link, bez zmiany tła po najechaniu (zmienia się obrys). */
+.tiles {
   display: grid;
   gap: var(--space-sm);
-  padding: var(--space-md);
-  background: var(--color-surface-card);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-}
-
-.invite p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.inviteTitle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-  margin: 0;
-}
-
-.soon {
-  padding: var(--space-xs) var(--space-sm);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-strong);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-}
-
-.links {
-  display: grid;
-  gap: var(--space-sm);
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Komputer: kafelki wypełniają szerokość treści; kafelek jest dość szeroki, żeby adres e-mail
+   mieścił się w jednym wierszu. */
 @media (min-width: 48rem) {
-  .links {
-    max-width: 28rem;
+  .tiles {
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   }
 }
 
-/* Cały wiersz jest celem dotyku (min. 44 px). */
-.link {
-  display: flex;
-  align-items: center;
+.tiles > li {
+  display: grid;
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-xs);
   box-sizing: border-box;
   min-height: var(--size-touch-min);
   padding: var(--space-md);
   background: var(--color-surface-card);
   color: var(--color-text-primary);
-  font-weight: var(--font-weight-strong);
   text-decoration: none;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
 }
 
-.link:hover {
+.tile:hover {
   border-color: var(--color-border-strong);
+}
+
+.tileIcon {
+  display: inline-flex;
+  color: var(--color-text-accent);
+}
+
+.tileTitle {
+  font-weight: var(--font-weight-strong);
+  color: var(--color-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.tileText {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.soon {
+  padding: 0 var(--space-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
 }
 
 /* E9-3: liczby jako jedna karta z trzema kolumnami (jak „Twój album”); etykiety się łamią. */
@@ -230,10 +272,44 @@
   color: var(--color-text-secondary);
 }
 
+.statsNote {
+  margin: var(--space-sm) 0 0;
+  color: var(--color-text-secondary);
+}
+
 .stat dd {
   margin: 0;
   color: var(--color-text-strong);
   font-family: var(--font-family-display);
   font-size: var(--font-size-2xl);
   font-variant-numeric: tabular-nums;
+}
+
+/* Ustawienia: jedna kolumna z odstępem, od 64 rem formularz (D-53) i konto obok siebie. */
+.columns {
+  display: grid;
+  gap: var(--space-xl);
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .columns {
+    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
+  }
+}
+
+/* Lista odnośników w sekcji „Konto”: bez kropki listy. */
+.links {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
 }

@@ -183,6 +183,10 @@ describe("home page: reasons to return", () => {
         title: "Szlak nad rzeką",
         remaining: 2,
         names: ["Młyn", "Most"],
+        // The next goal of the banner: the first unvisited place, with its id (for the link).
+        next: { id: placeIds[1]!, name: "Młyn" },
+        visited: 1,
+        total: 3,
       },
     ]);
   });
@@ -385,6 +389,50 @@ describe("home page: reasons to return", () => {
     expect(first?.id).not.toBe(hiddenMade.placeIds[0]);
     resetPlaceOfDayCache();
     expect((await getHomePublicReads(catalogDeps())).placeOfDay).toEqual(first);
+  });
+
+  // D-71: opis ze wzoru nie jest powodem do powrotu, więc
+  // miejsce z `description_method = 'facts_template'` nie trafia do losowania. Odczyt w kontekście
+  // gościa; miejsce z opisem kuratora albo bez wiersza źródeł zostaje kandydatem.
+  it("never draws a place with a description from the template as the place of the day", async () => {
+    const template = await f.publishedCollection(curA, orgA, 1);
+    const editorial = await f.publishedCollection(curA, orgA, 1);
+    const unsourced = await f.publishedCollection(curA, orgA, 1);
+    const withMethod = (placeId: string, method: "facts_template" | "curator") =>
+      admin$(
+        `insert into public.place_sources
+           (place_id, organization_id, description_method, attribution, retrieved_at)
+         values ($1, $2, $3, 'Wikidata', now())`,
+        [placeId, orgA, method],
+      );
+
+    for (const made of [template, editorial, unsourced]) {
+      await describePlace(orgA, made.placeIds[0]!);
+    }
+
+    await withMethod(template.placeIds[0]!, "facts_template");
+    await withMethod(editorial.placeIds[0]!, "curator");
+
+    const candidates = () =>
+      runInGuestContext(app.em, async (tx) => {
+        const count = await postgresCatalogRepository.countPlaceOfDayCandidates(tx);
+        const ids: string[] = [];
+
+        for (let offset = 0; offset < count; offset += 1) {
+          const place = await postgresCatalogRepository.findPlaceOfDayAt(tx, offset);
+
+          if (place !== null) {
+            ids.push(place.id);
+          }
+        }
+
+        return ids;
+      });
+    const ids = await candidates();
+
+    expect(ids).not.toContain(template.placeIds[0]);
+    expect(ids).toContain(editorial.placeIds[0]);
+    expect(ids).toContain(unsourced.placeIds[0]);
   });
 
   // C-01: serwis nie poleca na Starcie terenu prywatnego, ogrodzonego ani ruiny (regulamin,

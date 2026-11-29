@@ -35,7 +35,7 @@ describe("the screen „Zanim zaczniesz” (E11-Q4 A)", () => {
       /<form [^>]*noValidate=""[^>]*action="\/api\/me\/terms-acceptance" method="post">.*<input type="checkbox" required="" name="accepted"\/>/,
     );
     expect(markup).toContain(
-      "Mam ukończone 16 lat. Akceptuję Regulamin (wersja 1.1 z dnia 28 listopada 2026 r.) i potwierdzam zapoznanie się z Polityką prywatności.",
+      "Mam ukończone 16 lat. Akceptuję regulamin (wersja 1.1 z dnia 28 listopada 2026 r.) i potwierdzam zapoznanie się z polityką prywatności.",
     );
     expect(markup).toContain(">Akceptuję</button>");
   });
@@ -52,8 +52,9 @@ describe("the screen „Zanim zaczniesz” (E11-Q4 A)", () => {
       /<form action="\/api\/me\/terms-decline" method="post"><button [^>]*type="submit">Nie akceptuję — usuń konto<\/button><\/form>/,
     );
     expect(markup).toContain(
-      "Jeśli nie akceptujesz regulaminu, od razu usuwamy Twój adres e-mail.",
+      "Jeśli nie zaakceptujesz regulaminu, od razu usuniemy konto razem z adresem e-mail.",
     );
+    expect(markup).toContain("dane znikają od razu, a z kopii zapasowych po 30 dniach.");
   });
 
   it("for an account that accepted an earlier version promises no deletion: „Nie akceptuję — wyloguj”", () => {
@@ -64,22 +65,26 @@ describe("the screen „Zanim zaczniesz” (E11-Q4 A)", () => {
     expect(markup).toContain('action="/api/me/terms-decline"');
     expect(markup).toContain("Nie akceptuję — wyloguj</button>");
     expect(markup).not.toContain("usuń konto");
-    expect(markup).not.toContain("od razu usuwamy Twój adres e-mail");
+    expect(markup).not.toContain("od razu usuniemy konto");
   });
 
   it("explains the new account only after a sign-in through „Zaloguj się”", () => {
-    const explanation = "Dla tego adresu nie było jeszcze konta, więc je założyliśmy.";
+    const explanation = "Założyliśmy nowe konto dla tego adresu.";
 
     expect(html("/")).not.toContain(explanation);
     expect(
       renderToStaticMarkup(
         createElement(TermsGate, { path: "/", problemCode: null, firstSignIn: true }),
       ),
-    ).toContain(`${explanation} Masz konto założone na inny adres? Wyloguj się i zaloguj tamtym.`);
+    ).toContain(
+      `${explanation} Masz konto na innym adresie? Wyloguj się i zaloguj tamtym adresem.`,
+    );
   });
 
   it("has a second column with the sentence about the album (and the photo when there is one)", () => {
-    expect(html("/")).toContain("Za chwilę zaczniesz zbierać miejsca w swoim albumie.");
+    expect(html("/")).toContain(
+      "Czas na pierwszy krok. Wybierz kolekcję, od której zacznie się Twoja historia.",
+    );
   });
 
   it("is kept out of search results (E11-Q15 A)", () => {
@@ -89,7 +94,7 @@ describe("the screen „Zanim zaczniesz” (E11-Q4 A)", () => {
   it("shows no error at first and a clear one after a refused post", () => {
     expect(html("/")).not.toContain('role="alert"');
     expect(html("/?zgoda=wymagana")).toContain('role="alert"');
-    expect(html("/?zgoda=wymagana")).toContain("Zaznacz pole „Akceptuję Regulamin”");
+    expect(html("/?zgoda=wymagana")).toContain("Zaznacz pole z akceptacją regulaminu.");
     expect(html("/?zgoda=niedostepny")).toContain("Nie udało się zapisać akceptacji");
   });
 

@@ -199,12 +199,66 @@ describe("public catalog pages", () => {
       await collectionPage.generateMetadata({ params: Promise.resolve({ slug: next() }) }),
     ).toEqual({
       title: "Wieże <Tczewa> — Krajozbiór",
+      description: "Krótki opis",
+      openGraph: {
+        title: "Wieże <Tczewa> — Krajozbiór",
+        description: "Krótki opis",
+        type: "website",
+      },
     });
+
+    mocks.collection.mockResolvedValueOnce({
+      status: "ok",
+      value: { ...collection, summary: "" },
+    });
+    expect(
+      await collectionPage.generateMetadata({ params: Promise.resolve({ slug: next() }) }),
+    ).toEqual({ title: "Wieże <Tczewa> — Krajozbiór" });
 
     mocks.collection.mockResolvedValueOnce({ status: "not_found" });
     expect(
       await collectionPage.generateMetadata({ params: Promise.resolve({ slug: next() }) }),
     ).toEqual({});
+  });
+
+  it("keeps the whole licence credit in the link preview and trims the summary to fit 200 characters", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://krajozbior.example");
+    mocks.collection.mockResolvedValueOnce({
+      status: "ok",
+      value: {
+        ...collection,
+        summary: "Bardzo długie streszczenie kolekcji, które opowiada o wielu miejscach. ".repeat(
+          6,
+        ),
+        cover: {
+          photoId: "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b",
+          width: 1280,
+          height: 853,
+          altText: "Most Tczewski",
+          title: null,
+          authorText: "Fikcyjny Autor",
+          authorUrl: null,
+          sourceUrl: null,
+          sourceKind: "commons_import",
+          licenseCode: "cc-by-4.0",
+          licenseUrl: null,
+          licenseLabel: "CC BY 4.0",
+          placeId: "p1",
+          placeName: "Most",
+        },
+      },
+    });
+
+    const metadata = await collectionPage.generateMetadata({
+      params: Promise.resolve({ slug: next() }),
+    });
+    const description = metadata.openGraph?.description ?? "";
+
+    vi.unstubAllEnvs();
+    expect(Array.from(description).length).toBeLessThanOrEqual(200);
+    expect(description.endsWith("Okładka: fot. Fikcyjny Autor, CC BY 4.0, Wikimedia Commons")).toBe(
+      true,
+    );
   });
 
   it("answer a missing collection and a missing place with the 404 page", async () => {
@@ -272,7 +326,7 @@ describe("public catalog pages", () => {
     );
 
     expect(withCover).toContain(`/media/p/${cover.photoId}/main`);
-    expect(withCover).toContain("Autor: Fikcyjny Autor");
+    expect(withCover).toContain("fot. Fikcyjny Autor");
     expect(withCover).toContain(">CC BY 4.0</a>");
 
     mocks.place.mockResolvedValueOnce({ status: "ok", value: place });
@@ -350,7 +404,7 @@ describe("public catalog pages", () => {
       expect(headingId).toBeTruthy();
       expect(html).toContain(`aria-labelledby="${headingId}"`);
       expect(html).toMatch(new RegExp(`<strong[^>]*>${title}</strong>`));
-      expect(html).toContain("nie wchodź na teren");
+      expect(html).toMatch(/nie wchodź|wejście bywa niebezpieczne lub zabronione/i);
     });
   });
 
@@ -446,7 +500,7 @@ describe("public catalog pages", () => {
       expect(html).toContain(">Zaloguj się</a>");
       expect(html).toContain('href="/login/zaloz-konto?returnTo=%2Fplaces%2F');
       expect(html).toContain(
-        "Z kontem potwierdzisz wizytę albo zapiszesz miejsce na „Chcę zobaczyć”. Wrócisz na tę stronę.",
+        "Z kontem potwierdzisz tu wizytę albo zaznaczysz wcześniejszą — miejsce trafi do Twojego albumu. Wrócisz na tę stronę.",
       );
     });
 
@@ -480,7 +534,9 @@ describe("public catalog pages", () => {
 
       const html = await render();
 
-      expect(html).toContain("Miejsce 2 z 13 · Wieże Tczewa");
+      expect(html).toMatch(
+        /Miejsce 2 z 13 · (<!-- -->)?<a href="\/collections\/[^"]+">Wieże Tczewa<\/a>/,
+      );
       expect(html).toContain("Do odkrycia");
       expect(html).toContain("Kolekcja · Pomorskie");
       expect(html).toContain("13 miejsc · aktualizacja 22.11.2026");
@@ -575,7 +631,7 @@ describe("public catalog pages", () => {
       expect(html).toContain("Z przeszłości · marzec 2019");
       expect(html).not.toContain("Wizyta z przeszłości zapisana");
       expect(html).toContain("Potwierdzam wizytę na miejscu");
-      expect(html).toContain("Potwierdź na miejscu, gdy tu będziesz.");
+      expect(html).toContain("Potwierdź wizytę, gdy tu będziesz.");
       expect(html).toContain("Usuń wizytę z przeszłości");
       expect(html).not.toContain("Zaznaczam wcześniejszą wizytę");
       expect(html).not.toContain("Masz już zapisaną wizytę");
@@ -985,7 +1041,7 @@ describe("public catalog pages", () => {
 
         const html = await render({ stan: "do-odwiedzenia" });
 
-        expect(html).toContain("Żadne miejsce nie pasuje do tego filtra.");
+        expect(html).toContain("Komplet: wszystkie miejsca tej kolekcji są w Twoim albumie.");
         expect(html).not.toContain("Zaznacz odwiedzone");
       });
 
@@ -1049,11 +1105,14 @@ describe("public catalog pages", () => {
         expect(html).not.toContain("Filtr miejsc");
         expect(html).toContain(`href="/places/${second.id}"`);
         expect(html).toContain("Brama");
-        expect(html).toContain(">Załóż konto</a>");
-        expect(html).toContain(">Zaloguj się</a>");
+        expect(html).toContain("<p");
+        expect(html).toContain(">Chcesz dodać tę kolekcję do swoich?</p>");
+        expect(html).toContain(">Tak, zakładam konto</a>");
+        expect(html).toContain(">Mam konto</a>");
         expect(html).toContain(
-          "Z kontem zapiszesz tę kolekcję i zobaczysz swój postęp. Wrócisz na tę stronę.",
+          "Wystarczy e-mail. Wrócisz tutaj i dodasz kolekcję jednym kliknięciem.</p>",
         );
+        expect(html).not.toContain("Z kontem zapiszesz tę kolekcję");
       });
     });
   });

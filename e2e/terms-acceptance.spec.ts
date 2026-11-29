@@ -7,8 +7,10 @@ import { Client } from "pg";
 
 import { CURRENT_TERMS_VERSION } from "../src/features/terms/domain/terms-version";
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
+import { waitForHydration } from "../tests/support/e2e-hydration";
+import { skipWelcomeScene } from "./welcome-support";
 
-// F-K3: strony prawne, stopka, linki na ekranie logowania, pasek „Wersja testowa”, `noindex`
+// F-K3: strony prawne, stopka, linki na ekranie logowania, `noindex`
 // i ekran „Zanim zaczniesz” (akceptuję / nie akceptuję), z kontrolą dostępności (axe) w obu
 // motywach. Konta demo mają akceptację nadaną przed przebiegiem (e2e/global-setup.ts), więc ekran
 // akceptacji sprawdzają konta, które ten plik zakłada kodem z e-maila (skrzynka lokalna serwera
@@ -195,27 +197,6 @@ test.describe("strony prawne, stopka i pasek", () => {
     }
   });
 
-  test("pasek „Wersja konkursowa” prowadzi do zasad i zamyka się na czas sesji", async ({
-    page,
-  }) => {
-    await page.goto("/");
-
-    const banner = page.getByRole("region", { name: "Wersja konkursowa" });
-
-    await expect(banner).toBeVisible();
-    await expect(banner.getByRole("link", { name: "Najważniejsze zasady" })).toHaveAttribute(
-      "href",
-      "/zasady",
-    );
-
-    await banner.getByRole("button", { name: "Zamknij" }).click();
-    await expect(banner).toBeHidden();
-
-    // Closed for the session: it stays closed on the next page.
-    await page.goto("/regulamin");
-    await expect(banner).toBeHidden();
-  });
-
   test("strony prawne są indeksowane, ekran logowania ma noindex; strony kolekcji też nie mają", async ({
     page,
   }) => {
@@ -274,14 +255,16 @@ test.describe("ekran „Zanim zaczniesz”", () => {
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
     await expect(gateHeading(page)).toBeVisible();
     await expect(page.getByRole("alert").filter({ hasText: "Zaznacz pole" })).toContainText(
-      "Zaznacz pole „Akceptuję Regulamin”.",
+      "Zaznacz pole z akceptacją regulaminu.",
     );
-    await expect(page.getByLabel(/Akceptuję Regulamin/)).toBeFocused();
-    await expect(page.getByLabel(/Akceptuję Regulamin/)).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel(/Akceptuję regulamin/)).toBeFocused();
+    await expect(page.getByLabel(/Akceptuję regulamin/)).toHaveAttribute("aria-invalid", "true");
     expect(await acceptances(email)).toEqual([]);
 
-    await page.getByLabel(/Akceptuję Regulamin/).check();
+    await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+    // The first acceptance of an account leads through the welcome scene; "Pomiń" returns here.
+    await skipWelcomeScene(page);
 
     await expect(page).toHaveURL(/\/my$/);
     await expect(gateHeading(page)).toHaveCount(0);
@@ -297,18 +280,19 @@ test.describe("ekran „Zanim zaczniesz”", () => {
   test("po „Zaloguj się” z nowym adresem ekran wyjaśnia, że założono konto; po „Załóż konto” nie", async ({
     page,
   }) => {
-    const notice = page.getByText("Dla tego adresu nie było jeszcze konta, więc je założyliśmy.");
+    const notice = page.getByText("Założyliśmy nowe konto dla tego adresu.");
 
     await signInWithCode(page, newAddress("first-login"), "login");
     await expect(gateHeading(page)).toBeVisible();
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(
-      "Masz konto założone na inny adres? Wyloguj się i zaloguj tamtym.",
+      "Masz konto na innym adresie? Wyloguj się i zaloguj tamtym adresem.",
     );
 
     // The explanation does not stay in the address after the acceptance.
-    await page.getByLabel(/Akceptuję Regulamin/).check();
+    await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+    await skipWelcomeScene(page);
     await expect(gateHeading(page)).toHaveCount(0);
     expect(page.url()).not.toContain("wejscie");
 
@@ -317,7 +301,7 @@ test.describe("ekran „Zanim zaczniesz”", () => {
 
     await signInWithCode(signup, newAddress("signup"), "signup");
     await expect(gateHeading(signup)).toBeVisible();
-    await expect(signup.getByText("Dla tego adresu nie było jeszcze konta")).toHaveCount(0);
+    await expect(signup.getByText("Założyliśmy nowe konto dla tego adresu")).toHaveCount(0);
     await other.close();
   });
 
@@ -372,9 +356,7 @@ test.describe("ekran „Zanim zaczniesz”", () => {
 
     await expect(page).toHaveURL(/\/\?wylogowano=odmowa$/);
     await expect(
-      page
-        .getByRole("status")
-        .filter({ hasText: "Usunęliśmy Twoje konto razem z adresem e-mail." }),
+      page.getByRole("status").filter({ hasText: "Usunęliśmy konto razem z adresem e-mail." }),
     ).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Zaloguj się" })).toBeVisible();
     expect(await accountCount(email)).toBe(0);
@@ -410,6 +392,34 @@ test.describe("ekran „Zanim zaczniesz”", () => {
     expect(response.status()).toBe(401);
   });
 
+  for (const width of [360, 390]) {
+    test(`ekran akceptacji przy ${width} px nie przesuwa się w bok, a „Wyloguj” mieści się w oknie`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await signInWithCode(page, newAddress(`wide-${width}`));
+      await expect(gateHeading(page)).toBeVisible();
+
+      const overflow = await page.evaluate(() => {
+        const root = document.documentElement;
+
+        return root.scrollWidth - root.clientWidth;
+      });
+
+      expect(overflow).toBe(0);
+
+      const logout = await page
+        .getByRole("banner")
+        .getByRole("button", { name: "Wyloguj" })
+        .boundingBox();
+
+      expect(logout).not.toBeNull();
+      expect(logout!.x).toBeGreaterThanOrEqual(0);
+      expect(logout!.x + logout!.width).toBeLessThanOrEqual(width);
+      expect(logout!.height).toBeGreaterThanOrEqual(44);
+    });
+  }
+
   for (const theme of ["dark", "light"] as const) {
     test(`ekran akceptacji, motyw ${theme}: axe bez naruszeń`, async ({ page }) => {
       await setTheme(page, theme);
@@ -419,4 +429,154 @@ test.describe("ekran „Zanim zaczniesz”", () => {
       await expectNoAccessibilityViolations(page);
     });
   }
+});
+
+// Karta powitalna: pierwsza akceptacja konta prowadzi na scenę odsłonięcia (`/witaj`), potem
+// karta leży w Profilu. Testy są tu, bo korzystają z pomocników logowania kodem z tego pliku.
+test.describe("karta powitalna", () => {
+  test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
+
+  const today = new Intl.DateTimeFormat("pl-PL", {
+    timeZone: "Europe/Warsaw",
+    day: "numeric",
+    month: "numeric",
+    year: "numeric",
+  }).format(new Date());
+
+  async function acceptAsNewAccount(page: Page, label: string) {
+    await signInWithCode(page, newAddress(label));
+    await expect(gateHeading(page)).toBeVisible();
+    await page.getByLabel(/Akceptuję regulamin/).check();
+    await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+    await expect(page).toHaveURL(/\/witaj\?dalej=/);
+    await waitForHydration(page);
+  }
+
+  const veil = (page: Page) =>
+    page.getByRole("button", { name: "Odsłoń kartę: Witaj w Krajozbiorze, Krajozbiór" });
+  const card = (page: Page) =>
+    page.getByRole("group", { name: "Karta powitalna: Witaj w Krajozbiorze" });
+
+  test("nowe konto: scena, odsłonięcie, karta z datą założenia, „Ruszam w drogę”, karta w Profilu", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await acceptAsNewAccount(page, "welcome");
+
+    await expect(page).toHaveTitle("Witaj — Krajozbiór");
+    await expect(page.getByRole("heading", { level: 1, name: "Witaj w Krajozbiorze" })).toHaveCount(
+      1,
+    );
+    await expect(page.getByRole("link", { name: "Pomiń", exact: true })).toBeVisible();
+
+    await veil(page).click();
+
+    await expect(card(page)).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Cała Polska przed Tobą" })).toBeVisible();
+    await expect(card(page)).toContainText("Witaj w Krajozbiorze");
+    await expect(card(page)).toContainText(today);
+    await expect(card(page)).toContainText("Powitalna");
+    await expect(page.getByRole("link", { name: "Pomiń", exact: true })).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(/legendarn/i);
+
+    await page.getByRole("link", { name: "Ruszam w drogę" }).click();
+    await expect(page).not.toHaveURL(/\/witaj/);
+
+    await page.goto("/my");
+    const vault = page.getByRole("region", { name: "Skrytka" });
+
+    await expect(
+      vault.getByRole("heading", { level: 3, name: "Witaj w Krajozbiorze" }),
+    ).toBeVisible();
+    await expect(vault).toContainText(today);
+    await expect(vault).toContainText("Powitalna");
+
+    // Karta w Skrytce jest linkiem: otwiera scenę, a „Ruszam w drogę” wraca do Profilu.
+    const vaultLink = vault.getByRole("link", {
+      name: "Obejrzyj kartę powitalną: Witaj w Krajozbiorze",
+    });
+
+    await expect(vaultLink).toHaveAttribute("href", "/witaj?dalej=%2Fmy");
+    await vaultLink.focus();
+    await expect(vaultLink).toBeFocused();
+    await vaultLink.click();
+    await expect(page).toHaveURL(/\/witaj\?dalej=%2Fmy$/);
+    await waitForHydration(page);
+    await veil(page).click();
+    await page.getByRole("link", { name: "Ruszam w drogę" }).click();
+    await expect(page).toHaveURL(/\/my$/);
+  });
+
+  test("ograniczony ruch: karta jest od razu odsłonięta, fokus na karcie, Tab na „Ruszam w drogę”", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await acceptAsNewAccount(page, "welcome-reduced");
+
+    await veil(page).click();
+
+    await expect(page.locator("section[data-state='revealed']")).toBeVisible();
+    await expect(page.locator("section[data-playing='true']")).toHaveCount(0);
+    await expect(card(page)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Ruszam w drogę" })).toBeFocused();
+  });
+
+  test("„Pomiń” prowadzi na stronę, z której konto przyszło, bez odsłaniania karty", async ({
+    page,
+  }) => {
+    await acceptAsNewAccount(page, "welcome-skip");
+
+    await page.getByRole("link", { name: "Pomiń", exact: true }).click();
+    await expect(page).not.toHaveURL(/\/witaj/);
+  });
+
+  for (const viewport of [
+    { width: 360, height: 640 },
+    { width: 360, height: 740 },
+  ]) {
+    for (const theme of ["dark", "light"] as const) {
+      test(`„Pomiń” jest w widoku i nad dolnym paskiem, a tło strony jest nocne: ${viewport.width}×${viewport.height}, motyw ${theme}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await acceptAsNewAccount(page, `welcome-skip-vis-${theme}`);
+        await page.evaluate((value) => {
+          document.documentElement.classList.remove("theme-dark", "theme-light");
+          document.documentElement.classList.add(`theme-${value}`);
+        }, theme);
+
+        const skip = await page.getByRole("link", { name: "Pomiń", exact: true }).boundingBox();
+        const bar = await page.locator("nav[aria-label]").last().boundingBox();
+
+        expect(skip).not.toBeNull();
+        expect(skip!.y).toBeGreaterThanOrEqual(0);
+        expect(skip!.y + skip!.height).toBeLessThanOrEqual(viewport.height);
+        if (bar) expect(skip!.y + skip!.height).toBeLessThanOrEqual(bar.y);
+
+        // Strona jest nocna w całości: tło ciała to nocny kolor kanwy także w jasnym motywie.
+        const bodyBackground = await page.evaluate(
+          () => getComputedStyle(document.body).backgroundColor,
+        );
+        expect(bodyBackground).toBe("rgb(11, 13, 18)");
+      });
+    }
+  }
+
+  test("gość na /witaj trafia na logowanie i nie widzi karty", async ({ page }) => {
+    await page.goto("/witaj?dalej=%2F");
+
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByText("Witaj w Krajozbiorze")).toHaveCount(0);
+  });
+
+  test("adres spoza serwisu w `dalej` nie wyprowadza poza serwis", async ({ page }) => {
+    await acceptAsNewAccount(page, "welcome-open-redirect");
+    await page.goto("/witaj?dalej=https%3A%2F%2Fevil.example");
+
+    await expect(page.getByRole("link", { name: "Pomiń", exact: true })).toHaveAttribute(
+      "href",
+      "/",
+    );
+  });
 });

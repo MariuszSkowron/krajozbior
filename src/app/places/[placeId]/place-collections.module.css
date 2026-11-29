@@ -43,6 +43,22 @@
   );
 }
 
+/* Bez zdjęcia: jasne tło z pinezką pośrodku, jak okładka karty kolekcji (collection-card). */
+.imageEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-label);
+  background: var(--color-surface-tint);
+}
+
+.imagePin {
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+  opacity: 0.6;
+}
+
 .image img {
   display: block;
   width: 100%;

@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import axe from "axe-core";
 
 import { waitForHydration } from "../tests/support/e2e-hydration";
 
@@ -11,6 +12,25 @@ const password = process.env.DEMO_ACCOUNT_PASSWORD;
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
 const NAV = 'nav[aria-label="Główna"]';
+
+async function expectNoViolations(page: Page) {
+  // Kontrast liczymy po zakończeniu animacji wejścia strony i przejść menu.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
+  await page.waitForTimeout(400);
+  await page.addScriptTag({ content: axe.source });
+  const violations = await page.evaluate(async () => {
+    const result = await (window as unknown as { axe: typeof axe }).axe.run();
+
+    return result.violations.map((violation) => ({
+      id: violation.id,
+      nodes: violation.nodes.map((node) => node.target.join(" ")),
+    }));
+  });
+
+  expect(violations).toEqual([]);
+}
 const emailOf = (name: string) => `${name}@demo.krajozbior.local`;
 
 async function signedInPage(
@@ -67,6 +87,7 @@ test.describe("gość", () => {
       const items = [
         header.getByRole("link", { name: "Krajozbiór" }),
         header.getByRole("button", { name: /motyw/i }),
+        header.getByRole("link", { name: "Kolekcje" }),
         header.getByRole("link", { name: "Aktualności" }),
         header.getByRole("link", { name: "Zaloguj się" }),
       ];
@@ -85,7 +106,9 @@ test.describe("gość", () => {
       for (const box of boxes) {
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        // Odstęp od krawędzi ekranu: co najmniej 8 px z każdej strony.
+        expect(box.x).toBeGreaterThanOrEqual(8);
+        expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
       }
       expect(
         await page.evaluate(
@@ -266,13 +289,79 @@ test.describe("dolny pasek na telefonie", () => {
 test.describe("menu boczne na komputerze", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
 
+  const widthOf = (page: Page) =>
+    page.evaluate((s) => document.querySelector(s)!.getBoundingClientRect().width, NAV);
+
+  for (const viewport of [
+    { width: 1024, height: 800 },
+    { width: 1440, height: 900 },
+  ]) {
+    for (const theme of ["dark", "light"] as const) {
+      test(`menu jest domyślnie zwinięte do ikon, podpisy po fokusie, rozwijanie przyciskiem, bez zapamiętania (${viewport.width} px, motyw ${theme})`, async ({
+        browser,
+      }) => {
+        const page = await signedInPage(browser, "user", viewport, theme);
+        await page.goto("/my/collections");
+        await waitForHydration(page);
+        const nav = page.locator(NAV);
+        const toggle = nav.getByRole("button", { name: "Rozwiń menu" });
+
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        await expect(toggle).toHaveAttribute("aria-controls", "main-nav-list");
+        expect(await widthOf(page)).toBe(88);
+        // Nazwy dostępne zostają, aktywna pozycja ma aria-current i kropkę.
+        for (const name of ["Start", "Moje kolekcje", "Chcę zobaczyć", "Profil", "Aktualności"]) {
+          await expect(nav.getByRole("link", { name })).toBeVisible();
+        }
+        await expect(nav.locator('a[aria-current="page"]')).toHaveText("Moje kolekcje");
+        await expect(nav.locator('a[aria-current="page"] span[aria-hidden="true"]')).toBeVisible();
+
+        // Treść zajmuje zwolnione miejsce.
+        const collapsedMainWidth = await page.evaluate(
+          () => document.querySelector("main")!.getBoundingClientRect().width,
+        );
+
+        // Podpis pojawia się na fokusie klawiatury.
+        const profile = nav.getByRole("link", { name: "Profil" });
+        await profile.focus();
+        await expect(profile.locator("span").last()).toBeVisible();
+        const labelBox = await profile.locator("span").last().boundingBox();
+        expect(labelBox!.width).toBeGreaterThan(20);
+        await page.locator("main").focus();
+
+        await expectNoViolations(page);
+
+        await toggle.click();
+        const expanded = nav.getByRole("button", { name: "Zwiń menu" });
+        await expect(expanded).toHaveAttribute("aria-expanded", "true");
+        expect(await widthOf(page)).toBe(272);
+        const expandedMainWidth = await page.evaluate(
+          () => document.querySelector("main")!.getBoundingClientRect().width,
+        );
+        expect(expandedMainWidth).toBeLessThan(collapsedMainWidth);
+        await expectNoViolations(page);
+
+        // Bez zapamiętania: po przeładowaniu znów zwinięte, brak ciasteczka i localStorage.
+        await page.reload();
+        await waitForHydration(page);
+        expect(await widthOf(page)).toBe(88);
+        const cookies = await page.context().cookies();
+        expect(cookies.map((c) => c.name).filter((n) => /nav|menu/i.test(n))).toEqual([]);
+        expect(await page.evaluate(() => window.localStorage.length)).toBe(0);
+        await page.context().close();
+      });
+    }
+  }
+
   test("menu stoi obok treści, ma 5 pozycji po 46 px i bieżącą z aria-current", async ({
     browser,
   }) => {
     const page = await signedInPage(browser, "user", DESKTOP);
     await page.goto("/my/collections");
+    await waitForHydration(page);
     const nav = page.locator(NAV);
 
+    await nav.getByRole("button", { name: "Rozwiń menu" }).click();
     await expect(nav.getByRole("link")).toHaveCount(5);
     await expect(nav.locator('a[aria-current="page"]')).toHaveText("Moje kolekcje");
 
@@ -318,7 +407,7 @@ test.describe("panel kuratora", () => {
     const menu = page.getByRole("navigation", { name: "Panel kuratora" });
     await expect(menu).toBeVisible();
     await expect(menu.getByText("Kurator", { exact: true })).toBeVisible();
-    await expect(menu.getByRole("link", { name: "Mój album" })).toHaveAttribute("href", "/my");
+    await expect(menu.getByRole("link", { name: "Profil" })).toHaveAttribute("href", "/my");
     // Bieżąca pozycja menu panelu: jedna, z aria-current="page" na liście kolekcji.
     await expect(menu.locator("[aria-current]")).toHaveCount(1);
     await expect(menu.getByRole("link", { name: "Kolekcje" })).toHaveAttribute(
@@ -333,9 +422,7 @@ test.describe("panel kuratora", () => {
     const page = await signedInPage(browser, "curator-a", PHONE);
     await page.goto("/curator");
 
-    await expect(page.getByRole("note")).toContainText(
-      "Panel kuratora jest przeznaczony na komputer",
-    );
+    await expect(page.getByRole("note")).toContainText("Panel kuratora otworzysz na komputerze");
     await expect(
       page.getByRole("note").getByRole("link", { name: "Przejdź do profilu" }),
     ).toHaveAttribute("href", "/my");
@@ -398,32 +485,6 @@ test.describe("nagłówek konta", () => {
     }
   });
 
-  test("„Wyloguj” w nagłówku kończy się na tej samej prawej linii co „Zamknij” paska „Wersja konkursowa” (UX-P3-03)", async ({
-    browser,
-  }) => {
-    const page = await signedInPage(browser, "user", { width: 1440, height: 900 });
-    const logout = page.getByRole("banner").getByRole("button", { name: "Wyloguj" });
-    const close = page.getByRole("region", { name: "Wersja konkursowa" }).getByRole("button", {
-      name: "Zamknij",
-    });
-
-    await expect(logout).toBeVisible();
-    await expect(close).toBeVisible();
-
-    // Prawa krawędź widocznego napisu „Wyloguj” (nie pola przycisku, które ma wewnętrzny odstęp).
-    const textRight = await logout.evaluate((element) => {
-      const range = document.createRange();
-
-      range.selectNodeContents(element);
-
-      return range.getBoundingClientRect().right;
-    });
-    const closeRight = (await close.boundingBox())!;
-
-    expect(Math.abs(textRight - (closeRight.x + closeRight.width))).toBeLessThanOrEqual(2);
-    await page.context().close();
-  });
-
   test("kurator na komputerze widzi „Kurator · organizacja” prowadzące do panelu, na telefonie nie", async ({
     browser,
   }) => {
@@ -463,9 +524,8 @@ test.describe("nagłówek konta", () => {
     ).toHaveAccessibleName("Przejdź do panelu kuratora");
     await expect(page.getByRole("banner").getByRole("button", { name: "Wyloguj" })).toBeVisible();
     await expect(main.getByRole("button", { name: "Wyloguj" })).toHaveCount(0);
-    // Bez imienia kurator nie jest „Odkrywcą” nad własną rolą.
-    await expect(main.getByTestId("profile-name")).toHaveText("Bez imienia");
-    await expect(main.getByTestId("profile-name")).not.toContainText("Odkrywca");
+    // Bez imienia profil mówi „Odkrywca” także kuratorowi (tak obiecują ustawienia).
+    await expect(main.getByTestId("profile-name")).toHaveText("Odkrywca");
     await page.context().close();
   });
 });

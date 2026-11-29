@@ -23,9 +23,13 @@ import type { CollectionCover } from "../application/catalog-types";
 // by `collection_places`, then the first ready photo of each place through the index
 // `(place_id, position)`), so no branch scans the whole table of photos: the sort key `k` puts
 // the chosen photo first.
-export const collectionCoverLateral = (alias: string) => `left join lateral (
+//
+// `limit` is 1 for the single cover; the page of a collection takes several candidates (in the
+// same order, exposed as `k`, `place_pos`, `photo_pos`) and picks a landscape one in code.
+export const collectionCoverLateral = (alias: string, limit = 1) => `left join lateral (
       select u.id, u.place_id, u.width, u.height, u.alt_text, u.title, u.author_text, u.author_url,
-             u.source_url, u.source_kind, u.license_code, u.license_url, u.license_label
+             u.source_url, u.source_kind, u.license_code, u.license_url, u.license_label,
+             u.k, u.place_pos, u.photo_pos
         from (
           (select ph.id, ph.place_id, ph.width, ph.height, ph.alt_text, ph.title, ph.author_text, ph.author_url,
                   ph.source_url, ph.source_kind, ph.license_code, ph.license_url, ph.license_label,
@@ -51,13 +55,18 @@ export const collectionCoverLateral = (alias: string) => `left join lateral (
             where cp.collection_id = c.id)
         ) u
        order by u.k, u.place_pos, u.photo_pos
-       limit 1
+       limit ${Math.max(1, Math.trunc(limit))}
     ) ${alias} on true`;
 
-/** Columns of a card thumbnail: id, size and description of the cover photo, never the credit. */
+/**
+ * Columns of a card thumbnail: id, size and description of the cover photo, never the credit. The
+ * description is the name of the place of the photo, the same as on the page of the
+ * place; the title of the Commons file (`alt_text`) is only the fallback for a place the reader
+ * cannot see.
+ */
 export const coverCardColumns = (alias: string) =>
   `${alias}.id as "coverPhotoId", ${alias}.width as "coverWidth", ${alias}.height as "coverHeight",
-  ${alias}.alt_text as "coverAltText"`;
+  coalesce((select pl.name from public.places pl where pl.id = ${alias}.place_id), ${alias}.alt_text) as "coverAltText"`;
 
 /** Columns of a cover with what its credit needs (the page of a collection, the banner, a news item). */
 export const coverCreditColumns = (alias: string, titleAs = "title") =>

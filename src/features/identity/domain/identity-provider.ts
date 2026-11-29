@@ -45,6 +45,10 @@ export interface IdentityProvider {
   // The e-mail address of the signed-in account of this request's session (shown to that account
   // only, on its profile and settings); null without a valid session.
   getSessionEmail(headers: Headers): Promise<string | null>;
+  // When the ACCOUNT of this request's session was created (`user.createdAt`, not the session's
+  // own date: it stays the same after a new sign-in); shown to that account only, on the welcome
+  // card. Null without a valid session.
+  getAccountCreatedAt(headers: Headers): Promise<Date | null>;
   // Deletes the account in one transaction (as krajozbior_auth): sign-in codes
   // and action limits of the account, then the account row, from which the
   // database cascades to sessions and all product data and writes the audit

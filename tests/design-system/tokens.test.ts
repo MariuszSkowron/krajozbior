@@ -16,7 +16,7 @@ type Theme = "dark" | "light";
 
 // Bloki wybieramy po selektorze na początku wiersza (zagnieżdżone reguły @media są wcięte).
 function block(selector: string): string {
-  const start = css.search(new RegExp(`^${selector.replace(/[.\\]/g, "\\$&")} \\{`, "m"));
+  const start = css.search(new RegExp(`^${selector.replace(/[.\\()[\]]/g, "\\$&")} \\{`, "m"));
   if (start === -1) throw new Error(`Brak bloku ${selector}`);
   const open = css.indexOf("{", start);
   const close = css.indexOf("\n}", open);
@@ -30,7 +30,10 @@ function declarations(body: string): Map<string, string> {
 }
 
 const darkBlock = declarations(block(":root,\n.theme-dark"));
-const lightBlock = declarations(block(".theme-light"));
+const LIGHT_SELECTOR = ".theme-light";
+// Strona nocna (`data-night-page`, scena powitalna) w jasnym motywie: osobna reguła z wartościami nocnymi.
+const NIGHT_PAGE_SELECTOR = ".theme-light:has([data-night-page])";
+const lightBlock = declarations(block(LIGHT_SELECTOR));
 const sharedBlock = declarations(block(":root"));
 
 function raw(name: string, theme: Theme = "dark"): string {
@@ -115,11 +118,21 @@ describe("motywy z jednych tokenów", () => {
 
   it("oba bloki ustawiają color-scheme", () => {
     expect(block(":root,\n.theme-dark")).toMatch(/color-scheme:\s*dark;/);
-    expect(block(".theme-light")).toMatch(/color-scheme:\s*light;/);
+    expect(block(LIGHT_SELECTOR)).toMatch(/color-scheme:\s*light;/);
   });
 
-  it("blok jasny stoi po nocnym (ta sama specyficzność)", () => {
-    expect(css.indexOf(".theme-light {")).toBeGreaterThan(css.indexOf(".theme-dark {"));
+  it("blok jasny stoi po nocnym (ta sama specyficzność, wygrywa kolejność)", () => {
+    expect(css.indexOf(`${LIGHT_SELECTOR} {`)).toBeGreaterThan(css.indexOf(".theme-dark {"));
+  });
+
+  it("strona nocna w jasnym motywie ma dokładnie wartości bloku nocnego", () => {
+    const night = declarations(block(NIGHT_PAGE_SELECTOR));
+
+    expect([...night.entries()].sort()).toEqual([...darkBlock.entries()].sort());
+    expect(block(NIGHT_PAGE_SELECTOR)).toMatch(/color-scheme:\s*dark;/);
+    expect(css.indexOf(`${NIGHT_PAGE_SELECTOR} {`)).toBeGreaterThan(
+      css.indexOf(`${LIGHT_SELECTOR} {`),
+    );
   });
 
   it("stała themeColor zgadza się z tłem strony w obu motywach", () => {
@@ -370,7 +383,7 @@ describe("pasek nawigacji (color.surface.glass)", () => {
 
   it.each(themes)("%s: strong i primary na glass nad elementem o przeciwnej jasności", (theme) => {
     const solid = over(color("color.surface.glass", theme), opposite[theme]);
-    for (const fg of ["color.text.strong", "color.text.primary"]) {
+    for (const fg of ["color.text.strong", "color.text.primary", "color.text.label"]) {
       expect(ratio(color(fg, theme), solid)).toBeGreaterThanOrEqual(4.5);
     }
   });

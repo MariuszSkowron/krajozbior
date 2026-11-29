@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { getRequestActor, logActorFailure, logReadFailure } from "@/app/request-actor";
 import { getHomeAlbum } from "@/features/album/application/home-album";
 import { listMySavedCollectionSlugs } from "@/features/album/application/saved-collections";
+import { HOME_FAVORITES_LIMIT } from "@/features/album/domain/home-album";
 import { getAlbumDeps } from "@/features/album/infrastructure/album-deps";
 import {
   getCollectionBanner,
@@ -11,6 +12,7 @@ import {
   getHomePublicReads,
   listRecentlyPublishedCollections,
 } from "@/features/catalog/application/public-catalog";
+import { MAX_COLLECTIONS_PER_LIST } from "@/features/catalog/domain/limits";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import type { Actor } from "@/features/identity/domain/actor";
 import {
@@ -26,10 +28,13 @@ import { listLatestNews } from "@/features/news/application/public-news";
 import { getNewsReadDeps } from "@/features/news/infrastructure/news-read-deps";
 import { getMyProfile } from "@/features/profile/application/profile";
 import { getProfileDeps } from "@/features/profile/infrastructure/profile-deps";
+import { listOwnCollections } from "@/features/own-collections/application/own-collections";
+import { getOwnCollectionsDeps } from "@/features/own-collections/infrastructure/own-collections-deps";
 
 import { AlbumSummary } from "./home/album-summary";
 import { CollectionsToDiscover } from "./home/collections-to-discover";
 import { FavoriteCollections, MoreFavoriteCollections } from "./home/favorite-collections";
+import { discoverLists } from "./home/discover-lists";
 import { HomeBanner } from "./home/home-banner";
 import bannerStyles from "./home/home-banner.module.css";
 import { RecentVisits } from "./home/recent-visits";
@@ -37,7 +42,6 @@ import {
   NewCollectionsSection,
   NewsHighlights,
   PlaceOfTheDaySection,
-  RemainingInCollections,
   SaveStartedCollection,
 } from "./home/return-sections";
 import styles from "./home.module.css";
@@ -59,10 +63,11 @@ function first(value: string | string[] | undefined): string | undefined {
 
 // The public part: a guest read, the same for everyone (a curator included). A failure
 // leaves the section with a message and the rest of the page whole.
-async function loadDiscover(extra: number) {
+async function loadDiscover() {
   try {
-    // Saved collections are left out later, so as many more are read: the list keeps twelve.
-    return await listRecentlyPublishedCollections(DISCOVER_LIMIT + extra, getCatalogDeps());
+    // All published collections (newest first): the list shows twelve of them, and the button
+    // "Pokaż najbliższe" picks the twelve nearest of all, not only of the shown ones.
+    return await listRecentlyPublishedCollections(MAX_COLLECTIONS_PER_LIST, getCatalogDeps());
   } catch (error) {
     logReadFailure("Home collections read", error);
 
@@ -151,6 +156,20 @@ async function loadSavedSlugs(actor: Actor): Promise<ReadonlySet<string>> {
   }
 }
 
+// Own collections of the explorer (private, read in the user context like the album). A failed read
+// leaves the page without them, the same as the other personal sections.
+async function loadOwnCollections(actor: Actor) {
+  try {
+    const result = await listOwnCollections(actor, getOwnCollectionsDeps());
+
+    return result.status === "ok" ? result.value : [];
+  } catch (error) {
+    logReadFailure("Home own collections read", error);
+
+    return [];
+  }
+}
+
 // The first name for the greeting (the same profile read as the profile screen). Without a
 // name, or when the read fails, the greeting is said without it; the failure is logged by class.
 async function loadFirstName(actor: Actor): Promise<string | null> {
@@ -189,35 +208,47 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const existingAccount =
     actor !== null && first(params[FIRST_SIGN_IN_PARAM]) === FIRST_SIGN_IN_EXISTING_ACCOUNT;
   const savedRead = actor === null ? Promise.resolve(null) : loadSavedSlugs(actor);
-  const [allDiscover, album, firstName, saved, guestDrawn, publicReads, news] = await Promise.all([
-    // The saved ones are known first, so the list can read that many more than it shows.
-    savedRead.then((slugs) => loadDiscover(slugs?.size ?? 0)),
-    actor === null ? Promise.resolve(null) : loadAlbum(actor),
-    actor === null ? Promise.resolve(null) : loadFirstName(actor),
-    savedRead,
-    // A guest always gets the draw, so its read starts with the others, not after them.
-    actor === null ? loadDrawnBanner() : Promise.resolve(null),
-    // The saved ones are left out of "Nowe kolekcje" (they have their place in "Moje kolekcje").
-    savedRead.then((slugs) => loadPublicReads(slugs ?? new Set())),
-    loadNews(),
-  ]);
+  const [allDiscover, album, ownCollections, firstName, saved, guestDrawn, publicReads, news] =
+    await Promise.all([
+      loadDiscover(),
+      actor === null ? Promise.resolve(null) : loadAlbum(actor),
+      actor === null ? Promise.resolve([]) : loadOwnCollections(actor),
+      actor === null ? Promise.resolve(null) : loadFirstName(actor),
+      savedRead,
+      // A guest always gets the draw, so its read starts with the others, not after them.
+      actor === null ? loadDrawnBanner() : Promise.resolve(null),
+      // The saved ones are left out of "Nowe kolekcje" (they have their place in "Moje kolekcje").
+      savedRead.then((slugs) => loadPublicReads(slugs ?? new Set())),
+      loadNews(),
+    ]);
   // A saved collection is not "to discover": it has its place in "Moje kolekcje". The list is
   // trimmed to twelve only after the filter, so it does not shrink with every save.
-  const discover =
+  const unsaved =
     allDiscover === null || saved === null
       ? allDiscover
-      : allDiscover.filter(({ slug }) => !saved.has(slug)).slice(0, DISCOVER_LIMIT);
+      : allDiscover.filter(({ slug }) => !saved.has(slug));
+  // No collection appears twice on the page: "Kolekcje do odkrycia" skips the ones shown in
+  // "Nowe kolekcje". When that would leave nothing, the list stays whole.
+  const shownAsNew = new Set((publicReads?.newCollections ?? []).map(({ slug }) => slug));
+  const lists = unsaved === null ? null : discoverLists(unsaved, shownAsNew, DISCOVER_LIMIT);
+  const discover = lists?.shown ?? null;
   const allSaved =
-    discover !== null && allDiscover !== null && allDiscover.length > 0 && discover.length === 0;
+    unsaved !== null && allDiscover !== null && allDiscover.length > 0 && unsaved.length === 0;
 
   // The banner photo. Explorer with a saved collection: its cover. Otherwise (a guest, an explorer
   // without a saved collection) a fixed photo: the cover of the first of "Kolekcje do odkrycia"
   // that has one (the draw from a pool comes later and falls back to this).
   const favorites = album?.favorites ?? [];
+  // "Moje kolekcje" holds at most HOME_FAVORITES_LIMIT cards in all: the saved ones come first and
+  // the own ones fill what is left; "Wszystkie moje kolekcje" leads to the rest.
+  const shownOwnCollections = ownCollections.slice(
+    0,
+    Math.max(0, HOME_FAVORITES_LIMIT - favorites.length),
+  );
   const bannerSlug =
     favorites.length > 0
       ? favorites[0].slug
-      : (discover?.find(({ cover }) => cover !== null)?.slug ?? null);
+      : (unsaved?.slice(0, DISCOVER_LIMIT).find(({ cover }) => cover !== null)?.slug ?? null);
   // A guest and an explorer without a saved collection first get a drawn photo from the pool
   // (R3, PR 4); with no photo in the pool (or a failed read) the fixed photo stays as the fallback.
   const drawn =
@@ -229,7 +260,12 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const banner = drawn ?? (await loadBanner(actor !== null && album === null ? null : bannerSlug));
   // No visit and no saved collection yet: the start page is the big banner with the first step
   // (the album block of zeros and "Moje kolekcje" stay hidden until the first visit or save).
-  const newExplorer = album !== null && isNewExplorerAccount(album.summary);
+  const newExplorer = album !== null && isNewExplorerAccount(album.summary, ownCollections.length);
+  // The next goal of the banner collection: its first unvisited place (no position needed).
+  const nextGoal =
+    favorites.length > 0
+      ? (album?.homeReturn.remaining.find(({ slug }) => slug === favorites[0].slug)?.next ?? null)
+      : null;
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
@@ -250,14 +286,12 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       ) : null}
       {termsDeclined ? (
         <p role="status" className={styles.status}>
-          Usunęliśmy Twoje konto razem z adresem e-mail. Jeśli zmienisz zdanie, możesz założyć je od
-          nowa.
+          Usunęliśmy konto razem z adresem e-mail. Jeśli zmienisz zdanie, konto założysz od nowa.
         </p>
       ) : null}
       {termsDeclinedKept ? (
         <p role="status" className={styles.status}>
-          Wylogowano. Konto zostaje, ale działa dopiero po akceptacji regulaminu. Jeśli chcesz je
-          usunąć, napisz na{" "}
+          Wylogowano. Konto zostaje i zadziała po akceptacji regulaminu. Chcesz je usunąć? Napisz na{" "}
           <a href={`mailto:${CONTACT_ADDRESSES.privacy}`}>{CONTACT_ADDRESSES.privacy}</a>.
         </p>
       ) : null}
@@ -278,11 +312,12 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           <section aria-labelledby="start-title">
             <HomeBanner cover={banner}>
               <h1 id="start-title">
-                Odkrywaj miejsca i zbieraj je <em>w swoim albumie</em>
+                Zbuduj własną <em>mapę Polski</em>
               </h1>
               <p className={bannerStyles.lead}>
-                Gotowe kolekcje miejsc w Polsce. Na miejscu potwierdzasz wizytę telefonem i widzisz
-                swój postęp, np. 5/13. Kolekcje przeglądasz bez konta.
+                Od surowych murów zamków Kazimierza Wielkiego, przez sudeckie wieże w chmurach, aż
+                po ciche synagogi Lubelszczyzny. Zapisuj miejsca, które Cię zachwyciły, twórz własne
+                szlaki i zobacz, jak wiele jeszcze przed Tobą.
               </p>
               <div className={bannerStyles.actions}>
                 <Link className="button button--primary" href={SIGNUP_PATH}>
@@ -315,10 +350,11 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
                 {firstName === null ? "Dzień dobry" : `Dzień dobry, ${firstName}`}
               </p>
               <h1 id="start-title" className={bannerStyles.narrowTitle}>
-                Wybierz pierwszą kolekcję
+                Wybierz swoją pierwszą kolekcję
               </h1>
               <p className={bannerStyles.lead}>
-                Zapisz kolekcję, a pokażemy tu Twój postęp: ile miejsc odwiedzono i ile zostało.
+                Zacznij od miejsc, które masz niemal na wyciągnięcie ręki – sprawdź, co kryje się
+                tuż obok Ciebie.
               </p>
               <div className={bannerStyles.actions}>
                 <Link className="button button--primary" href="#do-odkrycia">
@@ -353,25 +389,27 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             fallbackBanner={favorites.length > 0 ? null : banner}
             hasVisits={album.summary.discoveredPlaces > 0}
             hasSaveNudge={album.homeReturn.saveNudge !== null}
-          />
+            ownCollections={shownOwnCollections}
+            nextGoal={nextGoal}
+          >
+            <MoreFavoriteCollections
+              collections={album.favorites}
+              ownCollections={shownOwnCollections}
+            />
+          </FavoriteCollections>
           <AlbumSummary summary={album.summary} />
-          <MoreFavoriteCollections collections={album.favorites} />
         </>
       )}
-      {album === null || newExplorer ? null : (
-        <>
-          <SaveStartedCollection value={album.homeReturn} />
-          <RemainingInCollections
-            value={album.homeReturn}
-            exceptSlug={favorites.length > 0 ? favorites[0].slug : null}
-          />
-        </>
-      )}
+      {album === null || newExplorer ? null : <SaveStartedCollection value={album.homeReturn} />}
       {album === null ? null : <RecentVisits visits={album.recentVisits} />}
+      <CollectionsToDiscover
+        collections={discover}
+        nearestPool={lists?.rest ?? null}
+        allSaved={allSaved}
+      />
       <PlaceOfTheDaySection place={publicReads?.placeOfDay ?? null} />
       <NewCollectionsSection collections={publicReads?.newCollections ?? null} />
       <NewsHighlights cards={news} />
-      <CollectionsToDiscover collections={discover} allSaved={allSaved} />
     </div>
   );
 }

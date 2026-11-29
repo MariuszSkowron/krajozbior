@@ -24,6 +24,7 @@ function makeDeps(over: Partial<WantToSeeRepository> = {}, allowed = true) {
   );
   const repository: WantToSeeRepository = {
     listPlaces: async () => [],
+    findThumbs: async () => new Map(),
     isPubliclyVisiblePlace: async () => true,
     addPlace: vi.fn(async () => "added" as const),
     removePlace: vi.fn(async () => undefined),
@@ -32,7 +33,12 @@ function makeDeps(over: Partial<WantToSeeRepository> = {}, allowed = true) {
   };
 
   return {
-    deps: { withUserContext, limiter: { reserve }, repository } as unknown as WantToSeeDeps,
+    deps: {
+      withUserContext,
+      withGuestContext: async (work: (tx: never) => Promise<unknown>) => work({} as never),
+      limiter: { reserve },
+      repository,
+    } as unknown as WantToSeeDeps,
     withUserContext,
     reserve,
     repository,
@@ -133,12 +139,42 @@ describe("removeFromWantToSee", () => {
 describe("listWantToSee", () => {
   it("returns the places of the repository without counting against the limit", async () => {
     const places = [
-      { id: PLACE, name: "Most", address: "Tczew", savedAt: new Date(0), visited: true },
+      {
+        id: PLACE,
+        name: "Most",
+        address: "Tczew",
+        savedAt: new Date(0),
+        visited: true,
+        thumb: null,
+      },
     ];
     const { deps, reserve } = makeDeps({ listPlaces: async () => places });
 
     expect(await listWantToSee(actor, deps)).toEqual({ status: "ok", value: places });
     expect(reserve).not.toHaveBeenCalled();
+  });
+
+  it("adds the public thumbnail from the guest-context lookup", async () => {
+    const thumb = { photoId: "p1", width: 10, height: 20 };
+    const places = [
+      {
+        id: PLACE,
+        name: "Most",
+        address: "Tczew",
+        savedAt: new Date(0),
+        visited: false,
+        thumb: null,
+      },
+    ];
+    const { deps } = makeDeps({
+      listPlaces: async () => places,
+      findThumbs: async () => new Map([[PLACE, thumb]]),
+    });
+
+    expect(await listWantToSee(actor, deps)).toEqual({
+      status: "ok",
+      value: [{ ...places[0], thumb }],
+    });
   });
 
   it("refuses a guest", async () => {

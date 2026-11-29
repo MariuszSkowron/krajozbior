@@ -65,9 +65,7 @@ export function CodeForms({
       <>
         {error}
         {codeSent && error === null ? (
-          <p className={styles.status}>
-            Minęło zbyt dużo czasu. Podaj adres jeszcze raz, a wyślemy nowy kod.
-          </p>
+          <p className={styles.status}>Minęło za dużo czasu. Podaj adres jeszcze raz.</p>
         ) : null}
         <form method="post" action="/api/auth/code/request" className={styles.form}>
           {returnField}
@@ -96,35 +94,33 @@ export function CodeForms({
   }
 
   const fieldInvalid = errorFocused && codeInvalid;
-  const describedBy = [
-    fieldInvalid ? "code-error" : null,
-    "code-hint",
-    codeSent ? "code-status" : null,
-  ]
+  const describedBy = [fieldInvalid ? "code-error" : null, codeSent ? "code-status" : "code-hint"]
     .filter((id) => id !== null)
     .join(" ");
 
   return (
     <>
       {error}
-      <p id="code-hint">
-        Kod wysłaliśmy na adres <strong className={styles.address}>{maskEmail(email)}</strong>.
-      </p>
       {codeSent ? (
         <p id="code-status" role="status" className={styles.status}>
-          Jeśli adres jest poprawny, kod jest już w drodze. Nie ma go po kilku minutach? Sprawdź
-          folder spam albo wyślij kod ponownie. Nadal nic? Spróbuj później albo napisz do nas:{" "}
+          Jeśli adres <strong className={styles.address}>{maskEmail(email)}</strong> jest poprawny,
+          kod jest już w drodze. Nie ma go po kilku minutach? Sprawdź spam albo wyślij kod ponownie.
+          Nadal nic? Napisz do nas:{" "}
           <a className={styles.textLink} href={`mailto:${CONTACT_ADDRESSES.general}`}>
             {CONTACT_ADDRESSES.general}
           </a>
           .
         </p>
-      ) : null}
+      ) : (
+        <p id="code-hint">
+          Kod wysłaliśmy na adres <strong className={styles.address}>{maskEmail(email)}</strong>.
+        </p>
+      )}
       <form method="post" action="/api/auth/code/verify" className={styles.form}>
         {returnField}
         <input type="hidden" name="email" value={email} />
         <div className={styles.field}>
-          <label htmlFor="code-verify-code">Kod z wiadomości (6 cyfr)</label>
+          <label htmlFor="code-verify-code">Kod z e-maila (6 cyfr)</label>
           <input
             id="code-verify-code"
             name="code"
@@ -157,6 +153,15 @@ export function CodeForms({
           </button>
         </form>
       </div>
+      {/* The same for every address, so it says nothing about whether one has an account. */}
+      {entry === "login" ? (
+        <p className={styles.switchEntry}>
+          Nie masz jeszcze konta?{" "}
+          <Link href={entryPath("signup", returnTo ?? null)} className={styles.textLink}>
+            Załóż je
+          </Link>
+        </p>
+      ) : null}
     </>
   );
 }

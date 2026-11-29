@@ -36,6 +36,11 @@
   min-height: 15rem;
 }
 
+/* Bez zdjęcia nic nie wypełnia banera, więc jest jeszcze niższy: pod nim na telefonie mieści się wyszukiwarka. */
+.short.plain {
+  min-height: 9rem;
+}
+
 .plain {
   background: linear-gradient(
     160deg,
@@ -318,6 +323,23 @@
   }
 }
 
+.nextGoal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+}
+
+.nextGoalText {
+  margin: 0;
+}
+
+.nextGoalName {
+  color: inherit;
+  font-weight: var(--font-weight-strong);
+}
+
 .creditBelow {
   margin: 0;
   color: var(--color-text-secondary);
@@ -352,8 +374,15 @@
     border-radius: var(--radius-lg);
   }
 
+  /* Baner „Moje kolekcje” w proporcji 16:9 (przy 1067 px szerokości 600 px, czyli ponad 75% wysokości
+     zdjęcia 3:2), nie niższy niż 420 px i nie wyższy niż 608 px. */
   .compact {
+    aspect-ratio: 16 / 9;
+    /* Element z proporcją nie rozciąga się w siatce sam: bez tego minimalna wysokość 420 px
+       wyznaczała szerokość 747 px i baner wystawał za ekran przy 1024 px (menu boczne). */
+    width: 100%;
     min-height: 26.25rem; /* 420 px */
+    max-height: 38rem; /* 608 px */
   }
 
   .short {
@@ -456,6 +485,15 @@
   }
 }
 
+/* 768–1100 px: przy zwiniętym menu bocznym baner jest szeroki, a 16:9 daje wtedy ponad 480 px
+   wysokości, więc liczba „2/6” spadała poniżej pierwszego ekranu 1024×768. Wysokość banera
+   zależy tu od okna (nie mniej niż 420 px). */
+@media (min-width: 48rem) and (max-width: 68.74rem) {
+  .compact {
+    max-height: max(26.25rem, 56vh);
+  }
+}
+
 /* 768–1100 px: tytuł nowego odkrywcy („Wybierz pierwszą kolekcję”) zawija się do trzech krótkich
    wierszy, żeby cały mieścił się w mocnej części lewego gradientu (>= 4,5:1 na białym zdjęciu). */
 @media (min-width: 48rem) and (max-width: 68.74rem) {
@@ -499,7 +537,7 @@
 @media (max-width: 47.99rem) {
   /* Telefon: tekst i przyciski stoją na górze banera, a zdjęcie ciągnie się pod nimi. Główny
      przycisk jest więc w całości na pierwszym ekranie, nad dolnym paskiem menu (także na
-     667 px wysokości), niezależnie od wysokości banera i paska „Wersja testowa”. */
+     667 px wysokości), niezależnie od wysokości banera. */
   .tall {
     align-content: start;
   }
@@ -563,5 +601,69 @@
 
   .savedBody {
     gap: var(--space-md);
+  }
+}
+
+/*
+ * Kolejny cel pod banerem kolekcji stoi na pasku przylegającym do banera (jedna karta), żeby
+ * „Jestem na miejscu” było w pierwszym ekranie: baner jest niższy o wysokość paska. Na zdjęciu pasek
+ * ma kolor przyciemnienia (tekst jasny, kontrast jak na banerze); bez zdjęcia kolor karty.
+ */
+.withGoal {
+  gap: 0;
+}
+
+.withGoal .compact {
+  min-height: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.withGoal .savedBody {
+  padding: var(--space-md) var(--space-lg);
+}
+
+.withGoal .count {
+  --home-count-size: 3rem;
+  --home-count-of-size: 1.5rem;
+}
+
+.withGoal .nextGoal {
+  padding: var(--space-md) var(--space-lg);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-block-start: 0;
+  border-end-start-radius: var(--radius-lg);
+  border-end-end-radius: var(--radius-lg);
+}
+
+.withGoal.goalOnPhoto .nextGoal {
+  background: var(--color-image-scrim);
+  border-color: var(--color-image-scrim);
+  color: var(--color-text-on-image);
+}
+
+.withGoal .creditBelow {
+  margin-block-start: var(--space-sm);
+}
+
+@media (max-width: 47.99rem) {
+  .withGoal .nextGoal {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-sm);
+  }
+}
+
+@media (min-width: 48rem) {
+  .withGoal .compact {
+    min-height: 21rem; /* 336 px */
+    /* Baner i pasek celu razem mieszczą się w oknie: od okna odejmuję górę strony i pasek. */
+    max-height: max(21rem, calc(100svh - 26rem));
+  }
+
+  .withGoal .count {
+    --home-count-size: 5rem;
+    --home-count-of-size: 2rem;
   }
 }

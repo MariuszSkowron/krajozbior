@@ -15,7 +15,7 @@ import {
   INCOMPLETE_DATE_MESSAGE,
   pastVisitFailureMessage,
   pastVisitRemovalFailureMessage,
-  pastVisitSavedMessage,
+  pastVisitPlaceSavedMessage,
   toPastVisitDateBody,
   type PastVisitDateForm,
 } from "@/features/visits/domain/past-visit-form";
@@ -29,6 +29,8 @@ type Props = {
   existing: string | null;
   showMark?: boolean;
   onSaved?: () => void;
+  /** Tells the page the form is open (then "Potwierdzam wizytę" is not a second main button). */
+  onOpenChange?: (open: boolean) => void;
 };
 
 // "Zaznaczam wcześniejszą wizytę" (E2-S6): the secondary action of the place page, in the
@@ -38,16 +40,32 @@ type Props = {
 // The page is rendered again after a change (`router.refresh()`); the message
 // stays in this component and gets the focus, because the button that had it
 // disappears.
-export function PastVisit({ placeId, existing, showMark = true, onSaved }: Props) {
+export function PastVisit({ placeId, existing, showMark = true, onSaved, onOpenChange }: Props) {
   const router = useRouter();
   const hydrated = useHydrated();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+
+  function setOpen(next: boolean) {
+    setOpenState(next);
+    onOpenChange?.(next);
+  }
+
   const [form, setForm] = useState<PastVisitDateForm>(EMPTY_PAST_VISIT_DATE);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const openerRef = useRef<HTMLButtonElement>(null);
+
+  // The opened form comes into view whole (its "Zapisz wizytę…" button above the pinned bar); the
+  // first choice already has the focus (`focusFirst`).
+  useEffect(() => {
+    if (open) {
+      revealResult(formRef.current, formRef.current);
+    }
+  }, [open]);
 
   // The answer of a save or a removal comes into view once its text is in the page (above the
   // pinned bar), not only gets the focus.
@@ -91,7 +109,7 @@ export function PastVisit({ placeId, existing, showMark = true, onSaved }: Props
         const answer = (await response.json()) as { recorded: number; alreadyVisited: number };
 
         setOpen(false);
-        finish(pastVisitSavedMessage(answer.recorded, answer.alreadyVisited), false);
+        finish(pastVisitPlaceSavedMessage(answer.recorded, answer.alreadyVisited), false);
         onSaved?.();
         router.refresh();
       } else {
@@ -125,6 +143,7 @@ export function PastVisit({ placeId, existing, showMark = true, onSaved }: Props
       {existing === null ? (
         <>
           <button
+            ref={openerRef}
             type="button"
             className="button button--outline"
             aria-expanded={open}
@@ -136,6 +155,7 @@ export function PastVisit({ placeId, existing, showMark = true, onSaved }: Props
           </button>
           {open ? (
             <form
+              ref={formRef}
               id="wizyta-z-przeszlosci"
               className={styles.form}
               // The form checks the chosen field itself; native checks (`min`, `max`) would
@@ -160,6 +180,19 @@ export function PastVisit({ placeId, existing, showMark = true, onSaved }: Props
                   aria-busy={pending}
                 >
                   Zapisz wizytę z przeszłości
+                </button>
+                <button
+                  type="button"
+                  className="button button--outline"
+                  disabled={pending}
+                  onClick={() => {
+                    setForm(EMPTY_PAST_VISIT_DATE);
+                    setOpen(false);
+                    // The form disappears, so the focus goes back to the button that opened it.
+                    openerRef.current?.focus();
+                  }}
+                >
+                  Anuluj
                 </button>
               </div>
             </form>

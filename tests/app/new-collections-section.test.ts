@@ -11,6 +11,7 @@ function collection(extraRegions: NewCollection["extraRegions"]): NewCollection 
     title: "Kolekcja testowa",
     region: "mazowieckie",
     extraRegions,
+    kind: "theme",
     organization: { name: "Organizacja" },
     placeCount: 4,
     cover: null,

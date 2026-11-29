@@ -69,7 +69,7 @@ export function CoverPicker({
         kind: "success",
         message:
           selected === NONE
-            ? "Okładka jest teraz wybierana automatycznie: to zdjęcie pierwszego miejsca."
+            ? "Okładka: zdjęcie pierwszego miejsca (automatycznie)."
             : "Okładka zapisana. Zobaczą ją odkrywcy po opublikowaniu kolekcji.",
       });
       router.refresh();
@@ -82,10 +82,7 @@ export function CoverPicker({
     <section aria-labelledby="cover-heading" className={styles.section}>
       <h2 id="cover-heading">Okładka kolekcji</h2>
       {choices.length === 0 ? (
-        <p>
-          Okładkę wybierzesz ze zdjęć miejsc w tej kolekcji. Żadne miejsce nie ma jeszcze zdjęcia,
-          więc karta kolekcji ma na razie stałe tło.
-        </p>
+        <p>Żadne miejsce tej kolekcji nie ma jeszcze zdjęcia, więc karta ma stałe tło.</p>
       ) : (
         <form onSubmit={submit} className={pickerStyles.form}>
           <fieldset className={pickerStyles.fieldset}>

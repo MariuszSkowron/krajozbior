@@ -161,9 +161,7 @@ test.describe("the map view of a collection", () => {
 
     // The privacy note is there before the map is chosen, and tied to the switch.
     await expect(
-      page.getByText(
-        "Mapę dostarcza OpenStreetMap; po jej włączeniu serwer OpenStreetMap widzi adres IP urządzenia i oglądany obszar.",
-      ),
+      page.getByText("Po włączeniu mapy serwer OpenStreetMap widzi adres IP i oglądany obszar."),
     ).toBeVisible();
     // Tied to the "Mapa" link itself: screen readers rarely announce a description on <nav>.
     await expect(views.getByRole("link", { name: "Mapa" })).toHaveAccessibleDescription(
@@ -311,6 +309,25 @@ test.describe("the map view of a collection", () => {
 
     await inBothThemes(page, async () => {
       await expectNoAccessibilityViolations(page);
+      // The OpenStreetMap credit uses the page tokens (not the white library background) and its
+      // link stays visible (licence).
+      const credit = page.locator(".leaflet-control-attribution");
+      const colors = await credit.evaluate((node) => {
+        const probe = document.createElement("div");
+
+        probe.style.background = "var(--color-surface-glass)";
+        document.body.append(probe);
+        const expected = getComputedStyle(probe).backgroundColor;
+
+        probe.remove();
+
+        return { actual: getComputedStyle(node).backgroundColor, expected };
+      });
+
+      expect(colors.actual).toBe(colors.expected);
+      await expect(
+        credit.getByRole("link", { name: "© OpenStreetMap contributors" }),
+      ).toBeVisible();
       await page.locator(".leaflet-marker-icon").first().click();
       await expect(page.locator(".leaflet-popup")).toBeVisible();
       await expectNoAccessibilityViolations(page);

@@ -65,7 +65,7 @@ describe("reportContentMailto (E5-0)", () => {
     const body = reportContentBody("https://k.example/a");
 
     for (const point of [
-      "1. Wskazanie treści",
+      "1. Gdzie jest treść",
       "2. Dlaczego",
       "3. Imię i nazwisko",
       "4. Oświadczam",
@@ -73,6 +73,7 @@ describe("reportContentMailto (E5-0)", () => {
       expect(body).toContain(point);
     }
     expect(body).not.toContain("@");
+    expect(body).not.toContain("bezprawn");
     expect(reportContentSubject({ path: "/" })).toBe("Zgłoszenie treści: /");
   });
 });

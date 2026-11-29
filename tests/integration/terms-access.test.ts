@@ -138,7 +138,7 @@ describe("the acceptance of the terms", () => {
       });
       expect(await acceptCurrentTerms(explorerA, "on", deps())).toEqual({
         status: "ok",
-        value: null,
+        value: { firstAcceptance: true },
       });
       expect(await hasAcceptedCurrentTerms(explorerA, deps())).toEqual({
         status: "ok",
@@ -153,7 +153,7 @@ describe("the acceptance of the terms", () => {
       // A second acceptance of the same version is not an error and changes nothing.
       expect(await acceptCurrentTerms(explorerA, "on", deps())).toEqual({
         status: "ok",
-        value: null,
+        value: { firstAcceptance: false },
       });
 
       const rows = await rowsOf(explorerA.id);

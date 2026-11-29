@@ -89,6 +89,50 @@
   gap: var(--space-md);
 }
 
+/* Karty kolekcji: jedna kolumna zwartych wierszy na telefonie (odstęp `sm`), siatka dużych kart
+   od 48 rem. */
+.cards {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: var(--space-lg);
+  }
+}
+
+/* Odnośniki do części listy: w jednym wierszu, każdy z celem dotyku co najmniej 44 px. */
+.partLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-lg);
+}
+
+.partLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+}
+
+/* Cel kotwicy: nagłówek części dostaje fokus po kliknięciu odnośnika (`tabindex="-1"`). Brak
+   przyklejonego nagłówka aplikacji na telefonie, więc zwykły odstęp zamiast zgadywanej wysokości. */
+.partHeading {
+  scroll-margin-block-start: var(--space-md);
+}
+
+/* Nagłówek wyników na telefonie o dwa stopnie niżej niż domyślny (`3xl` → `xl`), żeby fraza mieściła
+   się w dwóch wierszach, a pierwszy wynik był widoczny bez przewijania. */
+@media (max-width: 47.99rem) {
+  .page h1 {
+    font-size: var(--font-size-xl);
+  }
+}
+
 .notice {
   padding: var(--space-md);
   background: var(--color-surface-card);

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   listLatestNews: vi.fn(),
   connection: vi.fn(),
   getProfile: vi.fn(),
+  listOwn: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -23,6 +24,12 @@ vi.mock("@/features/album/infrastructure/album-deps", () => ({ getAlbumDeps: () 
 vi.mock("@/features/catalog/infrastructure/catalog-deps", () => ({ getCatalogDeps: () => ({}) }));
 vi.mock("@/features/profile/infrastructure/profile-deps", () => ({ getProfileDeps: () => ({}) }));
 vi.mock("@/features/profile/application/profile", () => ({ getMyProfile: mocks.getProfile }));
+vi.mock("@/features/own-collections/infrastructure/own-collections-deps", () => ({
+  getOwnCollectionsDeps: () => ({}),
+}));
+vi.mock("@/features/own-collections/application/own-collections", () => ({
+  listOwnCollections: mocks.listOwn,
+}));
 vi.mock("@/features/album/application/home-album", () => ({ getHomeAlbum: mocks.getHomeAlbum }));
 vi.mock("@/features/album/application/saved-collections", () => ({
   listMySavedCollectionSlugs: mocks.listSaved,
@@ -151,13 +158,14 @@ beforeEach(() => {
   mocks.getHomeAlbum.mockReset().mockResolvedValue({ status: "ok", value: album });
   mocks.listSaved.mockReset().mockResolvedValue({ status: "ok", value: [] });
   mocks.getProfile.mockReset().mockResolvedValue({ status: "ok", value: { firstName: "Anna" } });
+  mocks.listOwn.mockReset().mockResolvedValue({ status: "ok", value: [] });
 });
 
 describe("home page of a guest", () => {
   it("shows the introduction, the login link and the collections to discover", async () => {
     const html = await render();
 
-    expect(html).toMatch(/<h1[^>]*>Odkrywaj miejsca/);
+    expect(html).toMatch(/<h1[^>]*>Zbuduj własną/);
     // "Załóż konto" is the main button, "Zobacz kolekcje" the second; under them the way in
     // for people who already have an account.
     expect(html).toMatch(
@@ -193,10 +201,12 @@ describe("home page of a guest", () => {
     expect(html).toMatch(/<a [^>]*href="\/places\/p9"[^>]*>Zamek w Płotach<\/a>/);
     expect(html).toContain("fot. Jan Autor");
     expect(html).not.toContain("Autor:");
-    expect(html).toContain("zdjęcie zmniejszone");
+    expect(html).toContain('href="/zrodla#zdjecia">zmieniono</a>');
     expect(html).not.toContain("Tę kopię udostępniamy");
+    // D-71: the alt text of the banner is the name of the place, not the title of the file.
+    expect(html).toMatch(/<img [^>]*alt="Zamek w Płotach"/);
     expect(html).toContain("CC BY-SA 4.0");
-    expect(html).toContain("<em>w swoim albumie</em>");
+    expect(html).toContain("<em>mapę Polski</em>");
     // The search button is an outline button; the primary one is "Załóż konto" on the banner.
     expect(html).toMatch(/<button [^>]*class="button button--outline"[^>]*>Szukaj<\/button>/);
   });
@@ -237,7 +247,7 @@ describe("home page of a guest", () => {
   it("keeps the introduction on a calm placeholder when no collection has a photo", async () => {
     const html = await render();
 
-    expect(html).toMatch(/<h1[^>]*>Odkrywaj miejsca/);
+    expect(html).toMatch(/<h1[^>]*>Zbuduj własną/);
     expect(html).toMatch(/<a [^>]*href="\/login"[^>]*>Zaloguj się<\/a>/);
     expect(mocks.getBanner).not.toHaveBeenCalled();
     expect(html).not.toContain("<img");
@@ -274,13 +284,13 @@ describe("home page of a guest", () => {
     // After „Nie akceptuję” the page says the address is gone, never that it was only saved.
     const declined = await render({ wylogowano: "odmowa" });
 
-    expect(declined).toContain("Usunęliśmy Twoje konto razem z adresem e-mail.");
+    expect(declined).toContain("Usunęliśmy konto razem z adresem e-mail.");
     expect(declined).not.toContain("Zapisaliśmy");
     // The account stays: no pointer to the settings (the terms screen covers them), only the
     // privacy address to ask for the deletion.
     const kept = await render({ wylogowano: "odmowa-konto" });
 
-    expect(kept).toContain("Konto zostaje, ale działa dopiero po akceptacji regulaminu.");
+    expect(kept).toContain("Konto zostaje i zadziała po akceptacji regulaminu.");
     expect(kept).toContain(
       '<a href="mailto:prywatnosc@krajozbior.pl">prywatnosc@krajozbior.pl</a>',
     );
@@ -300,6 +310,14 @@ describe("home page of a guest", () => {
 
     expect(html).not.toContain("W okolicy");
     expect(html.match(/<h2[^>]*>Kolekcje do odkrycia<\/h2>/g)).toHaveLength(1);
+    // Gość: sekcja z „Pokaż najbliższe” stoi zaraz pod wyszukiwarką, przed „Miejscem dnia”.
+    expect(html.indexOf('id="home-search-q"')).toBeGreaterThan(-1);
+    expect(html.indexOf('id="home-search-q"')).toBeLessThan(html.indexOf('id="odkrycie-title"'));
+    if (html.includes('id="miejsce-dnia-title"')) {
+      expect(html.indexOf('id="odkrycie-title"')).toBeLessThan(
+        html.indexOf('id="miejsce-dnia-title"'),
+      );
+    }
     // The button appears only once the component is ready in the browser (paczka S): the
     // server render has no button yet, only the empty status region.
     expect(html).not.toContain("Pokaż najbliższe");
@@ -336,6 +354,12 @@ describe("home page of a guest", () => {
     // A guest sees nothing (the mark in a link must not tell anything about an address).
     mocks.getActor.mockResolvedValue(null);
     expect(await render({ wejscie: "istnieje" })).not.toContain("zalogowaliśmy Cię");
+  });
+
+  it("does not read own collections for a guest", async () => {
+    await render();
+
+    expect(mocks.listOwn).not.toHaveBeenCalled();
   });
 
   it("confirms a deleted account (E9-5) only for the exact signal", async () => {
@@ -406,11 +430,36 @@ describe("home page of a signed-in explorer", () => {
 
     const html = await render();
 
-    // Two saved, so two more than twelve are read; twelve of the remaining ones are shown.
-    expect(mocks.listRecent).toHaveBeenCalledWith(14, expect.anything());
+    // All published collections are read (the nearest button picks from all); twelve of the
+    // not saved ones are shown.
+    expect(mocks.listRecent).toHaveBeenCalledWith(200, expect.anything());
     expect(html).not.toContain('href="/collections/m-0"');
     expect(html).not.toContain('href="/collections/m-1"');
     expect(html.match(/href="\/collections\/m-\d+"/g)).toHaveLength(12);
+  });
+
+  it("shows no collection twice: 'Do odkrycia' skips the ones shown as new", async () => {
+    const many = Array.from({ length: 6 }, (_, i) => ({
+      ...discover[0],
+      id: `n${i}`,
+      slug: `n-${i}`,
+      title: `Kolekcja ${i}`,
+    }));
+
+    mocks.listRecent.mockResolvedValue(many);
+    mocks.getHomePublicReads.mockResolvedValue({
+      placeOfDay: null,
+      newCollections: many.slice(0, 3).map((collection) => ({
+        ...collection,
+        firstPublishedAt: new Date("2026-11-20T10:00:00Z"),
+      })),
+    });
+
+    const html = await render();
+    const links = [...html.matchAll(/href="\/collections\/(n-\d+)"/g)].map((match) => match[1]);
+
+    expect(links).toHaveLength(new Set(links).size);
+    expect(links).toHaveLength(6);
   });
 
   it("says so when every collection is saved, and keeps the whole list when the read fails (W-07)", async () => {
@@ -450,6 +499,7 @@ describe("home page of a signed-in explorer", () => {
     expect(html).toContain("1/4 odwiedzone");
     expect(html).toMatch(/<\/a><p [^>]*>[^<]*<a [^>]*href="\/places\/p9"/);
     expect(html.indexOf("Moje kolekcje")).toBeLessThan(html.indexOf("Twój album"));
+    // „Kolekcje do odkrycia” (z „Pokaż najbliższe”) idą zaraz po albumie, przed aktualnościami.
     expect(html.indexOf("Twój album")).toBeLessThan(html.indexOf("Kolekcje do odkrycia"));
   });
 
@@ -475,9 +525,9 @@ describe("home page of a signed-in explorer", () => {
     });
     const html = await render();
 
-    expect(html).toContain("Nie masz jeszcze zapisanych kolekcji");
+    expect(html).toContain("Zapisz pierwszą kolekcję, którą chcesz zbierać.");
     expect(html).toMatch(/<img [^>]*src="\/media\/p\/ph1\/main"/);
-    expect(html).not.toContain("Odkrywaj miejsca");
+    expect(html).not.toContain("Zbuduj własną");
   });
 
   it("gives an explorer with a visit but no saved collection a way forward under the sentence", async () => {
@@ -493,9 +543,9 @@ describe("home page of a signed-in explorer", () => {
     const html = await render();
 
     // A visit exists, so the page never says "you have nothing" (the golden path, scenario D).
-    expect(html).not.toContain("Nie masz jeszcze zapisanych kolekcji");
+    expect(html).not.toContain("Zapisz pierwszą kolekcję, którą chcesz zbierać.");
     expect(html).toMatch(
-      /Zapisz kolekcję, a pokażemy tu Twój postęp w niej\.<\/p><div[^>]*><a [^>]*href="#do-odkrycia"[^>]*>Zobacz kolekcje<\/a>/,
+      /Twój album już się zaczął\. Zapisz kolekcję, którą chcesz zbierać\.<\/p><div[^>]*><a [^>]*href="#do-odkrycia"[^>]*>Zobacz kolekcje<\/a>/,
     );
     // The album block stays: there is a visit to show.
     expect(html).toContain("Twój album");
@@ -518,9 +568,9 @@ describe("home page of a signed-in explorer", () => {
 
     const html = await render();
 
-    expect(html).not.toContain("Zapisz kolekcję, a pokażemy tu Twój postęp w niej.");
-    expect(html).not.toContain("Nie masz jeszcze zapisanych kolekcji");
-    expect(html).toContain("Masz 1 z 3 miejsc kolekcji Nowa. Zapisz ją, żeby widzieć postęp.");
+    expect(html).not.toContain("Twój album już się zaczął.");
+    expect(html).not.toContain("Zapisz pierwszą kolekcję, którą chcesz zbierać.");
+    expect(html).toContain("Z kolekcji „Nowa” masz już 1 z 3 miejsc. Zapisz ją i zbieraj dalej.");
     expect(html).toMatch(/<a [^>]*href="#do-odkrycia"[^>]*>Zobacz kolekcje<\/a>/);
   });
 
@@ -540,10 +590,10 @@ describe("home page of a signed-in explorer", () => {
 
     const html = await render();
 
-    expect(html).toMatch(/<h1[^>]*>Wybierz pierwszą kolekcję<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>Wybierz swoją pierwszą kolekcję<\/h1>/);
     expect(html).toContain("Dzień dobry, Anna");
     expect(html).toContain(
-      "Zapisz kolekcję, a pokażemy tu Twój postęp: ile miejsc odwiedzono i ile zostało.",
+      "Zacznij od miejsc, które masz niemal na wyciągnięcie ręki – sprawdź, co kryje się tuż obok Ciebie.",
     );
     expect(html).toMatch(/<a [^>]*href="#do-odkrycia"[^>]*>Zobacz kolekcje<\/a>/);
     expect(html).toMatch(/<img [^>]*src="\/media\/p\/ph1\/main"/);
@@ -551,7 +601,7 @@ describe("home page of a signed-in explorer", () => {
     expect(html).not.toContain("Odkryte miejsca");
     expect(html).not.toContain("Nie masz jeszcze zapisanych kolekcji");
     expect(html).not.toContain("Moje kolekcje");
-    expect(html).not.toContain("Odkrywaj miejsca");
+    expect(html).not.toContain("Zbuduj własną");
   });
 
   it("leaves the empty favourites with one sentence; the list of all collections is in the next heading row", async () => {
@@ -567,11 +617,11 @@ describe("home page of a signed-in explorer", () => {
 
     const html = await render();
 
-    expect(html).toContain("Nie masz jeszcze zapisanych kolekcji");
+    expect(html).toContain("Zapisz pierwszą kolekcję, którą chcesz zbierać.");
     expect(html).not.toContain("Przeglądaj wszystkie kolekcje");
     expect(html).toMatch(/<a [^>]*href="\/search"[^>]*>Wszystkie kolekcje<\/a>/);
     expect(html).not.toContain("Wszystkie moje kolekcje");
-    expect(html).toContain("Nie masz jeszcze wizyt");
+    expect(html).toContain("Pierwsza wizyta jeszcze przed Tobą.");
   });
 
   it("leaves out the personal sections, and logs the class only, when the album read fails", async () => {
@@ -598,7 +648,17 @@ describe("home page of a signed-in explorer", () => {
         ...album,
         homeReturn: {
           hasSaved: true,
-          remaining: [{ slug: "f-0", title: "Ulubiona 0", remaining: 3, names: ["Dwór"] }],
+          remaining: [
+            {
+              slug: "f-0",
+              title: "Ulubiona 0",
+              remaining: 3,
+              visited: 1,
+              total: 4,
+              names: ["Dwór"],
+              next: { id: "p-dwor", name: "Dwór" },
+            },
+          ],
           saveNudge: { id: "n1", slug: "nowa", title: "Nowa", visited: 1, total: 3 },
         },
       },
@@ -607,82 +667,159 @@ describe("home page of a signed-in explorer", () => {
 
     const html = await render();
 
-    expect(html).toContain("Do odkrycia w Twoich kolekcjach");
-    expect(html).toContain("do odkrycia: 3 · Dwór");
-    expect(html).toContain("Masz 1 z 3 miejsc kolekcji Nowa.");
+    // The list "Do odkrycia w Twoich kolekcjach" is gone: the banner and the cards say it.
+    expect(html).not.toContain("Do odkrycia w Twoich kolekcjach");
+    expect(html).toContain("Z kolekcji „Nowa” masz już 1 z 3 miejsc.");
     expect(mocks.getHomePublicReads).toHaveBeenCalledWith(expect.anything(), new Set(["wiezyce"]));
   });
 
-  it("does not repeat the collection of the banner in the list of what is left (P6, C-01)", async () => {
-    const row = (slug: string, title: string) => ({ slug, title, remaining: 3, names: ["Dwór"] });
+  it("puts the next goal of the banner collection under the banner, with a way to confirm the visit", async () => {
+    const row = (slug: string, next: { id: string; name: string } | null) => ({
+      slug,
+      title: `Kol ${slug}`,
+      remaining: 3,
+      visited: 1,
+      total: 4,
+      names: next === null ? [] : [next.name],
+      next,
+    });
     const withRemaining = (remaining: ReturnType<typeof row>[]) => ({
       status: "ok",
       value: { ...album, homeReturn: { hasSaved: true, remaining, saveNudge: null } },
     });
 
     mocks.listSaved.mockResolvedValue({ status: "ok", value: ["wiezyce"] });
-
-    // The banner is the first saved collection ("wiezyce"): it stays in the banner only.
+    // The banner is "wiezyce"; the goal of another collection is not its goal.
     mocks.getHomeAlbum.mockResolvedValue(
-      withRemaining([row("wiezyce", "Wieżyce"), row("f-0", "Ulubiona 0")]),
+      withRemaining([
+        row("f-0", { id: "p-inna", name: "Inny dwór" }),
+        row("wiezyce", { id: "p-dwor", name: "Dwór" }),
+      ]),
     );
 
     const html = await render();
-    const rest = html.slice(html.indexOf('id="zostalo-title"'));
-    const section = rest.slice(0, rest.indexOf("</section>"));
 
-    expect(section).toContain("Ulubiona 0");
-    expect(section).not.toContain("/collections/wiezyce");
+    // Said with the shared wording and without a distance (the position is unknown here).
+    expect(html).toMatch(/Kolejny cel:\s*<a [^>]*href="\/places\/p-dwor"[^>]*>Dwór<\/a><\/p>/);
+    expect(html).toContain('href="/places/p-dwor"');
+    expect(html).toContain("Jestem na miejscu");
+    expect(html).not.toContain("p-inna");
 
-    // Only the banner collection is left: no section, and no false "all complete".
-    mocks.getHomeAlbum.mockResolvedValue(withRemaining([row("wiezyce", "Wieżyce")]));
+    // A complete banner collection (not among the unfinished ones) has no goal.
+    mocks.getHomeAlbum.mockResolvedValue(
+      withRemaining([row("f-0", { id: "p-inna", name: "Inny dwór" })]),
+    );
 
-    const alone = await render();
-
-    expect(alone).not.toContain("Do odkrycia w Twoich kolekcjach");
-    expect(alone).not.toContain("Wszystkie zapisane kolekcje masz ukończone");
+    expect(await render()).not.toContain("Jestem na miejscu");
   });
 
-  it("shows up to three other collections when the banner collection is among those read (P6, m3)", async () => {
-    const row = (slug: string) => ({ slug, title: `Kol ${slug}`, remaining: 3, names: [] });
-
-    mocks.listSaved.mockResolvedValue({ status: "ok", value: ["wiezyce"] });
+  it("keeps 'Moje kolekcje' to six cards: own collections fill what the saved ones leave", async () => {
     mocks.getHomeAlbum.mockResolvedValue({
       status: "ok",
-      value: {
-        ...album,
-        homeReturn: {
-          hasSaved: true,
-          remaining: [row("wiezyce"), row("a"), row("b"), row("c")],
-          saveNudge: null,
-        },
-      },
+      value: { ...album, favorites: album.favorites.slice(0, 4) },
+    });
+    mocks.listOwn.mockResolvedValue({
+      status: "ok",
+      value: Array.from({ length: 5 }, (_, i) => ({
+        id: `o${i}`,
+        title: `Własna ${i}`,
+        region: "dolnoslaskie",
+        visited: 0,
+        total: 3,
+      })),
     });
 
     const html = await render();
-    const rest = html.slice(html.indexOf('id="zostalo-title"'));
-    const section = rest.slice(0, rest.indexOf("</section>"));
 
-    expect(section).not.toContain("/collections/wiezyce");
-    expect(section.match(/<li /g)).toHaveLength(3);
+    expect(html).toContain('href="/my/collections/own/o0"');
+    expect(html).toContain('href="/my/collections/own/o1"');
+    expect(html).not.toContain('href="/my/collections/own/o2"');
+    expect(html).toContain("Wszystkie moje kolekcje");
 
-    // Without the banner collection among them, at most three are shown.
+    // Six saved ones leave no room for own ones.
+    mocks.getHomeAlbum.mockResolvedValue({ status: "ok", value: album });
+
+    expect(await render()).not.toContain('href="/my/collections/own/o0"');
+  });
+
+  it("leaves the page without own collections when their read fails", async () => {
+    mocks.listOwn.mockRejectedValue(new Error("db down: secret-own"));
+
+    const html = await render();
+
+    expect(html).toContain("Wieżyce");
+    expect(html).not.toContain("Prywatna");
+    expect(console.error).toHaveBeenCalledWith("Home own collections read failed:", "Error");
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("secret");
+  });
+
+  it("shows own collections with progress and the private label beside the saved ones", async () => {
+    mocks.getHomeAlbum.mockResolvedValue({
+      status: "ok",
+      value: { ...album, favorites: album.favorites.slice(0, 2) },
+    });
+    mocks.listOwn.mockResolvedValue({
+      status: "ok",
+      value: [
+        { id: "o1", title: "Weekend w Kłodzku", region: "dolnoslaskie", visited: 2, total: 5 },
+      ],
+    });
+
+    const html = await render();
+
+    expect(html).toContain("Weekend w Kłodzku");
+    expect(html).toContain('href="/my/collections/own/o1"');
+    expect(html).toContain("Prywatna");
+    // The own collection stands in the "Moje kolekcje" section, before "Twój album".
+    const section = html.slice(
+      html.indexOf('aria-labelledby="ulubione-title"'),
+      html.indexOf("</section>", html.indexOf('aria-labelledby="ulubione-title"')),
+    );
+
+    expect(section).toContain("Weekend w Kłodzku");
+    expect(html.indexOf("Weekend w Kłodzku")).toBeLessThan(html.indexOf("Twój album"));
+  });
+
+  it("does not greet an explorer with only an own collection as a new account", async () => {
     mocks.getHomeAlbum.mockResolvedValue({
       status: "ok",
       value: {
         ...album,
-        homeReturn: {
-          hasSaved: true,
-          remaining: [row("a"), row("b"), row("c"), row("d")],
-          saveNudge: null,
-        },
+        summary: { discoveredPlaces: 0, regions: 0, savedCollections: 0 },
+        favorites: [],
+        homeReturn: { hasSaved: false, remaining: [], saveNudge: null },
+        recentVisits: [],
       },
     });
+    mocks.listOwn.mockResolvedValue({
+      status: "ok",
+      value: [{ id: "o1", title: "Moja trasa", region: "pomorskie", visited: 0, total: 3 }],
+    });
 
-    const other = await render();
-    const rest2 = other.slice(other.indexOf('id="zostalo-title"'));
+    const html = await render();
 
-    expect(rest2.slice(0, rest2.indexOf("</section>")).match(/<li /g)).toHaveLength(3);
+    expect(html).not.toContain("Wybierz swoją pierwszą kolekcję");
+    expect(html).toContain("Moja trasa");
+    expect(html).toContain("Prywatna");
+    expect(html).not.toContain("Zapisz pierwszą kolekcję, którą chcesz zbierać");
+  });
+
+  it("puts the collections to discover above the place of the day", async () => {
+    mocks.getHomePublicReads.mockResolvedValue({
+      placeOfDay: {
+        id: "pd",
+        name: "Miejsce X",
+        description: "Opis. Drugie zdanie.",
+        collection: { slug: "k", title: "K" },
+        photo: null,
+      },
+      newCollections: [],
+    });
+
+    const html = await render();
+
+    expect(html.indexOf('id="do-odkrycia"')).toBeGreaterThan(-1);
+    expect(html.indexOf('id="do-odkrycia"')).toBeLessThan(html.indexOf("Miejsce X"));
   });
 
   it("leaves out only the public reasons to return when their read fails", async () => {

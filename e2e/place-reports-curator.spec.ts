@@ -188,11 +188,7 @@ test.describe("queue of reports of the curator", () => {
     await expect(curatorB.getByText("Zgłoszenia: nic nie czeka")).toBeVisible();
     await curatorB.goto("/curator/reports");
     await expect(curatorB.getByRole("article")).toHaveCount(0);
-    await expect(
-      curatorB.getByText(
-        "Nic nie czeka na decyzję. Gdy odkrywca zgłosi problem z miejscem Twojej organizacji",
-      ),
-    ).toBeVisible();
+    await expect(curatorB.getByText("Nic nie czeka na decyzję.")).toBeVisible();
     await expectNoAccessibilityViolations(curatorB);
 
     const response = await curatorB.request.post(`/api/curator/reports/${reportId}/decision`, {
@@ -259,7 +255,7 @@ test.describe("queue of reports of the curator", () => {
     await expect(phonePage).toHaveURL(/\/curator$/);
     await phonePage.goto("/curator/reports");
     await expect(phonePage.getByRole("note")).toContainText(
-      "Panel kuratora jest przeznaczony na komputer",
+      "Panel kuratora otworzysz na komputerze",
     );
     await phone.close();
   });

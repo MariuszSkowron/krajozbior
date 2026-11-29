@@ -17,8 +17,8 @@ export type ReportCategory = (typeof REPORT_CATEGORIES)[number];
 export const REPORT_CATEGORY_LABELS: Readonly<Record<ReportCategory, string>> = {
   missing: "Miejsce nie istnieje",
   closed: "Niedostępne lub zamknięte",
-  private_or_unsafe: "Punkt na terenie prywatnym lub niebezpiecznym",
-  wrong_location: "Zła lokalizacja na mapie",
+  private_or_unsafe: "Miejsce na terenie prywatnym lub niebezpiecznym",
+  wrong_location: "Złe położenie na mapie",
   wrong_info: "Błąd w opisie, adresie lub dostępie",
   other: "Inne",
 };

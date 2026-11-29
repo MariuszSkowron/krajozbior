@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   incompleteCollections,
   remainingCollections,
-  remainingLabel,
   saveNudgeText,
 } from "@/features/album/domain/home-return";
 
@@ -36,22 +35,46 @@ describe("remainingCollections", () => {
     const rows = remainingCollections(
       [collection("a", 1, 4), collection("b", 0, 1), collection("c", 2, 2)],
       [
-        { collectionId: "a", name: "Trzecie", position: 3 },
-        { collectionId: "a", name: "Drugie", position: 2 },
-        { collectionId: "a", name: "Czwarte", position: 4 },
-        { collectionId: "b", name: "Jedyne", position: 1 },
+        { collectionId: "a", placeId: "p3", name: "Trzecie", position: 3 },
+        { collectionId: "a", placeId: "p2", name: "Drugie", position: 2 },
+        { collectionId: "a", placeId: "p4", name: "Czwarte", position: 4 },
+        { collectionId: "b", placeId: "p1", name: "Jedyne", position: 1 },
       ],
     );
 
     expect(rows).toEqual([
-      { slug: "slug-a", title: "Kolekcja a", remaining: 3, names: ["Drugie", "Trzecie"] },
-      { slug: "slug-b", title: "Kolekcja b", remaining: 1, names: ["Jedyne"] },
+      {
+        slug: "slug-a",
+        title: "Kolekcja a",
+        remaining: 3,
+        visited: expect.any(Number),
+        total: expect.any(Number),
+        names: ["Drugie", "Trzecie"],
+        next: { id: "p2", name: "Drugie" },
+      },
+      {
+        slug: "slug-b",
+        title: "Kolekcja b",
+        remaining: 1,
+        visited: expect.any(Number),
+        total: expect.any(Number),
+        names: ["Jedyne"],
+        next: { id: "p1", name: "Jedyne" },
+      },
     ]);
   });
 
   it("gives a row without names when none were read", () => {
     expect(remainingCollections([collection("a", 0, 2)], [])).toEqual([
-      { slug: "slug-a", title: "Kolekcja a", remaining: 2, names: [] },
+      {
+        slug: "slug-a",
+        title: "Kolekcja a",
+        remaining: 2,
+        visited: expect.any(Number),
+        total: expect.any(Number),
+        names: [],
+        next: null,
+      },
     ]);
   });
 
@@ -61,26 +84,23 @@ describe("remainingCollections", () => {
 });
 
 describe("texts", () => {
-  it("writes the count after a colon so the verb never changes", () => {
-    expect(remainingLabel(1)).toBe("do odkrycia: 1");
-    expect(remainingLabel(5)).toBe("do odkrycia: 5");
-  });
-
   it("writes the nudge without gender", () => {
     expect(
       saveNudgeText({ id: "x", slug: "x", title: "Mosty i zamki", visited: 1, total: 3 }),
-    ).toBe("Masz 1 z 3 miejsc kolekcji Mosty i zamki. Zapisz ją, żeby widzieć postęp.");
+    ).toBe("Z kolekcji „Mosty i zamki” masz już 1 z 3 miejsc. Zapisz ją i zbieraj dalej.");
   });
 
   it("does not promise progress for a collection visited in full", () => {
     expect(
       saveNudgeText({ id: "x", slug: "x", title: "Mosty i zamki", visited: 3, total: 3 }),
-    ).toBe("Masz wszystkie 3 miejsca kolekcji Mosty i zamki. Zapisz ją w swoich kolekcjach.");
+    ).toBe(
+      "Masz komplet: wszystkie 3 miejsca kolekcji „Mosty i zamki”. Zapisz ją w „Moich kolekcjach”.",
+    );
     expect(saveNudgeText({ id: "x", slug: "x", title: "Młyn", visited: 1, total: 1 })).toBe(
-      "Masz jedyne miejsce kolekcji Młyn. Zapisz ją w swoich kolekcjach.",
+      "Masz jedyne miejsce kolekcji „Młyn”. Zapisz ją w „Moich kolekcjach”.",
     );
     expect(saveNudgeText({ id: "x", slug: "x", title: "Szlak", visited: 5, total: 5 })).toBe(
-      "Masz wszystkie 5 miejsc kolekcji Szlak. Zapisz ją w swoich kolekcjach.",
+      "Masz komplet: wszystkie 5 miejsc kolekcji „Szlak”. Zapisz ją w „Moich kolekcjach”.",
     );
   });
 });

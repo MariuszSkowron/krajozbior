@@ -58,6 +58,7 @@ const collections: RecentCollection[] = [
     title: "Daleko",
     region: "malopolskie",
     extraRegions: [],
+    kind: "theme",
     organization: { name: "Gmina B" },
     placeCount: 1,
     cover: null,
@@ -68,6 +69,7 @@ const collections: RecentCollection[] = [
     title: "Bez miejsc",
     region: "lodzkie",
     extraRegions: [],
+    kind: "theme",
     organization: { name: "Gmina D" },
     placeCount: 0,
     cover: null,
@@ -78,6 +80,7 @@ const collections: RecentCollection[] = [
     title: "Blisko",
     region: "pomorskie",
     extraRegions: [],
+    kind: "land",
     organization: { name: "Gmina A" },
     placeCount: 3,
     cover: null,
@@ -227,17 +230,37 @@ describe("CollectionsToDiscover", () => {
 
     const markup = html();
 
-    expect(markup).toContain(
-      "Kolekcje od najbliższej. Odległość liczymy do najbliższego miejsca kolekcji.",
-    );
+    expect(markup).toContain("Kolekcje od najbliższej (odległość do najbliższego miejsca).");
     expect(order(markup)).toEqual(["blisko", "daleko", "bez-miejsc"]);
-    expect(markup).toContain("11 km · 3 miejsca · Gmina A");
-    expect(markup).toMatch(/\d{3} km · 1 miejsce · Gmina B/);
+    expect(markup).toContain("11 km · 3 miejsca · Gmina A");
+    expect(markup).toMatch(/\d{3} km · 1 miejsce · Gmina B/);
     expect(markup).toContain("0 miejsc · Gmina D");
     expect(markup.match(/Nowa w okolicy/g)).toHaveLength(1);
     expect(markup).toContain("Sprawdź ponownie");
     // Neither the position nor the accuracy is kept anywhere in the markup.
     expect(markup).not.toMatch(/54\.0|18\.0/);
+  });
+
+  it("picks the nearest from the whole pool, not only from the shown collections", async () => {
+    stubGeolocation((success) => success(reading(54, 18)));
+
+    // The page shows one collection ("daleko"); the nearest one ("blisko") is outside the list,
+    // in the rest the page sends besides the shown ones.
+    const pool = collections.slice(1);
+    const renderShown = () => {
+      store.cursor = 0;
+
+      return CollectionsToDiscover({ collections: [collections[0]!], nearestPool: pool });
+    };
+
+    findButton(renderShown() as ReactElement)?.props.onClick?.();
+    await settle();
+
+    expect(order(renderToStaticMarkup(renderShown() as ReactElement))).toEqual([
+      "blisko",
+      "daleko",
+      "bez-miejsc",
+    ]);
   });
 
   it("marks only a collection published within 30 days; an old or never published one has no mark", async () => {
@@ -283,7 +306,7 @@ describe("CollectionsToDiscover", () => {
   it("says when the reading is coarse, and does not drop a collection that lies far away", async () => {
     stubGeolocation((success) => success(reading(54, 18, 8000)));
     await click();
-    expect(html()).toContain("Położenie jest niedokładne");
+    expect(html()).toContain("Odległości są przybliżone.");
 
     // From the other end of the world every collection is still on the list, nearest first.
     stubGeolocation((success) => success(reading(-40, 170)));
@@ -293,7 +316,7 @@ describe("CollectionsToDiscover", () => {
   });
 
   it.each([
-    [1, "Nie mamy zgody na lokalizację. Zezwól na nią w ustawieniach przeglądarki."],
+    [1, "Nie mamy dostępu do lokalizacji. Zezwól na niego w ustawieniach przeglądarki."],
     [2, "Nie udało się ustalić Twojego położenia. Spróbuj ponownie."],
     [3, "Ustalanie położenia trwało zbyt długo. Spróbuj ponownie."],
   ])(

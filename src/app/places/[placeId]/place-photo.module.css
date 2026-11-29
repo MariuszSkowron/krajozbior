@@ -25,7 +25,7 @@
 .row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-md);
   margin: 0;
   padding: 0 var(--space-xs) var(--space-sm);

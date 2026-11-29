@@ -27,14 +27,23 @@ type OpenCollection = Omit<RemainingCollectionInput, "progress"> &
   Readonly<{ progress: Extract<Progress, { kind: "progress" }> }>;
 
 /** Nieodwiedzone miejsce zapisanej kolekcji (nazwa publiczna), w kolejności listy kolekcji. */
-export type UnvisitedPlace = Readonly<{ collectionId: string; name: string; position: number }>;
+export type UnvisitedPlace = Readonly<{
+  collectionId: string;
+  placeId: string;
+  name: string;
+  position: number;
+}>;
 
 export type RemainingCollection = Readonly<{
   slug: string;
   title: string;
   remaining: number;
+  visited: number;
+  total: number;
   /** Pierwsze nieodwiedzone miejsca w kolejności listy kolekcji. */
   names: readonly string[];
+  /** Pierwsze nieodwiedzone miejsce (kolejny cel na Starcie); `null`, gdy nie odczytano żadnego. */
+  next: Readonly<{ id: string; name: string }> | null;
 }>;
 
 /** Kolekcje, w których coś zostało (postęp niepełny), najwyżej `HOME_REMAINING_READ`. */
@@ -56,21 +65,22 @@ export function remainingCollections(
   collections: readonly RemainingCollectionInput[],
   unvisited: readonly UnvisitedPlace[],
 ): readonly RemainingCollection[] {
-  return incompleteCollections(collections).map(({ id, slug, title, progress }) => ({
-    slug,
-    title,
-    remaining: progress.total - progress.visited,
-    names: unvisited
+  return incompleteCollections(collections).map(({ id, slug, title, progress }) => {
+    const places = unvisited
       .filter((place) => place.collectionId === id)
-      .sort((a, b) => a.position - b.position)
-      .slice(0, HOME_REMAINING_NAMES)
-      .map(({ name }) => name),
-  }));
-}
+      .sort((a, b) => a.position - b.position);
+    const [next] = places;
 
-/** „do odkrycia: 2”: dwukropek, żeby liczba nie zmieniała czasownika (nie ma rodzaju). */
-export function remainingLabel(remaining: number): string {
-  return `do odkrycia: ${remaining}`;
+    return {
+      slug,
+      title,
+      remaining: progress.total - progress.visited,
+      visited: progress.visited,
+      total: progress.total,
+      names: places.slice(0, HOME_REMAINING_NAMES).map(({ name }) => name),
+      next: next === undefined ? null : { id: next.placeId, name: next.name },
+    };
+  });
 }
 
 /** Kolekcja z wizytą odkrywcy, której nie zapisał. */
@@ -83,17 +93,21 @@ export type StartedUnsavedCollection = Readonly<{
 }>;
 
 /**
- * „Masz 1 z 3 miejsc kolekcji X. Zapisz ją, żeby widzieć postęp.” (po „z” zawsze „miejsc”). Przy
- * kolekcji odwiedzonej w całości postęp nie ma już czego pokazywać: „Masz wszystkie 3 miejsca
- * kolekcji X. Zapisz ją w swoich kolekcjach.”
+ * „Z kolekcji „X” masz już 1 z 3 miejsc. Zapisz ją i zbieraj dalej.” (po „z” zawsze „miejsc”).
+ * Przy kolekcji odwiedzonej w całości: „Masz wszystkie 3 miejsca kolekcji „X”. Zapisz ją w „Moich
+ * kolekcjach”.”
  */
 export function saveNudgeText(collection: StartedUnsavedCollection): string {
+  const title = `„${collection.title}”`;
+
   if (collection.total > 0 && collection.visited >= collection.total) {
     const places =
-      collection.total === 1 ? "jedyne miejsce" : `wszystkie ${formatPlaceCount(collection.total)}`;
+      collection.total === 1
+        ? "jedyne miejsce"
+        : `komplet: wszystkie ${formatPlaceCount(collection.total)}`;
 
-    return `Masz ${places} kolekcji ${collection.title}. Zapisz ją w swoich kolekcjach.`;
+    return `Masz ${places} kolekcji ${title}. Zapisz ją w „Moich kolekcjach”.`;
   }
 
-  return `Masz ${collection.visited} z ${collection.total} miejsc kolekcji ${collection.title}. Zapisz ją, żeby widzieć postęp.`;
+  return `Z kolekcji ${title} masz już ${collection.visited} z ${collection.total} miejsc. Zapisz ją i zbieraj dalej.`;
 }

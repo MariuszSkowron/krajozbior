@@ -15,13 +15,34 @@ describe("renderSignInCodeEmail", () => {
 
   it("puts the code in the subject and both bodies, in Polish", () => {
     expect(email.subject).toBe(`123456 — kod logowania (${APP_NAME})`);
-    expect(email.text).toContain(`Twój kod logowania (${APP_NAME}): 123456.`);
+    expect(email.text).toContain(`Twój kod logowania (${APP_NAME}): 123456\n`);
     expect(email.text).toContain("Kod jest ważny 10 minut.");
     expect(email.text).toContain(
       "To nie Ty prosisz o kod? Zignoruj tę wiadomość — bez kodu nikt nie zaloguje się na Twoje konto.",
     );
     expect(email.html).toContain("123456");
     expect(email.html).toContain('lang="pl"');
+  });
+
+  it("welcomes only a person who opens a new account, in both bodies", () => {
+    const greeting = "Każda wielka kolekcja zaczyna się od jednego kroku — wpisz kod i ruszaj.";
+    const welcome = renderSignInCodeEmail({ ...input, newAccount: true });
+
+    expect(welcome.text).toContain(greeting);
+    expect(welcome.html).toContain(greeting);
+    expect(email.text).not.toContain(greeting);
+    expect(email.html).not.toContain(greeting);
+    expect(email.text).toContain("Kod jest ważny 10 minut.");
+    expect(welcome.subject).toBe(`123456 — kod do założenia konta (${APP_NAME})`);
+    expect(welcome.text).toContain(`Twój kod do założenia konta (${APP_NAME}): 123456\n`);
+    expect(welcome.text).toContain("bez tego kodu nikt nie założy konta na ten adres.");
+    expect(welcome.text).not.toContain("nikt nie zaloguje się");
+    expect(welcome.html).toContain("Twój kod do założenia konta");
+  });
+
+  it("keeps a descriptive footer name", () => {
+    expect(email.text).toContain(`--\n${APP_NAME} — album odwiedzonych miejsc\n`);
+    expect(email.html).toContain(`${APP_NAME} — album odwiedzonych miejsc<br>`);
   });
 
   it("warns in both bodies not to give the code to anyone (D-08)", () => {

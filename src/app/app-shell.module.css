@@ -24,7 +24,8 @@
   --shell-bottom-bar-height: var(--shell-bottom-bar-min);
 }
 
-@media (max-width: 47.99rem) {
+/* Dolny pasek działa poniżej 64 rem (1024 px); od tej szerokości jest menu boczne. */
+@media (max-width: 63.99rem) {
   :global(html):has(.withNav) {
     scroll-padding-bottom: calc(var(--shell-bottom-bar-height) + var(--space-md));
   }
@@ -33,7 +34,16 @@
   .withNav .main {
     padding-bottom: calc(var(--shell-bottom-bar-height) + var(--space-md));
   }
+}
 
+/* Panel kuratora ma własne menu od 48 rem (tablet), więc dolny pasek odkrywcy jest tam zbędny. */
+@media (min-width: 48rem) {
+  .nav[data-area="curator"] {
+    display: none;
+  }
+}
+
+@media (max-width: 47.99rem) {
   /*
    * Ekran miejsca (spec E3 5.6 i 5.8): przypięty przycisk główny (`data-pinned-action`, strona
    * miejsca) zastępuje dolny pasek nawigacji, więc pasek jest ukryty, a ta sama zmienna ma
@@ -109,6 +119,14 @@
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-regular);
   text-decoration: none;
+  gap: var(--space-sm);
+}
+
+.brandMark {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  color: var(--color-brand-accent);
 }
 
 /*
@@ -120,7 +138,8 @@
   position: fixed;
   inset-inline: 0;
   inset-block-end: 0;
-  z-index: 1;
+  /* Nad przyklejonymi elementami treści (np. filtry kolekcji, warstwa 5). */
+  z-index: 10;
   box-sizing: border-box;
   min-height: var(--shell-bottom-bar-min);
   padding-block-end: env(safe-area-inset-bottom);
@@ -150,6 +169,11 @@
 .navList li {
   flex: 1;
   min-width: 0;
+}
+
+/* Poniżej progu komputera przycisku zwijania nie ma: dolny pasek jest zawsze rozwinięty. */
+.navToggle {
+  display: none;
 }
 
 /* Pozycja rozpoznaje się po kształcie i położeniu, więc bez podkreślenia (wyjątek z własną klasą). */
@@ -300,9 +324,6 @@
   box-sizing: border-box;
   min-height: var(--size-touch-min);
   padding-inline: var(--space-md);
-  /* Napis kończy się na prawej linii zawartości (jak „Zamknij” paska „Wersja testowa”), a pole
-     przycisku z odstępem wystaje w margines nagłówka (UX-P3-03). */
-  margin-inline-end: calc(-1 * var(--space-md));
   background: transparent;
   color: var(--color-text-primary);
   font: inherit;
@@ -310,6 +331,15 @@
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   cursor: pointer;
+}
+
+/* Napis kończy się na prawej linii zawartości (jak linki nagłówka), a pole przycisku z odstępem
+   wystaje w margines nagłówka (UX-P3-03). Tylko od komputera: nagłówek telefonu ma z prawej
+   ok. 8 px odstępu, więc ujemny margines wypychałby przycisk za krawędź okna. */
+@media (min-width: 48rem) {
+  .logoutAction {
+    margin-inline-end: calc(-1 * var(--space-md));
+  }
 }
 
 .logoutAction:hover {
@@ -377,44 +407,10 @@
   outline: none;
 }
 
-/* Pasek „Wersja testowa” nad nagłówkiem (F-K3): ostrzeżenie z przyciskiem zamknięcia. */
+/* Górna część powłoki: nagłówek. */
 .top {
   display: flex;
   flex-direction: column;
-}
-
-.testBanner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs) var(--space-md);
-  padding: var(--space-xs) var(--space-md);
-  background: var(--color-feedback-warning-bg);
-  color: var(--color-text-primary);
-  font-size: var(--font-size-sm);
-  border-bottom: 1px solid var(--color-border-default);
-}
-
-.testBanner p {
-  margin: 0;
-}
-
-/* Akcent (4,04:1) nie ma 4,5:1 na tle ostrzeżenia, więc odnośnik i przycisk mają kolor tekstu głównego. */
-.testBanner a {
-  color: var(--color-text-primary);
-  text-decoration: underline;
-}
-
-.testBannerClose {
-  min-height: var(--size-touch-min);
-  padding-inline: var(--space-md);
-  background: transparent;
-  color: var(--color-text-primary);
-  font-weight: var(--font-weight-strong);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  cursor: pointer;
 }
 
 /* Stopka z odnośnikami prawnymi i kontaktem (F-K3). */
@@ -475,7 +471,7 @@
  * Telefon: stopka jest ostatnia na stronie, więc dolny pasek (albo przypięty przycisk) nie
  * może jej zasłaniać; zmienna z wysokością paska jest ustawiona tylko wtedy, gdy pasek jest.
  */
-@media (max-width: 47.99rem) {
+@media (max-width: 63.99rem) {
   .footer {
     padding-block-end: calc(var(--shell-bottom-bar-height, 0px) + var(--space-md));
   }
@@ -485,14 +481,16 @@
   .header {
     padding-block: var(--space-sm);
   }
+}
 
+/* Układ z menu bocznym: od 64 rem (1024 px), niżej dolny pasek jak na telefonie. */
+@media (min-width: 64rem) {
   /*
-   * Wspólna rama (D-53): zawartość nagłówka i paska „Wersja testowa” leży na tych samych liniach
+   * Wspólna rama (D-53): zawartość nagłówka leży na tych samych liniach
    * co treść strony (rama 90 rem, odstęp boczny strony); tło zostaje na całą szerokość ekranu.
    * Dla zalogowanego nagłówek sięga krawędzi okna, bo menu boczne też zaczyna się przy krawędzi.
    */
-  .shell:not(.withNav) .header,
-  .shell:not(.withNav) .testBanner {
+  .shell:not(.withNav) .header {
     padding-inline: max(
       var(--space-page-inline),
       calc((100% - var(--layout-frame-max)) / 2 + var(--space-page-inline))
@@ -503,8 +501,7 @@
    * Zalogowany: lewy koniec zostaje przy krawędzi okna (logo nad menu), a prawy kończy się na
    * prawej krawędzi ramy treści obok menu (17 rem + rama), tak jak u gościa.
    */
-  .shell.withNav .header,
-  .shell.withNav .testBanner {
+  .shell.withNav .header {
     padding-inline-end: max(
       var(--space-page-inline),
       calc(100% - 17rem - var(--layout-frame-max) + var(--space-page-inline))
@@ -616,6 +613,89 @@
     inset-inline-start: var(--space-sm);
     transform: translateY(-50%);
   }
+
+  /* Przycisk zwijania menu: od progu komputera, wygląda jak pozycja menu (44 px, fokus z globalnego stylu). */
+  .navToggle {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    width: 100%;
+    min-height: var(--size-touch-min);
+    margin-block-end: var(--space-sm);
+    padding: 0 var(--space-md);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-medium);
+    text-align: start;
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  /* Bez zmiany tła: po kliknięciu myszą wskaźnik zostaje nad przyciskiem, a tło wyglądałoby jak
+     wyróżnienie bieżącej pozycji. Zmienia się tylko kolor napisu i ikony. */
+  .navToggle:hover {
+    color: var(--color-text-strong);
+  }
+
+  /* Zwinięte menu: same ikony, napisy zostają w DOM jako nazwy dostępne (ukryte wizualnie). */
+  .nav[data-collapsed="true"] {
+    inline-size: 5.5rem;
+    padding-inline: var(--space-sm);
+  }
+
+  .nav[data-collapsed="true"] .navLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .nav[data-collapsed="true"] .navLink,
+  .nav[data-collapsed="true"] .navToggle {
+    position: relative;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  /* Podpis po najechaniu i na fokusie klawiatury: dymek obok ikony (tekst ten sam, co nazwa dostępna). */
+  .nav[data-collapsed="true"] .navLink:hover .navLabel,
+  .nav[data-collapsed="true"] .navLink:focus-visible .navLabel,
+  .nav[data-collapsed="true"] .navToggle:hover .navLabel,
+  .nav[data-collapsed="true"] .navToggle:focus-visible .navLabel {
+    z-index: 10;
+    inset-block-start: 50%;
+    inset-inline-start: calc(100% + var(--space-sm));
+    width: auto;
+    height: auto;
+    padding: var(--space-xs) var(--space-sm);
+    overflow: visible;
+    background: var(--color-surface-card);
+    color: var(--color-text-strong);
+    font-size: var(--font-size-sm);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    clip-path: none;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .nav[data-collapsed="true"] .navToggle .navIcon {
+    transform: scaleX(-1);
+  }
+
+  /* Prawy koniec nagłówka kończy się na ramie treści, więc przy węższym menu liczy się od niego. */
+  .shell:has(.nav[data-collapsed="true"]) .header {
+    padding-inline-end: max(
+      var(--space-page-inline),
+      calc(100% - 5.5rem - var(--layout-frame-max) + var(--space-page-inline))
+    );
+  }
 }
 
 /* Prawa strona nagłówka: przełącznik motywu i obszar konta. */
@@ -674,6 +754,7 @@
   }
 
   .brand {
+    gap: var(--space-xs);
     font-size: var(--font-size-md);
   }
 
@@ -688,6 +769,36 @@
 
   .accountAction {
     padding-inline: var(--space-sm);
+  }
+}
+
+/*
+ * Gość na telefonie ma w nagłówku pięć elementów (znak, motyw, „Kolekcje”, „Aktualności”,
+ * „Zaloguj się”) bez wordmarku mieszczą się w jednym rzędzie od 360 px; znak z celem dotyku
+ * 44 px zostaje, a napis jest dalej nazwą dostępną odnośnika.
+ */
+@media (max-width: 26.8rem) {
+  .shell:not(.withNav) .header {
+    padding-inline: var(--space-sm);
+  }
+
+  .shell:not(.withNav) .brand {
+    justify-content: center;
+    min-width: var(--size-touch-min);
+  }
+
+  .shell:not(.withNav) .accountAction {
+    padding-inline: var(--space-xs);
+    font-size: var(--font-size-sm);
+  }
+
+  .shell:not(.withNav) .brandName {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
   }
 }
 

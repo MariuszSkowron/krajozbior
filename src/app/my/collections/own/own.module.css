@@ -48,6 +48,15 @@
   font-size: var(--font-size-sm);
 }
 
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
 .errorText {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-strong);
@@ -68,6 +77,11 @@
 
 .searchField input {
   min-height: 2.75rem;
+}
+
+/* „Usuń kolekcję” w siatce sekcji nie rozciąga się na całą szerokość strony. */
+.deleteOpen {
+  justify-self: start;
 }
 
 .confirm {

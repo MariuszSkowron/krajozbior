@@ -9,8 +9,9 @@ import { LogoutForm } from "@/app/shell/logout-form";
 import { shouldListDemoAccounts } from "@/features/identity/domain/demo-account-list";
 import type { LoginEntry } from "@/features/identity/domain/login-entry";
 import { requestedReturnTo } from "@/features/identity/domain/return-to";
-import { roleLabels, signInDestination } from "@/features/identity/domain/role-home";
+import { roleLabels } from "@/features/identity/domain/role-home";
 import { findSeededDemoAccounts } from "@/features/identity/infrastructure/demo-accounts";
+import { isReportFormPath, REPORT_LOGIN_NOTE } from "@/features/reports/domain/report-texts";
 import { logFailure } from "@/lib/log-failure";
 
 import { CodeForms } from "./code-forms";
@@ -67,8 +68,9 @@ const ENTRY_TEXTS = {
   },
   signup: {
     title: "Załóż konto",
-    intro: "Podaj adres e-mail. Wyślemy Ci kod, którym go potwierdzisz. Hasła nie potrzebujesz.",
-    sentence: "Bezpłatnie i bez reklam: zapisujesz kolekcje, potwierdzasz wizyty i widzisz postęp.",
+    intro: "Podaj adres e-mail. Wyślemy Ci kod, którym założysz konto. Hasła nie potrzebujesz.",
+    sentence:
+      "Każda wielka kolekcja zaczyna się od pierwszego kroku. Gdziekolwiek dotrzesz, to miejsce zostanie z Tobą na dłużej.",
   },
 } as const;
 
@@ -94,7 +96,7 @@ export async function LoginScreen({
         <ClearStoredEmail />
         <h1>Konto</h1>
         <p>
-          <Link href={signInDestination({ returnTo: null, isCurator })} className={styles.link}>
+          <Link href={isCurator ? "/curator" : "/my"} className={styles.link}>
             {isCurator ? "Przejdź do panelu kuratora" : "Przejdź do profilu"}
           </Link>
         </p>
@@ -114,8 +116,11 @@ export async function LoginScreen({
   return (
     <div className="content-width-wide">
       <AuthTwoColumns photo={photo} sentence={texts.sentence}>
-        <h1>{email === null ? texts.title : "Wpisz kod z wiadomości"}</h1>
+        <h1>{email === null ? texts.title : "Wpisz kod z e-maila"}</h1>
         {email === null ? <p>{texts.intro}</p> : null}
+        {email === null && isReportFormPath(returnTo) ? (
+          <p data-testid="report-login-note">{REPORT_LOGIN_NOTE}</p>
+        ) : null}
 
         <section aria-label="Kod z e-maila" className={styles.section}>
           <CodeForms

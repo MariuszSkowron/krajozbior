@@ -57,6 +57,13 @@
   width: 100%;
 }
 
+/* Pytanie do gościa nad przyciskami: wyraźniejsze niż zdanie pomocnicze, bez roli nagłówka. */
+.guestQuestion {
+  margin: 0;
+  font-weight: var(--font-weight-strong);
+  color: var(--color-text-strong);
+}
+
 .places {
   gap: var(--space-md);
 }
@@ -284,6 +291,19 @@
   display: block;
 }
 
+/* Miejsce bez zdjęcia: ta sama pinezka co na karcie kolekcji (ozdoba), nie pusty prostokąt. */
+.thumbPin {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 40%;
+  max-width: 3rem;
+  height: auto;
+  aspect-ratio: 1;
+  color: var(--color-text-on-image);
+  opacity: 0.6;
+}
+
 .thumbImage,
 .thumbImageWhole {
   display: block;
@@ -487,6 +507,39 @@
 @media (min-width: 64rem) {
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/*
+ * Komputer (od 75 rem = 1200 px), widok mapy: mapa przyklejona po prawej, karty w dwóch
+ * kolumnach po lewej, żeby mapa nie spychała kart pod ekran. Nagłówek i uwaga o mapie zostają
+ * na całą szerokość; kolejność w kodzie (mapa przed listą) się nie zmienia.
+ */
+@media (min-width: 75rem) {
+  .places:has(> .mapBlock) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+    column-gap: var(--space-xl);
+    align-items: start;
+  }
+
+  .places:has(> .mapBlock) > * {
+    grid-column: 1 / -1;
+  }
+
+  .places:has(> .mapBlock) > .layout {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .places:has(> .mapBlock) > .mapBlock {
+    grid-column: 2;
+    grid-row: 3;
+    position: sticky;
+    inset-block-start: var(--space-lg);
+  }
+
+  .places:has(> .mapBlock) .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

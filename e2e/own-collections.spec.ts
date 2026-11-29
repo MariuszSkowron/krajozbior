@@ -94,7 +94,7 @@ async function createCollection(page: Page): Promise<string> {
   await expect(page).toHaveURL(/\/my\/collections\/own\/new$/);
   await page.getByLabel("Nazwa").fill(OWN_TITLE);
   await page.getByLabel("Krótki opis").fill("Moje ulubione widoki.");
-  await page.getByLabel("Region").selectOption({ label: "Pomorskie" });
+  await page.getByLabel("Obszar").selectOption({ label: "Pomorskie" });
   await page.getByRole("button", { name: "Utwórz kolekcję" }).click();
   await expect(page).toHaveURL(/\/my\/collections\/own\/[0-9a-f-]{36}$/);
 
@@ -122,8 +122,16 @@ test.describe("own collections", () => {
 
     await expect(page.getByRole("heading", { level: 1, name: OWN_TITLE })).toBeVisible();
     await expect(page.getByText("Postęp 0/0")).toHaveCount(0);
-    await expect(page.getByText("Ta kolekcja nie ma jeszcze miejsc.")).toBeVisible();
+    await expect(page.getByText("Dodaj pierwsze miejsce z katalogu.")).toBeVisible();
 
+    await page.getByLabel("Nazwa albo adres miejsca").fill("Tczew");
+    await page.getByRole("button", { name: "Szukaj", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/my/collections/own/${id}\\?q=Tczew$`));
+    // Emptying the field (the cross, Esc or deleting the text) removes the results and the count.
+    await expect(page.getByText(/Znalezione miejsca: \d+\./)).toBeVisible();
+    await page.getByLabel("Nazwa albo adres miejsca").fill("");
+    await expect(page).toHaveURL(new RegExp(`/my/collections/own/${id}$`));
+    await expect(page.getByText(/Znalezione miejsca/)).toHaveCount(0);
     await page.getByLabel("Nazwa albo adres miejsca").fill("Tczew");
     await page.getByRole("button", { name: "Szukaj", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/my/collections/own/${id}\\?q=Tczew$`));
@@ -131,6 +139,10 @@ test.describe("own collections", () => {
     await expect(page.getByRole("status").filter({ hasText: "Dodano do kolekcji." })).toHaveText(
       "Dodano do kolekcji.",
     );
+    // One state in the row: "Dodano do kolekcji." is only read out, the screen shows "Już w kolekcji".
+    // Visually hidden text still counts as "visible" for Playwright, so check its 1 px box.
+    const announcedBox = await page.getByText("Dodano do kolekcji.").boundingBox();
+    expect(announcedBox?.width ?? 0).toBeLessThanOrEqual(1);
     await expect(page.getByRole("heading", { level: 2, name: "Miejsca (1)" })).toBeVisible();
     await expect(page.getByText("Postęp 0/1")).toBeVisible();
     // The place is in the collection now: the hit offers no second add.

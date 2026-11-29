@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getActionRateLimiter } from "@/features/identity/infrastructure";
-import { withUserContext } from "@/lib/db/user-context";
+import { withGuestContext, withUserContext } from "@/lib/db/user-context";
 
 import type { WantToSeeDeps } from "../application/want-to-see-types";
 import { postgresWantToSeeRepository } from "./postgres-want-to-see-repository";
@@ -10,6 +10,7 @@ import { postgresWantToSeeRepository } from "./postgres-want-to-see-repository";
 export function getWantToSeeDeps(): WantToSeeDeps {
   return {
     withUserContext,
+    withGuestContext,
     limiter: getActionRateLimiter(),
     repository: postgresWantToSeeRepository,
   };

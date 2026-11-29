@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { CollectionProgress } from "@/design-system/components/collection-progress";
+import { PinIcon } from "@/design-system/icons/icons";
 import type { PlaceCollection } from "@/features/catalog/application/catalog-types";
 import { regionsLabelOf } from "@/features/catalog/domain/collection";
 import { formatUpdateDate } from "@/features/catalog/domain/album-view";
@@ -32,8 +33,12 @@ export function PlaceCollections({
         return (
           <li key={collection.slug}>
             <Link className={styles.card} href={`/collections/${collection.slug}`}>
-              <div className={styles.image}>
-                {cover === null ? null : (
+              <div
+                className={cover === null ? `${styles.image} ${styles.imageEmpty}` : styles.image}
+              >
+                {cover === null ? (
+                  <PinIcon className={styles.imagePin} />
+                ) : (
                   // eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora
                   <img
                     src={`/media/p/${cover.photoId}/w400`}

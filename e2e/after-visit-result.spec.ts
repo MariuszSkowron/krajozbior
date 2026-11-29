@@ -250,7 +250,7 @@ test.describe("the result of a visit is visible", () => {
       const message = page
         .getByRole("status")
         .filter({ hasText: "Most Tczewski jest w Twoim albumie." });
-      const next = page.getByRole("list", { name: "Co dalej" });
+      const next = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
       await expect(next.getByRole("link", { name: "Zamek w Malborku" })).toBeVisible();
       await expectInWindowAboveBar(page, message);
@@ -270,8 +270,8 @@ test.describe("the result of a visit is visible", () => {
 
       const message = page
         .getByRole("status")
-        .filter({ hasText: "Zapisano 1 wizytę z przeszłości." });
-      const next = page.getByRole("list", { name: "Co dalej" });
+        .filter({ hasText: "Dawna wizyta jest w Twoim albumie." });
+      const next = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
       await expect(next.getByRole("link", { name: "Zamek w Malborku" })).toBeVisible();
       await expectInWindowAboveBar(page, message);
@@ -291,10 +291,10 @@ test.describe("the result of a visit is visible", () => {
     await openBridge(page);
     await confirmOnSite(page);
 
-    const next = page.getByRole("list", { name: "Co dalej" });
+    const next = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
-    await expect(next).toContainText("jest kompletna: masz wszystkie jej miejsca.");
-    await expect(next).not.toContainText("Najbliższe nieodwiedzone");
+    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
+    await expect(next).not.toContainText("Kolejny cel");
     await expectCompleteEverywhere(page);
     await page.context().close();
   });
@@ -309,11 +309,58 @@ test.describe("the result of a visit is visible", () => {
     await openBridge(page);
     await savePastVisitOfBridge(page);
 
-    const next = page.getByRole("list", { name: "Co dalej" });
+    const next = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
-    await expect(next).toContainText("jest kompletna: masz wszystkie jej miejsca.");
-    await expect(next).not.toContainText("Najbliższe nieodwiedzone");
+    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
+    await expect(next).not.toContainText("Kolejny cel");
     await expectCompleteEverywhere(page);
+    await page.context().close();
+  });
+
+  test("after a visit a saved collection has one progress bar on the place page, not two sections", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, VIEWPORTS[0]);
+
+    await saveCollection(page);
+    await openBridge(page);
+    await confirmOnSite(page);
+
+    const next = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
+
+    await expect(next.getByRole("link", { name: "Zamek w Malborku" })).toBeVisible();
+
+    const titles = await next.locator("li > a:first-child").allTextContents();
+
+    expect(titles.length).toBeGreaterThan(0);
+    for (const title of titles) {
+      await expect(
+        page.getByRole("progressbar", { name: `Postęp w kolekcji ${title}` }),
+      ).toHaveCount(1);
+    }
+    // A saved collection is not repeated in "Kolekcje z tym miejscem".
+    for (const title of titles) {
+      await expect(page.locator("#kolekcje ~ ul").getByRole("link", { name: title })).toHaveCount(
+        0,
+      );
+    }
+    await page.context().close();
+  });
+
+  test("after a visit an unsaved collection is not in 'Twoje', it stays in 'Kolekcje z tym miejscem'", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, VIEWPORTS[0]);
+
+    await openBridge(page);
+    await confirmOnSite(page);
+
+    await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Kolekcje z tym miejscem" })).toBeVisible();
+    await expect(page.getByRole("progressbar", { name: /^Postęp w kolekcji/ })).toHaveCount(
+      await page.locator("#kolekcje ~ ul > li").count(),
+    );
     await page.context().close();
   });
 });

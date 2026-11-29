@@ -145,7 +145,7 @@ export const NEW_NEARBY_LABEL = "Nowa w okolicy";
 export function formatNearbyDistance(distanceKm: number): string {
   const rounded = Math.round(distanceKm);
 
-  return rounded < 1 ? "poniżej 1 km" : `${rounded} km`;
+  return rounded < 1 ? "poniżej 1 km" : `${rounded} km`;
 }
 
 /** Why the browser gave no position. */
@@ -154,7 +154,7 @@ export type NearbyProblem = "denied" | "unavailable" | "timeout" | "unsupported"
 export function nearbyProblemMessage(problem: NearbyProblem): string {
   switch (problem) {
     case "denied":
-      return "Nie mamy zgody na lokalizację. Zezwól na nią w ustawieniach przeglądarki.";
+      return "Nie mamy dostępu do lokalizacji. Zezwól na niego w ustawieniach przeglądarki.";
     case "unavailable":
       return "Nie udało się ustalić Twojego położenia. Spróbuj ponownie.";
     case "timeout":
@@ -172,11 +172,11 @@ export function nearbyProblemMessage(problem: NearbyProblem): string {
  */
 export function nearbySortedMessage(count: number, coarse: boolean): string {
   if (count === 0) {
-    return "Nie możemy jeszcze uporządkować kolekcji według odległości: żadna nie ma miejsc na mapie.";
+    return "Żadna kolekcja nie ma jeszcze miejsc na mapie, więc nie ułożymy ich według odległości.";
   }
 
   // UX-P3-02: „9 km” na karcie to dystans do najbliższego miejsca kolekcji, nie do jej środka ani gminy.
-  const sorted = "Kolekcje od najbliższej. Odległość liczymy do najbliższego miejsca kolekcji.";
+  const sorted = "Kolekcje od najbliższej (odległość do najbliższego miejsca).";
 
-  return coarse ? `${sorted} Położenie jest niedokładne, więc odległości są przybliżone.` : sorted;
+  return coarse ? `${sorted} Odległości są przybliżone.` : sorted;
 }

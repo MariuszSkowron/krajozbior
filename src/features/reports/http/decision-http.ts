@@ -105,7 +105,10 @@ export async function handleDecision(
         return json(404, { error: "not_found" });
       case "rate_limited":
         return Response.json(
-          { error: "rate_limited", message: "Za dużo decyzji, spróbuj za chwilę." },
+          {
+            error: "rate_limited",
+            message: "Za dużo decyzji. Spróbuj za chwilę.",
+          },
           {
             status: 429,
             headers: { ...HEADERS, "Retry-After": String(outcome.retryAfterSeconds) },

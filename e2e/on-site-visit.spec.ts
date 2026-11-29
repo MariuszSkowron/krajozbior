@@ -151,7 +151,7 @@ test.describe("confirming a visit on site", () => {
     const message = a
       .getByRole("status")
       .filter({ hasText: "Most Tczewski jest w Twoim albumie." });
-    const next = a.getByRole("list", { name: "Co dalej" });
+    const next = a.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
     // The page is read again after the visit: only then the list names the next place. The focus
     // is checked after that, so it proves the message survived the refresh.
@@ -159,8 +159,8 @@ test.describe("confirming a visit on site", () => {
       "href",
       malborkHref,
     );
-    await expect(next).toContainText("Zostały Ci 2 miejsca w kolekcji");
-    await expect(next).toContainText("Najbliższe nieodwiedzone:");
+    await expect(next).toContainText("1 z 3 odkrytych");
+    await expect(next).toContainText("Kolejny cel");
     await expect(next.getByRole("link", { name: "Zamek w Gniewie" })).toHaveCount(0);
     await expect(message).toBeFocused();
     await expectNoAccessibilityViolations(a);
@@ -224,7 +224,7 @@ test.describe("confirming a visit on site", () => {
     await openBridge(page);
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: /Jesteś .* km od miejsca\./ }),
+      page.getByRole("status").filter({ hasText: /Jesteś .*\skm od miejsca\./ }),
     ).toBeVisible();
     expect(await visitCount(EXPLORER_A)).toBe(0);
     await expectNoAccessibilityViolations(page);
@@ -245,7 +245,7 @@ test.describe("confirming a visit on site", () => {
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     await expect(
       page.getByText(
-        "Lokalizacja jest zbyt niedokładna (±500 m). Spróbuj na zewnątrz albo zaznacz wizytę z przeszłości.",
+        "Lokalizacja jest zbyt niedokładna (±500 m). Spróbuj na zewnątrz albo zaznacz wcześniejszą wizytę.",
       ),
     ).toBeVisible();
     expect(await visitCount(EXPLORER_A)).toBe(0);
@@ -260,7 +260,7 @@ test.describe("confirming a visit on site", () => {
     await openBridge(denied);
     await denied.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     await expect(
-      denied.getByRole("alert").filter({ hasText: "Nie mamy zgody na lokalizację." }),
+      denied.getByRole("alert").filter({ hasText: "Nie mamy dostępu do lokalizacji." }),
     ).toBeVisible();
     await expectNoAccessibilityViolations(denied);
     expect(await visitCount(EXPLORER_A)).toBe(0);
@@ -323,12 +323,18 @@ test.describe("confirming a visit on site", () => {
       const page = await signedInPage(browser, EXPLORER_A);
 
       await page.setViewportSize({ width: 320, height: 640 });
+      // The next goal is said for a saved collection ("Twoje kolekcje z tym miejscem").
+      await page.goto(`/collections/${DEMO_SLUG}`);
+      await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
+      await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
       await openBridge(page);
       await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
 
-      const link = page.getByRole("list", { name: "Co dalej" }).getByRole("link", {
-        name: longName,
-      });
+      const link = page
+        .getByRole("list", { name: "Twoje kolekcje z tym miejscem" })
+        .getByRole("link", {
+          name: longName,
+        });
 
       await expect(link).toBeVisible();
 
@@ -355,7 +361,7 @@ test.describe("confirming a visit on site", () => {
     await page.context().setGeolocation({ ...FAR, accuracy: 20 });
     await openBridge(page);
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
-    await expect(page.getByText(/Jesteś .* km od miejsca\./)).toBeVisible();
+    await expect(page.getByText(/Jesteś .*\skm od miejsca\./)).toBeVisible();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

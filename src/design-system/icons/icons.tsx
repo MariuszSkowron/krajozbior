@@ -76,6 +76,17 @@ export function NewsIcon(props: IconProps) {
   );
 }
 
+// Zwijanie menu bocznego: ramka z lewym panelem i strzałką w jego stronę (obracana w CSS po zwinięciu).
+export function SidebarCollapseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M9.5 4.5v15" />
+      <path d="m16 9.5-2.5 2.5 2.5 2.5" />
+    </Icon>
+  );
+}
+
 // Symbole kategorii kart legendarnych (E6-4a, D-52): proste kontury rysowane od zera, bez godła,
 // herbów i znaków wydarzeń.
 
@@ -137,6 +148,55 @@ export function SignetIcon(props: IconProps) {
     <Icon {...props}>
       <circle cx="12" cy="12" r="8" />
       <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+    </Icon>
+  );
+}
+
+// Logo Krajozbioru („Pieczęć”): pełniejszy pierścień z kropką do nagłówka i ikon karty.
+// Siatka 32 px, kontur 4 px; barwę niesie `currentColor`. Dekoracja: obok stoi napis.
+export function BrandMark({ className, size }: IconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" strokeWidth="4" />
+      <circle cx="16" cy="16" r="4.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+// Moje zgłoszenia: chorągiewka na maszcie.
+export function FlagIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 21V4" />
+      <path d="M6 5h11l-2.5 3.5L17 12H6" />
+    </Icon>
+  );
+}
+
+// Ustawienia: dwa suwaki.
+export function SlidersIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 8h9M17 8h3M4 16h3M11 16h9" />
+      <circle cx="15" cy="8" r="2" />
+      <circle cx="9" cy="16" r="2" />
+    </Icon>
+  );
+}
+
+// Napisz do nas: koperta.
+export function MailIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+      <path d="m4.5 7.5 7.5 6 7.5-6" />
     </Icon>
   );
 }

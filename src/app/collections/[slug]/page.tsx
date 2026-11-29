@@ -28,7 +28,12 @@ import {
   type VisitKind,
 } from "@/features/catalog/domain/album-view";
 import { landLine, regionsLabelOf } from "@/features/catalog/domain/collection";
-import { ogCoverDescription, ogImageUrl } from "@/features/catalog/domain/collection-cover";
+import {
+  metaDescription,
+  ogDescription,
+  ogCoverDescription,
+  ogImageUrl,
+} from "@/features/catalog/domain/collection-cover";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import { listMyVisitKindsOfCollection } from "@/features/visits/application/mark-past-visits";
@@ -56,6 +61,9 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // The page and its title share one read per request. A guest read: a draft, a
 // withdrawn collection, one of an unapproved organization and a missing slug all
 // give `not_found`. A failure of the database is `failed`, never a 404.
+/** Najwyżej tyle znaków ma opis w podglądzie linku (streszczenie razem z podpisem okładki). */
+const OG_TOTAL_MAX = 200;
+
 const load = cache(async (slug: string) => {
   try {
     return await getPublishedCollection(slug, getCatalogDeps());
@@ -168,22 +176,32 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const image = ogImageUrl(process.env.BETTER_AUTH_URL, result.value.cover);
 
   const cover = result.value.cover;
+  // Opis strony z streszczenia kolekcji (inaczej każda kolekcja pokazywałaby w linku ten sam
+  // slogan serwisu); bez streszczenia zostaje opis serwisu z `layout.tsx`.
+  const summary = metaDescription(result.value.summary);
+  const withSummary = summary === "" ? {} : { description: summary };
 
   if (image === null || cover === null) {
-    return { title };
+    return summary === ""
+      ? { title }
+      : { title, ...withSummary, openGraph: { title, description: summary, type: "website" } };
   }
 
-  // Autor i licencja w opisie podglądu (licencje CC wymagają uznania autorstwa); `alt` obrazu to
-  // opis zdjęcia.
-  const description = ogCoverDescription(cover);
+  // Do opisu podglądu dochodzi autor i licencja okładki (licencje CC wymagają uznania
+  // autorstwa); `alt` obrazu to opis zdjęcia.
+  const credit = ogCoverDescription(cover);
+  // Podpis licencji jest na końcu i musi zostać cały, więc w podglądzie skracamy streszczenie
+  // tak, by całość mieściła się w 200 znakach.
+  const description = ogDescription(result.value.summary, credit, OG_TOTAL_MAX);
 
   return {
     title,
+    ...withSummary,
     openGraph: {
       title,
       description,
       type: "website",
-      images: [{ url: image, alt: cover.altText }],
+      images: [{ url: image, alt: cover.placeName }],
     },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
@@ -282,14 +300,17 @@ export default async function CollectionPage({
         </div>
         {album.kind === "guest" ? (
           <div className={`${albumStyles.guestAction} ${panelStyles.introAction}`}>
+            {/* Pytanie jest zwykłym akapitem, nie nagłówkiem: pod `h1` okładki następuje `h2`
+                „Miejsca w kolekcji”. */}
+            <p className={panelStyles.guestQuestion}>Chcesz dodać tę kolekcję do swoich?</p>
             <Link className="button button--primary" href={album.signupHref}>
-              Załóż konto
+              Tak, zakładam konto
             </Link>
             <Link className="button button--outline" href={album.loginHref}>
-              Zaloguj się
+              Mam konto
             </Link>
             <p className={albumStyles.feedback}>
-              Z kontem zapiszesz tę kolekcję i zobaczysz swój postęp. Wrócisz na tę stronę.
+              Wystarczy e-mail. Wrócisz tutaj i dodasz kolekcję jednym kliknięciem.
             </p>
           </div>
         ) : album.kind === "explorer" ? (
@@ -315,6 +336,8 @@ export default async function CollectionPage({
                   key={option}
                   className={panelStyles.segmentLink}
                   href={albumHref(collection.slug, { stan, widok: option })}
+                  // Przełączenie widoku zostawia stronę w miejscu.
+                  scroll={false}
                   aria-current={option === widok ? "page" : undefined}
                   aria-describedby={option === "mapa" ? "uwaga-mapa" : undefined}
                 >
@@ -329,8 +352,7 @@ export default async function CollectionPage({
         ) : (
           <>
             <p id="uwaga-mapa" className={panelStyles.mapNote}>
-              Mapę dostarcza OpenStreetMap; po jej włączeniu serwer OpenStreetMap widzi adres IP
-              urządzenia i oglądany obszar.
+              Po włączeniu mapy serwer OpenStreetMap widzi adres IP i oglądany obszar.
             </p>
             {widok === "mapa" ? (
               <div className={panelStyles.mapBlock}>
@@ -383,7 +405,13 @@ export default async function CollectionPage({
                   </nav>
                 )}
                 {shown.length === 0 ? (
-                  <p className={panelStyles.empty}>Żadne miejsce nie pasuje do tego filtra.</p>
+                  <p className={panelStyles.empty}>
+                    {stan === "do-odwiedzenia"
+                      ? "Komplet: wszystkie miejsca tej kolekcji są w Twoim albumie."
+                      : stan === "odwiedzone"
+                        ? "Pierwsze miejsce tej kolekcji jeszcze przed Tobą."
+                        : "Żadne miejsce nie pasuje do tego filtra."}
+                  </p>
                 ) : kinds !== null ? (
                   <CollectionPlaces
                     places={shown.map((place) => ({

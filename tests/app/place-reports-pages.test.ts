@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getActor: vi.fn(),
   redirect: vi.fn(),
   getApprovedOrganizations: vi.fn(),
+  getProfile: vi.fn(),
   getPublishedPlace: vi.fn(),
   listMyReports: vi.fn(),
 }));
@@ -18,6 +19,7 @@ vi.mock("@/app/request-actor", () => ({
   logReadFailure: () => undefined,
   loginHref: (path: string) => `/login?returnTo=${encodeURIComponent(path)}`,
 }));
+vi.mock("@/app/request-profile", () => ({ getRequestProfile: mocks.getProfile }));
 vi.mock("@/app/request-organizations", () => ({
   getApprovedOrganizations: mocks.getApprovedOrganizations,
 }));
@@ -49,7 +51,12 @@ const place = {
   id: placeId,
   name: "Most Tczewski",
   organization: { name: "Gmina Tczew", slug: "gmina-tczew" },
-  collections: [{ id: "33333333-3333-4333-8333-333333333333" }],
+  address: "Tczew, ul. Mostowa 1",
+  collections: [{ id: "33333333-3333-4333-8333-333333333333", title: "Mosty nad Wisłą" }],
+};
+const named = {
+  status: "ok",
+  value: { firstName: "Anna", familyInitial: "K", region: null, visibility: "private" },
 };
 const params = Promise.resolve({ placeId });
 
@@ -58,6 +65,7 @@ beforeEach(() => {
   mocks.getActor.mockReset().mockResolvedValue({ id, role: "user" });
   mocks.redirect.mockReset();
   mocks.getApprovedOrganizations.mockReset().mockResolvedValue([]);
+  mocks.getProfile.mockReset().mockResolvedValue(named);
   mocks.getPublishedPlace.mockReset().mockResolvedValue({ status: "ok", value: place });
   mocks.listMyReports.mockReset().mockResolvedValue({ status: "ok", items: [] });
 });
@@ -100,25 +108,57 @@ describe("the form of a report of a problem with a place", () => {
   it("shows the kinds of problem and says before the button what the curator sees", async () => {
     const html = renderToStaticMarkup(await ReportPlacePage({ params }));
 
-    expect(html).toContain("Co jest nie tak z miejscem Most Tczewski?");
+    expect(html).toContain('<h1 id="report-title">Zgłoś problem z miejscem</h1>');
+    // the place stands in a card beside (on a phone: above) the form
+    expect(html).toMatch(
+      /<aside[^>]*aria-label="Miejsce"[^>]*>.*Most Tczewski.*Tczew, ul\. Mostowa 1.*Kolekcja: Mosty nad Wisłą/,
+    );
+    expect(html).toContain("Opisz, co się nie zgadza");
+    expect(html).toContain(">Anuluj</a>");
     expect(html).toContain("Rodzaj problemu");
     for (const label of [
       "Miejsce nie istnieje",
       "Niedostępne lub zamknięte",
-      "Punkt na terenie prywatnym lub niebezpiecznym",
-      "Zła lokalizacja na mapie",
+      "Miejsce na terenie prywatnym lub niebezpiecznym",
+      "Złe położenie na mapie",
       "Błąd w opisie, adresie lub dostępie",
       "Inne",
     ]) {
       expect(html, label).toContain(label);
     }
-    expect(html).toContain(
-      "Kurator zobaczy Twoje imię i pierwszą literę nazwiska (np. Anna K.), bez adresu e-mail.",
-    );
+    expect(html).toContain("Kurator zobaczy Twój podpis „Anna K.”, ale nie adres e-mail.");
     // the sentence stands above the send button
-    expect(html.indexOf("Kurator zobaczy Twoje imię")).toBeLessThan(
+    expect(html.indexOf("Kurator zobaczy Twój podpis")).toBeLessThan(
       html.indexOf("Wyślij zgłoszenie"),
     );
+  });
+
+  it("names the signature „Odkrywca” and points to the settings when the profile has no name", async () => {
+    mocks.getProfile.mockResolvedValue({
+      status: "ok",
+      value: { firstName: null, familyInitial: null, region: null, visibility: "private" },
+    });
+
+    const html = renderToStaticMarkup(await ReportPlacePage({ params }));
+
+    expect(html).toContain(
+      "Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail. Imię dodasz w ustawieniach.",
+    );
+  });
+
+  it("keeps the form without a name in the sentence when the profile cannot be read", async () => {
+    for (const read of [
+      () => mocks.getProfile.mockResolvedValue({ status: "unauthenticated" }),
+      () => mocks.getProfile.mockRejectedValue(new Error("db down")),
+    ]) {
+      read();
+
+      const html = renderToStaticMarkup(await ReportPlacePage({ params }));
+
+      expect(html).toContain("Kurator zobaczy Twój podpis z ustawień, ale nie adres e-mail.");
+      expect(html).not.toContain("„Odkrywca”");
+      expect(html).toContain("Wyślij zgłoszenie");
+    }
   });
 
   it("tells a member of the organization of the place to use the editor, and shows no form", async () => {
@@ -146,6 +186,7 @@ describe("'Moje zgłoszenia'", () => {
   const report = {
     id: "44444444-4444-4444-8444-444444444444",
     category: "closed",
+    message: "",
     status: "open",
     rejectReason: null,
     decisionNote: null,
@@ -190,10 +231,28 @@ describe("'Moje zgłoszenia'", () => {
     const html = renderToStaticMarkup(await MyReportsPage());
 
     expect(html).toContain("Nie masz jeszcze zgłoszeń.");
-    expect(html).toContain("Zgłoś problem z miejscem");
+    expect(html).toContain("Problem zgłosisz na stronie miejsca.");
     // a way on: to the collections
     expect(html).toContain('href="/"');
     expect(html).toContain("Zobacz kolekcje");
+  });
+
+  it("shows the text of the report under the kind, and a way back to the profile", async () => {
+    mocks.listMyReports.mockResolvedValue({
+      status: "ok",
+      items: [
+        { ...report, message: "Brama zamknięta,\nna tablicy inne godziny." },
+        { ...report, id: "e", status: "accepted", message: "" },
+      ],
+    });
+
+    const html = renderToStaticMarkup(await MyReportsPage());
+
+    expect(html).toContain("Brama zamknięta,\nna tablicy inne godziny.");
+    // an empty text (cleared after a decision) leaves no empty paragraph
+    expect(html).not.toMatch(/<p[^>]*><\/p>/);
+    expect(html).toContain('href="/my"');
+    expect(html).toContain("← Profil");
   });
 
   it("leaves out the line of the organization when its name is not visible", async () => {
@@ -205,7 +264,7 @@ describe("'Moje zgłoszenia'", () => {
     const html = renderToStaticMarkup(await MyReportsPage());
 
     expect(html).toContain("Czeka na kuratora");
-    expect(html).not.toContain("Zgłoszenie do:");
+    expect(html).not.toContain("Kurator:");
   });
 
   it("shows a waiting, an accepted and a rejected report with the reason, the note and the way to disagree", async () => {
@@ -234,7 +293,7 @@ describe("'Moje zgłoszenia'", () => {
     expect(html).toContain("Odrzucone");
     expect(html).toContain("Powód: Nie zgadza się ze stanem na miejscu");
     expect(html).toContain("Notatka kuratora: Sprawdziliśmy na miejscu.");
-    expect(html).toContain("Zgłoszenie do: Gmina Tczew");
+    expect(html).toContain("Kurator: Gmina Tczew");
     expect(html).toContain("Most Tczewski (miejsce usunięte)");
     expect(html).toContain("Nie zgadzasz się?");
     expect(html).toContain("mailto:reklamacje@krajozbior.pl");

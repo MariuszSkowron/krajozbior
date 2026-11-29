@@ -325,6 +325,7 @@ describe("home page: personal album and public collections", () => {
       title: "Kolekcja",
       region: "pomorskie",
       extraRegions: [],
+      kind: "theme",
       organization: { name: expect.any(String) },
       placeCount: expect.any(Number),
       cover: null,

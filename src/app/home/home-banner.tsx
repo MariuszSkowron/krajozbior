@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
 import { CollectionComplete } from "@/design-system/components/collection-progress";
+import { nextGoalParts } from "@/features/album/domain/next-place";
 import type { CollectionBanner } from "@/features/catalog/application/catalog-types";
 import { showsWhole } from "@/features/catalog/domain/collection-cover";
 import { THUMB_WIDTH } from "@/features/media/domain/limits";
@@ -91,7 +92,7 @@ export function HomeBanner({
 
   return (
     <div className={`${styles.banner} ${styles.withPhoto} ${size}`}>
-      <BannerPhoto cover={cover} alt={cover.altText} className={styles.settle} />
+      <BannerPhoto cover={cover} alt={cover.placeName} className={styles.settle} />
       <div className={styles.body}>
         {children}
         <BannerCredit cover={cover} className={styles.credit} />
@@ -109,15 +110,23 @@ export function SavedCollectionBanner({
   eyebrow,
   title,
   progress,
+  nextGoal = null,
 }: Readonly<{
   cover: CollectionBanner | null;
   href: string;
   eyebrow: string;
   title: string;
   progress: Readonly<{ visited: number; total: number }> | null;
+  /** Kolejny cel kolekcji: pod banerem, poza linkiem (linki nie mogą być zagnieżdżone). */
+  nextGoal?: Readonly<{ id: string; name: string }> | null;
 }>) {
+  // On the start page the explorer's position is unknown, so the goal is said without a distance.
+  const goal = nextGoalParts(null);
+
   return (
-    <div className={styles.saved}>
+    <div
+      className={`${styles.saved} ${nextGoal === null ? "" : styles.withGoal} ${cover === null ? "" : styles.goalOnPhoto}`}
+    >
       <Link
         className={`${styles.banner} ${styles.compact} ${cover === null ? styles.plain : styles.withPhoto} ${styles.link}`}
         href={href}
@@ -151,6 +160,22 @@ export function SavedCollectionBanner({
           )}
         </div>
       </Link>
+      {nextGoal === null ? null : (
+        <div className={styles.nextGoal}>
+          <p className={styles.nextGoalText}>
+            {goal.lead}{" "}
+            <Link href={`/places/${nextGoal.id}`} className={styles.nextGoalName}>
+              {nextGoal.name}
+            </Link>
+            {goal.trail}
+          </p>
+          {/* Bez kotwicy: strona miejsca otwiera się od nazwy, a przycisk potwierdzenia jest na niej
+              przypięty na dole (kotwica przewijała stronę za nazwę miejsca). */}
+          <Link className="button button--primary" href={`/places/${nextGoal.id}`}>
+            Jestem na miejscu
+          </Link>
+        </div>
+      )}
       {cover === null ? null : <BannerCredit cover={cover} className={styles.creditBelow} />}
     </div>
   );

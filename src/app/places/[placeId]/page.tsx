@@ -13,6 +13,7 @@ import {
   getPublishedCollection,
   getPublishedPlace,
 } from "@/features/catalog/application/public-catalog";
+import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import {
   LINK_REPORT_PROBLEM,
@@ -33,6 +34,7 @@ import { isPlaceReportsEnabled } from "@/lib/config/env";
 import albumStyles from "../../my/collections/collections.module.css";
 import { ReportContentLink } from "../../report-content-link";
 import { PlaceAccessNotice } from "./place-access-notice";
+import { splitPlaceCollections } from "./collection-groups";
 import { PlaceCollections, type CollectionVisitProgress } from "./place-collections";
 import styles from "./place-page.module.css";
 import { PlacePhoto } from "./place-photo";
@@ -99,11 +101,17 @@ async function loadVisit(place: PublishedPlace) {
     // The explorer's progress in each collection of the place (usually 1-3); a failed read hides
     // only the progress of that card.
     const progress = new Map<string, CollectionVisitProgress>();
+    // Collections the explorer saved: only they get the "co dalej" block after a visit.
+    const savedIds = new Set<string>();
 
     await Promise.all(
       collectionIds.map(async (collectionId) => {
         try {
           const answer = await getCollectionProgress(actor, collectionId, getAlbumDeps());
+
+          if (answer.status === "ok" && answer.value.saved) {
+            savedIds.add(collectionId);
+          }
 
           if (answer.status === "ok" && answer.value.progress.kind === "progress") {
             progress.set(collectionId, progressCounts(answer.value.progress));
@@ -121,9 +129,9 @@ async function loadVisit(place: PublishedPlace) {
     // Wizyta z przeszłości też pokazuje „Co dalej” (liczy się jak na miejscu, D-10).
     if (state.value.onSite || past !== null) {
       await Promise.all(
-        place.collections.map(async (collection) => {
-          // Zapisana kolekcja ma postęp z albumu; w niezapisanej liczymy go z wizyt i miejsc
-          // kolekcji (wizyta z przeszłości liczy się jak na miejscu, D-10).
+        // „Twoje kolekcje z tym miejscem” to kolekcje zapisane; pozostałe stoją w „Kolekcje
+        // z tym miejscem” (z postępem), więc ta sama kolekcja nie występuje na stronie dwa razy.
+        splitPlaceCollections(place.collections, savedIds).yours.map(async (collection) => {
           let counts = progress.get(collection.id);
           let next: AfterVisit["next"] = null;
 
@@ -194,6 +202,11 @@ export default async function PlacePage({ params }: { params: Params }) {
   const visit = await loadVisit(place);
   // The first collection (alphabetically) names the place number in the head: "Miejsce 1 z 13 · …".
   const first = place.collections[0];
+  // After a visit the saved collections are in "Twoje kolekcje z tym miejscem" (with progress and
+  // the next goal); "Kolekcje z tym miejscem" keeps the rest, so no collection stands there twice.
+  const inYours =
+    visit.kind === "explorer" ? new Set(visit.summary.map(({ slug }) => slug)) : new Set<string>();
+  const listedCollections = place.collections.filter(({ slug }) => !inYours.has(slug));
   // A past visit counts as visited (D-10, same as the progress and the collection page).
   const photoState =
     visit.kind === "explorer"
@@ -210,7 +223,8 @@ export default async function PlacePage({ params }: { params: Params }) {
         <header className={styles.head}>
           {first === undefined ? null : (
             <p className={styles.number}>
-              Miejsce {first.position} z {first.placeCount} · {first.title}
+              Miejsce {first.position} z {first.placeCount} ·{" "}
+              <Link href={`/collections/${first.slug}`}>{first.title}</Link>
             </p>
           )}
           <h1 className={styles.title}>{place.name}</h1>
@@ -235,7 +249,6 @@ export default async function PlacePage({ params }: { params: Params }) {
             <PlacePhoto
               cover={place.cover}
               placeName={place.name}
-              number={first?.position}
               state={photoState}
               stateText={
                 photoState === "past" && visit.kind === "explorer"
@@ -253,7 +266,7 @@ export default async function PlacePage({ params }: { params: Params }) {
               {place.address === "" ? null : (
                 <div className={styles.fact}>
                   <dt>Adres</dt>
-                  <dd>{place.address}</dd>
+                  <dd>{formatPlaceAddress(place.address)}</dd>
                 </div>
               )}
               {place.accessInfo === "" ? null : (
@@ -273,12 +286,19 @@ export default async function PlacePage({ params }: { params: Params }) {
           </div>
         </div>
       </div>
-      <section className={styles.collections} aria-labelledby="kolekcje">
-        <h2 id="kolekcje">Kolekcje z tym miejscem</h2>
-        <PlaceCollections
-          collections={place.collections}
-          progress={visit.kind === "explorer" ? visit.progress : new Map()}
-        />
+      <section
+        className={styles.collections}
+        aria-labelledby={listedCollections.length === 0 ? undefined : "kolekcje"}
+      >
+        {listedCollections.length === 0 ? null : (
+          <>
+            <h2 id="kolekcje">Kolekcje z tym miejscem</h2>
+            <PlaceCollections
+              collections={listedCollections}
+              progress={visit.kind === "explorer" ? visit.progress : new Map()}
+            />
+          </>
+        )}
         {/* P4b: zgłoszenie problemu z miejscem; bez przełącznika odnośnika nie ma. Gość trafia
             na stronę zgłoszenia, która odsyła go do logowania i z powrotem. Oba odnośniki stoją
             w jednej grupie, każdy z jednym zdaniem o tym, do kogo trafia. */}
@@ -326,8 +346,8 @@ function VisitSection({
             Zaloguj się
           </Link>
           <p className={albumStyles.feedback}>
-            Z kontem potwierdzisz wizytę albo zapiszesz miejsce na „Chcę zobaczyć”. Wrócisz na tę
-            stronę.
+            Z kontem potwierdzisz tu wizytę albo zaznaczysz wcześniejszą — miejsce trafi do Twojego
+            albumu. Wrócisz na tę stronę.
           </p>
         </div>
       ) : visit.kind === "explorer" ? (

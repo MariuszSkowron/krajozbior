@@ -6,6 +6,7 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
+import { skipWelcomeScene } from "./welcome-support";
 
 // Golden path of a new explorer on a phone (390 px): after EVERY action the whole screen is checked
 // for consistency (state, counters, messages), not only the element that was clicked. This spec is
@@ -122,8 +123,9 @@ async function newExplorer(
   const gate = page.getByRole("heading", { level: 1, name: "Zanim zaczniesz" });
 
   await expect(gate).toBeVisible();
-  await page.getByLabel(/Akceptuję Regulamin/).check();
+  await page.getByLabel(/Akceptuję regulamin/).check();
   await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+  await skipWelcomeScene(page);
   await expect(gate).toHaveCount(0);
   await page.waitForLoadState("domcontentloaded");
 
@@ -169,7 +171,10 @@ async function expectPlaceScreenIsVisited(page: Page) {
   await expect.soft(main.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
   await expect.soft(main.getByText("Do odkrycia")).toHaveCount(0);
   await expect.soft(progressText(main, 0)).toHaveCount(0);
-  await expect.soft(progressText(main, 1).first()).toBeAttached();
+  // „Co dalej” po wizycie podaje postęp głosem D-71: „1 z 3 odkrytych”, nie „1/3 odwiedzone”.
+  await expect
+    .soft(main.getByText(new RegExp(`(^|\\s)1 z ${PLACES_IN_COLLECTION} odkrytych`)).first())
+    .toBeAttached();
 }
 
 test.describe("golden path of a new explorer on a phone", () => {
@@ -227,7 +232,9 @@ test.describe("golden path of a new explorer on a phone", () => {
     // Start: the progress is 1/N and the page does not say there is no saved collection.
     await page.goto("/");
     await expect.soft(progressText(page.getByRole("main"), 1).first()).toBeAttached();
-    await expect.soft(page.getByText(/Nie masz jeszcze zapisanych kolekcji/)).toHaveCount(0);
+    await expect
+      .soft(page.getByText(/Zapisz pierwszą kolekcję, którą chcesz zbierać/))
+      .toHaveCount(0);
   });
 
   test("past-visit-clean-state", async ({ browser }) => {
@@ -238,18 +245,22 @@ test.describe("golden path of a new explorer on a phone", () => {
 
     // Without the permission the check on site is refused.
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: /zgody na lokalizację/ })).toBeVisible();
+    await expect(
+      page.getByRole("alert").filter({ hasText: /dostępu do lokalizacji/ }),
+    ).toBeVisible();
 
     // The explorer takes the other way: a visit from the past, date unknown.
     await page.getByRole("button", { name: "Zaznaczam wcześniejszą wizytę" }).click();
     await page.getByRole("button", { name: "Zapisz wizytę z przeszłości" }).click();
-    await expect(page.getByRole("status").filter({ hasText: /Zapisano 1 wizytę/ })).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: /Dawna wizyta jest w Twoim albumie/ }),
+    ).toBeVisible();
 
     const main = page.getByRole("main");
     const marker = main.getByText(/^Z przeszłości/);
 
     // The refusal of the location is no longer on the screen, and "Sprawdź ponownie" is gone.
-    await expect.soft(main.getByText(/zgody na lokalizację/)).toHaveCount(0);
+    await expect.soft(main.getByText(/dostępu do lokalizacji/)).toHaveCount(0);
     await expect.soft(main.getByRole("button", { name: "Sprawdź ponownie" })).toHaveCount(0);
     // Exactly one visit marker, and no "Chcę zobaczyć" for a visited place.
     await expect.soft(marker).toHaveCount(1);
@@ -291,7 +302,9 @@ test.describe("golden path of a new explorer on a phone", () => {
     const main = page.getByRole("main");
 
     // The person has a visit: Start does not claim they have nothing...
-    await expect.soft(main.getByText(/Nie masz jeszcze zapisanych kolekcji/)).toHaveCount(0);
+    await expect
+      .soft(main.getByText(/Zapisz pierwszą kolekcję, którą chcesz zbierać/))
+      .toHaveCount(0);
     // ...and offers a button that leads on.
     await expect.soft(main.locator("a.button").first()).toBeVisible();
   });

@@ -15,7 +15,7 @@ type Props = { placeId: string; initialWanted: boolean; onChange?: (wanted: bool
 const MESSAGES: Record<number, string> = {
   401: "Zaloguj się, żeby zmienić listę.",
   404: "To miejsce nie jest już dostępne.",
-  409: `Na liście „Chcę zobaczyć” jest już ${MAX_WANT_TO_SEE_LISTED} miejsc, to najwięcej. Usuń któreś, by dodać nowe.`,
+  409: `Na liście „Chcę zobaczyć” masz już ${MAX_WANT_TO_SEE_LISTED} miejsc. Usuń któreś, żeby dodać nowe.`,
   429: "Za dużo prób. Spróbuj za chwilę.",
 };
 
@@ -70,7 +70,7 @@ export function WantToSeeButton({ placeId, initialWanted, onChange }: Props) {
       <p className={styles.feedback} role={error === null ? "status" : "alert"}>
         {error ??
           (wanted
-            ? "To miejsce jest na Twojej liście „Chcę zobaczyć”."
+            ? "Zapisane w „Chcę zobaczyć”."
             : removed
               ? "Usunięto z listy „Chcę zobaczyć”."
               : "")}

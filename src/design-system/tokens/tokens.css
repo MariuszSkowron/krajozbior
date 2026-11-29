@@ -6,6 +6,8 @@
  * Motyw to klasa na <html>: nocny (.theme-dark, a także brak klasy) i jasny (.theme-light).
  * Oba bloki definiują dokładnie te same nazwy kolorów i cieni; zmiana motywu zmienia tylko wartości.
  * Blok jasny stoi po nocnym, bo `:root` i `.theme-light` mają tę samą specyficzność.
+ * Strona z `data-night-page` (scena powitalna) jest nocna w całości, także w jasnym motywie:
+ * osobna reguła `.theme-light:has([data-night-page])` (wyższa specyficzność) przywraca wartości nocne.
  */
 :root,
 .theme-dark {
@@ -17,7 +19,7 @@
   --color-surface-tint: #161a26;
   --color-surface-hover: #151925;
   /* Półprzezroczyste tło dolnego paska nawigacji (z rozmyciem; bez rozmycia pasek ma tło canvas) */
-  --color-surface-glass: rgb(11 13 18 / 78%);
+  --color-surface-glass: rgb(11 13 18 / 94%);
 
   /* Okładka kolekcji bez zdjęcia: gradient z obu kolorów */
   --color-image-placeholder: #1d2434;
@@ -89,7 +91,7 @@
   --color-surface-card: #ffffff;
   --color-surface-tint: #eae6dd;
   --color-surface-hover: #eeebe4;
-  --color-surface-glass: rgb(244 242 236 / 82%);
+  --color-surface-glass: rgb(244 242 236 / 94%);
 
   --color-image-placeholder: #e6e1d6;
   --color-image-placeholder-alt: #d8d2c5;
@@ -140,6 +142,70 @@
   --shadow-card-hover: 0 1px 2px rgb(0 0 0 / 6%), 0 12px 32px rgb(0 0 0 / 10%);
   --shadow-overlay: 0 8px 24px rgb(0 0 0 / 12%);
   --shadow-accent-glow: 0 0 10px rgb(240 90 26 / 30%);
+}
+
+/*
+ * Strona nocna w jasnym motywie: te same wartości co blok nocny wyżej (test pilnuje zgodności).
+ * To osobna reguła, a nie `:not(:has(...))` w bloku jasnym: przeglądarka bez `:has()` odrzuca
+ * tylko tę regułę, a jasny motyw zostaje. Specyficzność wyższa (klasa + atrybut), więc kolejność nie ma znaczenia.
+ */
+.theme-light:has([data-night-page]) {
+  color-scheme: dark;
+
+  --color-surface-canvas: #0b0d12;
+  --color-surface-card: #10131b;
+  --color-surface-tint: #161a26;
+  --color-surface-hover: #151925;
+  --color-surface-glass: rgb(11 13 18 / 94%);
+
+  --color-image-placeholder: #1d2434;
+  --color-image-placeholder-alt: #141925;
+  --color-image-scrim: #0b0d12;
+  --color-text-on-image: #ffffff;
+
+  --color-border-subtle: #1d2130;
+  --color-border-default: #252a38;
+  --color-border-strong: #3a4152;
+  --color-border-focus: var(--color-text-accent);
+
+  --color-progress-track: #232836;
+
+  --color-text-primary: #eceef4;
+  --color-text-strong: #ffffff;
+  --color-text-secondary: #b8becc;
+  --color-text-label: #a9afbf;
+  --color-text-meta: #8a91a3;
+  --color-text-accent: #ff7a3d;
+  --color-text-on-accent: #0b0d12;
+
+  --color-brand-accent: #ff6b2c;
+
+  --color-feedback-success: #6fd3a4;
+  --color-feedback-success-bg: rgb(111 211 164 / 12%);
+  --color-feedback-warning: #f2c46b;
+  --color-feedback-warning-bg: rgb(242 196 107 / 12%);
+  --color-feedback-danger: #ff7a8a;
+  --color-feedback-danger-bg: rgb(255 122 138 / 12%);
+  --color-feedback-info: #a8e2ff;
+  --color-feedback-info-bg: rgb(168 226 255 / 10%);
+
+  --color-legendary-culture-night-start: #3b3f9e;
+  --color-legendary-culture-night-end: #c9d1e4;
+  --color-legendary-heritage-start: #b87333;
+  --color-legendary-heritage-end: #4fa58a;
+  --color-legendary-national-holiday-start: #f1ece4;
+  --color-legendary-national-holiday-end: #a8324a;
+  --color-legendary-nature-sky-start: #3fbf6f;
+  --color-legendary-nature-sky-end: #2fc4c4;
+  --color-legendary-trail-community-start: #e0a030;
+  --color-legendary-trail-community-end: #f2cf66;
+  --color-legendary-krajozbior-start: #efe6d2;
+  --color-legendary-krajozbior-end: #ff6b2c;
+
+  --shadow-card: none;
+  --shadow-card-hover: none;
+  --shadow-overlay: 0 16px 40px rgb(0 0 0 / 50%);
+  --shadow-accent-glow: 0 0 10px rgb(255 107 44 / 45%);
 }
 
 /* Tokeny niezależne od motywu. */

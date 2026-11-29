@@ -2,7 +2,7 @@
 // Czyste funkcje, bez odczytów. Miejsca i położenia są publiczne (jak na stronie kolekcji);
 // położenie urządzenia odkrywcy nie bierze w tym udziału: liczymy od miejsca właśnie odwiedzonego.
 
-import { formatPlaceCount, polishPlural } from "@/features/catalog/domain/place-count";
+import { formatNearbyDistance } from "@/features/catalog/domain/nearby";
 
 export type NextPlaceCandidate = Readonly<{
   id: string;
@@ -37,7 +37,7 @@ export function nextPlaceToVisit(
   places: readonly NextPlaceCandidate[],
   visitedIds: ReadonlySet<string>,
   from: Readonly<{ latitude: number; longitude: number }> | null,
-): Readonly<{ id: string; name: string }> | null {
+): Readonly<{ id: string; name: string; km: number | null }> | null {
   const open = places.filter((place) => !visitedIds.has(place.id));
 
   if (open.length === 0) {
@@ -50,26 +50,27 @@ export function nextPlaceToVisit(
   );
   const next = ranked[0]!;
 
-  return { id: next.id, name: next.name };
+  return { id: next.id, name: next.name, km: from === null ? null : distanceKm(from, next) };
 }
 
-/**
- * Zdanie o postępie po wizycie, bez płci: „Zostało Ci 1 miejsce…”, „Zostały Ci 2 miejsca…”,
- * „Zostało Ci 5 miejsc…” (czasownik zgadza się z liczebnikiem).
- */
-export function remainingInCollectionText(
-  progress: Readonly<{ visited: number; total: number }>,
-  collectionTitle: string,
-): string {
-  const remaining = progress.total - progress.visited;
+/** Do tylu kilometrów (włącznie) następny cel to „blisko”. */
+export const NEXT_GOAL_NEAR_KM = 15;
 
-  if (remaining <= 0) {
-    return `Kolekcja ${collectionTitle} jest kompletna: masz wszystkie jej miejsca.`;
+/**
+ * Zdanie o kolejnym celu dzielone wokół nazwy miejsca (nazwa jest linkiem): do 15 km włącznie
+ * „Kolejny cel jest blisko: X”, dalej „Kolejny cel: X, 42 km” (bez „stąd”: po wizycie z przeszłości
+ * odległość liczy się od miejsca wizyty). Bez znanej odległości „Kolejny cel: X”.
+ */
+export function nextGoalParts(km: number | null): Readonly<{ lead: string; trail: string }> {
+  // The rounded distance decides, so „15 km” is never written beside the threshold.
+  if (km !== null && Math.round(km) <= NEXT_GOAL_NEAR_KM) {
+    return { lead: "Kolejny cel jest blisko:", trail: "" };
   }
 
-  const verb = polishPlural(remaining, "Zostało", "Zostały", "Zostało");
-
-  return `${verb} Ci ${formatPlaceCount(remaining)} w kolekcji ${collectionTitle}.`;
+  return {
+    lead: "Kolejny cel:",
+    trail: km === null ? "" : `, ${formatNearbyDistance(km)}`,
+  };
 }
 
 /** Komunikat tuż po zapisanej wizycie: z nazwą miejsca, a bez niej zdanie ogólne. */

@@ -50,4 +50,13 @@ describe("revealResult with a message and the list below it", () => {
       behavior: "smooth",
     });
   });
+
+  // Formularz wizyty z przeszłości otwarty na telefonie: ten sam element jako początek i koniec.
+  it("scrolls an opened form so that its last button is above the pinned bar", () => {
+    // The form ends at 750, the free area at 579: the button was under the bar.
+    expect(setup({ top: 560, bottom: 750 }, { top: 560, bottom: 750 })).toHaveBeenCalledWith({
+      top: 171,
+      behavior: "smooth",
+    });
+  });
 });

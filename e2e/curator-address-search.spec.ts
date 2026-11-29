@@ -120,7 +120,7 @@ test.describe("address search in the place editor", () => {
     await results.getByRole("button", { name: /Gdynia/ }).click();
     await expect(page.getByTestId("pin-status")).toHaveText("Pinezka: 54,5189, 18,5305");
     await expect(page.getByTestId("place-map")).toBeVisible();
-    await expect(page.getByTestId("address-search-status")).toContainText("Ustawiono pinezkę");
+    await expect(page.getByTestId("address-search-status")).toContainText("Pinezka:");
     // An empty "Adres" takes the chosen label: the curator does not type the address twice.
     await expect(page.getByLabel("Adres", { exact: true })).toHaveValue(FOUND[1].label);
 

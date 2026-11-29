@@ -628,19 +628,56 @@ describe("visits and the visit function", () => {
       expect(row!.distance_m).toBeLessThanOrEqual(101);
     });
 
-    it("accepts an accuracy up to 150 m and refuses a worse one, without a row (150 / 151 m)", async () => {
-      const before = await visitCount(explorerB.id, otherPlace);
+    const withRadius = async (radius: number) => {
+      const made = await f.publishedCollection(curA, orgA, 1);
 
-      expect(await record(explorerB, otherPlace, { accuracy: 150 })).toEqual([
+      await admin$(`update public.places set visit_radius_m = $2 where id = $1`, [
+        made.placeIds[0],
+        radius,
+      ]);
+
+      return made.placeIds[0]!;
+    };
+
+    it("accepts an accuracy up to the larger of 150 m and the radius, and refuses a worse one, without a row (D-64)", async () => {
+      // A radius of 100 m: the floor of 150 m applies (140 and 150 pass, 151 and 200 do not).
+      const small = await withRadius(100);
+
+      expect(await record(explorerB, small, { accuracy: 140 })).toEqual([
         { result: "recorded", distance_m: 0 },
       ]);
-      expect(await record(explorerB, otherPlace, { accuracy: 151 })).toEqual([
+      expect((await record(explorerB, small, { accuracy: 150 }))[0]!.result).toBe("recorded");
+      expect(await record(explorerB, small, { accuracy: 151 })).toEqual([
         { result: "inaccurate", distance_m: null },
       ]);
-      expect(await record(explorerB, otherPlace, { accuracy: 5000, lat: north(5000) })).toEqual([
+      expect(await record(explorerB, small, { accuracy: 200 })).toEqual([
         { result: "inaccurate", distance_m: null },
       ]);
-      expect(await visitCount(explorerB.id, otherPlace)).toBe(before + 1);
+      expect(await visitCount(explorerB.id, small)).toBe(2);
+
+      // A radius of 500 m: an accuracy of 300 m passes, 500 passes, 501 does not.
+      const large = await withRadius(500);
+
+      expect(await record(explorerB, large, { accuracy: 300 })).toEqual([
+        { result: "recorded", distance_m: 0 },
+      ]);
+      expect((await record(explorerB, large, { accuracy: 500 }))[0]!.result).toBe("recorded");
+      expect(await record(explorerB, large, { accuracy: 501 })).toEqual([
+        { result: "inaccurate", distance_m: null },
+      ]);
+      expect(await record(explorerB, large, { accuracy: 5000, lat: north(5000) })).toEqual([
+        { result: "inaccurate", distance_m: null },
+      ]);
+      expect(await visitCount(explorerB.id, large)).toBe(2);
+    });
+
+    it("keeps the distance check after a wide accuracy is accepted", async () => {
+      const large = await withRadius(500);
+
+      expect(await record(explorerB, large, { accuracy: 400, lat: north(600) })).toEqual([
+        { result: "out_of_range", distance_m: 600 },
+      ]);
+      expect(await visitCount(explorerB.id, large)).toBe(0);
     });
   });
 

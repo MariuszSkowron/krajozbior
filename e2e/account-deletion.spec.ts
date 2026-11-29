@@ -6,6 +6,7 @@ import axe from "axe-core";
 import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
+import { skipWelcomeScene } from "./welcome-support";
 
 // E9-5: deleting one's own account from the screen "Ustawienia". The spec uses
 // throwaway accounts made by the sign-in code (never the demo accounts: deleting
@@ -112,8 +113,9 @@ async function acceptTermsWhenAsked(page: Page) {
   const gate = page.getByRole("heading", { level: 1, name: "Zanim zaczniesz" });
 
   if (await gate.isVisible()) {
-    await page.getByLabel(/Akceptuję Regulamin/).check();
+    await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+    await skipWelcomeScene(page);
     await expect(gate).toBeHidden();
   }
 }
@@ -186,7 +188,7 @@ test.describe("deleting the account", () => {
     await expect(page).toHaveURL(/blad=invalid_confirmation/);
     // Filtered by text: Next.js adds its own role="alert" route announcer to every page.
     await expect(
-      page.getByRole("alert").filter({ hasText: "Wpisz dokładnie słowo USUŃ" }),
+      page.getByRole("alert").filter({ hasText: "Wpisz dokładnie: USUŃ" }),
     ).toBeVisible();
     expect(await accountId(email)).toBe(id);
 
@@ -295,7 +297,7 @@ test.describe("deleting the account", () => {
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
 
     await page.goto(SCREEN);
-    await expect(page.getByText("Konto administratora usuwa zespół")).toBeVisible();
+    await expect(page.getByText("Usuwa je zespół")).toBeVisible();
     await expect(page.getByLabel(/Wpisz USUŃ/)).toHaveCount(0);
 
     // Whatever the screen shows, the route refuses (409), and the account stays.

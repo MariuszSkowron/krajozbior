@@ -2,11 +2,7 @@ import Link from "next/link";
 
 import { CollectionCard } from "@/design-system/components/collection-card";
 import type { HomeReturn } from "@/features/album/application/album-types";
-import {
-  HOME_REMAINING_COLLECTIONS,
-  remainingLabel,
-  saveNudgeText,
-} from "@/features/album/domain/home-return";
+import { saveNudgeText } from "@/features/album/domain/home-return";
 import type { NewCollection, PlaceOfTheDay } from "@/features/catalog/application/catalog-types";
 import { regionsLabelOf } from "@/features/catalog/domain/collection";
 import { cardCoverImage } from "@/features/catalog/domain/collection-cover";
@@ -23,62 +19,6 @@ import { SaveNudgeButton } from "./save-nudge-button";
 // Powody do powrotu na Starcie (D-58 pkt 4, D3): sekcje z istniejących danych. Każda czyta tylko
 // dane publiczne albo własne dane odkrywcy; nieudany odczyt wyłącza jedną sekcję (`null`), a nie
 // stronę. Teksty: raport audytu, sekcja 6 (zaakceptowane) i [P] oznaczone w raporcie zadania.
-
-/** „Do odkrycia w Twoich kolekcjach”: co zostało w zapisanych kolekcjach (odkrywca z zapisem). */
-// `exceptSlug` to kolekcja z banera na górze Startu: ma tam własną, dużą kartę z postępem, więc
-// nie powtarza się na tej liście. Gdy po jej pominięciu nic nie zostaje, a wcześniej coś było,
-// sekcji nie ma (komunikat „wszystkie ukończone” byłby nieprawdziwy).
-export function RemainingInCollections({
-  value,
-  exceptSlug = null,
-}: Readonly<{ value: HomeReturn; exceptSlug?: string | null }>) {
-  if (!value.hasSaved) {
-    return null;
-  }
-
-  // Odczyt ma o jedną kolekcję więcej niż pokazujemy (`HOME_REMAINING_READ`): po pominięciu
-  // kolekcji z banera zostaje do trzech innych.
-  const remaining = value.remaining
-    .filter((row) => row.slug !== exceptSlug)
-    .slice(0, HOME_REMAINING_COLLECTIONS);
-
-  if (remaining.length === 0 && value.remaining.length > 0) {
-    return null;
-  }
-
-  return (
-    <section className={styles.section} aria-labelledby="zostalo-title">
-      <h2 id="zostalo-title">Do odkrycia w Twoich kolekcjach</h2>
-      {remaining.length === 0 ? (
-        <div className={styles.empty}>
-          <p>Wszystkie zapisane kolekcje masz ukończone. Wybierz następną.</p>
-          <Link className="button button--outline" href="#do-odkrycia">
-            Zobacz kolekcje
-          </Link>
-        </div>
-      ) : (
-        <ul className={styles.visits}>
-          {remaining.map((row) => (
-            <li key={row.slug} className={styles.visit}>
-              <Link
-                className={`${catalog.itemTitle} ${styles.visitName}`}
-                href={`/collections/${row.slug}`}
-              >
-                {row.title}
-              </Link>
-              <span className={styles.visitMeta}>
-                {[
-                  remainingLabel(row.remaining),
-                  ...(row.names.length > 0 ? [row.names.join(", ")] : []),
-                ].join(" · ")}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 /** „Masz już miejsca z tej kolekcji”: zachęta do zapisu zaczętej, niezapisanej kolekcji. */
 export function SaveStartedCollection({ value }: Readonly<{ value: HomeReturn }>) {

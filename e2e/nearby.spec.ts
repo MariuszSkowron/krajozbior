@@ -162,7 +162,7 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     // distance. A plain string matches a substring of the accessible name, so no regular
     // expression is needed.
     await expect(section(page).getByRole("link", { name: DEMO_TITLE })).toBeVisible();
-    await expect(section(page).getByText(/^\d+ km · /)).toHaveCount(0);
+    await expect(section(page).getByText(/^\d+\skm · /)).toHaveCount(0);
     expect(await geoCalls(page)).toEqual([]);
     await shot(page, "idle");
     await inBothThemes(page, async (theme) => {
@@ -175,8 +175,10 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     const card = section(page).getByRole("link", { name: DEMO_TITLE });
 
     await expect(card).toHaveAttribute("href", `/collections/${DEMO_SLUG}`);
-    await expect(section(page).getByRole("status")).toContainText("Kolekcje od najbliższej.");
-    await expect(section(page).getByText(/^\d+ km · 3 miejsca · /)).toBeVisible();
+    await expect(section(page).getByRole("status")).toContainText(
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
+    );
+    await expect(section(page).getByText(/^\d+\skm · 3 miejsca · /)).toBeVisible();
     // E12-S4: the demo collection was published a moment ago and lies within 50 km.
     await expect(section(page).getByText("Nowa w okolicy", { exact: true })).toBeVisible();
     await expect(section(page).getByRole("button", { name: "Sprawdź ponownie" })).toBeVisible();
@@ -214,7 +216,9 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await page.goto("/");
     await waitForHydration(page);
     await section(page).getByRole("button", { name: "Pokaż najbliższe" }).click();
-    await expect(section(page).getByRole("status")).toContainText("Kolekcje od najbliższej.");
+    await expect(section(page).getByRole("status")).toContainText(
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
+    );
     await shot(page, "found");
     expect(
       await page.evaluate(
@@ -233,13 +237,13 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await waitForHydration(page);
     await section(page).getByRole("button", { name: "Pokaż najbliższe" }).click();
     await expect(section(page).getByRole("status")).toHaveText(
-      "Kolekcje od najbliższej. Odległość liczymy do najbliższego miejsca kolekcji.",
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
     );
     await expect(
       section(page).getByRole("link", { name: "Wszystkie kolekcje", exact: true }),
     ).toHaveAttribute("href", "/search");
     await expect(section(page).getByRole("link", { name: DEMO_TITLE })).toBeVisible();
-    await expect(section(page).getByText(/^\d{3,} km · 3 miejsca · /)).toBeVisible();
+    await expect(section(page).getByText(/^\d{3,}\skm · 3 miejsca · /)).toBeVisible();
     await expect(section(page).getByText("Nowa w okolicy", { exact: true })).toHaveCount(0);
     await shot(page, "far");
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
@@ -252,9 +256,7 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await page.goto("/");
     await waitForHydration(page);
     await section(page).getByRole("button", { name: "Pokaż najbliższe" }).click();
-    await expect(section(page).getByRole("status")).toContainText(
-      "Położenie jest niedokładne, więc odległości są przybliżone.",
-    );
+    await expect(section(page).getByRole("status")).toContainText("Odległości są przybliżone.");
     await shot(page, "coarse");
     await context.close();
   });
@@ -268,7 +270,7 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await waitForHydration(page);
     await section(page).getByRole("button", { name: "Pokaż najbliższe" }).click();
     await expect(section(page).getByRole("status")).toHaveText(
-      "Nie mamy zgody na lokalizację. Zezwól na nią w ustawieniach przeglądarki.",
+      "Nie mamy dostępu do lokalizacji. Zezwól na niego w ustawieniach przeglądarki.",
     );
     await expect(
       section(page).getByRole("link", { name: "Wszystkie kolekcje", exact: true }),
@@ -280,7 +282,9 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await context.grantPermissions(["geolocation"]);
     await context.setGeolocation(NEAR);
     await section(page).getByRole("button", { name: "Sprawdź ponownie" }).click();
-    await expect(section(page).getByRole("status")).toContainText("Kolekcje od najbliższej.");
+    await expect(section(page).getByRole("status")).toContainText(
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
+    );
     for (const secret of SECRETS) {
       expect(traffic.join("\n")).not.toContain(secret);
       expect(logs.join("\n")).not.toContain(secret);
@@ -325,7 +329,9 @@ test.describe("'Pokaż najbliższe' in 'Kolekcje do odkrycia' on the home page",
     await page.goto("/");
     await waitForHydration(page);
     await section(page).getByRole("button", { name: "Pokaż najbliższe" }).click();
-    await expect(section(page).getByRole("status")).toContainText("Kolekcje od najbliższej.");
+    await expect(section(page).getByRole("status")).toContainText(
+      "Kolekcje od najbliższej (odległość do najbliższego miejsca).",
+    );
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
 
     const targets = await page.evaluate(() =>

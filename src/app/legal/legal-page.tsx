@@ -4,6 +4,7 @@ import { LEGAL_DOCUMENTS } from "@/features/legal/content";
 import { legalPage, type LegalSlug } from "@/features/legal/domain/legal-pages";
 import { parseMarkdown, type Block } from "@/features/legal/domain/markdown";
 
+import { DocumentToc } from "./document-toc";
 import { LegalBlocks } from "./legal-document";
 import styles from "./legal.module.css";
 
@@ -27,34 +28,31 @@ export function LegalPage({ slug }: Readonly<{ slug: LegalSlug }>) {
   );
 
   return (
-    <article className={`content-width ${styles.page}`}>
-      <h1>{title}</h1>
-      <p className={styles.version}>
-        Wersja {document.version} — obowiązuje od {document.date}
-      </p>
-      {sections.length >= 4 ? (
-        <nav aria-label="Spis treści" className={styles.toc}>
-          <h2 className={styles.tocTitle}>Spis treści</h2>
-          <ol>
-            {sections.map((section) => (
-              <li key={section.id}>
-                <a href={`#${section.id}`}>{section.text}</a>
-              </li>
-            ))}
-          </ol>
-        </nav>
-      ) : null}
-      <div className={styles.body}>
-        <LegalBlocks blocks={blocks} />
+    <article
+      className={`content-width ${styles.page}${sections.length >= 4 ? ` ${styles.withToc}` : ""}`}
+    >
+      <div className={styles.head}>
+        <h1>{title}</h1>
+        <p className={styles.version}>
+          Wersja {document.version} — obowiązuje od {document.date}
+        </p>
       </div>
-      <section aria-labelledby="wersje-dokumentu" className={styles.versions}>
-        <h2 id="wersje-dokumentu">Wersje tego dokumentu</h2>
-        <ul>
-          <li>
-            Wersja {document.version} z dnia {document.date} (obowiązująca)
-          </li>
-        </ul>
-      </section>
+      {sections.length >= 4 ? (
+        <DocumentToc items={sections.map(({ id, text }) => ({ id, text }))} />
+      ) : null}
+      <div className={styles.text}>
+        <div className={styles.body}>
+          <LegalBlocks blocks={blocks} />
+        </div>
+        <section aria-labelledby="wersje-dokumentu" className={styles.versions}>
+          <h2 id="wersje-dokumentu">Wersje tego dokumentu</h2>
+          <ul>
+            <li>
+              Wersja {document.version} z dnia {document.date} (obowiązująca)
+            </li>
+          </ul>
+        </section>
+      </div>
     </article>
   );
 }

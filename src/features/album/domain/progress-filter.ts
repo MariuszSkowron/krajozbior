@@ -20,7 +20,7 @@ export const PROGRESS_FILTER_LABELS: Readonly<Record<ProgressFilter, string>> = 
 export function noMatchingCollectionsMessage(filter: ProgressFilter): string {
   switch (filter) {
     case "ukonczone":
-      return "Nie masz jeszcze ukończonych kolekcji.";
+      return "Pierwszy komplet jeszcze przed Tobą.";
     case "w-trakcie":
       return "Nie masz kolekcji w trakcie.";
     case "nierozpoczete":

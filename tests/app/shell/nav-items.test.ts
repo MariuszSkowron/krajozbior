@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { activeNavHref, isCuratorPath, navItems } from "@/app/shell/nav-items";
+import {
+  activeGuestHref,
+  activeNavHref,
+  guestNavItems,
+  isCuratorPath,
+  navItems,
+} from "@/app/shell/nav-items";
 
 describe("pozycje nawigacji", () => {
   it("ma 5 pozycji istniejących ekranów, Aktualności są piąte (Q7, E7-R3)", () => {
@@ -21,6 +27,7 @@ describe("pozycje nawigacji", () => {
     ["/my", "/my"],
     ["/my/collections", "/my/collections"],
     ["/my/want-to-see", "/my/want-to-see"],
+    ["/my/reports", "/my"],
     ["/news", "/news"],
     ["/news/jak-zbierac-miejsca", "/news"],
     ["/newsy", null],
@@ -30,6 +37,22 @@ describe("pozycje nawigacji", () => {
     ["/my/inne", null],
   ])("bieżąca pozycja dla %s to %s", (pathname, expected) => {
     expect(activeNavHref(pathname)).toBe(expected);
+  });
+
+  it("gość ma w nagłówku „Kolekcje” (do wyszukiwania) przed „Aktualnościami”", () => {
+    expect(guestNavItems.map((item) => [item.label, item.href])).toEqual([
+      ["Kolekcje", "/search"],
+      ["Aktualności", "/news"],
+    ]);
+  });
+
+  it.each([
+    ["/search", "/search"],
+    ["/news/jak-zbierac-miejsca", "/news"],
+    ["/", null],
+    ["/searchx", null],
+  ])("bieżący odnośnik gościa dla %s to %s", (pathname, expected) => {
+    expect(activeGuestHref(pathname)).toBe(expected);
   });
 
   it("rozpoznaje trasy panelu kuratora", () => {
