@@ -42,10 +42,10 @@
 }
 
 @media (min-width: 1200px) {
-  /* Druga kolumna siatki strony (`legal.module.css`): pas na całej wysokości artykułu. */
+  /* Druga kolumna siatki strony: pas na całej wysokości artykułu (nagłówek i tekst). */
   .rail {
     grid-column: 2;
-    grid-row: 1 / span var(--toc-rows, 4);
+    grid-row: 1 / span 2;
   }
 
   .toc {

@@ -31,24 +31,28 @@ export function LegalPage({ slug }: Readonly<{ slug: LegalSlug }>) {
     <article
       className={`content-width ${styles.page}${sections.length >= 4 ? ` ${styles.withToc}` : ""}`}
     >
-      <h1>{title}</h1>
-      <p className={styles.version}>
-        Wersja {document.version} — obowiązuje od {document.date}
-      </p>
+      <div className={styles.head}>
+        <h1>{title}</h1>
+        <p className={styles.version}>
+          Wersja {document.version} — obowiązuje od {document.date}
+        </p>
+      </div>
       {sections.length >= 4 ? (
         <DocumentToc items={sections.map(({ id, text }) => ({ id, text }))} />
       ) : null}
-      <div className={styles.body}>
-        <LegalBlocks blocks={blocks} />
+      <div className={styles.text}>
+        <div className={styles.body}>
+          <LegalBlocks blocks={blocks} />
+        </div>
+        <section aria-labelledby="wersje-dokumentu" className={styles.versions}>
+          <h2 id="wersje-dokumentu">Wersje tego dokumentu</h2>
+          <ul>
+            <li>
+              Wersja {document.version} z dnia {document.date} (obowiązująca)
+            </li>
+          </ul>
+        </section>
       </div>
-      <section aria-labelledby="wersje-dokumentu" className={styles.versions}>
-        <h2 id="wersje-dokumentu">Wersje tego dokumentu</h2>
-        <ul>
-          <li>
-            Wersja {document.version} z dnia {document.date} (obowiązująca)
-          </li>
-        </ul>
-      </section>
     </article>
   );
 }

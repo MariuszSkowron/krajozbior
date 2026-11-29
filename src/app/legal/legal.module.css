@@ -9,20 +9,35 @@
   padding-block: var(--space-lg) var(--space-xl);
 }
 
+.head,
+.text {
+  display: grid;
+  gap: var(--space-md);
+  align-content: start;
+}
+
 /*
- * Od 1200 px strona ze spisem treści to dwie kolumny: tekst (40 rem, czytelna długość linii)
- * i spis (do 18 rem). Obie stoją jako jedna grupa wyśrodkowana w obszarze treści. Podwojona
- * klasa wygrywa z `.content-width` (kolumna przy lewej krawędzi ramy), który nie dotyczy
- * tej strony na szerokich ekranach.
+ * Od 1200 px strona ze spisem treści to dwie kolumny: tekst na całą dostępną szerokość obszaru
+ * treści i spis (18 rem) przy jego prawej krawędzi. Grupa zaczyna się przy lewej krawędzi, jak
+ * inne strony. Podwojona klasa wygrywa z `.content-width` (kolumna 40 rem). Spis obejmuje dwa
+ * wiersze (nagłówek i tekst), więc przykleja się na całej długości dokumentu.
  */
 @media (min-width: 1200px) {
   .page.withToc {
-    grid-template-columns: minmax(0, 40rem) minmax(14rem, 18rem);
+    grid-template-columns: minmax(0, 1fr) 18rem;
     column-gap: var(--space-xl);
-    justify-content: center;
     align-content: start;
-    max-width: none;
-    margin-inline: 0;
+    max-width: var(--layout-frame-max);
+  }
+
+  .withToc .head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .withToc .text {
+    grid-column: 1;
+    grid-row: 2;
   }
 }
 
