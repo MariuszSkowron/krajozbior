@@ -12,6 +12,7 @@ import {
   REPORT_CATEGORY_LABELS,
 } from "@/features/reports/domain/report";
 import { getDigestOptOutDeps } from "@/features/reports/infrastructure/postgres-digest-optout-repository";
+import { logFailure } from "@/lib/log-failure";
 import { getReportsDeps } from "@/features/reports/infrastructure/reports-deps";
 
 import curator from "../curator.module.css";
@@ -48,7 +49,15 @@ export default async function CuratorReports({
     notFound();
   }
 
-  const digest = await getReportDigestSetting(actor, organization.id, getDigestOptOutDeps());
+  // The switch is an extra: when reading it fails, the queue is still shown without it.
+  let digest: Awaited<ReturnType<typeof getReportDigestSetting>> | null = null;
+
+  try {
+    digest = await getReportDigestSetting(actor, organization.id, getDigestOptOutDeps());
+  } catch (error) {
+    logFailure("Report digest setting", error);
+  }
+
   const { items, openTotal } = outcome.value;
   const overflow = state === "open" ? formatQueueOverflow(openTotal) : null;
   const rows: ReportRow[] = items.map((item) => ({
@@ -102,7 +111,7 @@ export default async function CuratorReports({
         </form>
       ) : null}
 
-      {digest.status === "ok" ? (
+      {digest?.status === "ok" ? (
         <form className={styles.digest} action={setDigestSetting}>
           <input type="hidden" name="organizationId" value={organization.id} />
           <input type="hidden" name="enabled" value={digest.enabled ? "false" : "true"} />

@@ -176,6 +176,10 @@ export class Migration20261129140000_report_digest extends Migration {
 
         perform set_config('krajozbior.report_digest', 'on', true);
 
+        -- Dwa równoległe przebiegi liczą dzienny limit jeden po drugim: drugi czeka na koniec
+        -- transakcji pierwszego i widzi już jego wiersze.
+        perform pg_advisory_xact_lock(hashtextextended('report_digest_claim', 0));
+
         -- Retencja 90 dni; ostatnia udana wysyłka organizacji zostaje, bo od niej liczy się
         -- granica „nowych” zgłoszeń.
         delete from public.report_digests d

@@ -29,6 +29,8 @@ import { createEmailSender } from "../src/lib/email/create-email-sender";
 
 async function createRuntime(): Promise<ReportDigestRuntime> {
   const env = parseReportDigestEnv(process.env);
+  // Mail settings are read before the pool opens, so a settings error leaves nothing to close.
+  const emailSender = createEmailSender();
   const pool = new Pool({
     connectionString: env.DATABASE_AUTH_URL,
     max: 2,
@@ -46,7 +48,7 @@ async function createRuntime(): Promise<ReportDigestRuntime> {
   return {
     repository: postgresReportDigestRepository(pool),
     addresses: postgresDigestAddresses(pool),
-    emailSender: createEmailSender(),
+    emailSender,
     siteUrl: env.BETTER_AUTH_URL,
     dailyMax: REPORT_DIGEST_DAILY_MAX,
     log: () => undefined,

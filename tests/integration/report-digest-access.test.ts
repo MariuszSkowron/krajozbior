@@ -877,6 +877,14 @@ describe("the daily e-mail about new reports: access and logic on the database",
       expect((await claimed(3)).map((r) => r.organization_id)).toEqual([orgB]);
     });
 
+    it("keeps the limit of the whole day when two runs start at the same time", async () => {
+      const [one, two] = await Promise.all([claim(2), claim(2)]);
+      const taken = [...one, ...two].filter((row) => row.digest_id !== null);
+
+      expect(taken).toHaveLength(1);
+      expect((await digests()).reduce((sum, d) => sum + d.recipients, 0)).toBeLessThanOrEqual(2);
+    });
+
     it("refuses a missing or negative limit", async () => {
       await expect(asAuth(`select * from public.auth_report_digest_claim(-1)`)).rejects.toThrow(
         /invalid_limit/,

@@ -136,12 +136,25 @@ kz_ops() {
     shift
   done
   [ "${1:-}" = "--" ] && shift
-  kz_ops_env_write "$command"
-  local status=0
-  KRAJOZBIOR_OPS_ENV_FILE="$KZ_OPS_ENV" kz_compose --profile ops run --rm -T "${run_opts[@]}" \
-    ops npm run --silent "$command" -- "$@" || status=$?
-  kz_ops_env_clear
-  return "$status"
+  # Own file per call (a timer and a deployment may run at the same time), removed on exit and
+  # on a signal. The subshell keeps its traps away from the EXIT trap of the calling script.
+  # Own file per call (a timer and a deployment may run at the same time), removed on exit and
+  # on a signal. The subshell keeps its traps away from the EXIT trap of the calling script.
+  mkdir -p "$KZ_RUN"
+  (
+    umask 077
+    KZ_OPS_ENV="$(mktemp "$KZ_RUN/ops.XXXXXX")"
+    pid=""
+    trap 'rm -f "$KZ_OPS_ENV"' EXIT
+    trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null; exit 143' INT TERM
+    kz_ops_env_write "$command"
+    KRAJOZBIOR_OPS_ENV_FILE="$KZ_OPS_ENV" kz_compose --profile ops run --rm -T "${run_opts[@]}" \
+      ops npm run --silent "$command" -- "$@" &
+    pid=$!
+    status=0
+    wait "$pid" || status=$?
+    exit "$status"
+  )
 }
 
 # Refuses to continue when a demo flag is named in .env.production or in the merged config.

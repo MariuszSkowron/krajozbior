@@ -301,6 +301,57 @@ describe("operator file /run/krajozbior/ops.env (kz_ops_env_write)", () => {
   });
 });
 
+describe("operator commands at the same time (kz_ops)", () => {
+  // The daily e-mail timer and a deployment can overlap: each call needs its own variable file,
+  // so no command reads the variables (or the mail key) of another one, and no file stays behind.
+  const DOCKER_READS_FILE = `case "$*" in
+  *reports:digest*) name=digest ;;
+  *db:migrate*) name=migrate ;;
+  *) exit 0 ;;
+esac
+sleep 1
+cut -d= -f1 "$KRAJOZBIOR_OPS_ENV_FILE" | tr '\\n' ' ' >"$OUT/$name" || echo "no file" >"$OUT/$name"
+`;
+
+  bashIt("gives two simultaneous commands their own variables", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const out = join(box.root, "out").replaceAll("\\", "/");
+
+    execFileSync(bash ?? "bash", ["-c", 'mkdir -p "$0"', out]);
+    const result = runLib(`${WITH_STUBS} kz_ops db:migrate & kz_ops reports:digest & wait`, {
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      OUT: out,
+      STUB_BIN: stubBin({ docker: DOCKER_READS_FILE }),
+      ...PAYLOAD_SECRETS,
+    });
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(readFileSync(join(out, "migrate"), "utf8")).toBe("DATABASE_MIGRATION_URL ");
+    expect(readFileSync(join(out, "digest"), "utf8")).toBe(
+      "DATABASE_AUTH_URL BETTER_AUTH_URL EMAIL_TRANSPORT BREVO_API_KEY EMAIL_FROM ",
+    );
+    expect(readdirSync(box.run)).toEqual([]);
+  });
+
+  bashIt("removes its file when the command is stopped by a signal", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    // The first stubbed step sends TERM to the process that owns the file, like systemd stopping
+    // the unit during a long send.
+    const result = runLib(
+      [
+        'kz_ops_env_write() { echo "$BASHPID" >"$KZ_RUN/pid"; echo "BREVO_API_KEY=secret" >"$KZ_OPS_ENV"; }',
+        'kz_compose() { kill -TERM "$(cat "$KZ_RUN/pid")"; sleep 5; }',
+        'kz_ops reports:digest || echo "status=$?"',
+      ].join("\n"),
+      { KZ_ROOT: box.root, KZ_RUN: box.run, ...PAYLOAD_SECRETS },
+    );
+
+    expect(result.stdout).toContain("status=143");
+    expect(readdirSync(box.run)).toEqual(["pid"]);
+  });
+});
+
 describe("demo flags never on the server (kz_find_demo_flags)", () => {
   bashIt("finds each flag named in a file", () => {
     const box = sandbox(`${ENV_PRODUCTION}# ALLOW_DEMO_SEED=1\nEMAIL_OUTBOX_TEST_ONLY=1\n`);
