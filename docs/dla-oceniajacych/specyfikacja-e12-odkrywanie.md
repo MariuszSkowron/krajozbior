@@ -69,7 +69,7 @@ Poza zakresem tego epiku (należy do innych): zapowiedź skrytki (E6), okładki 
 - **Polskie znaki bez rozszerzeń bazy.** Tekst i fraza są sprowadzane do liter bez znaków diakrytycznych tą samą tabelą znaków w bazie i w kodzie aplikacji; wspólny test na prawdziwej bazie porównuje oba wyniki. Wyszukiwanie ma limit czasu, a jego wydajność zmierzono na danych syntetycznych (200 kolekcji, 5000 miejsc).
 - **Stan widoku w adresie strony.** Filtr, wybrane miejsce i widok mapy to parametry adresu: działają bez JavaScriptu, link można udostępnić, a przycisk „Wstecz” działa.
 - **Panel miejsca jako ulepszenie.** Karta jest zwykłym linkiem do strony miejsca; na komputerze mały skrypt zamienia kliknięcie na otwarcie panelu.
-- **„W okolicy” liczone w przeglądarce.** Serwer wysyła publiczną listę kolekcji z punktem środkowym ich miejsc, a odległość liczy przeglądarka. Lokalizację aplikacja odczytuje wyłącznie po kliknięciu „Pokaż kolekcje w okolicy”, także wtedy, gdy przeglądarka ma już zgodę.
+- **„W okolicy” liczone w przeglądarce.** Serwer wysyła publiczną listę kolekcji z punktem środkowym ich miejsc, a odległość liczy przeglądarka. Lokalizację aplikacja odczytuje wyłącznie po kliknięciu „Pokaż kolekcje w okolicy” (od #136 przycisk nazywa się „Pokaż najbliższe”), także wtedy, gdy przeglądarka ma już zgodę.
 - **Mapa: biblioteka Leaflet, ładowana dopiero po wybraniu widoku mapy.** Kafelki z serwera OpenStreetMap; testy i agenci nigdy nie łączą się z tym serwerem (kafelki są w testach podstawiane). Przy przełączniku mapy jest zdanie, że po jej włączeniu przeglądarka łączy się z serwerem OpenStreetMap; opisuje to też polityka prywatności (#64).
 
 ## 4. Dane, prywatność i uprawnienia
@@ -87,7 +87,7 @@ Wymagane testy odmowy dostępu (wszystkie istnieją w repozytorium):
 
 ## 5. Kryteria akceptacji (sprawdzane testami)
 
-- Gość na stronie głównej widzi przedstawienie produktu, wyszukiwarkę, przycisk „Pokaż kolekcje w okolicy” i kolekcje demo ([`e2e/home.spec.ts`](../../e2e/home.spec.ts)); żaden link strony głównej nie prowadzi do nieistniejącej strony.
+- Gość na stronie głównej widzi przedstawienie produktu, wyszukiwarkę, przycisk „Pokaż kolekcje w okolicy” (obecnie „Pokaż najbliższe”) i kolekcje demo ([`e2e/home.spec.ts`](../../e2e/home.spec.ts)); żaden link strony głównej nie prowadzi do nieistniejącej strony.
 - Odkrywca B nie widzi danych odkrywcy A na stronie głównej (integracja i E2E z dwoma kontami).
 - „wieza” znajduje „Wieża…”, „lodz” znajduje „Łódź”, a szkic kuratora nie pojawia się nawet zalogowanemu kuratorowi ([`e2e/search.spec.ts`](../../e2e/search.spec.ts)).
 - „W okolicy” z udawaną lokalizacją nie odczytuje pozycji przed kliknięciem, a po kliknięciu pokazuje kolekcję z odległością; żadne żądanie sieciowe ani wpis w konsoli nie zawiera współrzędnych ([`e2e/nearby.spec.ts`](../../e2e/nearby.spec.ts)).
@@ -125,7 +125,7 @@ Specyfikacja określiła też kolejność cięcia przy braku czasu (najpierw map
 
 ## Przeglądy PR-ów epiku
 
-Każdy PR epiku miał przegląd poziomu A (dane prywatne i zakres dostępu; zob. [Proces](proces-i-przeglady.md)) wykonany przez agenta Opus, innego niż autor, z osobną oceną bezpieczeństwa i izolacji danych. Poprawki po przeglądzie sprawdzał kolejny, niezależny agent.
+Pięć pierwszych PR-ów epiku (#38–#41, #49) miało przegląd poziomu A (dane prywatne i zakres dostępu; zob. [Proces](proces-i-przeglady.md)) wykonany przez agenta Opus, innego niż autor, z osobną oceną bezpieczeństwa i izolacji danych. Poprawki po przeglądzie sprawdzał kolejny, niezależny agent w #38, #39, #40 i #49; przy #41 poprawki były małe i osobnej weryfikacji nie zapisano. Szósty PR, #79 (historyjka S4), miał przegląd poziomu B, bez zapisanej weryfikacji poprawek i bez zapisu przeglądów UX i tekstów; komentarz bota pod PR-em podaje 3 sugestie, 0 uwag blokujących i poważnych.
 
 | PR  | Zakres              | Pierwszy przegląd                                                    | Po poprawkach                                                                                                                                                         |
 | --- | ------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -135,4 +135,4 @@ Każdy PR epiku miał przegląd poziomu A (dane prywatne i zakres dostępu; zob.
 | #41 | kolekcja jako album | zatwierdzony; 0 blokujących, 0 ważnych, 2 drobne, 3 kosmetyczne      | panel nie pokazuje przycisku listy, gdy nie udało się wczytać wizyt (z testem regresji)                                                                               |
 | #49 | mapa                | prośba o zmiany; 0 blokujących, 2 średnie, 5 drobnych, 2 kosmetyczne | poprawione przed scaleniem: obszar mapy liczony zawsze z całej kolekcji (istotne dla prywatności) i obsługa klawiatury w okienku znacznika; weryfikacja: zatwierdzony |
 
-Każdy przegląd zawiera osobną ocenę bezpieczeństwa i izolacji danych; we wszystkich pięciu PR-ach ta ocena wypadła pozytywnie albo jej uwagi poprawiono przed scaleniem.
+Każdy przegląd zawiera osobną ocenę bezpieczeństwa i izolacji danych; w pierwszych pięciu PR-ach ta ocena wypadła pozytywnie albo jej uwagi poprawiono przed scaleniem.

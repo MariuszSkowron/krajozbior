@@ -2,7 +2,7 @@
 
 ## W skrócie
 
-Kod piszą agenci AI (Claude Code), a właściciel projektu podejmuje decyzje produktowe i zatwierdza każdy PR. Każda zmiana przechodzi przez PR (propozycję zmiany w kodzie, którą ktoś sprawdza przed scaleniem) z automatycznymi testami i przeglądem innego agenta niż autor; zmiany dotyczące danych prywatnych, uprawnień i bazy przegląda najmocniejszy model, osobno pod kątem jakości i bezpieczeństwa. Granicą bezpieczeństwa nie jest dobra wola agenta, tylko ustawienia GitHuba: żadnego PR-a nie da się scalić bez kliknięcia właściciela.
+Kod piszą agenci AI (Claude Code), a właściciel projektu podejmuje decyzje produktowe i od 21 listopada 2026 roku zatwierdza każdy PR; wcześniej zatwierdzał PR-y wrażliwe. Od PR-a #8 każda zmiana przechodzi przez PR (propozycję zmiany w kodzie, którą ktoś sprawdza przed scaleniem) z automatycznymi testami i przeglądem innego agenta niż autor; zmiany dotyczące danych prywatnych, uprawnień i bazy przegląda najmocniejszy model, osobno pod kątem jakości i bezpieczeństwa. Wyjątek to fundament projektu: pierwszy commit i PR #7 trafiły do `main` bez przeglądu (opis w [README dla oceniających](README.md#skąd-pochodzi-kod-i-jaka-jest-rola-ai)). Granicą bezpieczeństwa nie jest dobra wola agenta, tylko ustawienia GitHuba: żadnego PR-a nie da się scalić bez kliknięcia właściciela. Z 153 scalonych PR-ów zatwierdzenie właściciela ma 149; bez niego scalono #7, #8, #23 i #45, wszystkie przed decyzją z 21 listopada.
 
 Pełny opis: [docs/agent-workflow.md](../agent-workflow.md) i [SDLC.md](../../SDLC.md).
 
@@ -30,7 +30,7 @@ Pełny opis: [docs/agent-workflow.md](../agent-workflow.md) i [SDLC.md](../../SD
 
 ## Wyniki przeglądów kodu
 
-Numery to publiczne numery PR-ów w tym repozytorium. Uwagi mają wagę (od najpoważniejszej): blokująca, ważna, średnia, drobna, kosmetyczna. Uwagi drobne i kosmetyczne nie blokują scalenia; autor poprawia je w tym samym PR albo przenosi do kolejnych.
+Numery to publiczne numery PR-ów w tym repozytorium. Komentarz bota z poziomem przeglądu i liczbą uwag (zwykle też z modelem recenzenta) mają #38–#41, #49, #79 oraz #139–#145, #147 i #149 (15 z 153 scalonych PR-ów; sprawdzisz to w komentarzach pod PR-em, szukając nagłówka „Przegląd agentów”). Komentarze pod #38–#41, #49 i #79 dodano 28 listopada 2026 roku, po scaleniu (18–21 listopada); dowód z chwili scalenia dla #38 jest w [README dla oceniających](README.md#przykład-pr-38-od-otwarcia-do-scalenia). Dla pozostałych PR-ów, także dla #10–#34 i #47–#63, wyniki podane niżej pochodzą z prywatnych dzienników pracy; publicznie jest wtedy opis PR-a, wynik testów w CI i zatwierdzenie właściciela. Uwagi mają wagę (od najpoważniejszej): blokująca, ważna, średnia, drobna, kosmetyczna. Uwagi drobne i kosmetyczne nie blokują scalenia; autor poprawia je w tym samym PR albo przenosi do kolejnych.
 
 - **#10, organizacje i polecenie operatora** (poziom A, Opus): zatwierdzony; 0 blokujących, 0 ważnych, 5 drobnych, 4 kosmetyczne.
 - **#11, katalog kolekcji i miejsc** (poziom A, Opus): zatwierdzony; 0 blokujących, 0 ważnych, tylko drobne i kosmetyczne.
@@ -58,11 +58,11 @@ Późniejsze PR-y z kodem miały przegląd innego modelu niż autor (zwykle auto
 
 Uwagi blokujące i ważne poprawiono przed scaleniem, a większe poprawki sprawdził niezależny agent. Treść uwag dotyczących bezpieczeństwa publikujemy tylko w tej ogólnej postaci.
 
-Od 21 listopada 2026 roku (decyzja D-39) każdy PR, także zmiana samej dokumentacji, czeka na zatwierdzenie właściciela w przeglądarce. Od #96 zmiany widoczne dla użytkownika przechodzą dodatkowo cztery przeglądy skillami: układ i przepływ ekranu (`om-ux-review-pr`), polszczyzna, ton i wypełniacze (`przeglad-polszczyzny`, `przeglad-tonu`, `przeglad-wypelniaczy`). Część opisów późniejszych PR-ów wymienia przeprowadzone przeglądy (np. #138); pełne wyniki z liczbą uwag są w prywatnych dziennikach pracy.
+Od 21 listopada 2026 roku (decyzja D-39) każdy PR, także zmiana samej dokumentacji, czeka na zatwierdzenie właściciela w przeglądarce. Statusy przeglądu (`agent-review`, `security-review`) ustawia aplikacja projektu (w API GitHuba widać konto bota), po przeglądach i weryfikacjach; od #139 robi to orkiestrator, czyli główna sesja agenta; sam status to bramka przeciw pomyłkom, a granicą bezpieczeństwa pozostaje zatwierdzenie właściciela. Od #96 zmiany widoczne dla użytkownika przechodzą dodatkowo cztery przeglądy skillami: układ i przepływ ekranu (`om-ux-review-pr`), polszczyzna, ton i wypełniacze (`przeglad-polszczyzny`, `przeglad-tonu`, `przeglad-wypelniaczy`). Część opisów późniejszych PR-ów wymienia przeprowadzone przeglądy (np. #138, #154, #157); pełne wyniki z liczbą uwag są w prywatnych dziennikach pracy.
 
 ### Jak powstawało wydanie konkursowe
 
-Przed wdrożeniem agenci przeszli całą aplikację jako persony (nowa osoba, kolekcjoner, kurator) i spisali uwagi. Poprawki przeszły przegląd kodu i bezpieczeństwa (Opus), przegląd interfejsu w przeglądarce i trzy przeglądy tekstów (polszczyzna, ton, wypełniacze), najpierw na zmianach, potem na całej aplikacji. Każdą rundę poprawek sprawdzał kolejny, niezależny agent; w dobie przed wydaniem było siedem takich weryfikacji, z których dwie odesłały zmiany do poprawy. Właściciel oglądał wynik na lokalnym podglądzie i decydował o tym, co zostaje, a co wraca do poprawy (np. Start po zalogowaniu, logo, karta powitalna). Zakres wydania: [Stan realizacji](stan-realizacji.md#wydanie-konkursowe-29-listopada-2026-roku).
+Przed wdrożeniem agenci przeszli całą aplikację jako persony (nowa osoba, kolekcjoner, kurator) i spisali uwagi. Poprawki przeszły przegląd kodu i bezpieczeństwa (Opus), przegląd interfejsu w przeglądarce i trzy przeglądy tekstów (polszczyzna, ton, wypełniacze), najpierw na zmianach, potem na całej aplikacji. Każdą rundę poprawek sprawdzał kolejny, niezależny agent, a gdy znalazł problem, zmiany wracały do poprawy (przykład krótszej weryfikacji: „Weryfikacja scaleń z `main` (Opus): approve” w opisie PR-a #154). PR #157 jest duży (295 plików, +8593 i −2064 linii), bo zebrał w jednym PR-ze poprawki z pełnego przeglądu aplikacji, zmiany wybrane przez właściciela po obejrzeniu podglądu i zmiany zaplanowane pierwotnie na czas po konkursie. To odstępstwo od zasady małych PR-ów; w opisie PR-a są wyniki przeglądów kodu, bezpieczeństwa, interfejsu i tekstów oraz trzy osobne weryfikacje poprawek. Właściciel oglądał wynik na lokalnym podglądzie i decydował o tym, co zostaje, a co wraca do poprawy (np. Start po zalogowaniu, logo, karta powitalna). Zakres wydania: [Stan realizacji](stan-realizacji.md#wydanie-konkursowe-29-listopada-2026-roku).
 
 ## Przegląd bezpieczeństwa ścieżki konkursowej
 
@@ -79,3 +79,7 @@ Recenzent sprawdził m.in. obejście reguł dostępu w bazie, funkcje działają
 ## Zbiorczy przegląd bezpieczeństwa PR #10–#32
 
 Później osobny agent przejrzał pod kątem bezpieczeństwa wszystkie zmiany scalone w PR-ach #10–#32. Wynik ogólny: **brak ustaleń krytycznych, wysokich i średnich**; zostały pojedyncze uwagi drobne i informacyjne, zaplanowane albo świadomie przyjęte. Raport jest prywatny z tego samego powodu co poprzedni.
+
+## Przeglądy bezpieczeństwa po PR #32
+
+Przeglądy bezpieczeństwa trwały też po #32: każdy PR poziomu A miał osobny przegląd bezpieczeństwa, a przed wdrożeniem agenci przeprowadzili poszerzony audyt całej aplikacji. Publicznie nie ma jeszcze zbiorczego zestawienia liczb ustaleń po #32 ani liczby ustaleń otwartych na dzień wydania; raporty są prywatne, a w tym repozytorium wynik pojedynczego przeglądu jest tylko w opisach i komentarzach PR-ów (np. #157, #154). Właściciel może przekazać oceniającym te raporty na prośbę.
