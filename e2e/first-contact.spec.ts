@@ -142,7 +142,7 @@ for (const size of [
 
       await expect(photo).toBeVisible();
       await expect(
-        photo.getByText(/Każda wielka kolekcja zaczyna się od pierwszego kroku/),
+        photo.getByText(/Każda wielka kolekcja zaczyna się od jednego kroku/),
       ).toBeVisible();
 
       const photoBox = (await photo.boundingBox())!;

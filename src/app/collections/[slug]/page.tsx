@@ -307,13 +307,13 @@ export default async function CollectionPage({
                 „Miejsca w kolekcji”. */}
             <p className={panelStyles.guestQuestion}>Chcesz dodać tę kolekcję do swoich?</p>
             <Link className="button button--primary" href={album.signupHref}>
-              Tak, załóż konto
+              Tak, zakładam konto
             </Link>
             <Link className="button button--outline" href={album.loginHref}>
               Mam konto
             </Link>
             <p className={albumStyles.feedback}>
-              Wystarczy e-mail. Wrócisz tutaj i dodasz ją jednym kliknięciem.
+              Wystarczy e-mail. Wrócisz tutaj i dodasz kolekcję jednym kliknięciem.
             </p>
           </div>
         ) : album.kind === "explorer" ? (

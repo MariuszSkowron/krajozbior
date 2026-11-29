@@ -33,6 +33,11 @@ describe("renderSignInCodeEmail", () => {
     expect(email.text).not.toContain(greeting);
     expect(email.html).not.toContain(greeting);
     expect(email.text).toContain("Kod jest ważny 10 minut.");
+    expect(welcome.subject).toBe(`123456 — kod do założenia konta (${APP_NAME})`);
+    expect(welcome.text).toContain(`Twój kod do założenia konta (${APP_NAME}): 123456\n`);
+    expect(welcome.text).toContain("bez tego kodu nikt nie założy konta na ten adres.");
+    expect(welcome.text).not.toContain("nikt nie zaloguje się");
+    expect(welcome.html).toContain("Twój kod do założenia konta");
   });
 
   it("keeps a descriptive footer name", () => {

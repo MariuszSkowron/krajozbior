@@ -1107,10 +1107,10 @@ describe("public catalog pages", () => {
         expect(html).toContain("Brama");
         expect(html).toContain("<p");
         expect(html).toContain(">Chcesz dodać tę kolekcję do swoich?</p>");
-        expect(html).toContain(">Tak, załóż konto</a>");
+        expect(html).toContain(">Tak, zakładam konto</a>");
         expect(html).toContain(">Mam konto</a>");
         expect(html).toContain(
-          "Wystarczy e-mail. Wrócisz tutaj i dodasz ją jednym kliknięciem.</p>",
+          "Wystarczy e-mail. Wrócisz tutaj i dodasz kolekcję jednym kliknięciem.</p>",
         );
         expect(html).not.toContain("Z kontem zapiszesz tę kolekcję");
       });

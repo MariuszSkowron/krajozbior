@@ -12,7 +12,7 @@ export const WELCOME_TEXTS = {
   pageTitle: "Witaj — Krajozbiór",
   eventName: "Witaj w Krajozbiorze",
   placeName: "Cała Polska przed Tobą",
-  collectionTitle: "Karta powitalna",
+  collectionTitle: "Pierwszy krok",
   primaryAction: "Ruszam w drogę",
   skip: "Pomiń",
 } as const;
