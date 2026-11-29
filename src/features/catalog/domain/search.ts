@@ -140,6 +140,10 @@ export type SearchPhrase =
  * 3. A stem of 6+ letters ending in "ol" loses them: "kosciol" (kościół, kościoła) gives
  *    "kosci", which also starts "kosciele" (the "ó" alternates with "e" there).
  *
+ * 4. An adjective ending ("iego", "iej", "ich", "ych", "ym", "im", "ej", "kie", "gie") of a
+ *    word of 6+ letters goes instead of rules 1-3 when 4+ letters stay: "klodzkiej" gives
+ *    "klodzk", like "klodzka".
+ *
  * Known limits: a 4-letter word ("dwor") has no stem; a stem can be too wide ("zamk" meets
  * "Zamkowa" in an address, "kosci" meets "Kościuszko"), which the lower weight of a stem
  * match keeps lower in the order.
@@ -147,6 +151,17 @@ export type SearchPhrase =
 export function stemOf(folded: string): string | null {
   if (folded.length < 5) {
     return null;
+  }
+
+  // An adjective ending ("klodzkiej", "klodzkiego", "klodzkim", "klodzkie") goes first, so that
+  // every form meets the feminine name ("klodzka"); only from a word of 6+ letters, and only
+  // when 4+ letters stay.
+  if (folded.length >= 6) {
+    const adjective = folded.replace(/(?:iego|iej|ich|ych|ym|im|ej|(?<=[kg])ie)$/, "");
+
+    if (adjective !== folded && adjective.length >= 4) {
+      return adjective;
+    }
   }
 
   let stem = folded;

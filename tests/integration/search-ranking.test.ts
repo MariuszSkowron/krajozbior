@@ -272,6 +272,11 @@ describe("order of the public search results (guest context, RLS on)", () => {
     expect(titles(klodzko).indexOf("Ziemia Kłodzka")).toBeGreaterThanOrEqual(0);
     expect(titles(klodzko).indexOf("Ziemia Kłodzka")).toBeLessThan(3);
     expect(titles(sudety)).toContain("Ziemia Kłodzka");
+
+    // The adjective in its inflected forms meets the feminine name.
+    for (const typed of ["kłodzkiej", "kłodzką", "kłodzkie"]) {
+      expect(titles(await search(typed)), typed).toContain("Ziemia Kłodzka");
+    }
   });
 
   it("keeps a draft out of the results", async () => {

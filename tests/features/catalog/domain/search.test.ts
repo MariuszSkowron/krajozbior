@@ -115,6 +115,41 @@ describe("stemOf", () => {
     expect(stemOf("kosciola")).toBe("kosci");
   });
 
+  it("gives the forms of an adjective the stem of its feminine name", () => {
+    const name = foldSearchText("Ziemia Kłodzka");
+
+    for (const typed of ["kłodzkiej", "kłodzką", "kłodzkie", "kłodzkiego", "kłodzkim", "kłodzka"]) {
+      const stem = stemOf(foldSearchText(typed));
+
+      expect(stem, typed).not.toBeNull();
+      expect(
+        name.split(" ").some((part) => part.startsWith(stem!)),
+        typed,
+      ).toBe(true);
+    }
+  });
+
+  it("never cuts a short word to fewer than 4 letters", () => {
+    for (const word of [
+      "dobry",
+      "dobrej",
+      "ziemi",
+      "ziemia",
+      "wielki",
+      "ich",
+      "mostem",
+      "gimnazjum",
+    ]) {
+      const stem = stemOf(word);
+
+      expect(stem === null || stem.length >= 4, word).toBe(true);
+    }
+
+    expect(stemOf("dobrej")).toBe("dobr");
+    expect(stemOf("jego")).toBeNull();
+    expect(stemOf("zamkiem")).toBe("zamkiem");
+  });
+
   it("takes the mobile e only before the last letter and a final vowel only once", () => {
     expect(stemOf("zamek")).toBe("zamk");
     expect(stemOf("zamki")).toBe("zamk");
