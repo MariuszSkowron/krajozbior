@@ -116,7 +116,8 @@ describe("login page, step 2", () => {
     const html = await render({ kod: "wyslany" });
 
     expect(html).toContain("<h1>Wpisz kod z e-maila</h1>");
-    expect(html).toMatch(/Kod wysłaliśmy na adres <strong[^>]*>a…@example\.com<\/strong>/);
+    expect(html).toMatch(/Jeśli adres <strong[^>]*>a…@example\.com<\/strong>/);
+    expect(html).not.toContain("Kod wysłaliśmy");
     expect(html).toContain('action="/api/auth/code/verify"');
     expect(html).toContain('id="code-verify-code"');
     expect(html).toContain("autofocus");
@@ -180,9 +181,7 @@ describe("login page, step 2", () => {
 
     expect(html).toMatch(/<input id="code-verify-code"[^>]*autofocus/);
     expect(html).not.toContain("aria-invalid");
-    expect(html).toMatch(
-      /<input id="code-verify-code"[^>]*aria-describedby="code-hint code-status"/,
-    );
+    expect(html).toMatch(/<input id="code-verify-code"[^>]*aria-describedby="code-status"/);
     expect(html).toContain('id="code-status"');
   });
 

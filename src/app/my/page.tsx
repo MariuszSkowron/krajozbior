@@ -149,13 +149,13 @@ export default async function MyPage({
                 <dd data-testid="stat-regions">{statsValue.regions}</dd>
               </div>
               <div className={styles.stat}>
-                <dt>km w trasie (w linii prostej)</dt>
+                <dt>Km w trasie</dt>
                 <dd data-testid="stat-km">{formatKm(statsValue.kmInTransit)}</dd>
               </div>
             </dl>
             {statsValue.kmInTransit === 0 ? (
               <p className={styles.statsNote} data-testid="stat-km-note">
-                Liczymy odległość między wizytami potwierdzonymi tego samego dnia.
+                Liczymy w linii prostej między miejscami odwiedzonymi jednego dnia.
               </p>
             ) : null}
           </>

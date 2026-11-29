@@ -80,7 +80,7 @@ function TermsGateBody({
       {firstSignIn ? (
         <p role="status" className={styles.notice}>
           Założyliśmy nowe konto dla tego adresu. Masz konto na innym adresie? Wyloguj się i zaloguj
-          tamtym.
+          tamtym adresem.
         </p>
       ) : null}
       <p>Zaakceptuj regulamin. Najważniejsze zasady:</p>

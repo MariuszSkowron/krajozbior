@@ -83,7 +83,7 @@ test.describe("sign-in with a code in two steps", () => {
     await page.locator("#code-request-email").fill(email);
     await page.getByRole("button", { name: "Wyślij kod" }).click();
 
-    await expect(page.getByText("Kod wysłaliśmy na adres")).toContainText(/l-…\w@example\.com/);
+    await expect(page.getByText("Jeśli adres")).toContainText(/l-…\w@example\.com/);
     await expect(page.getByRole("main").getByRole("status")).toContainText("kod jest już w drodze");
     await expect(page.getByLabel("Kod z e-maila (6 cyfr)")).toBeFocused();
     await expect(page.locator("#code-request-email")).toHaveCount(0);
@@ -112,7 +112,7 @@ test.describe("sign-in with a code in two steps", () => {
     await page.getByRole("button", { name: "Wyślij kod" }).click();
 
     await expect(page.getByLabel("Kod z e-maila (6 cyfr)")).toBeVisible();
-    await expect(page.getByText("Kod wysłaliśmy na adres")).toContainText(longDomain);
+    await expect(page.getByText("Jeśli adres")).toContainText(longDomain);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

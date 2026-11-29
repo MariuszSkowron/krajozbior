@@ -221,7 +221,7 @@ describe("VisitConfirmation texts (D-49)", () => {
     const root = VisitConfirmation({ placeId: "p1", initialWanted: false, radiusM: 150 });
 
     expect(textOf(root)).toContain(
-      "Jesteś 6,2 km od miejsca. Wizytę potwierdzisz w promieniu 150 m od niego.",
+      "Jesteś 6,2 km od miejsca. Wizytę potwierdzisz w promieniu 150 m od niego.",
     );
   });
 
@@ -241,14 +241,14 @@ describe("VisitConfirmation texts (D-49)", () => {
 
     expect(
       textOf(VisitConfirmation({ placeId: "p1", initialWanted: false, radiusM: 1500 })),
-    ).toContain("w promieniu 1,5 km od niego.");
+    ).toContain("w promieniu 1,5 km od niego.");
 
     store.cursor = 0;
     store.refCursor = 0;
 
     expect(
       textOf(VisitConfirmation({ placeId: "p1", initialWanted: false, radiusM: 1000 })),
-    ).toContain("w promieniu 1 km od niego.");
+    ).toContain("w promieniu 1 km od niego.");
   });
 });
 
@@ -348,7 +348,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
 
     const root = VisitConfirmation(props);
 
-    expect(textOf(root)).not.toContain("Nie mamy zgody na lokalizację");
+    expect(textOf(root)).not.toContain("Nie mamy dostępu do lokalizacji");
     expect(textOf(buttonOf(root))).toBe("Potwierdzam wizytę na miejscu");
   });
 

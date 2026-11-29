@@ -245,7 +245,7 @@ test.describe("confirming a visit on site", () => {
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     await expect(
       page.getByText(
-        "Lokalizacja jest zbyt niedokładna (±500 m). Spróbuj na zewnątrz albo zaznacz wizytę z przeszłości.",
+        "Lokalizacja jest zbyt niedokładna (±500 m). Spróbuj na zewnątrz albo zaznacz wcześniejszą wizytę.",
       ),
     ).toBeVisible();
     expect(await visitCount(EXPLORER_A)).toBe(0);
@@ -260,7 +260,7 @@ test.describe("confirming a visit on site", () => {
     await openBridge(denied);
     await denied.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     await expect(
-      denied.getByRole("alert").filter({ hasText: "Nie mamy zgody na lokalizację." }),
+      denied.getByRole("alert").filter({ hasText: "Nie mamy dostępu do lokalizacji." }),
     ).toBeVisible();
     await expectNoAccessibilityViolations(denied);
     expect(await visitCount(EXPLORER_A)).toBe(0);

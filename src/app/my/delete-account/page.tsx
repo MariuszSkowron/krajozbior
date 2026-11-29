@@ -81,7 +81,7 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
             ustawienia profilu).
           </li>
           <li>Twój adres e-mail i dane logowania.</li>
-          <li>Sesje na wszystkich urządzeniach: wylogujemy Cię wszędzie.</li>
+          <li>Wylogujemy Cię na wszystkich urządzeniach.</li>
         </ul>
       </section>
 

@@ -25,7 +25,7 @@ export function describeOwnFailure(status: number, body: Body): Failure {
     case 400:
       return failure("Popraw zaznaczone pola.");
     case 401:
-      return failure("Sesja wygasła. Zaloguj się ponownie.");
+      return failure("Zaloguj się ponownie.");
     case 404:
       return failure("Nie znaleziono. Ta kolekcja albo miejsce mogło zostać usunięte.");
     case 413:

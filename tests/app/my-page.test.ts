@@ -214,7 +214,7 @@ describe("profile page", () => {
     expect(html).toMatch(/<dl[^>]*data-testid="profile-stats"/);
     expect(html).toMatch(/<dt>Odkryte miejsca<\/dt><dd[^>]*>12<\/dd>/);
     expect(html).toMatch(/<dt>Odkryte regiony<\/dt><dd[^>]*>3<\/dd>/);
-    expect(html).toMatch(/<dt>km w trasie \(w linii prostej\)<\/dt><dd[^>]*>148,3<\/dd>/);
+    expect(html).toMatch(/<dt>Km w trasie<\/dt><dd[^>]*>148,3<\/dd>/);
     // The tile of legendary cards waits for E6 (Q14).
     expect(html).not.toContain("legendarn");
     expect(html).not.toContain("stat-km-note");
@@ -228,7 +228,7 @@ describe("profile page", () => {
 
     const html = renderToStaticMarkup(await MyPage());
 
-    expect(html).toContain("Liczymy odległość między wizytami potwierdzonymi tego samego dnia.");
+    expect(html).toContain("Liczymy w linii prostej między miejscami odwiedzonymi jednego dnia.");
   });
 
   it.each([

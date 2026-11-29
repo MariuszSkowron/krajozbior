@@ -34,12 +34,25 @@ import styles from "./search.module.css";
 // public, always read in the guest context: a signed-in curator sees what a guest sees.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Szukaj — Krajozbiór" };
-
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
+}
+
+// The tab title follows the heading of the page: results for a usable phrase, otherwise the
+// list of all collections.
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}): Promise<Metadata> {
+  const phrase = (first((await searchParams).q) ?? "").trim();
+  const usable = phrase.length >= 2 && phrase.length <= SEARCH_MAX_LENGTH;
+
+  return {
+    title: usable ? `Wyniki dla „${phrase}” — Krajozbiór` : "Wszystkie kolekcje — Krajozbiór",
+  };
 }
 
 // A failure of the database is logged by class only and handled by error.tsx next to this page

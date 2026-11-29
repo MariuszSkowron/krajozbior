@@ -240,7 +240,9 @@ test.describe("golden path of a new explorer on a phone", () => {
 
     // Without the permission the check on site is refused.
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: /zgody na lokalizację/ })).toBeVisible();
+    await expect(
+      page.getByRole("alert").filter({ hasText: /dostępu do lokalizacji/ }),
+    ).toBeVisible();
 
     // The explorer takes the other way: a visit from the past, date unknown.
     await page.getByRole("button", { name: "Zaznaczam wcześniejszą wizytę" }).click();
@@ -253,7 +255,7 @@ test.describe("golden path of a new explorer on a phone", () => {
     const marker = main.getByText(/^Z przeszłości/);
 
     // The refusal of the location is no longer on the screen, and "Sprawdź ponownie" is gone.
-    await expect.soft(main.getByText(/zgody na lokalizację/)).toHaveCount(0);
+    await expect.soft(main.getByText(/dostępu do lokalizacji/)).toHaveCount(0);
     await expect.soft(main.getByRole("button", { name: "Sprawdź ponownie" })).toHaveCount(0);
     // Exactly one visit marker, and no "Chcę zobaczyć" for a visited place.
     await expect.soft(marker).toHaveCount(1);

@@ -326,8 +326,8 @@ function VisitSection({
             Zaloguj się
           </Link>
           <p className={albumStyles.feedback}>
-            Z kontem potwierdzisz tu wizytę albo zaznaczysz dawną — miejsce trafi do Twojego albumu.
-            Wrócisz na tę stronę.
+            Z kontem potwierdzisz tu wizytę albo zaznaczysz wcześniejszą — miejsce trafi do Twojego
+            albumu. Wrócisz na tę stronę.
           </p>
         </div>
       ) : visit.kind === "explorer" ? (

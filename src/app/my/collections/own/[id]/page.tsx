@@ -21,6 +21,7 @@ import {
   RemoveEntryButton,
 } from "../own-collection-actions";
 import { OwnCollectionForm } from "../own-collection-form";
+import { OwnPlaceSearchInput } from "../own-place-search-input";
 import styles from "../own.module.css";
 
 // Private page: rendered on every request, never cached by a shared cache.
@@ -169,13 +170,10 @@ export default async function OwnCollectionPage({ params, searchParams }: Props)
         >
           <div className={styles.searchField}>
             <label htmlFor="q">Nazwa albo adres miejsca</label>
-            <input
-              id="q"
-              name="q"
-              type="search"
+            <OwnPlaceSearchInput
+              collectionId={collection.id}
+              appliedPhrase={phrase ?? ""}
               maxLength={SEARCH_MAX_LENGTH}
-              defaultValue={phrase ?? ""}
-              autoComplete="off"
             />
           </div>
           <button type="submit" className="button button--outline">
