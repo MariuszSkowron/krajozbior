@@ -210,6 +210,11 @@
   gap: var(--space-xs);
   align-content: center;
   min-width: 0;
+}
+
+/* Wcięcie tylko w wierszu ze zdjęciem (karta ma tam `padding: 0`); wpis bez zdjęcia zostaje
+   przy wcięciu samej karty. */
+.newsRow .newsText {
   padding: var(--space-md) var(--space-md) var(--space-md) 0;
 }
 

@@ -187,7 +187,7 @@ test.describe("profile and logout", () => {
     await page.context().close();
   });
 
-  test("the vault is a full-width banner; its button is the only keyboard stop and leads to the welcome card", async ({
+  test("the vault button is the only keyboard stop and leads to the welcome card", async ({
     browser,
   }) => {
     const page = await signedInPage(browser, 1280);
@@ -264,6 +264,70 @@ test.describe("profile and logout", () => {
       expect(overflow).toBeLessThanOrEqual(0);
       await page.context().close();
     }
+  });
+
+  test("the two zones stand side by side only when the content is wide enough, and the numbers never break", async ({
+    browser,
+  }) => {
+    // Every number stays on one line and its box is the width of the digits, not broken in the
+    // middle; the account panel content is centred vertically (no empty strip under the numbers).
+    async function inspect(page: Page) {
+      const main = page.getByRole("main");
+      const panelLocator = main.locator("[class*='accountPanel']");
+      const panel = (await panelLocator.boundingBox())!;
+      const vault = (await main.getByTestId("profile-vault").boundingBox())!;
+      const lines = await main
+        .getByTestId("profile-stats")
+        .locator("dd")
+        .evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const size = parseFloat(getComputedStyle(node).fontSize);
+
+            return node.getBoundingClientRect().height / size;
+          }),
+        );
+      const gaps = await panelLocator.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const first = node.firstElementChild!.getBoundingClientRect();
+        const last = node.lastElementChild!.getBoundingClientRect();
+
+        return { top: first.top - box.top, bottom: box.bottom - last.bottom };
+      });
+
+      return { panel, vault, lines, gaps };
+    }
+
+    // 1024 px: the content area is narrower than 57 rem, so one column: account panel, then vault.
+    const narrow = await signedInPage(browser, 1024);
+    const stacked = await inspect(narrow);
+
+    expect(stacked.vault.y).toBeGreaterThanOrEqual(stacked.panel.y + stacked.panel.height - 1);
+    for (const line of stacked.lines) {
+      expect(line).toBeLessThanOrEqual(1.6);
+    }
+    await narrow.context().close();
+
+    // 1280 px with the side menu collapsed: wide content, two zones.
+    const wide = await signedInPage(browser, 1280);
+    const collapse = wide
+      .locator('nav[aria-label="Główna"]')
+      .getByRole("button", { name: "Zwiń menu" });
+
+    await expect(wide.getByTestId("profile-stats")).toBeVisible();
+    if (await collapse.isVisible()) {
+      await collapse.click();
+    }
+    const sideBySide = await inspect(wide);
+
+    expect(Math.abs(sideBySide.panel.y - sideBySide.vault.y)).toBeLessThanOrEqual(4);
+    expect(sideBySide.vault.x).toBeGreaterThanOrEqual(
+      sideBySide.panel.x + sideBySide.panel.width - 1,
+    );
+    for (const line of sideBySide.lines) {
+      expect(line).toBeLessThanOrEqual(1.6);
+    }
+    expect(Math.abs(sideBySide.gaps.top - sideBySide.gaps.bottom)).toBeLessThanOrEqual(4);
+    await wide.context().close();
   });
 
   test("the bottom bar item leads to the profile", async ({ browser }) => {

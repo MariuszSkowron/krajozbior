@@ -435,6 +435,8 @@ test.describe("aktualności ze zdjęciami", () => {
         )
         .toBeGreaterThan(0);
       await expect(without.locator("img")).toHaveCount(0);
+      // Entry without a photo: the text adds no inset of its own to the card's padding.
+      await expect(without.locator("> div")).toHaveCSS("padding", "0px");
       await section.scrollIntoViewIfNeeded();
       await mkdir(SHOTS, { recursive: true });
       await section.screenshot({ path: join(SHOTS, `start-aktualnosci-${width}.png`) });

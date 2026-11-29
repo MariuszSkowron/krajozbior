@@ -21,6 +21,12 @@
   }
 }
 
+/* Profil jest kontenerem zapytań: dwie strefy obok siebie zależą od szerokości obszaru treści
+   (z menu bocznym albo bez), nie od szerokości okna. */
+.page.profile {
+  container: profile / inline-size;
+}
+
 /* Spokojna informacja nad profilem (np. „Masz już konto z tym adresem”). */
 .notice {
   margin: 0;
@@ -62,10 +68,6 @@
     align-items: stretch;
   }
 
-  .topRowVault {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
-  }
-
   .accountPanel {
     padding: var(--space-xl);
     align-content: start;
@@ -80,6 +82,23 @@
   .topRow:not(.topRowVault) .statsZone {
     padding-inline-start: var(--space-xl);
     border-inline-start: 1px solid var(--color-border-subtle);
+  }
+}
+
+/* Ze Skrytką dwie strefy stoją obok siebie dopiero, gdy obszar treści jest dość szeroki: panel
+   konta (trzy liczby po 9 rem + 2 odstępy 1 rem + wcięcia 2 × 2 rem = 33 rem) i Skrytka (22 rem)
+   z odstępem 1,5 rem to 56,5 rem, zaokrąglone do 57 rem. Węższy obszar (tablet, okno z menu
+   bocznym ok. 1024 px): jedna kolumna. */
+@container profile (min-width: 57rem) {
+  .topRowVault {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: stretch;
+  }
+
+  .topRowVault .accountPanel {
+    padding: var(--space-xl);
+    /* Panel jest tak wysoki jak Skrytka: treść w pionie na środku, bez pustego pasa pod liczbami. */
+    align-content: center;
   }
 
   .topRowVault .statsZone {
@@ -304,7 +323,8 @@
 .vaultButton {
   justify-self: center;
   text-align: center;
-  border-color: var(--color-border-strong);
+  /* Skrytka ma zawsze nocne tło; obrys w kolorze tekstu drugorzędnego daje ok. 10:1 (min. 3:1). */
+  border-color: var(--color-text-secondary);
 }
 
 @media (min-width: 48rem) {
@@ -338,8 +358,9 @@
   }
 }
 
-/* Zwarta Skrytka obok panelu konta: jedna kolumna, karta ok. 13 rem, bez pustych obszarów. */
-@media (min-width: 64rem) {
+/* Zwarta Skrytka obok panelu konta (ten sam próg kontenera co układ dwóch stref): jedna
+   kolumna, karta ok. 13 rem, bez pustych obszarów. Poniżej progu zostaje baner z 48 rem. */
+@container profile (min-width: 57rem) {
   .vaultPanel {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
