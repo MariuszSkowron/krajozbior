@@ -47,6 +47,11 @@ export function CollectionCover({
   return (
     <figure className={styles.figure}>
       <div className={`${styles.cover} ${styles.withPhoto}`}>
+        {whole ? (
+          // Puste pasy po bokach wypełnia rozmyta, przyciemniona kopia tego samego zdjęcia (ozdoba).
+          // eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora
+          <img className={styles.photoBackdrop} src={thumb} alt="" aria-hidden="true" />
+        ) : null}
         {/* eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora */}
         <img
           className={whole ? styles.photoWhole : styles.photo}

@@ -57,6 +57,13 @@
   width: 100%;
 }
 
+/* Pytanie do gościa nad przyciskami: wyraźniejsze niż zdanie pomocnicze, bez roli nagłówka. */
+.guestQuestion {
+  margin: 0;
+  font-weight: var(--font-weight-strong);
+  color: var(--color-text-strong);
+}
+
 .places {
   gap: var(--space-md);
 }

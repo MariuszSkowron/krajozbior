@@ -6,6 +6,7 @@ import {
   coverCreditColumns,
   toCardCover,
 } from "./collection-cover-sql";
+import { pickBannerPhoto } from "../domain/collection-cover";
 import { placeInPublicCollection, publishedCollection } from "./public-visibility";
 import type { TransactionContext } from "@/lib/db/user-context";
 
@@ -56,6 +57,9 @@ const placeColumns = `id, organization_id as "organizationId", name, description
   visit_radius_m as "visitRadiusM", version`;
 
 const first = <T>(rows: readonly T[]): T | null => rows[0] ?? null;
+
+// How many photos (one per place, in the order of the cover) the banner may choose from.
+const BANNER_COVER_CANDIDATES = 12;
 
 // The CHECK keeps `extra_regions` clean; an unknown value is still dropped on the way out.
 const knownRegions = (raw: unknown): Region[] => (Array.isArray(raw) ? raw.filter(isRegion) : []);
@@ -677,17 +681,35 @@ export const postgresCatalogRepository: CatalogRepository = {
     }));
     // The cover with its credit. The guest context leaves only a photo everyone may see; the
     // application role has no grant on the `hidden_*` columns, so the query does not read them.
-    const cover = first(
-      await tx.em.execute<NonNullable<PublishedCollection["cover"]>[]>(
+    // The banner is wide, so a landscape photo of the collection wins over a portrait one; the
+    // candidates come in the usual order (the curator's choice, then the places by position).
+    const picked = pickBannerPhoto(
+      await tx.em.execute<
+        (NonNullable<PublishedCollection["cover"]> & {
+          k: number;
+          place_pos: number;
+          photo_pos: number;
+        })[]
+      >(
         `select ${coverCreditColumns("ph")},
                 ph.place_id as "placeId", pl.name as "placeName"
            from public.collections c
-           ${collectionCoverLateral("ph")}
+           ${collectionCoverLateral("ph", BANNER_COVER_CANDIDATES)}
            join public.places pl on pl.id = ph.place_id
-          where c.id = ? and ph.id is not null`,
+          where c.id = ? and ph.id is not null
+          order by ph.k, ph.place_pos, ph.photo_pos`,
         [collection.id],
       ),
     );
+    // The ordering columns are not part of the cover.
+    let cover: PublishedCollection["cover"] = null;
+
+    if (picked !== null) {
+      const { k, place_pos, photo_pos, ...photo } = picked;
+
+      void [k, place_pos, photo_pos];
+      cover = photo;
+    }
     const { organizationName, organizationSlug, contentUpdatedAt, ...rest } = collection;
 
     return {

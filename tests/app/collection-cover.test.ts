@@ -75,6 +75,23 @@ describe("CollectionCover (nagłówek kolekcji, E4-3, R3)", () => {
     }
   });
 
+  it("fills the sides of a whole (portrait or panorama) photo with a decorative blurred copy", () => {
+    const html = renderToStaticMarkup(show({ ...cover, width: 600, height: 900 }));
+    const backdrop = html.match(/<img[^>]*alt=""[^>]*>/)?.[0] ?? "";
+
+    expect(html.match(/<img/g)).toHaveLength(2);
+    expect(backdrop).toContain('aria-hidden="true"');
+    expect(backdrop).toContain(`/media/p/${cover.photoId}/w400`);
+    expect(html.indexOf(backdrop)).toBeLessThan(html.indexOf('alt="Zamek testowy"'));
+  });
+
+  it("uses no backdrop for a landscape photo that fills the banner", () => {
+    const html = renderToStaticMarkup(show(cover));
+
+    expect(html.match(/<img/g)).toHaveLength(1);
+    expect(html).not.toContain('alt=""');
+  });
+
   it("keeps the title readable without a photo: a placeholder cover, no figure, no credit", () => {
     const html = renderToStaticMarkup(show(null));
 

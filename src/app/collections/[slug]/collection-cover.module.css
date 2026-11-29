@@ -44,6 +44,20 @@
   object-fit: contain;
 }
 
+/* Tło za zdjęciem pokazanym w całości: powiększona, rozmyta i przyciemniona kopia tego samego
+   zdjęcia wypełnia puste pasy po bokach. Sama miniatura wystarcza, bo i tak jest rozmyta.
+   Przyciemnienie z tokenu; gradient pod tekstem zostaje, więc kontrast tytułu się nie zmienia. */
+.photoBackdrop {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(var(--space-lg)) brightness(0.6);
+  transform: scale(1.15);
+}
+
 .withPhoto::after {
   content: "";
   position: absolute;

@@ -199,7 +199,21 @@ describe("public catalog pages", () => {
       await collectionPage.generateMetadata({ params: Promise.resolve({ slug: next() }) }),
     ).toEqual({
       title: "Wieże <Tczewa> — Krajozbiór",
+      description: "Krótki opis",
+      openGraph: {
+        title: "Wieże <Tczewa> — Krajozbiór",
+        description: "Krótki opis",
+        type: "website",
+      },
     });
+
+    mocks.collection.mockResolvedValueOnce({
+      status: "ok",
+      value: { ...collection, summary: "" },
+    });
+    expect(
+      await collectionPage.generateMetadata({ params: Promise.resolve({ slug: next() }) }),
+    ).toEqual({ title: "Wieże <Tczewa> — Krajozbiór" });
 
     mocks.collection.mockResolvedValueOnce({ status: "not_found" });
     expect(
@@ -1051,11 +1065,12 @@ describe("public catalog pages", () => {
         expect(html).not.toContain("Filtr miejsc");
         expect(html).toContain(`href="/places/${second.id}"`);
         expect(html).toContain("Brama");
-        expect(html).toContain(">Załóż konto</a>");
-        expect(html).toContain(">Zaloguj się</a>");
-        expect(html).toContain(
-          "Z kontem zapiszesz tę kolekcję i zaczniesz zbierać jej miejsca. Wrócisz na tę stronę.",
-        );
+        expect(html).toContain("<p");
+        expect(html).toContain(">Chcesz dodać tę kolekcję do swoich?</p>");
+        expect(html).toContain(">Tak, dodaj</a>");
+        expect(html).toContain(">Mam konto</a>");
+        expect(html).toContain(">Wystarczy e-mail. Wrócisz prosto tutaj.</p>");
+        expect(html).not.toContain("Z kontem zapiszesz tę kolekcję");
       });
     });
   });

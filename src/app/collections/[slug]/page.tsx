@@ -28,7 +28,11 @@ import {
   type VisitKind,
 } from "@/features/catalog/domain/album-view";
 import { landLine, regionsLabelOf } from "@/features/catalog/domain/collection";
-import { ogCoverDescription, ogImageUrl } from "@/features/catalog/domain/collection-cover";
+import {
+  metaDescription,
+  ogCoverDescription,
+  ogImageUrl,
+} from "@/features/catalog/domain/collection-cover";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import { listMyVisitKindsOfCollection } from "@/features/visits/application/mark-past-visits";
@@ -168,17 +172,25 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const image = ogImageUrl(process.env.BETTER_AUTH_URL, result.value.cover);
 
   const cover = result.value.cover;
+  // Opis strony z streszczenia kolekcji (inaczej każda kolekcja pokazywałaby w linku ten sam
+  // slogan serwisu); bez streszczenia zostaje opis serwisu z `layout.tsx`.
+  const summary = metaDescription(result.value.summary);
+  const withSummary = summary === "" ? {} : { description: summary };
 
   if (image === null || cover === null) {
-    return { title };
+    return summary === ""
+      ? { title }
+      : { title, ...withSummary, openGraph: { title, description: summary, type: "website" } };
   }
 
-  // Autor i licencja w opisie podglądu (licencje CC wymagają uznania autorstwa); `alt` obrazu to
-  // opis zdjęcia.
-  const description = ogCoverDescription(cover);
+  // Do opisu podglądu dochodzi autor i licencja okładki (licencje CC wymagają uznania
+  // autorstwa); `alt` obrazu to opis zdjęcia.
+  const credit = ogCoverDescription(cover);
+  const description = summary === "" ? credit : `${summary} ${credit}`;
 
   return {
     title,
+    ...withSummary,
     openGraph: {
       title,
       description,
@@ -282,15 +294,16 @@ export default async function CollectionPage({
         </div>
         {album.kind === "guest" ? (
           <div className={`${albumStyles.guestAction} ${panelStyles.introAction}`}>
+            {/* Pytanie jest zwykłym akapitem, nie nagłówkiem: pod `h1` okładki następuje `h2`
+                „Miejsca w kolekcji”. */}
+            <p className={panelStyles.guestQuestion}>Chcesz dodać tę kolekcję do swoich?</p>
             <Link className="button button--primary" href={album.signupHref}>
-              Załóż konto
+              Tak, dodaj
             </Link>
             <Link className="button button--outline" href={album.loginHref}>
-              Zaloguj się
+              Mam konto
             </Link>
-            <p className={albumStyles.feedback}>
-              Z kontem zapiszesz tę kolekcję i zaczniesz zbierać jej miejsca. Wrócisz na tę stronę.
-            </p>
+            <p className={albumStyles.feedback}>Wystarczy e-mail. Wrócisz prosto tutaj.</p>
           </div>
         ) : album.kind === "explorer" ? (
           <div className={panelStyles.introAction}>

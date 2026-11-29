@@ -23,9 +23,13 @@ import type { CollectionCover } from "../application/catalog-types";
 // by `collection_places`, then the first ready photo of each place through the index
 // `(place_id, position)`), so no branch scans the whole table of photos: the sort key `k` puts
 // the chosen photo first.
-export const collectionCoverLateral = (alias: string) => `left join lateral (
+//
+// `limit` is 1 for the single cover; the page of a collection takes several candidates (in the
+// same order, exposed as `k`, `place_pos`, `photo_pos`) and picks a landscape one in code.
+export const collectionCoverLateral = (alias: string, limit = 1) => `left join lateral (
       select u.id, u.place_id, u.width, u.height, u.alt_text, u.title, u.author_text, u.author_url,
-             u.source_url, u.source_kind, u.license_code, u.license_url, u.license_label
+             u.source_url, u.source_kind, u.license_code, u.license_url, u.license_label,
+             u.k, u.place_pos, u.photo_pos
         from (
           (select ph.id, ph.place_id, ph.width, ph.height, ph.alt_text, ph.title, ph.author_text, ph.author_url,
                   ph.source_url, ph.source_kind, ph.license_code, ph.license_url, ph.license_label,
@@ -51,7 +55,7 @@ export const collectionCoverLateral = (alias: string) => `left join lateral (
             where cp.collection_id = c.id)
         ) u
        order by u.k, u.place_pos, u.photo_pos
-       limit 1
+       limit ${Math.max(1, Math.trunc(limit))}
     ) ${alias} on true`;
 
 /**
