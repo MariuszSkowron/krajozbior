@@ -168,14 +168,56 @@ function Invoke-HostKeyScan([string]$tool, [int]$port, [string]$address) {
   return (@($lines | Where-Object { $_ -is [string] }) -join "`n")
 }
 
-# First ED25519 host key from host-key scan output ("host ssh-ed25519 AAAA...").
-function ConvertFrom-HostKeyScan([string]$text) {
+# First ED25519 host key from host-key scan output or from a known_hosts file ("host ssh-ed25519
+# AAAA..."; the host is "address" or "[address]:port"). Returns $null when there is none.
+function Find-HostKey([string]$text) {
   foreach ($line in ($text -split "`r?`n")) {
     if ($line -match '^\S+\s+(ssh-ed25519)\s+([A-Za-z0-9+/]+={0,2})\s*$') {
       return @{ Type = $Matches[1]; Key = $Matches[2] }
     }
   }
-  throw 'no ED25519 host key in the scan output'
+  return $null
+}
+
+function ConvertFrom-HostKeyScan([string]$text) {
+  $found = Find-HostKey $text
+  if (-not $found) { throw 'no ED25519 host key in the scan output' }
+  return $found
+}
+
+# Second way to read the host key. The Windows ssh-keyscan does not know the key exchange method
+# sntrup761x25519-sha512@openssh.com that Ubuntu 24.04 (OpenSSH 9.6) offers, and ends with
+# "choose_kex: unsupported KEX method" without a key (first deployment, 29.11), while ssh.exe
+# connects fine. So ssh.exe makes a throw-away connection with accept-new and a temporary
+# known_hosts file: the login fails (BatchMode, no key), but the server key is stored in that
+# file, and only that file is read here. The temporary file is always deleted; the real known_hosts
+# is written by the caller after the owner confirms the fingerprint. Returns $null when no key.
+function Invoke-HostKeyViaClient([string]$sshTool, [int]$port, [string]$address, [string]$tempFile) {
+  $old = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    if (Test-Path -LiteralPath $tempFile) { Remove-Item -LiteralPath $tempFile -Force }
+    & $sshTool -o 'StrictHostKeyChecking=accept-new' -o "UserKnownHostsFile=$tempFile" -o 'HashKnownHosts=no' `
+      -o 'HostKeyAlgorithms=ssh-ed25519' -o 'BatchMode=yes' -o 'PasswordAuthentication=no' `
+      -o 'ConnectTimeout=20' -p $port "kz-hostkey@$address" exit 2>$null | Out-Null
+    if (-not (Test-Path -LiteralPath $tempFile)) { return $null }
+    return (Find-HostKey ([IO.File]::ReadAllText($tempFile)))
+  }
+  finally {
+    $ErrorActionPreference = $old
+    if (Test-Path -LiteralPath $tempFile) { Remove-Item -LiteralPath $tempFile -Force }
+  }
+}
+
+# Host key for the first connection: the scan first, ssh.exe when the scan returns no key.
+function Get-ServerHostKey([string]$scanTool, [string]$sshTool, [int]$port, [string]$address, [string]$tempFile) {
+  $found = Find-HostKey (Invoke-HostKeyScan $scanTool $port $address)
+  if ($found) { return $found }
+  $found = Invoke-HostKeyViaClient $sshTool $port $address $tempFile
+  if ($found) { return $found }
+  throw ('Nie udalo sie odczytac klucza serwera ani przez ssh-keyscan, ani przez ssh. ' +
+    'Sprawdz adres i port w serwer.conf oraz czy serwer odpowiada. Obejscie reczne: skopiuj linie ' +
+    'ssh-ed25519 swojego serwera z ~/.ssh/known_hosts do pliku known_hosts w folderze sekretow (podfolder ssh).')
 }
 
 # OpenSSH fingerprint format: SHA256:<base64 of the SHA-256 of the key blob, no padding>.
