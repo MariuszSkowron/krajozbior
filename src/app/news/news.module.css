@@ -181,10 +181,6 @@
     min-block-size: 14rem;
   }
 
-  .featured {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
   /* Karta bez zdjęcia: jedna kolumna na całą szerokość, bez pustej kolumny zdjęcia (S-1). */
   .card.plain {
     grid-template-columns: minmax(0, 1fr);

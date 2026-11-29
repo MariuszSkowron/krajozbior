@@ -72,12 +72,12 @@ export function NewsEventDays({ card }: Readonly<{ card: PublicNewsCard }>) {
 /**
  * Wybór pliku na karcie (S-3, M-1): zwykła karta zawsze bierze miniaturę `w400` (jej kolumna
  * zdjęcia ma na komputerze najwyżej 25 rem = 400 px, więc miniatura nie jest rozciągnięta), nie ma
- * więc `srcset` ani `sizes` i lista nie pobiera plików głównych. Tylko karta wyróżniona (jedna na
- * liście) ma kolumnę około 650 px i pozwala przeglądarce wziąć plik główny od 48 rem; na telefonie
- * kolumna jest wąska i wystarcza miniatura.
+ * więc `srcset` ani `sizes` i lista nie pobiera plików głównych. Karta wyróżniona (jedna na
+ * liście) ma to samo pole zdjęcia co pozostałe (równa kolumna), więc różni się tylko tytułem i
+ * obramowaniem; jej `sizes` pozwala wziąć ostrzejszy plik przy gęstym ekranie.
  */
 export function cardImageSizes(featured: boolean): string | undefined {
-  return featured ? "(min-width: 48rem) 40rem, 8rem" : undefined;
+  return featured ? "(min-width: 48rem) 25rem, 8rem" : undefined;
 }
 
 /**
