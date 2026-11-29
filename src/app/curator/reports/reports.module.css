@@ -176,6 +176,11 @@
   color: var(--color-text-secondary);
 }
 
+/* Stała szerokość: napis stanu nie przesuwa się przy zmianie „Wyłącz” na „Włącz”. */
+.digestButton {
+  min-width: 6.5rem;
+}
+
 .digestError {
   margin: 0;
   color: var(--color-feedback-danger);

@@ -115,10 +115,15 @@ export default async function CuratorReports({
         <form className={styles.digest} action={setDigestSetting}>
           <input type="hidden" name="organizationId" value={organization.id} />
           <input type="hidden" name="enabled" value={digest.enabled ? "false" : "true"} />
-          <p className={styles.digestState} aria-live="polite">
+          <input type="hidden" name="state" value={state} />
+          <p id="digest-state" className={styles.digestState} aria-live="polite">
             E-mail o nowych zgłoszeniach: {digest.enabled ? "włączony" : "wyłączony"}
           </p>
-          <button type="submit" className="button button--outline">
+          <button
+            type="submit"
+            className={`button button--outline ${styles.digestButton}`}
+            aria-describedby="digest-state"
+          >
             {digest.enabled ? "Wyłącz" : "Włącz"}
           </button>
           {digestFailed ? (

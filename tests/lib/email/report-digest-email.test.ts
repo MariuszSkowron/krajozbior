@@ -21,7 +21,7 @@ describe("renderReportDigestEmail", () => {
     expect(text).toContain(`Sprawdź w panelu: ${link}`);
     expect(text.split(link)).toHaveLength(2);
     expect(text).toContain(
-      "Dostajesz tę wiadomość, bo jesteś w zespole Gmina Testowa. Możesz ją wyłączyć na tej samej stronie.",
+      "Dostajesz tę wiadomość, bo jesteś w zespole Gmina Testowa. Wyłączysz ją w panelu zgłoszeń.",
     );
     expect(text).toContain("Polityka prywatności: https://krajozbior.example/polityka-prywatnosci");
     expect(html).toContain("Nowe: 3. Czeka razem: 7.");

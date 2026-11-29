@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getRequestActor, loginHref } from "@/app/request-actor";
+import { isReportQueueState } from "@/features/reports/domain/report";
 import { setReportDigestSetting } from "@/features/reports/application/report-digest-optout";
 import { getDigestOptOutDeps } from "@/features/reports/infrastructure/postgres-digest-optout-repository";
 import { logFailure } from "@/lib/log-failure";
@@ -38,7 +39,20 @@ export async function setDigestSetting(formData: FormData): Promise<void> {
 
   revalidatePath("/curator/reports");
 
-  if (!saved && UUID.test(organizationId)) {
-    redirect(`/curator/reports?organization=${organizationId}&digest=error`);
+  if (UUID.test(organizationId)) {
+    // Both outcomes land on a clean address, so the failure notice of an earlier try
+    // does not stay next to a saved switch.
+    const state = formData.get("state")?.toString() ?? "";
+    const query = new URLSearchParams({ organization: organizationId });
+
+    if (isReportQueueState(state)) {
+      query.set("state", state);
+    }
+
+    if (!saved) {
+      query.set("digest", "error");
+    }
+
+    redirect(`/curator/reports?${query.toString()}`);
   }
 }
