@@ -57,8 +57,8 @@ describe("the distance of the next goal", () => {
     expect(nextGoalParts(15)).toEqual({ lead: "Kolejny cel jest blisko:", trail: "" });
     // the rounded distance decides: 15.4 km is shown as 15 km, so it is still „blisko”
     expect(nextGoalParts(15.4)).toEqual({ lead: "Kolejny cel jest blisko:", trail: "" });
-    expect(nextGoalParts(15.5)).toEqual({ lead: "Kolejny cel:", trail: " · 16 km" });
-    expect(nextGoalParts(42.4)).toEqual({ lead: "Kolejny cel:", trail: " · 42 km" });
+    expect(nextGoalParts(15.5)).toEqual({ lead: "Kolejny cel:", trail: ", 16 km" });
+    expect(nextGoalParts(42.4)).toEqual({ lead: "Kolejny cel:", trail: ", 42 km" });
   });
 
   it("gives no distance when it is not known", () => {

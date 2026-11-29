@@ -204,11 +204,11 @@ test.describe("the competition path", () => {
         .first(),
     ).toBeAttached();
 
-    const next = explorer.getByRole("list", { name: "Co dalej" });
+    const next = explorer.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
     await expect(next).toContainText(title);
-    await expect(next).toContainText("1/1 odwiedzone");
-    await expect(next).toContainText("Kolekcja kompletna");
+    await expect(next).toContainText("1 z 1 odkrytych");
+    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
     await expect(next).not.toContainText("Kolejny cel");
 
     await explorer.goto("/my/collections");
