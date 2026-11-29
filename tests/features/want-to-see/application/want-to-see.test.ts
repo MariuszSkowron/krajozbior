@@ -133,7 +133,14 @@ describe("removeFromWantToSee", () => {
 describe("listWantToSee", () => {
   it("returns the places of the repository without counting against the limit", async () => {
     const places = [
-      { id: PLACE, name: "Most", address: "Tczew", savedAt: new Date(0), visited: true },
+      {
+        id: PLACE,
+        name: "Most",
+        address: "Tczew",
+        savedAt: new Date(0),
+        visited: true,
+        thumb: null,
+      },
     ];
     const { deps, reserve } = makeDeps({ listPlaces: async () => places });
 

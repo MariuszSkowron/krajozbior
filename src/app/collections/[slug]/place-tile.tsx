@@ -37,7 +37,8 @@ export function PlaceTile({
   place,
   state,
   pick,
-}: Readonly<{ place: TilePlace; state: TileState; pick?: ReactNode }>) {
+  note,
+}: Readonly<{ place: TilePlace; state: TileState; pick?: ReactNode; note?: ReactNode }>) {
   const visited = state === "on_site" || state === "past";
   const body = (
     <>
@@ -77,6 +78,7 @@ export function PlaceTile({
         </span>
         <span className={styles.tileName}>{place.name}</span>
         {place.address === "" ? null : <span className={styles.tileAddress}>{place.address}</span>}
+        {note === undefined ? null : <span className={styles.stateRow}>{note}</span>}
       </span>
     </>
   );

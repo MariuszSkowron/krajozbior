@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { getRequestActor, logReadFailure, loginHref } from "@/app/request-actor";
-import { StatusBadge } from "@/design-system/components/status-badge";
+import { PlaceTile } from "@/app/collections/[slug]/place-tile";
+import albumStyles from "@/app/collections/[slug]/album.module.css";
 import { listWantToSee } from "@/features/want-to-see/application/want-to-see";
 import { formatSavedDate } from "@/features/want-to-see/domain/saved-date";
 import { getWantToSeeDeps } from "@/features/want-to-see/infrastructure/want-to-see-deps";
@@ -59,24 +60,16 @@ export default async function WantToSeePage() {
       ) : (
         <section className={catalog.section} aria-labelledby="zapisane">
           <h2 id="zapisane">{`Zapisane miejsca (${places.length})`}</h2>
-          <ul className={catalog.list}>
-            {places.map((place) => (
-              <li key={place.id} className={catalog.item}>
-                <Link className={catalog.itemLink} href={`/places/${place.id}`}>
-                  <span className={catalog.itemTitle}>{place.name}</span>
-                  {place.address === "" ? null : (
-                    <span className={catalog.itemMeta}>{place.address}</span>
-                  )}
-                  <span className={catalog.itemFoot}>
-                    <span className={catalog.itemMetaMono}>
-                      Zapisano: {formatSavedDate(place.savedAt)}
-                    </span>
-                    {place.visited ? <StatusBadge tone="success">Odwiedzone</StatusBadge> : null}
-                  </span>
-                </Link>
-              </li>
+          <ol className={albumStyles.grid}>
+            {places.map((place, index) => (
+              <PlaceTile
+                key={place.id}
+                place={{ ...place, position: index + 1 }}
+                state={place.visited ? "on_site" : "todo"}
+                note={`Zapisano: ${formatSavedDate(place.savedAt)}`}
+              />
             ))}
-          </ul>
+          </ol>
         </section>
       )}
     </div>

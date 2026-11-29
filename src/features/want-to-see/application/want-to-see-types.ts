@@ -1,3 +1,4 @@
+import type { PlaceThumb } from "@/features/catalog/application/catalog-types";
 import type { ActionRateLimiter } from "@/features/identity/domain/action-rate-limit";
 import type { Actor } from "@/features/identity/domain/actor";
 import type { TransactionContext } from "@/lib/db/user-context";
@@ -11,6 +12,8 @@ export type WantToSeePlace = Readonly<{
   address: string;
   savedAt: Date;
   visited: boolean;
+  /** The first public photo of the place (as on a card of a collection), or `null`. */
+  thumb: PlaceThumb | null;
 }>;
 
 export type AddPlaceResult = "added" | "not_found" | "too_many";

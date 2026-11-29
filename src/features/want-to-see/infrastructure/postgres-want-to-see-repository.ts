@@ -27,6 +27,9 @@ type ListRow = {
   address: string;
   savedAt: Date | string;
   visited: boolean;
+  photoId: string | null;
+  photoWidth: number | null;
+  photoHeight: number | null;
 };
 
 export const postgresWantToSeeRepository: WantToSeeRepository = {
@@ -38,9 +41,17 @@ export const postgresWantToSeeRepository: WantToSeeRepository = {
               exists (
                 select from public.visits v
                  where v.user_id = app_current_user_id() and v.place_id = p.id
-              ) as visited
+              ) as visited,
+              ph.id as "photoId", ph.width as "photoWidth", ph.height as "photoHeight"
          from public.want_to_see_places w
          join public.places p on p.id = w.place_id
+         left join lateral (
+           select id, width, height
+             from public.place_photos
+            where place_id = p.id and file_state = 'ready' and storage_key is not null
+            order by position
+            limit 1
+         ) ph on true
         where w.user_id = app_current_user_id() and ${publicPlace("p.id")}
         order by w.saved_at desc, p.id
         limit ?`,
@@ -53,6 +64,10 @@ export const postgresWantToSeeRepository: WantToSeeRepository = {
       address: row.address,
       savedAt: new Date(row.savedAt),
       visited: row.visited,
+      thumb:
+        row.photoId === null || row.photoWidth === null || row.photoHeight === null
+          ? null
+          : { photoId: row.photoId, width: row.photoWidth, height: row.photoHeight },
     }));
   },
 
