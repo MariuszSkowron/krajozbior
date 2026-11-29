@@ -43,7 +43,7 @@ async function signedInPage(
   await context.addCookies([{ name: "krajozbior-theme", value: theme, url: "http://127.0.0.1" }]);
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
 
   await page.getByText("Logowanie hasłem").click();
 
@@ -182,6 +182,29 @@ test.describe("dolny pasek na telefonie", () => {
       return { label: getComputedStyle(link).color, strong };
     });
     expect(colors.label).toBe(colors.strong);
+    await page.context().close();
+  });
+
+  test("na stronie kolekcji i miejsca bieżąca jest pozycja z kolekcjami, nie „Start”", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, "user", PHONE);
+    const current = page.locator(NAV).locator('a[aria-current="page"]');
+
+    await page.goto("/collections/demo-mosty-i-zamki-nad-wisla");
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveText("Moje kolekcje");
+
+    const placeHref = await page
+      .getByRole("main")
+      .locator('a[href^="/places/"]')
+      .first()
+      .getAttribute("href");
+
+    // Strona miejsca bez parametru kolekcji też należy do kolekcji.
+    await page.goto(placeHref?.split("?")[0] ?? "/places/none");
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveText("Moje kolekcje");
     await page.context().close();
   });
 
@@ -352,6 +375,28 @@ test.describe("menu boczne na komputerze", () => {
       });
     }
   }
+
+  test("menu boczne na stronie kolekcji i miejsca zaznacza pozycję z kolekcjami", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, "user", DESKTOP);
+    const current = page.locator(NAV).locator('a[aria-current="page"]');
+
+    await page.goto("/collections/demo-mosty-i-zamki-nad-wisla");
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveText("Moje kolekcje");
+
+    const placeHref = await page
+      .getByRole("main")
+      .locator('a[href^="/places/"]')
+      .first()
+      .getAttribute("href");
+
+    await page.goto(placeHref?.split("?")[0] ?? "/places/none");
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveText("Moje kolekcje");
+    await page.context().close();
+  });
 
   test("menu stoi obok treści, ma 5 pozycji po 46 px i bieżącą z aria-current", async ({
     browser,

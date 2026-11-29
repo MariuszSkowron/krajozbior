@@ -22,8 +22,9 @@ describe("pozycje nawigacji", () => {
 
   it.each([
     ["/", "/"],
-    ["/collections/demo", "/"],
-    ["/places/abc", "/"],
+    ["/collections/demo", "/my/collections"],
+    ["/collections/demo/mapa", "/my/collections"],
+    ["/places/abc", "/my/collections"],
     ["/my", "/my"],
     ["/my/collections", "/my/collections"],
     ["/my/want-to-see", "/my/want-to-see"],
@@ -48,6 +49,8 @@ describe("pozycje nawigacji", () => {
 
   it.each([
     ["/search", "/search"],
+    ["/collections/demo", "/search"],
+    ["/places/abc", "/search"],
     ["/news/jak-zbierac-miejsca", "/news"],
     ["/", null],
     ["/searchx", null],

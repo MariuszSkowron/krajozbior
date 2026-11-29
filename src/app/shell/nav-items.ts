@@ -17,16 +17,21 @@ const within = (pathname: string, base: string) =>
 
 /**
  * Adres pozycji, która jest bieżąca na danej trasie, albo null (np. strona logowania).
- * Katalog publiczny (strona startowa, kolekcja, miejsce) należy do „Start”.
+ * Strona startowa należy do „Start”; kolekcja i miejsce (także bez wskazanej kolekcji) do
+ * pozycji z kolekcjami.
  */
 export function activeNavHref(pathname: string): string | null {
-  if (within(pathname, "/my/collections")) return "/my/collections";
+  if (
+    within(pathname, "/my/collections") ||
+    within(pathname, "/collections") ||
+    within(pathname, "/places")
+  ) {
+    return "/my/collections";
+  }
   if (within(pathname, "/my/want-to-see")) return "/my/want-to-see";
   if (pathname === "/my" || within(pathname, "/my/reports")) return "/my";
   if (within(pathname, "/news")) return "/news";
-  if (pathname === "/" || within(pathname, "/collections") || within(pathname, "/places")) {
-    return "/";
-  }
+  if (pathname === "/") return "/";
   return null;
 }
 
@@ -38,7 +43,13 @@ export const guestNavItems: readonly Pick<NavItem, "href" | "label">[] = [
 
 /** Adres odnośnika gościa, który jest bieżący na danej trasie, albo null. */
 export function activeGuestHref(pathname: string): string | null {
-  if (within(pathname, "/search")) return "/search";
+  if (
+    within(pathname, "/search") ||
+    within(pathname, "/collections") ||
+    within(pathname, "/places")
+  ) {
+    return "/search";
+  }
   if (within(pathname, "/news")) return "/news";
   return null;
 }
