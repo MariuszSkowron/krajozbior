@@ -84,6 +84,9 @@ for (const path of ["/regulamin", "/zrodla"]) {
 
     expect(tocBox.x).toBeGreaterThan(titleBox.x + 600);
 
+    // At the top of the page the first item is the current one.
+    await expect(toc.getByRole("link").first()).toHaveAttribute("aria-current", "location");
+
     const last = toc.getByRole("link").last();
     const target = (await last.getAttribute("href"))!.slice(1);
 

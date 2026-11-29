@@ -94,7 +94,7 @@ export default async function MyPage({
   const statsValue = stats !== null && stats.status === "ok" ? stats.value : null;
 
   return (
-    <div className={`content-width ${styles.page}`}>
+    <div className={`content-width-wide ${styles.page}`}>
       {(Array.isArray(wejscie) ? wejscie[0] : wejscie) === FIRST_SIGN_IN_EXISTING_ACCOUNT ? (
         <p role="status" className={styles.notice}>
           {EXISTING_ACCOUNT_NOTICE}

@@ -34,7 +34,8 @@ export function DocumentToc({ items }: Readonly<{ items: readonly TocItem[] }>) 
         window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
       const last = headings[headings.length - 1];
 
-      setCurrent(atBottom && last ? last.id : active);
+      // Na górze strony (żaden nagłówek jeszcze nie minął linii) bieżąca jest pierwsza pozycja.
+      setCurrent(atBottom && last ? last.id : (active ?? headings[0]?.id ?? null));
     }
 
     update();

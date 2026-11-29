@@ -195,15 +195,9 @@ test.describe("the competition path", () => {
     await waitForHydration(explorer);
     await explorer.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     await expect(explorer.getByText("Most ze ścieżki jest w Twoim albumie.")).toBeVisible();
-    // The count (1/1 on the collection card, after the page is read again) and the message of
-    // a complete collection with its title; a collection of 0 places or visited > total fails.
-    await expect(
-      explorer
-        .getByRole("main")
-        .getByText(/(^|\s)1\/1 odwiedzone/)
-        .first(),
-    ).toBeAttached();
-
+    // The count (1 z 1, once on the page: the saved collection is only in "Twoje kolekcje z tym
+    // miejscem", not repeated on a card) and the message of a complete collection with its title;
+    // a collection of 0 places or visited > total fails.
     const next = explorer.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
     await expect(next).toContainText(title);

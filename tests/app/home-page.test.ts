@@ -701,7 +701,7 @@ describe("home page of a signed-in explorer", () => {
 
     // Said with the shared wording and without a distance (the position is unknown here).
     expect(html).toMatch(/Kolejny cel:\s*<a [^>]*href="\/places\/p-dwor"[^>]*>Dwór<\/a><\/p>/);
-    expect(html).toContain('href="/places/p-dwor#wizyta"');
+    expect(html).toContain('href="/places/p-dwor"');
     expect(html).toContain("Jestem na miejscu");
     expect(html).not.toContain("p-inna");
 
@@ -770,6 +770,14 @@ describe("home page of a signed-in explorer", () => {
     expect(html).toContain("Weekend w Kłodzku");
     expect(html).toContain('href="/my/collections/own/o1"');
     expect(html).toContain("Prywatna");
+    // The own collection stands in the "Moje kolekcje" section, before "Twój album".
+    const section = html.slice(
+      html.indexOf('aria-labelledby="ulubione-title"'),
+      html.indexOf("</section>", html.indexOf('aria-labelledby="ulubione-title"')),
+    );
+
+    expect(section).toContain("Weekend w Kłodzku");
+    expect(html.indexOf("Weekend w Kłodzku")).toBeLessThan(html.indexOf("Twój album"));
   });
 
   it("does not greet an explorer with only an own collection as a new account", async () => {

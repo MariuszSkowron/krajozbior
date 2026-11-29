@@ -310,7 +310,7 @@ test.describe("home page: reasons to return", () => {
       await expect(mine.getByText(/^Kolejny cel: \S/)).toBeVisible();
       await expect(mine.getByRole("link", { name: "Jestem na miejscu" })).toHaveAttribute(
         "href",
-        /^\/places\/[0-9a-f-]{36}#wizyta$/,
+        /^\/places\/[0-9a-f-]{36}$/,
       );
       // The collection is saved, so there is no nudge to save it.
       await expect(
@@ -322,6 +322,55 @@ test.describe("home page: reasons to return", () => {
       await page.context().close();
     });
   }
+
+  // The next goal with "Jestem na miejscu" is in the first screen (on a phone above the bottom bar,
+  // about 64 px).
+  for (const size of [
+    { name: "1024x768", width: 1024, height: 768, reserved: 0 },
+    { name: "1280x800", width: 1280, height: 800, reserved: 0 },
+    { name: "1440x900", width: 1440, height: 900, reserved: 0 },
+    { name: "360x740", width: 360, height: 740, reserved: 72 },
+    { name: "390x844", width: 390, height: 844, reserved: 72 },
+  ]) {
+    test(`"Jestem na miejscu" is in the first screen at ${size.name}`, async ({ browser }) => {
+      await visitOf(1, true, true);
+
+      const page = await signedInPage(browser, size);
+
+      await page.goto("/");
+      await waitForHydration(page);
+      await waitForEntrance(page);
+
+      const button = region(page, "Moje kolekcje").getByRole("link", { name: "Jestem na miejscu" });
+      const box = (await button.boundingBox())!;
+
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(size.height - size.reserved);
+      expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+      await page.context().close();
+    });
+  }
+
+  test("'Jestem na miejscu' opens the place with its name and the confirm button in the window at 390", async ({
+    browser,
+  }) => {
+    await visitOf(1, true, true);
+
+    const page = await signedInPage(browser, { width: 390, height: 844 });
+
+    await page.goto("/");
+    await waitForHydration(page);
+    await region(page, "Moje kolekcje").getByRole("link", { name: "Jestem na miejscu" }).click();
+    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
+
+    const name = page.getByRole("heading", { level: 1 });
+    const confirm = page.getByRole("button", { name: "Potwierdzam wizytę" });
+
+    await expect(name).toBeInViewport({ ratio: 1 });
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    expect((await name.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    await page.context().close();
+  });
 
   test("an explorer who completed every saved collection has no next goal on the banner", async ({
     browser,
