@@ -106,6 +106,25 @@ export function metaDescription(summary: string, max = META_DESCRIPTION_MAX): st
   return `${word.replace(/[\s,;:.\-–—]+$/, "")}…`;
 }
 
+const OG_SUMMARY_MIN = 40;
+
+/**
+ * Opis podglądu linku: streszczenie i podpis okładki w jednym opisie do `total` znaków. Podpis
+ * zostaje cały; streszczenie skracamy do reszty miejsca, a gdy zostaje go mniej niż ok. 40 znaków
+ * (sam ułamek zdania nic nie mówi), w opisie jest sam podpis.
+ */
+export function ogDescription(summary: string, credit: string, total: number): string {
+  const room = total - Array.from(credit).length - 1;
+
+  if (room < OG_SUMMARY_MIN) {
+    return credit;
+  }
+
+  const short = metaDescription(summary, room);
+
+  return short === "" ? credit : `${short} ${credit}`;
+}
+
 /**
  * Adres obrazu do `og:image` (JPEG 1200 px) pod adresem serwisu albo `null`, gdy kolekcja nie ma
  * okładki albo serwis nie zna swojego adresu (`BETTER_AUTH_URL`): podgląd linku wymaga adresu

@@ -30,6 +30,7 @@ import {
 import { landLine, regionsLabelOf } from "@/features/catalog/domain/collection";
 import {
   metaDescription,
+  ogDescription,
   ogCoverDescription,
   ogImageUrl,
 } from "@/features/catalog/domain/collection-cover";
@@ -191,11 +192,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const credit = ogCoverDescription(cover);
   // Podpis licencji jest na końcu i musi zostać cały, więc w podglądzie skracamy streszczenie
   // tak, by całość mieściła się w 200 znakach.
-  const ogSummary = metaDescription(
-    result.value.summary,
-    Math.max(0, OG_TOTAL_MAX - Array.from(credit).length - 1),
-  );
-  const description = ogSummary === "" ? credit : `${ogSummary} ${credit}`;
+  const description = ogDescription(result.value.summary, credit, OG_TOTAL_MAX);
 
   return {
     title,

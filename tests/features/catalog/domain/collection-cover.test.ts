@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   cardCoverImage,
   metaDescription,
+  ogDescription,
   ogCoverDescription,
   ogImageUrl,
   showsWhole,
@@ -160,5 +161,30 @@ describe("showsWhole (okładka i kafelek: przycinać czy pokazać w całości)",
     expect(showsWhole(1601, 900)).toBe(true);
     expect(showsWhole(600, 900)).toBe(true);
     expect(showsWhole(1000, 800)).toBe(true);
+  });
+});
+
+describe("ogDescription (opis podglądu linku)", () => {
+  const summary = "Zamki i twierdze Pomorza, które warto zobaczyć w jedną weekendową wyprawę.";
+
+  it("puts the summary before the credit when there is room", () => {
+    expect(ogDescription(summary, "Foto: A, CC BY", 200)).toBe(`${summary} Foto: A, CC BY`);
+  });
+
+  it("gives the credit alone, within the limit, when less than 40 characters are left", () => {
+    const credit = "x".repeat(170);
+
+    expect(ogDescription(summary, credit, 200)).toBe(credit);
+    expect(ogDescription(summary, "y".repeat(199), 200)).toBe("y".repeat(199));
+  });
+
+  it("gives the credit alone for an empty summary", () => {
+    expect(ogDescription("  ", "Foto: A", 200)).toBe("Foto: A");
+  });
+
+  it("never exceeds the limit with the summary", () => {
+    const long = "słowo ".repeat(100);
+
+    expect(Array.from(ogDescription(long, "Foto: A, CC BY", 200)).length).toBeLessThanOrEqual(200);
   });
 });
