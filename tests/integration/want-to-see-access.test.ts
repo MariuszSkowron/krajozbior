@@ -269,7 +269,14 @@ describe("the want-to-see use cases", () => {
     for (const user of [explorerA, curA]) {
       expect(await thumbOf(user)).toBeNull();
     }
-    expect(pending).not.toBe(shown);
+    // Once the hidden photo is shown again it is the first ready one by position; the photo
+    // that is still being fetched (position 1) never counts.
+    await f.admin$(`update public.place_photos set hidden_at = null where id = $1`, [hidden]);
+
+    for (const user of [explorerA, curA]) {
+      expect(await thumbOf(user)).toEqual({ photoId: hidden, width: 800, height: 600 });
+    }
+    expect(pending).not.toBe(hidden);
     await removeFromWantToSee(explorerA, placeId, deps());
     await removeFromWantToSee({ ...curA, role: "user" as const }, placeId, deps());
   });

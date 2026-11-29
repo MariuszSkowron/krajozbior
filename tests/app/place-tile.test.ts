@@ -59,6 +59,25 @@ describe("PlaceTile (kafelek miejsca w kolekcji)", () => {
     expect(html).not.toContain('aria-hidden="true"');
   });
 
+  it("in the plain mode has no number, no 'Do odkrycia' and no dimming for a place not yet visited", () => {
+    const html = render({ state: "todo", plain: true, note: "Zapisano: 1.12.2026" });
+
+    expect(html).not.toContain(">02<");
+    expect(html).not.toContain("Do odkrycia");
+    expect(html).not.toContain("todo");
+    expect(html).toContain("Zapisano: 1.12.2026");
+    expect(html).toContain(">Zamek w Pęzinie<");
+  });
+
+  it("in the plain mode still marks a visited place, without the number", () => {
+    const html = render({ state: "on_site", plain: true });
+
+    expect(html).toContain(">Odwiedzone</span>");
+    expect(html).not.toContain(">02<");
+    expect(html).not.toContain(" · ");
+    expect(html).toMatch(/<span[^>]*aria-hidden="true"[^>]*><svg/);
+  });
+
   it("keeps a tile without a photo and without an address whole", () => {
     const html = render({ place: { ...place, thumb: null, address: "" } });
 

@@ -516,6 +516,38 @@ test.describe("karta powitalna", () => {
     await expect(page).not.toHaveURL(/\/witaj/);
   });
 
+  for (const viewport of [
+    { width: 360, height: 640 },
+    { width: 360, height: 740 },
+  ]) {
+    for (const theme of ["dark", "light"] as const) {
+      test(`„Pomiń” jest w widoku i nad dolnym paskiem, a tło strony jest nocne: ${viewport.width}×${viewport.height}, motyw ${theme}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await acceptAsNewAccount(page, `welcome-skip-vis-${theme}`);
+        await page.evaluate((value) => {
+          document.documentElement.classList.remove("theme-dark", "theme-light");
+          document.documentElement.classList.add(`theme-${value}`);
+        }, theme);
+
+        const skip = await page.getByRole("link", { name: "Pomiń", exact: true }).boundingBox();
+        const bar = await page.locator("nav[aria-label]").last().boundingBox();
+
+        expect(skip).not.toBeNull();
+        expect(skip!.y).toBeGreaterThanOrEqual(0);
+        expect(skip!.y + skip!.height).toBeLessThanOrEqual(viewport.height);
+        if (bar) expect(skip!.y + skip!.height).toBeLessThanOrEqual(bar.y);
+
+        // Strona jest nocna w całości: tło ciała to nocny kolor kanwy także w jasnym motywie.
+        const bodyBackground = await page.evaluate(
+          () => getComputedStyle(document.body).backgroundColor,
+        );
+        expect(bodyBackground).toBe("rgb(11, 13, 18)");
+      });
+    }
+  }
+
   test("gość na /witaj trafia na logowanie i nie widzi karty", async ({ page }) => {
     await page.goto("/witaj?dalej=%2F");
 

@@ -142,7 +142,7 @@ for (const size of [
 
       await expect(photo).toBeVisible();
       await expect(
-        photo.getByText(/Każda wielka kolekcja zaczyna się od jednego kroku/),
+        photo.getByText(/Każda wielka kolekcja zaczyna się od pierwszego kroku/),
       ).toBeVisible();
 
       const photoBox = (await photo.boundingBox())!;
@@ -161,7 +161,7 @@ for (const size of [
       await expect(page.getByRole("main").getByRole("status")).toContainText(
         "kod jest już w drodze",
       );
-      // The third way out is the same for every address (D-64 pkt 3): a later try or a message.
+      // The third way out is the same for every address (D-64 pkt 3): a short wait note and a message address.
       await expect(page.getByRole("main").getByRole("status")).toContainText(
         "Nadal nic? Napisz do nas:",
       );

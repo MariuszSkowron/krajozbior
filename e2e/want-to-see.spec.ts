@@ -197,6 +197,16 @@ test.describe("the want-to-see list", () => {
     const item = a.getByRole("link", { name: /Most Tczewski/ });
 
     await expect(item).toContainText("Zapisano:");
+    // The list has no order: no position number, no "Do odkrycia", no dimming of the photo.
+    await expect(item).not.toContainText("Do odkrycia");
+    await expect(item).not.toContainText(/\b0\d\b/);
+    expect(
+      await item.locator("xpath=..").evaluate((tile) => {
+        const photo = tile.querySelector("span");
+
+        return photo === null ? "missing" : getComputedStyle(photo, "::after").content;
+      }),
+    ).toBe("none");
     await expectNoAccessibilityViolations(a);
 
     // B has nothing, and B's own page of the same place offers the button.

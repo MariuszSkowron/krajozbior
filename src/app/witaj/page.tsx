@@ -44,7 +44,7 @@ export default async function WelcomePage({
   }
 
   return (
-    <div className="content-width">
+    <div className="content-width" data-night-page>
       <h1 className={styles.hidden}>{WELCOME_TEXTS.eventName}</h1>
       <WelcomeScene card={buildWelcomeCard(createdAt)} destination={destination} />
     </div>

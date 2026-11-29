@@ -1,14 +1,14 @@
 /*
- * Scena powitalna `/witaj`: nocne tło na całą stronę (scena i karta są zawsze nocne), a pod
- * sceną „Pomiń” jako zwykły odnośnik. Cele dotyku mają co najmniej --size-touch-min.
+ * Scena powitalna `/witaj`: nocne tło na całą stronę (znacznik `data-night-page` w `page.tsx`
+ * przełącza tokeny strony na nocne także w jasnym motywie, patrz tokens.css), a nad sceną
+ * „Pomiń” jako zwykły odnośnik. Cele dotyku mają co najmniej --size-touch-min.
  */
 .page {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-xs);
   padding-block-end: var(--space-xl);
-  background: var(--color-surface-canvas);
   color: var(--color-text-primary);
 }
 
@@ -32,7 +32,13 @@
 }
 
 .skip {
+  align-self: flex-end;
   padding-inline: var(--space-md);
   color: var(--color-text-secondary);
   text-decoration: underline;
+}
+
+/* Po odsłonięciu odnośnik znika z widoku i z drzewa dostępności, a jego miejsce zostaje. */
+.skipGone {
+  visibility: hidden;
 }

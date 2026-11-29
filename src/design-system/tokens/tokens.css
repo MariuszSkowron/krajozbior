@@ -6,6 +6,8 @@
  * Motyw to klasa na <html>: nocny (.theme-dark, a także brak klasy) i jasny (.theme-light).
  * Oba bloki definiują dokładnie te same nazwy kolorów i cieni; zmiana motywu zmienia tylko wartości.
  * Blok jasny stoi po nocnym, bo `:root` i `.theme-light` mają tę samą specyficzność.
+ * Strona z `data-night-page` (scena powitalna) jest nocna w całości, także w jasnym motywie:
+ * blok jasny się na niej nie stosuje (`:not(:has(...))`), więc zostają wartości nocne z `:root`.
  */
 :root,
 .theme-dark {
@@ -82,7 +84,7 @@
   --shadow-accent-glow: 0 0 10px rgb(255 107 44 / 45%);
 }
 
-.theme-light {
+.theme-light:not(:has([data-night-page])) {
   color-scheme: light;
 
   --color-surface-canvas: #f4f2ec;

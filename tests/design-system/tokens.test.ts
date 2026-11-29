@@ -16,7 +16,7 @@ type Theme = "dark" | "light";
 
 // Bloki wybieramy po selektorze na początku wiersza (zagnieżdżone reguły @media są wcięte).
 function block(selector: string): string {
-  const start = css.search(new RegExp(`^${selector.replace(/[.\\]/g, "\\$&")} \\{`, "m"));
+  const start = css.search(new RegExp(`^${selector.replace(/[.\\()[\]]/g, "\\$&")} \\{`, "m"));
   if (start === -1) throw new Error(`Brak bloku ${selector}`);
   const open = css.indexOf("{", start);
   const close = css.indexOf("\n}", open);
@@ -30,7 +30,9 @@ function declarations(body: string): Map<string, string> {
 }
 
 const darkBlock = declarations(block(":root,\n.theme-dark"));
-const lightBlock = declarations(block(".theme-light"));
+// Blok jasny nie stosuje się na stronie nocnej (`data-night-page`, scena powitalna).
+const LIGHT_SELECTOR = ".theme-light:not(:has([data-night-page]))";
+const lightBlock = declarations(block(LIGHT_SELECTOR));
 const sharedBlock = declarations(block(":root"));
 
 function raw(name: string, theme: Theme = "dark"): string {
@@ -115,11 +117,11 @@ describe("motywy z jednych tokenów", () => {
 
   it("oba bloki ustawiają color-scheme", () => {
     expect(block(":root,\n.theme-dark")).toMatch(/color-scheme:\s*dark;/);
-    expect(block(".theme-light")).toMatch(/color-scheme:\s*light;/);
+    expect(block(LIGHT_SELECTOR)).toMatch(/color-scheme:\s*light;/);
   });
 
   it("blok jasny stoi po nocnym (ta sama specyficzność)", () => {
-    expect(css.indexOf(".theme-light {")).toBeGreaterThan(css.indexOf(".theme-dark {"));
+    expect(css.indexOf(`${LIGHT_SELECTOR} {`)).toBeGreaterThan(css.indexOf(".theme-dark {"));
   });
 
   it("stała themeColor zgadza się z tłem strony w obu motywach", () => {

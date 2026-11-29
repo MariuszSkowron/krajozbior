@@ -78,12 +78,13 @@
   filter: none;
 }
 
-.map :global(.leaflet-control-attribution) {
+/* Podpis OpenStreetMap: mocniejszy selektor niż reguła Leafletu (patrz collection-map.module.css). */
+.map :global(.leaflet-control-attribution.leaflet-control) {
   background: var(--color-surface-glass);
   color: var(--color-text-secondary);
 }
 
-.map :global(.leaflet-control-attribution a) {
+.map :global(.leaflet-control-attribution.leaflet-control a) {
   color: var(--color-text-accent);
 }
 

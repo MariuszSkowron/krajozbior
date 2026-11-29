@@ -38,8 +38,21 @@ export function PlaceTile({
   state,
   pick,
   note,
-}: Readonly<{ place: TilePlace; state: TileState; pick?: ReactNode; note?: ReactNode }>) {
+  plain = false,
+}: Readonly<{
+  place: TilePlace;
+  state: TileState;
+  pick?: ReactNode;
+  note?: ReactNode;
+  /**
+   * Kafelek na liście bez kolejności (np. „Chcę zobaczyć”): bez numeru pozycji, bez etykiety
+   * „Do odkrycia” i bez przyciemnienia. Wyróżnia tylko miejsca odwiedzone.
+   */
+  plain?: boolean;
+}>) {
   const visited = state === "on_site" || state === "past";
+  const dimmed = state === "todo" && !plain;
+  const showState = state !== null && (!plain || visited);
   const body = (
     <>
       <span className={styles.photo}>
@@ -63,19 +76,21 @@ export function PlaceTile({
         ) : null}
       </span>
       <span className={styles.tileText}>
-        <span className={styles.stateRow}>
-          {pad(place.position)}
-          {state === null ? null : (
-            <>
-              {" · "}
-              {visited ? (
-                <VisitMark>{STATE_WORDS[state]}</VisitMark>
-              ) : (
-                <span>{STATE_WORDS[state]}</span>
-              )}
-            </>
-          )}
-        </span>
+        {plain && !showState ? null : (
+          <span className={styles.stateRow}>
+            {plain ? null : pad(place.position)}
+            {showState && state !== null ? (
+              <>
+                {plain ? null : " · "}
+                {visited ? (
+                  <VisitMark>{STATE_WORDS[state]}</VisitMark>
+                ) : (
+                  <span>{STATE_WORDS[state]}</span>
+                )}
+              </>
+            ) : null}
+          </span>
+        )}
         <span className={styles.tileName}>{place.name}</span>
         {place.address === "" ? null : <span className={styles.tileAddress}>{place.address}</span>}
         {note === undefined ? null : <span className={styles.stateRow}>{note}</span>}
@@ -84,9 +99,7 @@ export function PlaceTile({
   );
 
   return (
-    <li
-      className={`${styles.tile} ${visited ? styles.visited : ""} ${state === "todo" ? styles.todo : ""}`}
-    >
+    <li className={`${styles.tile} ${visited ? styles.visited : ""} ${dimmed ? styles.todo : ""}`}>
       {pick === undefined ? (
         <Link className={styles.tileLink} href={`/places/${place.id}`}>
           {body}

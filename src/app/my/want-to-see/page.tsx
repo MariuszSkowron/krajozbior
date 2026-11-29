@@ -66,6 +66,7 @@ export default async function WantToSeePage() {
                 key={place.id}
                 place={{ ...place, position: index + 1 }}
                 state={place.visited ? "on_site" : "todo"}
+                plain
                 note={`Zapisano: ${formatSavedDate(place.savedAt)}`}
               />
             ))}
