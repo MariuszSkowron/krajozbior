@@ -84,9 +84,35 @@ describe("profile page", () => {
     expect(html).toContain("20.11.2026");
     expect((html.match(/<article/g) ?? []).length).toBe(1);
     expect(html).not.toContain("egendarn");
-    expect(html).toMatch(
-      /<a [^>]*href="\/witaj\?dalej=%2Fmy"[^>]*><span[^>]*>Obejrzyj kartę powitalną: Witaj w Krajozbiorze<\/span><\/a>/,
-    );
+    // Skrytka to nocny baner: widoczny przycisk z napisem, a nakładka na kartę jest poza
+    // klawiaturą i czytnikiem (tabIndex -1, aria-hidden) i nie ma własnego napisu.
+    const button = html.match(/<a [^>]*data-testid="vault-link"[^>]*>(.*?)<\/a>/);
+
+    expect(button?.[0]).toContain('href="/witaj?dalej=%2Fmy"');
+    expect(button?.[0]).not.toContain("tabindex");
+    expect(button?.[1]).toBe("Obejrzyj kartę powitalną: Witaj w Krajozbiorze");
+    const overlay = html.match(/<a [^>]*data-testid="vault-overlay"[^>]*>(.*?)<\/a>/);
+
+    expect(overlay).not.toBeNull();
+    expect(overlay?.[0]).toContain('tabindex="-1"');
+    expect(overlay?.[0]).toContain('aria-hidden="true"');
+    expect(overlay?.[1]).toBe("");
+    expect(html).toMatch(/<section[^>]*class="theme-dark [^"]*"[^>]*data-testid="profile-vault"/);
+  });
+
+  it("puts the identity and the numbers into one account panel, the vault outside it", async () => {
+    const html = renderToStaticMarkup(await MyPage());
+    const panel = html.match(/<div class="[^"]*accountPanel[^"]*">/);
+
+    expect(panel).not.toBeNull();
+    const start = html.indexOf(panel?.[0] ?? "");
+    const stats = html.indexOf('data-testid="profile-stats"');
+    const vault = html.indexOf('data-testid="profile-vault"');
+
+    expect(html.indexOf('data-testid="profile-name"')).toBeGreaterThan(start);
+    expect(stats).toBeGreaterThan(start);
+    expect(vault).toBeGreaterThan(stats);
+    expect(html.indexOf("<h1")).toBeLessThan(start);
   });
 
   it("leaves the vault out when the creation date cannot be read, the rest stays", async () => {
@@ -295,7 +321,9 @@ describe("profile page", () => {
     // The main menu has "Moje kolekcje" and "Chcę zobaczyć", so the profile does not repeat them.
     // The invitation to become a curator (D-66) is a mailto link to the partners' address.
     // The welcome card in the vault opens the reveal scene again and returns to the profile.
+    // The vault lists the address twice: the overlay on the card (mouse only) and the button.
     expect(hrefs).toEqual([
+      "/witaj?dalej=%2Fmy",
       "/witaj?dalej=%2Fmy",
       "/my/settings",
       "mailto:kontakt@krajozbior.pl",
@@ -329,6 +357,7 @@ describe("profile page", () => {
     const hrefs = [...on.matchAll(/<a [^>]*href="([^"]+)"/g)].map((match) => match[1]);
 
     expect(hrefs).toEqual([
+      "/witaj?dalej=%2Fmy",
       "/witaj?dalej=%2Fmy",
       "/my/reports",
       "/my/settings",

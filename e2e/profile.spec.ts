@@ -114,9 +114,12 @@ test.describe("profile and logout", () => {
       expect(box?.width).toBeGreaterThanOrEqual(44);
     }
 
-    // Na telefonie liczby i odnośniki zajmują pełną szerokość treści (390 px minus marginesy).
+    // Na telefonie panel konta zajmuje pełną szerokość treści (390 px minus marginesy), liczby
+    // mieszczą się w nim z jego wcięciem.
+    const phonePanel = (await main.locator("[class*='accountPanel']").boundingBox())?.width ?? 0;
     const phoneWidth = (await main.getByTestId("profile-stats").boundingBox())?.width ?? 0;
-    expect(phoneWidth).toBeGreaterThanOrEqual(330);
+    expect(phonePanel).toBeGreaterThanOrEqual(330);
+    expect(phoneWidth).toBeGreaterThanOrEqual(phonePanel - 56);
     // Trzy liczby stoją w jednym rzędzie (ta sama współrzędna top), bez pustej połowy ekranu.
     const tops = await main
       .getByTestId("profile-stats")
@@ -180,6 +183,55 @@ test.describe("profile and logout", () => {
     await page.reload();
     await expect(page.locator("html")).toHaveClass(/theme-light/);
     await expectNoAccessibilityViolations(page);
+
+    await page.context().close();
+  });
+
+  test("the vault is a full-width banner; its button is the only keyboard stop and leads to the welcome card", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, 1280);
+    const main = page.getByRole("main");
+    const vault = main.getByTestId("profile-vault");
+
+    await expect(vault).toBeVisible();
+    // The banner fills the content (at least 90% of the main column), like the account panel.
+    const mainBox = (await main.boundingBox())!;
+    const vaultBox = (await vault.boundingBox())!;
+    const panelBox = (await main.locator("[class*='accountPanel']").boundingBox())!;
+
+    expect(vaultBox.width).toBeGreaterThanOrEqual(mainBox.width * 0.9);
+    expect(panelBox.width).toBeGreaterThanOrEqual(mainBox.width * 0.9);
+    // On a computer the card stands on one side, the heading and the button on the other.
+    const cardBox = (await vault.locator("article").boundingBox())!;
+    const buttonBox = (await vault.getByTestId("vault-link").boundingBox())!;
+
+    expect(buttonBox.x).toBeGreaterThan(cardBox.x + cardBox.width);
+    // The overlay on the card is out of the tab order and hidden from assistive technology.
+    const overlay = vault.getByTestId("vault-overlay");
+
+    await expect(overlay).toHaveAttribute("tabindex", "-1");
+    await expect(overlay).toHaveAttribute("aria-hidden", "true");
+    await expect(vault.getByRole("link")).toHaveCount(1);
+    const button = vault.getByRole("link", {
+      name: "Obejrzyj kartę powitalną: Witaj w Krajozbiorze",
+    });
+
+    await button.focus();
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(overlay).not.toBeFocused();
+    await expect(button).toHaveAttribute("href", "/witaj?dalej=%2Fmy");
+    // "Moje kolekcje" in the side menu has the card-fan icon: one card and two tilted ones.
+    const icon = page
+      .locator('nav[aria-label="Główna"]')
+      .getByRole("link", { name: "Moje kolekcje" })
+      .locator("svg");
+
+    await expect(icon.locator("rect")).toHaveCount(1);
+    await expect(icon.locator("path")).toHaveCount(2);
+    await button.click();
+    await expect(page).toHaveURL(/\/witaj\?dalej=%2Fmy$/);
 
     await page.context().close();
   });
