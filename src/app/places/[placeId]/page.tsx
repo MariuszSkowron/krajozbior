@@ -46,6 +46,7 @@ import {
 import styles from "./place-page.module.css";
 import { PlacePhoto } from "./place-photo";
 import { PlaceSources } from "./place-sources";
+import { HiddenWhileRefreshing } from "./stale-collections";
 import reportStyles from "./report-link.module.css";
 import { VisitConfirmation, type AfterVisit } from "./visit-confirmation";
 
@@ -321,13 +322,13 @@ export default async function PlacePage({
         aria-labelledby={listedCollections.length === 0 ? undefined : "kolekcje"}
       >
         {listedCollections.length === 0 ? null : (
-          <>
+          <HiddenWhileRefreshing className={styles.collectionsGroup}>
             <h2 id="kolekcje">Kolekcje z tym miejscem</h2>
             <PlaceCollections
               collections={listedCollections}
               progress={visit.kind === "explorer" ? visit.progress : new Map()}
             />
-          </>
+          </HiddenWhileRefreshing>
         )}
         {/* P4b: zgłoszenie problemu z miejscem; bez przełącznika odnośnika nie ma. Gość trafia
             na stronę zgłoszenia, która odsyła go do logowania i z powrotem. Oba odnośniki stoją

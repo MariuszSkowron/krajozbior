@@ -213,6 +213,25 @@ test.describe("kolejny cel na Starcie", () => {
     await waitForHydration(page);
     // Without a visit in the collection: the first unvisited place of the list.
     await expect(mine(page).getByRole("link", { name: seeded!.names.origin })).toBeVisible();
+    // Watches every change of the page after the tap: the collection of the visit must never stand
+    // both in "Twoje kolekcje z tym miejscem" and in the visible "Kolekcje z tym miejscem".
+    await page.evaluate((slug) => {
+      const w = window as unknown as { duplicated: boolean };
+      w.duplicated = false;
+      new MutationObserver(() => {
+        const yours = document.querySelector("ul#co-dalej");
+        const rest = document.querySelector("#kolekcje + ul");
+        const visibleRest = rest !== null && rest.closest("[hidden]") === null;
+
+        if (
+          visibleRest &&
+          yours?.querySelector(`a[href="/collections/${slug}"]`) &&
+          rest.querySelector(`a[href="/collections/${slug}"]`)
+        ) {
+          w.duplicated = true;
+        }
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    }, seeded!.slug);
     await mine(page).getByRole("link", { name: "Jestem na miejscu" }).click();
 
     // One tap: the place opens in the collection of the banner (not the other one, which comes
@@ -230,6 +249,9 @@ test.describe("kolejny cel na Starcie", () => {
 
     await expect(list.getByRole("link", { name: seeded!.names.near })).toBeVisible();
     await expect(list.getByRole("link", { name: seeded!.names.far })).toHaveCount(0);
+    expect(
+      await page.evaluate(() => (window as unknown as { duplicated: boolean }).duplicated),
+    ).toBe(false);
 
     // The start page says the same, not the first unvisited place of the list.
     await page.goto("/");

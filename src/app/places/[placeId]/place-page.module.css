@@ -119,6 +119,15 @@
   gap: var(--space-md);
 }
 
+.collectionsGroup {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.collectionsGroup[hidden] {
+  display: none;
+}
+
 .collections h2 {
   margin: 0;
   font-family: var(--font-family-display);

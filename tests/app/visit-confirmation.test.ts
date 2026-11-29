@@ -38,6 +38,9 @@ vi.mock("react", async (importOriginal) => ({
   useEffect: (effect: () => void) => {
     store.effects.push(effect);
   },
+  // The flag that hides the stale list of collections is covered in stale-collections.test.ts.
+  useLayoutEffect: () => undefined,
+  useTransition: () => [false, (action: () => void) => action()],
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
