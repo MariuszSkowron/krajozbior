@@ -218,7 +218,8 @@ test.describe("place page, R3 layout", () => {
 
       await expect(notice.getByRole("heading", { name: "Wejście na teren" })).toBeVisible();
       expect((await notice.boundingBox())!.y).toBeGreaterThanOrEqual(factsBox.y);
-      await expect(page.getByRole("link", { name: /Kolekcja układu/ })).toBeVisible();
+      // The collection is below the facts as a card (the name of the card starts with its kind).
+      await expect(page.getByRole("link", { name: /^Kolekcja · .*Kolekcja układu/ })).toBeVisible();
       await shot(page, `gosc-1440-${theme}`);
       await noViolations(page);
     });

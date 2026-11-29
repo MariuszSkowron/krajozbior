@@ -346,7 +346,8 @@ test.describe("aktualności ze zdjęciami", () => {
 
         const article = page.getByRole("article");
         const figure = article.locator("figure");
-        const cover = figure.getByRole("img", { name: ALT });
+        // Opis zdjęcia to nazwa miejsca, nie opis zapisany przy zdjęciu.
+        const cover = figure.getByRole("img", { name: /^Miejsce aktualności / });
 
         await expect(cover).toHaveAttribute("src", `/media/p/${photoIds[WITH_PHOTO.slug]}/main`);
         await expect
@@ -366,14 +367,14 @@ test.describe("aktualności ze zdjęciami", () => {
         await expect(back).toBeVisible();
         expect((await back.boundingBox())!.y).toBeLessThan((await figure.boundingBox())!.y);
 
-        // D-58 pkt 3: podpis w jednej linii z nazwą miejsca (link), „fot.” i licencją.
+        // Podpis w jednej linii: „tytuł” zdjęcia (link do miejsca), „fot.” i licencja.
         const caption = figure.locator("figcaption");
 
-        await expect(caption.getByRole("link", { name: /^Miejsce aktualności / })).toHaveAttribute(
+        await expect(caption.getByRole("link", { name: "„Zamek aktualności”" })).toHaveAttribute(
           "href",
           /^\/places\/[0-9a-f-]{36}$/,
         );
-        await expect(caption).toContainText(`· fot. ${AUTHOR}`);
+        await expect(caption).toContainText(`, fot. ${AUTHOR}`);
         await expect(caption).toContainText("zmieniono");
         await expect(caption).not.toContainText("Autor:");
         expect(await caption.locator("p").count()).toBe(1);
