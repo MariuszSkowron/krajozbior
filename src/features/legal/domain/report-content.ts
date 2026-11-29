@@ -43,7 +43,7 @@ export function reportContentBody(url: string, title?: string): string {
     `1. Gdzie jest treść: ${url}${name === "" ? "" : ` (${name})`}`,
     "   Czego dotyczy (np. które zdjęcie lub który fragment):",
     "",
-    "2. Dlaczego zgłaszasz (np. narusza prawo, czyjeś prawa autorskie albo regulamin):",
+    "2. Dlaczego zgłaszam (np. narusza prawo, czyjeś prawa autorskie albo regulamin):",
     "",
     "3. Imię i nazwisko oraz adres e-mail zgłaszającego (pomiń je przy zgłoszeniu przestępstw z art. 3–7 dyrektywy 2011/93/UE):",
     "",
