@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { getRequestActor, logActorFailure, logReadFailure } from "@/app/request-actor";
 import { getHomeAlbum } from "@/features/album/application/home-album";
 import { listMySavedCollectionSlugs } from "@/features/album/application/saved-collections";
+import { HOME_FAVORITES_LIMIT } from "@/features/album/domain/home-album";
 import { getAlbumDeps } from "@/features/album/infrastructure/album-deps";
 import {
   getCollectionBanner,
@@ -238,6 +239,12 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   // without a saved collection) a fixed photo: the cover of the first of "Kolekcje do odkrycia"
   // that has one (the draw from a pool comes later and falls back to this).
   const favorites = album?.favorites ?? [];
+  // "Moje kolekcje" holds at most HOME_FAVORITES_LIMIT cards in all: the saved ones come first and
+  // the own ones fill what is left; "Wszystkie moje kolekcje" leads to the rest.
+  const shownOwnCollections = ownCollections.slice(
+    0,
+    Math.max(0, HOME_FAVORITES_LIMIT - favorites.length),
+  );
   const bannerSlug =
     favorites.length > 0
       ? favorites[0].slug
@@ -382,11 +389,14 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             fallbackBanner={favorites.length > 0 ? null : banner}
             hasVisits={album.summary.discoveredPlaces > 0}
             hasSaveNudge={album.homeReturn.saveNudge !== null}
-            ownCollections={ownCollections}
+            ownCollections={shownOwnCollections}
             nextGoal={nextGoal}
           />
           <AlbumSummary summary={album.summary} />
-          <MoreFavoriteCollections collections={album.favorites} ownCollections={ownCollections} />
+          <MoreFavoriteCollections
+            collections={album.favorites}
+            ownCollections={shownOwnCollections}
+          />
         </>
       )}
       {album === null || newExplorer ? null : <SaveStartedCollection value={album.homeReturn} />}

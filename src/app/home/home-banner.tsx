@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
 import { CollectionComplete } from "@/design-system/components/collection-progress";
+import { nextGoalParts } from "@/features/album/domain/next-place";
 import type { CollectionBanner } from "@/features/catalog/application/catalog-types";
 import { showsWhole } from "@/features/catalog/domain/collection-cover";
 import { THUMB_WIDTH } from "@/features/media/domain/limits";
@@ -119,6 +120,9 @@ export function SavedCollectionBanner({
   /** Kolejny cel kolekcji: pod banerem, poza linkiem (linki nie mogą być zagnieżdżone). */
   nextGoal?: Readonly<{ id: string; name: string }> | null;
 }>) {
+  // On the start page the explorer's position is unknown, so the goal is said without a distance.
+  const goal = nextGoalParts(null);
+
   return (
     <div className={styles.saved}>
       <Link
@@ -157,10 +161,11 @@ export function SavedCollectionBanner({
       {nextGoal === null ? null : (
         <div className={styles.nextGoal}>
           <p className={styles.nextGoalText}>
-            Kolejny cel:{" "}
+            {goal.lead}{" "}
             <Link href={`/places/${nextGoal.id}`} className={styles.nextGoalName}>
               {nextGoal.name}
             </Link>
+            {goal.trail}
           </p>
           <Link className="button button--primary" href={`/places/${nextGoal.id}#wizyta`}>
             Jestem na miejscu

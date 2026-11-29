@@ -348,6 +348,12 @@ describe("home page of a guest", () => {
     expect(await render({ wejscie: "istnieje" })).not.toContain("zalogowaliśmy Cię");
   });
 
+  it("does not read own collections for a guest", async () => {
+    await render();
+
+    expect(mocks.listOwn).not.toHaveBeenCalled();
+  });
+
   it("confirms a deleted account (E9-5) only for the exact signal", async () => {
     expect(await render({ konto: "usuniete" })).toMatch(
       /role="status"[^>]*>Twoje konto zostało usunięte\./,
@@ -684,7 +690,8 @@ describe("home page of a signed-in explorer", () => {
 
     const html = await render();
 
-    expect(html).toContain("Kolejny cel:");
+    // Said with the shared wording and without a distance (the position is unknown here).
+    expect(html).toMatch(/Kolejny cel:\s*<a [^>]*href="\/places\/p-dwor"[^>]*>Dwór<\/a><\/p>/);
     expect(html).toContain('href="/places/p-dwor#wizyta"');
     expect(html).toContain("Jestem na miejscu");
     expect(html).not.toContain("p-inna");
@@ -697,7 +704,51 @@ describe("home page of a signed-in explorer", () => {
     expect(await render()).not.toContain("Jestem na miejscu");
   });
 
+  it("keeps 'Moje kolekcje' to six cards: own collections fill what the saved ones leave", async () => {
+    mocks.getHomeAlbum.mockResolvedValue({
+      status: "ok",
+      value: { ...album, favorites: album.favorites.slice(0, 4) },
+    });
+    mocks.listOwn.mockResolvedValue({
+      status: "ok",
+      value: Array.from({ length: 5 }, (_, i) => ({
+        id: `o${i}`,
+        title: `Własna ${i}`,
+        region: "dolnoslaskie",
+        visited: 0,
+        total: 3,
+      })),
+    });
+
+    const html = await render();
+
+    expect(html).toContain('href="/my/collections/own/o0"');
+    expect(html).toContain('href="/my/collections/own/o1"');
+    expect(html).not.toContain('href="/my/collections/own/o2"');
+    expect(html).toContain("Wszystkie moje kolekcje");
+
+    // Six saved ones leave no room for own ones.
+    mocks.getHomeAlbum.mockResolvedValue({ status: "ok", value: album });
+
+    expect(await render()).not.toContain('href="/my/collections/own/o0"');
+  });
+
+  it("leaves the page without own collections when their read fails", async () => {
+    mocks.listOwn.mockRejectedValue(new Error("db down: secret-own"));
+
+    const html = await render();
+
+    expect(html).toContain("Wieżyce");
+    expect(html).not.toContain("Prywatna");
+    expect(console.error).toHaveBeenCalledWith("Home own collections read failed:", "Error");
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("secret");
+  });
+
   it("shows own collections with progress and the private label beside the saved ones", async () => {
+    mocks.getHomeAlbum.mockResolvedValue({
+      status: "ok",
+      value: { ...album, favorites: album.favorites.slice(0, 2) },
+    });
     mocks.listOwn.mockResolvedValue({
       status: "ok",
       value: [

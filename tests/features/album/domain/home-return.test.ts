@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   incompleteCollections,
   remainingCollections,
-  remainingRowText,
   saveNudgeText,
 } from "@/features/album/domain/home-return";
 
@@ -85,13 +84,6 @@ describe("remainingCollections", () => {
 });
 
 describe("texts", () => {
-  it("writes the row as progress and names after a colon so the verb never changes", () => {
-    expect(remainingRowText({ visited: 5, total: 7, names: ["Zamek A", "Zamek B"] })).toBe(
-      "5/7 · do odkrycia: Zamek A, Zamek B",
-    );
-    expect(remainingRowText({ visited: 5, total: 7, names: [] })).toBe("5/7");
-  });
-
   it("writes the nudge without gender", () => {
     expect(
       saveNudgeText({ id: "x", slug: "x", title: "Mosty i zamki", visited: 1, total: 3 }),

@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 // Scena powitalna po pierwszej akceptacji regulaminu. Strona jest bezstanowa: zawsze pokazuje
-// zasłonę, a nic w aplikacji poza przekierowaniem po pierwszej akceptacji do niej nie prowadzi.
+// zasłonę; prowadzi do niej przekierowanie po pierwszej akceptacji oraz Skrytka (`/witaj?dalej=/my`).
 // Gość idzie na logowanie i wraca tutaj; konto bez akceptacji widzi „Zanim zaczniesz”
 // (strażnik w układzie). Datę karty czytamy z konta zalogowanej osoby; gdy się nie uda,
 // idziemy od razu dalej. Cel (`dalej`) zawsze przechodzi przez `safeReturnTo`.

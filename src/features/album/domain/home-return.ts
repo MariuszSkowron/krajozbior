@@ -83,19 +83,6 @@ export function remainingCollections(
   });
 }
 
-/**
- * „5/7 · do odkrycia: Zamek A, Zamek B”: postęp w formacie albumu, potem nazwy; bez czasownika,
- * żeby liczba nazw nie zmieniała formy. Bez nazw samo „5/7”.
- */
-export function remainingRowText(
-  row: Pick<RemainingCollection, "visited" | "total" | "names">,
-): string {
-  return [
-    `${row.visited}/${row.total}`,
-    ...(row.names.length > 0 ? [`do odkrycia: ${row.names.join(", ")}`] : []),
-  ].join(" · ");
-}
-
 /** Kolekcja z wizytą odkrywcy, której nie zapisał. */
 export type StartedUnsavedCollection = Readonly<{
   id: string;
