@@ -9,6 +9,24 @@
   padding-block: var(--space-lg) var(--space-xl);
 }
 
+/*
+ * Od 1200 px tekst (40 rem) i spis treści (do 18 rem) stoją jako jedna wyśrodkowana grupa; ten
+ * sam układ ma strona prawna (`legal/legal.module.css`). Spis obejmuje wszystkie 8 wierszy strony
+ * (nagłówek, dwa akapity, pięć sekcji), żeby przyklejał się na całej jej długości.
+ */
+@media (min-width: 1200px) {
+  .page.page {
+    --toc-rows: 8;
+
+    grid-template-columns: minmax(0, 40rem) minmax(14rem, 18rem);
+    column-gap: var(--space-xl);
+    justify-content: center;
+    align-content: start;
+    max-width: none;
+    margin-inline: 0;
+  }
+}
+
 .page h1,
 .page h2,
 .page h3,

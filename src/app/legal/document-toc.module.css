@@ -1,7 +1,7 @@
 /*
- * Spis treści dokumentu. Na telefonie i tablecie to karta pod nagłówkiem; od 1200 px stoi w pustym
- * pasie po prawej stronie kolumny tekstu (kolumna tekstu się nie zmienia) i przykleja się przy
- * przewijaniu. Tylko tokeny z tokens.css.
+ * Spis treści dokumentu. Na telefonie i tablecie to karta pod nagłówkiem; od 1200 px stoi w drugiej
+ * kolumnie obok tekstu (kolumna tekstu się nie zmienia) i przykleja się przy przewijaniu.
+ * Tylko tokeny z tokens.css.
  */
 .rail {
   display: block;
@@ -42,12 +42,10 @@
 }
 
 @media (min-width: 1200px) {
-  /* Pas leży poza kolumną tekstu (szerokość 40 rem), na całej wysokości artykułu. */
+  /* Druga kolumna siatki strony (`legal.module.css`): pas na całej wysokości artykułu. */
   .rail {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: calc(100% - var(--space-page-inline) + var(--space-xl));
-    inline-size: 16rem;
+    grid-column: 2;
+    grid-row: 1 / span var(--toc-rows, 4);
   }
 
   .toc {

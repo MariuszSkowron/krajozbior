@@ -8,7 +8,7 @@ export type TocItem = Readonly<{ id: string; text: string }>;
 
 // Spis treści dokumentu: lista odnośników do nagłówków `h2`. Bez JavaScriptu działa jako zwykłe
 // odnośniki; z JavaScriptem zaznacza bieżący rozdział (`aria-current="location"`). Na komputerze
-// (od 1200 px) stoi w pustym pasie po prawej stronie kolumny tekstu i przykleja się przy przewijaniu.
+// (od 1200 px) stoi w drugiej kolumnie obok tekstu i przykleja się przy przewijaniu.
 export function DocumentToc({ items }: Readonly<{ items: readonly TocItem[] }>) {
   const [current, setCurrent] = useState<string | null>(null);
 

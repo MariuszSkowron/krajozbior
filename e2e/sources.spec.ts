@@ -139,3 +139,49 @@ for (const path of ["/regulamin", "/zrodla"]) {
     });
   }
 }
+
+// Układ stron dokumentów na szerokich ekranach: treść i spis treści stoją jako jedna wyśrodkowana
+// grupa w obszarze treści, spis jest dość szeroki na pozycje w jednej–dwóch liniach, a gdy mieści
+// się w oknie, nie ma własnego paska przewijania.
+for (const path of ["/regulamin", "/zrodla"]) {
+  for (const width of [1280, 1440, 1920]) {
+    test(`spis treści ${path} i tekst są wyśrodkowane, a spis bez przewijania przy ${width} px`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({ viewport: { width, height: 1080 } });
+      const page = await context.newPage();
+
+      await page.goto(path);
+
+      const toc = page.getByRole("navigation", { name: "Spis treści" });
+
+      await expect(toc).toBeVisible();
+
+      const tocBox = (await toc.boundingBox())!;
+      const titleBox = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+      const mainBox = (await page.locator("main").first().boundingBox())!;
+
+      // Spis ma miejsce na pozycje w jednej–dwóch liniach (co najmniej 17 rem = 272 px).
+      expect(tocBox.width).toBeGreaterThanOrEqual(272);
+
+      // Wolne miejsce po lewej i po prawej grupy (tekst + spis) różni się najwyżej o jeden odstęp.
+      const free = {
+        left: titleBox.x - mainBox.x,
+        right: mainBox.x + mainBox.width - (tocBox.x + tocBox.width),
+      };
+
+      expect(Math.abs(free.left - free.right)).toBeLessThanOrEqual(48);
+
+      // Spis nie przewija się wewnętrznie, gdy mieści się w oknie.
+      const scroll = await toc.evaluate((element) => ({
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+      }));
+
+      expect(scroll.scrollHeight).toBeLessThanOrEqual(scroll.clientHeight);
+
+      await page.screenshot({ path: `.ai/tmp/agent-spis/${path.slice(1)}-${width}.png` });
+      await context.close();
+    });
+  }
+}

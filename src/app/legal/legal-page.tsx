@@ -28,7 +28,9 @@ export function LegalPage({ slug }: Readonly<{ slug: LegalSlug }>) {
   );
 
   return (
-    <article className={`content-width ${styles.page}`}>
+    <article
+      className={`content-width ${styles.page}${sections.length >= 4 ? ` ${styles.withToc}` : ""}`}
+    >
       <h1>{title}</h1>
       <p className={styles.version}>
         Wersja {document.version} — obowiązuje od {document.date}
