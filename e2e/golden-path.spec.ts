@@ -171,7 +171,10 @@ async function expectPlaceScreenIsVisited(page: Page) {
   await expect.soft(main.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
   await expect.soft(main.getByText("Do odkrycia")).toHaveCount(0);
   await expect.soft(progressText(main, 0)).toHaveCount(0);
-  await expect.soft(progressText(main, 1).first()).toBeAttached();
+  // „Co dalej” po wizycie podaje postęp głosem D-71: „1 z 3 odkrytych”, nie „1/3 odwiedzone”.
+  await expect
+    .soft(main.getByText(new RegExp(`(^|\\s)1 z ${PLACES_IN_COLLECTION} odkrytych`)).first())
+    .toBeAttached();
 }
 
 test.describe("golden path of a new explorer on a phone", () => {
