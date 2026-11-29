@@ -239,7 +239,7 @@ export function DeleteCollectionButton({ collectionId }: Readonly<{ collectionId
       <button
         ref={openRef}
         type="button"
-        className="button button--outline"
+        className={`button button--outline ${styles.deleteOpen}`}
         onClick={() => toggle(true)}
       >
         Usuń kolekcję

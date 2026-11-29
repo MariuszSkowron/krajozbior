@@ -17,8 +17,8 @@ import styles from "./settings.module.css";
 // reach `Object.prototype`.
 const messages = new Map<string, string>([
   ["blad", "Nie zapisaliśmy profilu. Popraw zaznaczone pola."],
-  ["limit", "Za dużo zapisów w krótkim czasie. Spróbuj za chwilę."],
-  ["niedostepny", "Nie udało się zapisać profilu. Spróbuj jeszcze raz za chwilę."],
+  ["limit", "Za dużo zapisów. Spróbuj za chwilę."],
+  ["niedostepny", "Nie udało się zapisać profilu. Spróbuj ponownie za chwilę."],
 ]);
 
 // The message at the field itself (tied to it with `aria-describedby`).
@@ -34,7 +34,7 @@ const fieldMessages: Record<ProfileField, string> = {
   firstName:
     "Imię może mieć do 40 znaków: litery, spacje, łączniki i apostrofy. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
   familyInitial: "Pierwsza litera nazwiska: wpisz jedną literę.",
-  region: "Region: wybierz województwo z listy.",
+  region: "Województwo: wybierz je z listy.",
   visibility: "Widoczność: wybierz jedną z opcji.",
 };
 
@@ -148,7 +148,7 @@ export function ProfileForm({
         </div>
 
         <div className={styles.field}>
-          <label htmlFor="profile-region">Region</label>
+          <label htmlFor="profile-region">Województwo</label>
           <select
             id="profile-region"
             name="region"

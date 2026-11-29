@@ -11,6 +11,7 @@ import type { LoginEntry } from "@/features/identity/domain/login-entry";
 import { requestedReturnTo } from "@/features/identity/domain/return-to";
 import { roleLabels } from "@/features/identity/domain/role-home";
 import { findSeededDemoAccounts } from "@/features/identity/infrastructure/demo-accounts";
+import { isReportFormPath, REPORT_LOGIN_NOTE } from "@/features/reports/domain/report-texts";
 import { logFailure } from "@/lib/log-failure";
 
 import { CodeForms } from "./code-forms";
@@ -117,6 +118,9 @@ export async function LoginScreen({
       <AuthTwoColumns photo={photo} sentence={texts.sentence}>
         <h1>{email === null ? texts.title : "Wpisz kod z e-maila"}</h1>
         {email === null ? <p>{texts.intro}</p> : null}
+        {email === null && isReportFormPath(returnTo) ? (
+          <p data-testid="report-login-note">{REPORT_LOGIN_NOTE}</p>
+        ) : null}
 
         <section aria-label="Kod z e-maila" className={styles.section}>
           <CodeForms

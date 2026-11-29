@@ -22,11 +22,24 @@ const within = (pathname: string, base: string) =>
 export function activeNavHref(pathname: string): string | null {
   if (within(pathname, "/my/collections")) return "/my/collections";
   if (within(pathname, "/my/want-to-see")) return "/my/want-to-see";
-  if (pathname === "/my") return "/my";
+  if (pathname === "/my" || within(pathname, "/my/reports")) return "/my";
   if (within(pathname, "/news")) return "/news";
   if (pathname === "/" || within(pathname, "/collections") || within(pathname, "/places")) {
     return "/";
   }
+  return null;
+}
+
+/** Odnośniki gościa w nagłówku: droga do kolekcji i do aktualności z każdej strony. */
+export const guestNavItems: readonly Pick<NavItem, "href" | "label">[] = [
+  { href: "/search", label: "Kolekcje" },
+  { href: "/news", label: "Aktualności" },
+];
+
+/** Adres odnośnika gościa, który jest bieżący na danej trasie, albo null. */
+export function activeGuestHref(pathname: string): string | null {
+  if (within(pathname, "/search")) return "/search";
+  if (within(pathname, "/news")) return "/news";
   return null;
 }
 

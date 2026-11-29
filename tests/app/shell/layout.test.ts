@@ -246,7 +246,7 @@ describe("app shell", () => {
   it("links the application name to the start page", async () => {
     // Znak (svg, aria-hidden) stoi przed napisem; nazwa linku to sam napis.
     expect(header(await shell())).toMatch(
-      /^<a class="[^"]*brand[^"]*" href="\/"><svg [^>]*aria-hidden="true"[^>]*>.*<\/svg>Krajozbiór<\/a>/,
+      /^<a class="[^"]*brand[^"]*" href="\/"><svg [^>]*aria-hidden="true"[^>]*>.*<\/svg><span class="[^"]*brandName[^"]*">Krajozbiór<\/span><\/a>/,
     );
   });
 
@@ -467,8 +467,14 @@ describe("app shell", () => {
     const hrefs = (fragment: string) =>
       [...fragment.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
 
-    it("links the header of a guest to the start page, the news and the login", async () => {
-      expect(hrefs(header(await shell()))).toEqual(["/", "/news", "/login", "/login/zaloz-konto"]);
+    it("links the header of a guest to the start page, collections, news and the login", async () => {
+      expect(hrefs(header(await shell()))).toEqual([
+        "/",
+        "/search",
+        "/news",
+        "/login",
+        "/login/zaloz-konto",
+      ]);
     });
 
     it.each([

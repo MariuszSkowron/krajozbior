@@ -79,6 +79,11 @@
   min-height: 2.75rem;
 }
 
+/* „Usuń kolekcję” w siatce sekcji nie rozciąga się na całą szerokość strony. */
+.deleteOpen {
+  justify-self: start;
+}
+
 .confirm {
   display: grid;
   gap: var(--space-sm);

@@ -76,45 +76,47 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
     ]),
   ) as Record<ProgressFilter, number>;
 
+  // Zapisane kolekcje (z postępem) są nad własnymi: to ich odkrywca szuka najczęściej.
+  const ownSection = (
+    <section className={catalog.section} aria-labelledby="moje">
+      <div className={ownStyles.sectionHead}>
+        <h2 id="moje">Własne kolekcje ({own.length})</h2>
+        <Link className="button button--primary" href="/my/collections/own/new">
+          Nowa kolekcja
+        </Link>
+      </div>
+      {own.length === 0 ? (
+        <p className={ownStyles.muted}>
+          Ułóż własną kolekcję z miejsc katalogu, np. na weekend. Widzisz ją tylko Ty.
+        </p>
+      ) : (
+        <ul className={styles.grid}>
+          {own.map((collection) => (
+            <li key={collection.id}>
+              <CollectionCard
+                href={`/my/collections/own/${collection.id}`}
+                title={collection.title}
+                regionLabel={OWN_REGION_LABELS[collection.region]}
+                progress={{ visited: collection.visited, total: collection.total }}
+                note={<StatusBadge tone="neutral">Prywatna</StatusBadge>}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
   return (
     <div className={`content-width-wide ${catalog.page}`}>
       <header className={catalog.header}>
         <h1>Moje kolekcje</h1>
       </header>
-      <section className={catalog.section} aria-labelledby="moje">
-        <div className={ownStyles.sectionHead}>
-          <h2 id="moje">Własne kolekcje ({own.length})</h2>
-          <Link className="button button--primary" href="/my/collections/own/new">
-            Nowa kolekcja
-          </Link>
-        </div>
-        {own.length === 0 ? (
-          <p className={ownStyles.muted}>
-            Ułóż własną kolekcję z miejsc katalogu, np. na weekend. Widzisz ją tylko Ty.
-          </p>
-        ) : (
-          <ul className={styles.grid}>
-            {own.map((collection) => (
-              <li key={collection.id}>
-                <CollectionCard
-                  href={`/my/collections/own/${collection.id}`}
-                  title={collection.title}
-                  regionLabel={OWN_REGION_LABELS[collection.region]}
-                  progress={{ visited: collection.visited, total: collection.total }}
-                />
-                <p className={styles.cardNote}>
-                  <StatusBadge tone="neutral">Prywatna</StatusBadge>
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
       {collections.length === 0 ? (
         <section className={styles.empty} aria-labelledby="pusto">
           <h2 id="pusto">Nie masz jeszcze zapisanych kolekcji</h2>
           <p>Zapisz kolekcję, którą chcesz zbierać, i odkrywaj ją miejsce po miejscu.</p>
-          <Link className="button button--primary" href="/">
+          <Link className="button button--primary" href="/search">
             Zobacz kolekcje
           </Link>
         </section>
@@ -161,6 +163,7 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
           )}
         </section>
       )}
+      {ownSection}
     </div>
   );
 }

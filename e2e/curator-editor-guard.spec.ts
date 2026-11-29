@@ -211,7 +211,7 @@ test.describe("curator editors: unsaved changes, public page link, saves", () =>
 
     await expect(link).toBeVisible();
     await expect(
-      page.getByText("Opublikowanej kolekcji nie da się usunąć, tylko wycofać."),
+      page.getByText("Opublikowanej kolekcji nie usuniesz, ale możesz ją wycofać."),
     ).toBeVisible();
 
     const opened = context.waitForEvent("page");

@@ -1,6 +1,6 @@
 // Outcome of confirming a visit on site, and the texts the person sees
 // (E2; spec D-T3, R-01, R-02, D-14). The decision itself (distance against the
-// radius, accuracy against 150 m) is made only by record_on_site_visit() in
+// radius, accuracy against the larger of 150 m and the radius) is made only by record_on_site_visit() in
 // the database; this module only turns its answer into a typed value and text.
 
 /** Frozen lists: the migration copies them into CHECK constraints (an integration test compares them). */

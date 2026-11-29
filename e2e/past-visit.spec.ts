@@ -112,7 +112,7 @@ async function saveDemoCollection(page: Page) {
 async function chooseMonth(page: Page, month: string, year: string) {
   await page.getByRole("radio", { name: "Miesiąc" }).check();
   await page.getByRole("combobox", { name: "Miesiąc" }).selectOption({ label: month });
-  await page.getByRole("textbox", { name: "Którego roku?" }).fill(year);
+  await page.getByRole("textbox", { name: "Rok", exact: true }).fill(year);
 }
 
 async function setLightTheme(page: Page) {

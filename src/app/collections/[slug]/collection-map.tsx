@@ -4,6 +4,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 
+import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { TILES_ATTRIBUTION, TILES_URL } from "@/lib/map-tiles";
 
 import styles from "./collection-map.module.css";
@@ -62,7 +63,7 @@ function popupContent(place: MapPlace): HTMLElement {
     const address = document.createElement("p");
 
     address.className = styles.popupAddress;
-    address.textContent = place.address;
+    address.textContent = formatPlaceAddress(place.address);
     root.append(address);
   }
 

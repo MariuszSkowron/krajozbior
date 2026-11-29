@@ -25,8 +25,11 @@ export function CollectionCard({
   progress,
   cover,
   headingLevel = 3,
+  layout = "card",
   note,
 }: Readonly<{
+  /** `row`: poniżej 48 rem jeden niski wiersz z miniaturą obok nazwy (długie listy); od 48 rem jak `card`. */
+  layout?: "card" | "row";
   /** Drobna notatka pod nazwą (np. „13 miejsc · kurator”), wewnątrz karty, czyli wewnątrz linku. */
   note?: ReactNode;
   href: string;
@@ -49,7 +52,7 @@ export function CollectionCard({
   const Heading = `h${headingLevel}` as const;
 
   return (
-    <Link className={styles.card} href={href}>
+    <Link className={layout === "row" ? `${styles.card} ${styles.row}` : styles.card} href={href}>
       {cover ? (
         <div className={styles.cover}>
           {/* eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora */}
@@ -59,7 +62,11 @@ export function CollectionCard({
             }
             src={cover.src}
             srcSet={cover.srcSet}
-            sizes={cover.sizes}
+            sizes={
+              layout === "row" && cover.sizes !== undefined
+                ? "(min-width: 48rem) 25rem, 4.5rem"
+                : cover.sizes
+            }
             width={cover.width}
             height={cover.height}
             alt={cover.alt}

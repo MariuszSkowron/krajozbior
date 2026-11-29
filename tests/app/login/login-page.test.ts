@@ -107,6 +107,37 @@ describe("login page, step 1", () => {
   });
 });
 
+describe("login page, coming from a report of a problem", () => {
+  const form = "/places/22222222-2222-4222-8222-222222222222/report";
+  const note = "Zgłoszenie wysyłasz z konta. Odpowiedź kuratora znajdziesz w Profilu.";
+
+  it("says in one sentence why an account is needed, on both entrances", async () => {
+    expect(await render({ returnTo: form })).toContain(note);
+    expect(await renderSignup({ returnTo: form })).toContain(note);
+  });
+
+  it("stays silent for other return paths, a lookalike or an open redirect", async () => {
+    for (const returnTo of [
+      "/places/22222222-2222-4222-8222-222222222222",
+      `${form}/x`,
+      `${form}?a=1`,
+      "/places/abc/report",
+      "//evil.example/places/22222222-2222-4222-8222-222222222222/report",
+      "https://evil.example/report",
+    ]) {
+      expect(await render({ returnTo }), returnTo).not.toContain(note);
+    }
+
+    expect(await render()).not.toContain(note);
+  });
+
+  it("is not shown on the code step", async () => {
+    mocks.cookie.mockReturnValue({ value: "anna@example.com" });
+
+    expect(await render({ kod: "wyslany", returnTo: form })).not.toContain(note);
+  });
+});
+
 describe("login page, step 2", () => {
   beforeEach(() => {
     mocks.cookie.mockReturnValue({ value: "anna@example.com" });
@@ -191,6 +222,23 @@ describe("login page, step 2", () => {
     expect(html.match(/name="returnTo" value="\/my"/g)?.length).toBeGreaterThanOrEqual(4);
   });
 
+  it("hints at creating an account, the same for every address, keeping the return path", async () => {
+    const hint =
+      /Nie masz jeszcze konta\? <a class="[^"]*" href="\/login\/zaloz-konto">Załóż je<\/a>/;
+    const first = await render({ kod: "wyslany" });
+
+    mocks.cookie.mockReturnValue({ value: "zupelnie.inny@example.org" });
+    const second = await render({ kod: "wyslany" });
+
+    expect(first).toMatch(hint);
+    expect(second).toMatch(hint);
+    // an error of the code step does not change it either
+    expect(await render({ error: "invalid_code" })).toMatch(hint);
+    expect(await render({ kod: "wyslany", returnTo: "/my" })).toContain(
+      'href="/login/zaloz-konto?returnTo=%2Fmy"',
+    );
+  });
+
   it("ignores a malformed cookie and shows step 1", async () => {
     mocks.cookie.mockReturnValue({ value: "not an address" });
 
@@ -225,6 +273,12 @@ describe("signup page (Załóż konto): the same mechanism, its own texts", () =
     expect(html).toContain("<h1>Wpisz kod z e-maila</h1>");
     expect(html).toMatch(/>Załóż konto<\/button><\/form><div/);
     expect(html).toContain('<input type="hidden" name="entry" value="signup"/>');
+  });
+
+  it("does not hint at creating an account on the signup entrance", async () => {
+    mocks.cookie.mockReturnValue({ value: "anna@example.com" });
+
+    expect(await renderSignup({ kod: "wyslany" })).not.toContain("Nie masz jeszcze konta?");
   });
 
   it("keeps the return path in the link to the login", async () => {

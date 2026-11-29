@@ -207,16 +207,17 @@
   inset: 0;
 }
 
+/* Jeden krój tytułów kart: wyróżniona karta różni się tylko rozmiarem. */
 .cardTitle {
   overflow-wrap: anywhere;
+  font-family: var(--font-family-display);
   font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: var(--font-tracking-display);
 }
 
 .featured .cardTitle {
-  font-family: var(--font-family-display);
   font-size: var(--font-size-3xl);
-  font-weight: var(--font-weight-regular);
-  letter-spacing: var(--font-tracking-display);
 }
 
 /* Tytuł jest jedynym linkiem karty; rozpoznaje się go po kształcie i rozmiarze, więc bez podkreślenia. */

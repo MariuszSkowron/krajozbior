@@ -16,12 +16,26 @@ import {
   formatReportCount,
   formatSubmitFailure,
   formatSubmitted,
+  isReportFormPath,
   OPEN_LIMIT_MESSAGE,
   OWN_ORGANIZATION_NOTICE,
   REPORT_CONTENT_HINT,
   SUBMIT_UNAVAILABLE_MESSAGE,
 } from "@/features/reports/domain/report-texts";
 import { OPEN_REPORTS_PER_AUTHOR_LIMIT } from "@/features/reports/domain/limits";
+
+describe("isReportFormPath", () => {
+  const id = "22222222-2222-4222-8222-222222222222";
+
+  it("accepts only the exact path of the report form of a place", () => {
+    expect(isReportFormPath(`/places/${id}/report`)).toBe(true);
+    expect(isReportFormPath(null)).toBe(false);
+    expect(isReportFormPath(undefined)).toBe(false);
+    expect(isReportFormPath(`/places/${id}`)).toBe(false);
+    expect(isReportFormPath(`/places/${id}/report?x=1`)).toBe(false);
+    expect(isReportFormPath(`//evil.example/places/${id}/report`)).toBe(false);
+  });
+});
 
 describe("texts of reports for the explorer", () => {
   it("invites a report of content without judging it as unlawful (D-64 point 9)", () => {
@@ -75,7 +89,7 @@ describe("texts of reports for the explorer", () => {
   it("states the limit of open reports with the number of the limit", () => {
     expect(OPEN_LIMIT_MESSAGE).toContain(String(OPEN_REPORTS_PER_AUTHOR_LIMIT));
     expect(OPEN_LIMIT_MESSAGE).toBe(
-      "Masz już 50 zgłoszeń czekających na kuratorów. Nowe wyślesz, gdy część z nich zostanie rozpatrzona.",
+      "Masz już 50 zgłoszeń czekających na kuratora. Nowe wyślesz, gdy kurator odpowie na część z nich.",
     );
   });
 
@@ -133,8 +147,8 @@ describe("texts of reports for the explorer", () => {
     );
     expect(formatSubmitFailure(403, undefined)).toBe(SUBMIT_UNAVAILABLE_MESSAGE);
     expect(formatSubmitFailure(404, undefined)).toBe("Nie znaleziono tego miejsca.");
-    expect(formatSubmitFailure(413, undefined)).toBe("Popraw opis i spróbuj jeszcze raz.");
-    expect(formatSubmitFailure(422, undefined)).toBe("Popraw opis i spróbuj jeszcze raz.");
+    expect(formatSubmitFailure(413, undefined)).toBe("Popraw opis i spróbuj ponownie.");
+    expect(formatSubmitFailure(422, undefined)).toBe("Popraw opis i spróbuj ponownie.");
     expect(formatSubmitFailure(503, undefined)).toBe(SUBMIT_UNAVAILABLE_MESSAGE);
   });
 

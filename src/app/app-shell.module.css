@@ -771,6 +771,36 @@
   }
 }
 
+/*
+ * Gość na telefonie ma w nagłówku pięć elementów (znak, motyw, „Kolekcje”, „Aktualności”,
+ * „Zaloguj się”) bez wordmarku mieszczą się w jednym rzędzie od 360 px; znak z celem dotyku
+ * 44 px zostaje, a napis jest dalej nazwą dostępną odnośnika.
+ */
+@media (max-width: 26.8rem) {
+  .shell:not(.withNav) .header {
+    padding-inline: var(--space-xs);
+  }
+
+  .shell:not(.withNav) .brand {
+    justify-content: center;
+    min-width: var(--size-touch-min);
+  }
+
+  .shell:not(.withNav) .accountAction {
+    padding-inline: var(--space-sm);
+    font-size: var(--font-size-sm);
+  }
+
+  .shell:not(.withNav) .brandName {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+}
+
 /* Najwęższe nagłówki: sama ikona, napis zostaje w DOM jako nazwa dostępna (ukryty wizualnie). */
 @media (max-width: 26.8rem) {
   .themeText {

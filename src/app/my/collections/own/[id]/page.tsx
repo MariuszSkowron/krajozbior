@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { getRequestActor, logReadFailure, loginHref } from "@/app/request-actor";
 import { StatusBadge } from "@/design-system/components/status-badge";
 import { searchPublicCatalog } from "@/features/catalog/application/public-search";
+import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import { SEARCH_MAX_LENGTH } from "@/features/catalog/domain/search";
 import { getOwnCollection } from "@/features/own-collections/application/own-collections";
@@ -130,7 +131,7 @@ export default async function OwnCollectionPage({ params, searchParams }: Props)
                         ) : null}
                       </p>
                       {entry.place.address === "" ? null : (
-                        <p className={styles.muted}>{entry.place.address}</p>
+                        <p className={styles.muted}>{formatPlaceAddress(entry.place.address)}</p>
                       )}
                       <RemoveEntryButton
                         collectionId={collection.id}
@@ -203,7 +204,7 @@ export default async function OwnCollectionPage({ params, searchParams }: Props)
                 <p className={styles.muted}>
                   {hit.address === ""
                     ? hit.collection.title
-                    : `${hit.address} · ${hit.collection.title}`}
+                    : `${formatPlaceAddress(hit.address)} · ${hit.collection.title}`}
                 </p>
                 <AddPlaceButton
                   collectionId={collection.id}

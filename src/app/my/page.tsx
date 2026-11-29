@@ -145,7 +145,7 @@ export default async function MyPage({
         )}
       </header>
       <section className={styles.section} aria-labelledby="stats-title">
-        <h2 id="stats-title">Twoje liczby</h2>
+        <h2 id="stats-title">Twój album w liczbach</h2>
         {statsValue === null ? (
           <p className={styles.statsError} data-testid="profile-stats-error">
             Nie udało się wczytać Twoich liczb. Odśwież stronę za chwilę.

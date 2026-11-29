@@ -27,11 +27,11 @@ export function describeOwnFailure(status: number, body: Body): Failure {
     case 401:
       return failure("Zaloguj się ponownie.");
     case 404:
-      return failure("Nie znaleziono. Ta kolekcja albo miejsce mogło zostać usunięte.");
+      return failure("Tej kolekcji albo miejsca już nie ma. Odśwież stronę.");
     case 413:
       return failure("Tekst jest za długi. Skróć nazwę albo opis.");
     case 429:
-      return failure("Za dużo zapisów w krótkim czasie. Spróbuj za chwilę.");
+      return failure("Za dużo zapisów. Spróbuj za chwilę.");
     case 409:
       // The server words the limits itself (Polish, with the numbers).
       return failure(

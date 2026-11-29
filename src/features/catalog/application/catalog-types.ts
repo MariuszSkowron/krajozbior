@@ -10,6 +10,7 @@ import type {
 } from "../domain/collection";
 import type { NearbyCandidate } from "../domain/nearby";
 import type { AccessRestriction, PlaceInput } from "../domain/place";
+import type { SearchWord } from "../domain/search";
 
 // What a curator sees of a collection and a place of the own organization.
 export type CollectionRow = Readonly<{
@@ -160,6 +161,8 @@ export type RecentCollection = Readonly<{
   title: string;
   region: Region;
   extraRegions: readonly Region[];
+  /** `land` or `theme`: the list of all collections shows the two kinds apart. */
+  kind: CollectionKind;
   organization: Readonly<{ name: string }>;
   placeCount: number;
   /** The cover photo (E4-3); `null` keeps the placeholder background of the card. */
@@ -193,18 +196,23 @@ export type SearchPlaceHit = Readonly<{
   collection: Readonly<{ slug: string; title: string }>;
 }>;
 
-// What the repository gets of a parsed phrase (E12-2): `like` patterns on the folded texts,
-// the regions named like the phrase, and the region filter of the form.
+// What the repository gets of a parsed phrase (E12-2): the words with their `like` patterns,
+// the whole phrase as a normalised text and the region filter of the form.
 export type SearchCriteria = Readonly<{
-  contains: string;
-  prefix: string;
-  namedRegions: readonly Region[];
+  words: readonly SearchWord[];
+  normalized: string;
   region: Region | null;
 }>;
 
+/**
+ * Results in the order of relevance (best first). The top score of a part is the score of its
+ * first row, `null` for no rows: the page uses it to choose the part shown first.
+ */
 export type SearchRows = Readonly<{
   collections: readonly RecentCollection[];
   places: readonly SearchPlaceHit[];
+  collectionsTopScore: number | null;
+  placesTopScore: number | null;
 }>;
 
 /**
@@ -463,8 +471,9 @@ export interface CatalogRepository {
     limit: number,
   ): Promise<readonly RecentCollection[]>;
   /**
-   * Public search (E12-2): at most `limit` collections and `limit` places, prefix matches
-   * first. Sets a time limit for the transaction first (D-E12-10).
+   * Public search (E12-2): at most `limit` collections and `limit` places (plus one, to say
+   * there are more), the most relevant first; the score is counted by the database before
+   * the limit. Sets a time limit for the transaction first (D-E12-10).
    */
   searchPublicCatalog(
     tx: TransactionContext,

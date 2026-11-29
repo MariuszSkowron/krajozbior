@@ -13,6 +13,7 @@ import {
   getPublishedCollection,
   getPublishedPlace,
 } from "@/features/catalog/application/public-catalog";
+import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import {
   LINK_REPORT_PROBLEM,
@@ -253,7 +254,7 @@ export default async function PlacePage({ params }: { params: Params }) {
               {place.address === "" ? null : (
                 <div className={styles.fact}>
                   <dt>Adres</dt>
-                  <dd>{place.address}</dd>
+                  <dd>{formatPlaceAddress(place.address)}</dd>
                 </div>
               )}
               {place.accessInfo === "" ? null : (

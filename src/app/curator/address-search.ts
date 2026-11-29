@@ -20,7 +20,7 @@ export function describeSearchFailure(status: number): string {
     case 403:
       return "Nie masz uprawnień do wyszukiwania adresu. Ustaw pinezkę na mapie albo wpisz współrzędne.";
     case 429:
-      return "Za dużo wyszukiwań w krótkim czasie. Spróbuj za chwilę albo ustaw pinezkę na mapie.";
+      return "Za dużo wyszukiwań. Spróbuj za chwilę albo ustaw pinezkę na mapie.";
     default:
       return SEARCH_UNAVAILABLE;
   }

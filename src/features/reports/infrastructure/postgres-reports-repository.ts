@@ -118,7 +118,7 @@ export const postgresReportsRepository: ReportsRepository = {
         decidedAt: string | null;
       })[]
     >(
-      `select r.id, r.category, r.status, r.reject_reason as "rejectReason",
+      `select r.id, r.category, r.message, r.status, r.reject_reason as "rejectReason",
               r.decision_note as "decisionNote",
               ${timeText("r.created_at")} as "createdAt",
               ${timeText("r.decided_at")} as "decidedAt",

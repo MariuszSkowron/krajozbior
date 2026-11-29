@@ -2,7 +2,7 @@ import type { Role } from "./actor";
 
 // Role names shown in the UI.
 export const roleLabels: Record<Role, string> = {
-  user: "Użytkownik",
+  user: "Odkrywca",
   admin: "Administrator",
 };
 

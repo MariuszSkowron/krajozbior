@@ -5,6 +5,8 @@ import { VisitMark } from "@/design-system/components/visit-mark";
 import { PinIcon } from "@/design-system/icons/icons";
 import type { PlaceThumb as PlaceThumbData } from "@/features/catalog/application/catalog-types";
 
+import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
+
 import styles from "./album.module.css";
 import { PlaceThumb } from "./place-thumb";
 
@@ -92,7 +94,9 @@ export function PlaceTile({
           </span>
         )}
         <span className={styles.tileName}>{place.name}</span>
-        {place.address === "" ? null : <span className={styles.tileAddress}>{place.address}</span>}
+        {place.address === "" ? null : (
+          <span className={styles.tileAddress}>{formatPlaceAddress(place.address)}</span>
+        )}
         {note === undefined ? null : <span className={styles.stateRow}>{note}</span>}
       </span>
     </>

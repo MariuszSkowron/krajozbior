@@ -27,7 +27,7 @@ function respond<T>(outcome: VisitUseCaseOutcome<T>, ok: (value: T) => Response)
     case "rate_limited":
       return json(
         429,
-        { error: "rate_limited", message: "Za dużo zapisów, spróbuj za chwilę." },
+        { error: "rate_limited", message: "Za dużo zapisów. Spróbuj za chwilę." },
         { "Retry-After": String(outcome.retryAfterSeconds) },
       );
   }

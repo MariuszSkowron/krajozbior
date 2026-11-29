@@ -58,7 +58,7 @@ export function describeFailure(status: number, body: Body, subject: Subject): F
     case 413:
       return failure("Tekst jest za długi. Skróć go.");
     case 429:
-      return failure("Za dużo zapisów w krótkim czasie. Spróbuj za chwilę.");
+      return failure("Za dużo zapisów. Spróbuj za chwilę.");
     case 409:
       switch (body.reason) {
         case "stale_version":

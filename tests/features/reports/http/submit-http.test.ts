@@ -208,7 +208,7 @@ describe("POST /api/places/{placeId}/reports", () => {
     );
 
     expect(open.status).toBe(429);
-    expect((await open.json()).message).toContain("50 zgłoszeń czekających na kuratorów");
+    expect((await open.json()).message).toContain("50 zgłoszeń czekających na kuratora");
 
     const burst = await handleSubmitReport(
       post(valid),

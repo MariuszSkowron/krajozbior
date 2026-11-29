@@ -109,6 +109,12 @@
     width: 100%;
   }
 
+  /* Zdanie o lokalizacji nad przyciskiem (kolejność odwrócona przez column-reverse). */
+  .dock > .hint {
+    margin: 0 0 var(--space-xs);
+    text-align: center;
+  }
+
   .visitedMark {
     display: flex;
     align-items: center;

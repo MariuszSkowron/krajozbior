@@ -153,6 +153,15 @@ export function CodeForms({
           </button>
         </form>
       </div>
+      {/* The same for every address, so it says nothing about whether one has an account. */}
+      {entry === "login" ? (
+        <p className={styles.switchEntry}>
+          Nie masz jeszcze konta?{" "}
+          <Link href={entryPath("signup", returnTo ?? null)} className={styles.textLink}>
+            Załóż je
+          </Link>
+        </p>
+      ) : null}
     </>
   );
 }

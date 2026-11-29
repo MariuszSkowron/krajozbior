@@ -186,6 +186,7 @@ describe("'Moje zgłoszenia'", () => {
   const report = {
     id: "44444444-4444-4444-8444-444444444444",
     category: "closed",
+    message: "",
     status: "open",
     rejectReason: null,
     decisionNote: null,
@@ -234,6 +235,24 @@ describe("'Moje zgłoszenia'", () => {
     // a way on: to the collections
     expect(html).toContain('href="/"');
     expect(html).toContain("Zobacz kolekcje");
+  });
+
+  it("shows the text of the report under the kind, and a way back to the profile", async () => {
+    mocks.listMyReports.mockResolvedValue({
+      status: "ok",
+      items: [
+        { ...report, message: "Brama zamknięta,\nna tablicy inne godziny." },
+        { ...report, id: "e", status: "accepted", message: "" },
+      ],
+    });
+
+    const html = renderToStaticMarkup(await MyReportsPage());
+
+    expect(html).toContain("Brama zamknięta,\nna tablicy inne godziny.");
+    // an empty text (cleared after a decision) leaves no empty paragraph
+    expect(html).not.toMatch(/<p[^>]*><\/p>/);
+    expect(html).toContain('href="/my"');
+    expect(html).toContain("← Profil");
   });
 
   it("leaves out the line of the organization when its name is not visible", async () => {

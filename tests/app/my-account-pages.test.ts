@@ -143,7 +143,7 @@ describe("deletion screen", () => {
       ],
       ["invalid_confirmation", "Wpisz dokładnie: USUŃ"],
       ["stale_session", "Minęło ponad 15 minut od logowania"],
-      ["invalid_request", "Nie udało się odczytać formularza"],
+      ["invalid_request", "Nie udało się usunąć konta. Spróbuj ponownie."],
       ["unavailable", "Konto zostało bez zmian"],
     ]) {
       const html = await render({ blad: code });

@@ -424,6 +424,14 @@ export function VisitConfirmation({
         >
           {label}
         </button>
+        {/* Zdanie o lokalizacji stoi przy przycisku: w przypiętym pasku (telefon) nad nim. */}
+        {state.kind === "idle" ? (
+          <p className={styles.hint}>
+            {past === null
+              ? "Nie zapisujemy współrzędnych — tylko miejsce, datę i godzinę wizyty."
+              : "Potwierdź wizytę, gdy tu będziesz. Nie zapisujemy współrzędnych."}
+          </p>
+        ) : null}
       </PinnedAction>
       <p
         className={`${styles.feedback} ${
@@ -438,13 +446,6 @@ export function VisitConfirmation({
       >
         {feedbackText(state, radiusM)}
       </p>
-      {state.kind === "idle" ? (
-        <p className={styles.hint}>
-          {past === null
-            ? "Nie zapisujemy współrzędnych — tylko miejsce, datę i godzinę wizyty."
-            : "Potwierdź wizytę, gdy tu będziesz. Nie zapisujemy współrzędnych."}
-        </p>
-      ) : null}
       {/* Drugorzędne akcje zostają w treści, nie w przypiętym pasku: „Zaznaczam wcześniejszą wizytę”
           (wizyta z przeszłości, decyzja P5) i „Chcę zobaczyć”. */}
       <div className={styles.secondaryActions}>

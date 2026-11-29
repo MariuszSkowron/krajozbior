@@ -30,8 +30,8 @@ export function formatReportCount(count: number): string {
 // The limit is a rolling 24 hours (the migration counts the reports of the last 24 hours), not a
 // calendar day, so "jutro" would be untrue for some authors.
 export const DAILY_LIMIT_MESSAGE = `W ciągu ostatniej doby wysłano z Twojego konta ${formatReportCount(DAILY_REPORT_LIMIT)}. Kolejne wyślesz najpóźniej za 24 godziny.`;
-export const BURST_LIMIT_MESSAGE = "Za dużo zgłoszeń w krótkim czasie. Spróbuj za chwilę.";
-export const OPEN_LIMIT_MESSAGE = `Masz już ${formatReportCount(OPEN_REPORTS_PER_AUTHOR_LIMIT)} czekających na kuratorów. Nowe wyślesz, gdy część z nich zostanie rozpatrzona.`;
+export const BURST_LIMIT_MESSAGE = "Za dużo zgłoszeń. Spróbuj za chwilę.";
+export const OPEN_LIMIT_MESSAGE = `Masz już ${formatReportCount(OPEN_REPORTS_PER_AUTHOR_LIMIT)} czekających na kuratora. Nowe wyślesz, gdy kurator odpowie na część z nich.`;
 export const PLACE_QUEUE_FULL_MESSAGE =
   "To miejsce ma już wiele zgłoszeń czekających na kuratora. Spróbuj ponownie później.";
 export const DUPLICATE_OPEN_MESSAGE =
@@ -40,7 +40,7 @@ export const DUPLICATE_OPEN_MESSAGE =
 export const CATEGORY_REQUIRED_ERROR = "Wybierz rodzaj problemu.";
 // Only for a description that fits the limit and still is refused: it holds control characters.
 export const MESSAGE_INVALID_ERROR =
-  "Opis zawiera niewidoczne znaki skopiowane razem z tekstem. Usuń je i spróbuj jeszcze raz.";
+  "Opis zawiera niewidoczne znaki skopiowane razem z tekstem. Usuń je i spróbuj ponownie.";
 
 function formatCharacters(count: number): string {
   return `${count} ${polishPlural(count, "znak", "znaki", "znaków")}`;
@@ -73,6 +73,18 @@ export const MESSAGE_HINT = "Na przykład: brama zamknięta, na tablicy przy wej
 export const MESSAGE_REQUIRED_HINT = "Przy tym rodzaju problemu opis jest obowiązkowy.";
 export const SUBMIT_LABEL = "Wyślij zgłoszenie";
 
+/** On the sign-in screen, when the person came from "Zgłoś problem z miejscem". */
+export const REPORT_LOGIN_NOTE =
+  "Zgłoszenie wysyłasz z konta. Odpowiedź kuratora znajdziesz w Profilu.";
+
+const REPORT_FORM_PATH =
+  /^\/places\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/report$/i;
+
+/** True only for the exact path of the report form of a place (a query or a hash does not count). */
+export function isReportFormPath(returnTo: string | null | undefined): boolean {
+  return typeof returnTo === "string" && REPORT_FORM_PATH.test(returnTo);
+}
+
 export const MY_REPORTS_TITLE = "Moje zgłoszenia";
 export const MY_REPORTS_EMPTY = "Nie masz jeszcze zgłoszeń. Problem zgłosisz na stronie miejsca.";
 export const DISAGREE_PROMPT = "Nie zgadzasz się?";
@@ -94,7 +106,7 @@ export function formatSubmitFailure(status: number, message: unknown, error?: un
       return "Nie znaleziono tego miejsca.";
     case 413:
     case 422:
-      return "Popraw opis i spróbuj jeszcze raz.";
+      return "Popraw opis i spróbuj ponownie.";
     default:
       return SUBMIT_UNAVAILABLE_MESSAGE;
   }

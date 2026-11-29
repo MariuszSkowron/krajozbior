@@ -19,7 +19,7 @@ import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 // specs; without it the spec is skipped.
 const password = process.env.DEMO_ACCOUNT_PASSWORD;
 const MEDIA_ROOT = resolve(".data/e2e-media");
-const DEMO_COLLECTION_SLUG = "demo-mosty-i-zamki-nad-wisle";
+const DEMO_COLLECTION_SLUG = "demo-mosty-i-zamki-nad-wisla";
 
 const AUTHOR = "Fikcyjny Autor Okładki";
 const ALT = "Zamek okładkowy nad rzeką";
@@ -278,7 +278,8 @@ test.describe("collection cover", () => {
     // Demo collection: no cover, so the card has no photo (the decorative placeholder stays).
     await page.goto("/search?q=Mosty");
 
-    const demoCard = page.getByRole("link", { name: /Mosty i zamki nad Wisłą/ });
+    // The search finds the places of the collection too; only the card of the collection counts.
+    const demoCard = page.locator(`a[href='/collections/${DEMO_COLLECTION_SLUG}']`);
 
     await expect(demoCard).toBeVisible();
     await expect(demoCard.locator("img")).toHaveCount(0);

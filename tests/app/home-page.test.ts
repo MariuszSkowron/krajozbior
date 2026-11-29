@@ -310,6 +310,14 @@ describe("home page of a guest", () => {
 
     expect(html).not.toContain("W okolicy");
     expect(html.match(/<h2[^>]*>Kolekcje do odkrycia<\/h2>/g)).toHaveLength(1);
+    // Gość: sekcja z „Pokaż najbliższe” stoi zaraz pod wyszukiwarką, przed „Miejscem dnia”.
+    expect(html.indexOf('id="home-search-q"')).toBeGreaterThan(-1);
+    expect(html.indexOf('id="home-search-q"')).toBeLessThan(html.indexOf('id="odkrycie-title"'));
+    if (html.includes('id="miejsce-dnia-title"')) {
+      expect(html.indexOf('id="odkrycie-title"')).toBeLessThan(
+        html.indexOf('id="miejsce-dnia-title"'),
+      );
+    }
     // The button appears only once the component is ready in the browser (paczka S): the
     // server render has no button yet, only the empty status region.
     expect(html).not.toContain("Pokaż najbliższe");
@@ -491,6 +499,7 @@ describe("home page of a signed-in explorer", () => {
     expect(html).toContain("1/4 odwiedzone");
     expect(html).toMatch(/<\/a><p [^>]*>[^<]*<a [^>]*href="\/places\/p9"/);
     expect(html.indexOf("Moje kolekcje")).toBeLessThan(html.indexOf("Twój album"));
+    // „Kolekcje do odkrycia” (z „Pokaż najbliższe”) idą zaraz po albumie, przed aktualnościami.
     expect(html.indexOf("Twój album")).toBeLessThan(html.indexOf("Kolekcje do odkrycia"));
   });
 

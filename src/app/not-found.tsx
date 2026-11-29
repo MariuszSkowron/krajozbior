@@ -13,6 +13,9 @@ export default function NotFound() {
       <p>
         <Link className="button button--outline" href="/">
           Wróć na stronę główną
+        </Link>{" "}
+        <Link className="button button--outline" href="/search">
+          Zobacz kolekcje
         </Link>
       </p>
     </div>

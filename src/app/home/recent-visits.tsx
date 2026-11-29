@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { StatusBadge } from "@/design-system/components/status-badge";
 import { describeVisit, type HomeRecentVisit } from "@/features/album/domain/home-album";
+import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 
 import catalog from "../catalog.module.css";
 import styles from "./home-sections.module.css";
@@ -35,7 +36,7 @@ export function RecentVisits({ visits }: Readonly<{ visits: readonly HomeRecentV
                   </Link>
                 )}
                 {line.place === null || line.place.address === "" ? null : (
-                  <span className={styles.visitMeta}>{line.place.address}</span>
+                  <span className={styles.visitMeta}>{formatPlaceAddress(line.place.address)}</span>
                 )}
                 <span className={styles.visitFoot}>
                   <StatusBadge tone={visit.kind === "on_site" ? "success" : "info"}>

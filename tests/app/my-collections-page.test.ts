@@ -106,6 +106,36 @@ describe("Moje kolekcje", () => {
     expect(markup).not.toContain("Przejdź do katalogu");
   });
 
+  it("leads 'Zobacz kolekcje' from an empty list to the search, not to the top of Start", async () => {
+    mocks.saved.mockResolvedValue({ status: "ok", value: [] });
+
+    const markup = await render();
+
+    expect(markup).toMatch(/href="\/search"[^>]*>Zobacz kolekcje</);
+  });
+
+  it("puts saved collections above own ones and keeps 'Prywatna' inside the card", async () => {
+    mocks.own.mockResolvedValue({
+      status: "ok",
+      value: [
+        {
+          id: "o1",
+          title: "Weekend",
+          region: "pomorskie",
+          visited: 0,
+          total: 2,
+        },
+      ],
+    });
+
+    const markup = await render();
+    const card = /<a[^>]*href="\/my\/collections\/own\/o1"[\s\S]*?<\/a>/.exec(markup)?.[0] ?? "";
+
+    expect(markup.indexOf("Zapisane kolekcje")).toBeGreaterThan(-1);
+    expect(markup.indexOf("Zapisane kolekcje")).toBeLessThan(markup.indexOf("Własne kolekcje"));
+    expect(card).toContain("Prywatna");
+  });
+
   it("shows a skeleton while loading, with the status text for screen readers only", () => {
     const markup = renderToStaticMarkup(loading.default());
 

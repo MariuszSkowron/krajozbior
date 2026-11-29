@@ -53,7 +53,7 @@ export default async function WantToSeePage() {
             Miejsca, do których chcesz kiedyś dotrzeć, zapiszesz przyciskiem „Chcę zobaczyć” na
             stronie miejsca.
           </p>
-          <Link className="button button--primary" href="/">
+          <Link className="button button--primary" href="/search">
             Zobacz kolekcje
           </Link>
         </section>

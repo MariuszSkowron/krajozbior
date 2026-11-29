@@ -99,6 +99,41 @@ describe("CollectionCard", () => {
     expect(html).toContain("1/3");
   });
 
+  it("układ zwarty to ten sam jeden link z nagłówkiem, tylko z klasą wiersza", () => {
+    const row = render(
+      createElement(CollectionCard, {
+        href: "/collections/x",
+        title: "Zamki",
+        regionLabel: "Śląskie",
+        note: "13 miejsc · redakcja",
+        layout: "row",
+        cover: {
+          src: "/media/p/1/w400",
+          srcSet: "/media/p/1/w400 400w, /media/p/1/main 1600w",
+          sizes: "(min-width: 48rem) 25rem, calc(100vw - 2rem)",
+          width: 400,
+          height: 267,
+          alt: "Zamek",
+        },
+      }),
+    );
+    const card = render(
+      createElement(CollectionCard, {
+        href: "/collections/x",
+        title: "Zamki",
+        regionLabel: "Śląskie",
+      }),
+    );
+
+    expect(row.match(/<a /g)).toHaveLength(1);
+    expect(row).toMatch(/<a class="[^"]*_row_[^"]*"/);
+    expect(row).toMatch(/<h3 class="[^"]*">Zamki<\/h3>/);
+    expect(row).toContain('alt="Zamek"');
+    // miniatura 4,5 rem: przeglądarka nie bierze dużego pliku
+    expect(row).toContain('sizes="(min-width: 48rem) 25rem, 4.5rem"');
+    expect(card).not.toContain("_row_");
+  });
+
   it("kilka województw: każda nazwa osobno, kropka ukryta, czytnik ekranu słyszy przecinek", () => {
     const html = render(
       createElement(CollectionCard, {

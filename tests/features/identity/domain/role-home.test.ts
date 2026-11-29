@@ -9,7 +9,7 @@ import {
 
 describe("roleLabels", () => {
   it("names every role in Polish", () => {
-    expect(roles.map((role) => roleLabels[role])).toEqual(["Użytkownik", "Administrator"]);
+    expect(roles.map((role) => roleLabels[role])).toEqual(["Odkrywca", "Administrator"]);
   });
 });
 

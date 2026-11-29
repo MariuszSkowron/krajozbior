@@ -74,7 +74,7 @@ export default async function RootLayout({
           <header className={styles.header}>
             <Link className={styles.brand} href="/">
               <BrandMark className={styles.brandMark} />
-              Krajozbiór
+              <span className={styles.brandName}>Krajozbiór</span>
             </Link>
             <div className={styles.headerEnd}>
               <ThemeSwitch theme={theme} />

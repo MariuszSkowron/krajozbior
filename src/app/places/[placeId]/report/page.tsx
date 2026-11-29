@@ -6,6 +6,7 @@ import { getRequestActor, logReadFailure, loginHref } from "@/app/request-actor"
 import { getRequestProfile } from "@/app/request-profile";
 import { getApprovedOrganizations } from "@/app/request-organizations";
 import { getPublishedPlace } from "@/features/catalog/application/public-catalog";
+import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import { formatDisplayName } from "@/features/profile/domain/display-name";
 import {
@@ -102,7 +103,7 @@ export default async function ReportPlacePage({ params }: { params: Params }) {
       <div className={styles.columns}>
         <aside className={styles.placeCard} aria-label="Miejsce">
           <p className={styles.placeName}>{place.name}</p>
-          <p className={styles.placeLine}>{place.address}</p>
+          <p className={styles.placeLine}>{formatPlaceAddress(place.address)}</p>
           {collection === undefined ? null : (
             <p className={styles.placeLine}>Kolekcja: {collection.title}</p>
           )}

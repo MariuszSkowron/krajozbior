@@ -5,6 +5,12 @@ import { REGIONS, REGION_LABELS, isRegion, type Region } from "./collection";
 // phrase and the stored text are folded alike: Polish letters (capital and small)
 // become ASCII first, and only then are letters lowered. Lowering ASCII works in
 // every collation of the database, `lower('Ł')` does not (C/POSIX).
+//
+// Spelling is folded too, since people confuse the letters that sound alike: after lowering,
+// `u` becomes `o` (so `ó`, written as `o` on a keyboard without Polish letters or as `u`,
+// meets both), `rz` becomes `z` and `ch` becomes `h`. Both sides go through the same
+// folding, so "wierza" and "wieża" meet in "wieza", and "krolewski" and "Królewski" in
+// "krolewski". Folding `ó` only to `u` would break the phrase typed without Polish letters.
 
 /** The Polish letters and their ASCII twins, position by position (one table for SQL and TypeScript). */
 export const POLISH_LETTERS = "ĄĆĘŁŃÓŚŹŻąćęłńóśźż";
@@ -46,25 +52,66 @@ export const SEARCH_QUEUE_WAIT_MS = 1500;
 const TWIN_OF = new Map(Array.from(FROM_LETTERS, (letter, index) => [letter, TO_LETTERS[index]]));
 
 /**
- * NFC, Polish letters to ASCII, then lower case. Text stored in NFD (a letter and a
- * separate accent) is not folded by the database, which is why a phrase is folded the
- * same way and not decomposed.
+ * NFC, Polish letters to ASCII, lower case, then `u` to `o`, `rz` to `z` and `ch` to `h`
+ * in this order. Text stored in NFD (a letter and a separate accent) is not folded by the
+ * database, which is why a phrase is folded the same way and not decomposed.
  */
 export function foldSearchText(text: string): string {
   return Array.from(text.normalize("NFC"), (letter) => TWIN_OF.get(letter) ?? letter)
     .join("")
-    .toLowerCase();
+    .toLowerCase()
+    .replaceAll("u", "o")
+    .replaceAll("rz", "z")
+    .replaceAll("ch", "h");
 }
 
 /** The SQL twin of `foldSearchText` for a column (the table is a constant, never user input). */
 export function foldSql(column: string): string {
-  return `lower(translate(${column}, '${FROM_LETTERS}', '${TO_LETTERS}'))`;
+  return `replace(replace(translate(lower(translate(${column}, '${FROM_LETTERS}', '${TO_LETTERS}')), 'u', 'o'), 'rz', 'z'), 'ch', 'h')`;
+}
+
+/** The SQL twin of `normalizeSearchText` (the same separators, see WORD_SEPARATORS). */
+export function normalizedSql(column: string): string {
+  return `' ' || btrim(regexp_replace(${foldSql(column)}, '[[:space:],.;"-]+', ' ', 'g'))`;
 }
 
 /** `%`, `_` and `\` lose their meaning in a `like` pattern (`escape '\'`). */
 export function escapeLikeText(text: string): string {
   return text.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
+
+/** At most this many words are matched separately; the rest join the last one. */
+export const SEARCH_MAX_WORDS = 5;
+
+/**
+ * Characters that separate words in the phrase and in the stored texts: white space and
+ * `, . ; " -`. The SQL twin (`normalizedSql` in the repository) uses the same set. Other
+ * characters (`_ % ' ? : $ \`) stay inside a word.
+ */
+const WORD_SEPARATORS = /[\s,.;"-]+/u;
+
+/** The folded text as the search compares it: a leading space and single spaces between words. */
+export function normalizeSearchText(text: string): string {
+  return ` ${foldSearchText(text).split(WORD_SEPARATORS).filter(Boolean).join(" ")}`;
+}
+
+/** One word of the phrase with the `like` patterns on normalised texts (a leading space, single spaces). */
+export type SearchWord = Readonly<{
+  /** The folded word. */
+  folded: string;
+  /** The stem of the word (`stemOf`), `null` when it has none. */
+  stem: string | null;
+  /** The text starts with the word: ` word%`. */
+  atStart: string;
+  /** The word starts any word of the text: `% word%`. */
+  atWord: string;
+  /** The stem starts any word of the text: `% stem%` (an inflected form), `null` without a stem. */
+  stemAtWord: string | null;
+  /** The word lies anywhere in the text: `%word%`. */
+  inside: string;
+  /** Regions whose name starts with the word: a word met by the name of the voivodeship. */
+  namedRegions: readonly Region[];
+}>;
 
 export type SearchPhrase =
   | Readonly<{ status: "none" }>
@@ -76,10 +123,78 @@ export type SearchPhrase =
       display: string;
       /** The folded phrase: compared with the folded texts. */
       folded: string;
-      /** `like` patterns on the folded texts: contains, and starts with. */
-      contains: string;
-      prefix: string;
+      /** The words to match (at least one, at most SEARCH_MAX_WORDS). */
+      words: readonly SearchWord[];
+      /** The whole phrase as a normalised text: a title equal to it gets a bonus. */
+      normalized: string;
     }>;
+
+/**
+ * The stem of a folded word (a light rule instead of a dictionary: PostgreSQL has no Polish
+ * stemmer). A stem is the beginning of the inflected forms: "zamek", "zamku", "zamki" all
+ * give "zamk". Words shorter than 5 letters and stems shorter than 4 give `null`.
+ *
+ * 1. A final vowel goes: "wieza" gives "wiez", "palacu" gives "palac".
+ * 2. Otherwise the mobile "e" before the last letter goes ("ek", "ec", "el", "en", "er"):
+ *    "zamek" gives "zamk".
+ * 3. A stem of 6+ letters ending in "ol" loses them: "kosciol" (kościół, kościoła) gives
+ *    "kosci", which also starts "kosciele" (the "ó" alternates with "e" there).
+ *
+ * Known limits: a 4-letter word ("dwor") has no stem; a stem can be too wide ("zamk" meets
+ * "Zamkowa" in an address, "kosci" meets "Kościuszko"), which the lower weight of a stem
+ * match keeps lower in the order.
+ */
+export function stemOf(folded: string): string | null {
+  if (folded.length < 5) {
+    return null;
+  }
+
+  let stem = folded;
+
+  if (/[aeiouy]$/.test(stem)) {
+    stem = stem.slice(0, -1);
+  } else if (/e[cklnr]$/.test(stem)) {
+    stem = `${stem.slice(0, -2)}${stem.slice(-1)}`;
+  }
+
+  if (stem.length >= 6 && /ol$/.test(stem)) {
+    stem = stem.slice(0, -2);
+  }
+
+  // A stem is never shorter than 4 letters: the word has 5+, and each step above trims at most
+  // one letter (two for "ol", only from a stem of 6+).
+  return stem;
+}
+
+function toSearchWord(folded: string): SearchWord {
+  const escaped = escapeLikeText(folded);
+  // A joined tail ("ee ff gg") is matched as typed, without a stem.
+  const stem = folded.includes(" ") ? null : stemOf(folded);
+
+  return {
+    folded,
+    stem,
+    atStart: ` ${escaped}%`,
+    atWord: `% ${escaped}%`,
+    stemAtWord: stem === null ? null : `% ${escapeLikeText(stem)}%`,
+    inside: `%${escaped}%`,
+    namedRegions: regionsNamedLike(folded),
+  };
+}
+
+/**
+ * Words of a folded phrase: one-letter words ("w", "z") are skipped unless nothing else is
+ * left (then the whole phrase is one word); beyond SEARCH_MAX_WORDS the rest joins the last.
+ */
+function splitSearchWords(folded: string): string[] {
+  const all = folded.split(WORD_SEPARATORS).filter(Boolean);
+  const long = all.filter((word) => Array.from(word).length > 1);
+  const words = long.length > 0 ? long : [all.join(" ") || folded];
+
+  return [...words.slice(0, SEARCH_MAX_WORDS - 1), words.slice(SEARCH_MAX_WORDS - 1).join(" ")]
+    .filter(Boolean)
+    .slice(0, SEARCH_MAX_WORDS);
+}
 
 /**
  * Trims and collapses the spaces of a phrase from the address, then checks its length (2-80).
@@ -106,9 +221,14 @@ export function parseSearchPhrase(raw: string | undefined): SearchPhrase {
   }
 
   const folded = foldSearchText(display);
-  const escaped = escapeLikeText(folded);
 
-  return { status: "ok", display, folded, contains: `%${escaped}%`, prefix: `${escaped}%` };
+  return {
+    status: "ok",
+    display,
+    folded,
+    words: splitSearchWords(folded).map(toSearchWord),
+    normalized: normalizeSearchText(display),
+  };
 }
 
 /** A region code from the address, or `null` (an unknown value is ignored, not an error). */
@@ -143,18 +263,19 @@ export const REGION_LOCATIVE: Readonly<Record<Region, string>> = {
 
 const collator = new Intl.Collator("pl");
 
-/** Titles starting with the phrase first, then the rest; alphabetical (Polish) in each group; at most `limit`. */
-export function rankSearchHits<T>(
-  hits: readonly T[],
-  title: (hit: T) => string,
-  folded: string,
-  limit: number,
-): T[] {
-  const starts = (hit: T) => foldSearchText(title(hit)).startsWith(folded);
+export type SearchSection = "collections" | "places";
 
-  return [...hits]
-    .sort((a, b) => Number(starts(b)) - Number(starts(a)) || collator.compare(title(a), title(b)))
-    .slice(0, limit);
+/**
+ * The part of the results shown first (Q2 [P]): the one whose best result scores higher; a
+ * tie, and a part with no results, go to the collections. A score is `null` for no results.
+ */
+export function firstSearchSection(
+  collectionsTopScore: number | null,
+  placesTopScore: number | null,
+): SearchSection {
+  return placesTopScore !== null && placesTopScore > (collectionsTopScore ?? -1)
+    ? "places"
+    : "collections";
 }
 
 /** Alphabetical (Polish) order of titles, for the list of all collections. */
@@ -178,12 +299,24 @@ export function formatCollectionCount(count: number): string {
   return `${count} ${plural(count, "kolekcja", "kolekcje", "kolekcji")}`;
 }
 
+/** "1 kraina", "3 krainy", "5 krain", "22 krainy" (nominative). */
+export function formatLandCount(count: number): string {
+  return `${count} ${plural(count, "kraina", "krainy", "krain")}`;
+}
+
+/** "1 kolekcja tematyczna", "3 kolekcje tematyczne", "5 kolekcji tematycznych" (nominative). */
+export function formatThemeCollectionCount(count: number): string {
+  return `${count} ${plural(count, "kolekcja tematyczna", "kolekcje tematyczne", "kolekcji tematycznych")}`;
+}
+
 /** "Znaleziono 3 kolekcje i 5 miejsc" (accusative, the Polish plural of both numbers). */
 export function describeFound(
   collections: number,
   places: number,
   /** The list was cut at the limit: the real number is larger ("Ponad 20 kolekcji"). */
   more: Readonly<{ collections?: boolean; places?: boolean }> = {},
+  /** The part shown first on the page is named first, so what is heard matches what is seen. */
+  first: SearchSection = "collections",
 ): string {
   const collectionsPart =
     collections === 0
@@ -197,7 +330,9 @@ export function describeFound(
       : more.places === true
         ? `ponad ${places} miejsc`
         : `${places} ${plural(places, "miejsce", "miejsca", "miejsc")}`;
-  const parts = [collectionsPart, placesPart].filter((part) => part !== "");
+  const parts = (
+    first === "places" ? [placesPart, collectionsPart] : [collectionsPart, placesPart]
+  ).filter((part) => part !== "");
 
   if (parts.length === 0) {
     return "Nic nie znaleziono";

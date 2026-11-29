@@ -217,7 +217,7 @@ async function saveProfile(page: Page, values: { name: string; initial: string; 
   await page.goto("/my/settings");
   await page.getByLabel("Imię", { exact: true }).fill(values.name);
   await page.getByLabel("Pierwsza litera nazwiska").fill(values.initial);
-  await page.getByLabel("Region").selectOption({ label: values.region });
+  await page.getByLabel("Województwo").selectOption({ label: values.region });
   await page.getByRole("button", { name: "Zapisz profil" }).click();
 }
 
@@ -255,7 +255,7 @@ test.describe("profile data: name, region, visibility", () => {
       await page.goto("/my/settings");
       await expect(page.getByLabel("Imię", { exact: true })).toHaveValue("Anna");
       await expect(page.getByLabel("Pierwsza litera nazwiska")).toHaveValue("K");
-      await expect(page.getByLabel("Region")).toHaveValue("pomorskie");
+      await expect(page.getByLabel("Województwo")).toHaveValue("pomorskie");
       // No choice of visibility on the screen (R-024); the account e-mail is shown instead.
       await expect(page.getByLabel("Inni odkrywcy")).toHaveCount(0);
       await expect(page.getByRole("radio")).toHaveCount(0);
@@ -352,7 +352,7 @@ test.describe("profile data: name, region, visibility", () => {
       await expect(b.getByRole("main")).toContainText("Tylko Ty widzisz swój profil.");
       await b.goto("/my/settings");
       await expect(b.getByLabel("Imię", { exact: true })).toHaveValue("");
-      await expect(b.getByLabel("Region")).toHaveValue("");
+      await expect(b.getByLabel("Województwo")).toHaveValue("");
 
       // B saves a profile of their own; A keeps theirs.
       await saveProfile(b, { name: "Bartek", initial: "", region: "Śląskie" });

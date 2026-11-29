@@ -510,6 +510,39 @@
   }
 }
 
+/*
+ * Komputer (od 75 rem = 1200 px), widok mapy: mapa przyklejona po prawej, karty w dwóch
+ * kolumnach po lewej, żeby mapa nie spychała kart pod ekran. Nagłówek i uwaga o mapie zostają
+ * na całą szerokość; kolejność w kodzie (mapa przed listą) się nie zmienia.
+ */
+@media (min-width: 75rem) {
+  .places:has(> .mapBlock) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+    column-gap: var(--space-xl);
+    align-items: start;
+  }
+
+  .places:has(> .mapBlock) > * {
+    grid-column: 1 / -1;
+  }
+
+  .places:has(> .mapBlock) > .layout {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .places:has(> .mapBlock) > .mapBlock {
+    grid-column: 2;
+    grid-row: 3;
+    position: sticky;
+    inset-block-start: var(--space-lg);
+  }
+
+  .places:has(> .mapBlock) .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 47.99rem) {
   /* Telefon: przycisk zapisu na całą szerokość (kontener przycisku trzyma go inaczej po lewej). */
   .introAction > div {

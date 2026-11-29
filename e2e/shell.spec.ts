@@ -87,6 +87,7 @@ test.describe("gość", () => {
       const items = [
         header.getByRole("link", { name: "Krajozbiór" }),
         header.getByRole("button", { name: /motyw/i }),
+        header.getByRole("link", { name: "Kolekcje" }),
         header.getByRole("link", { name: "Aktualności" }),
         header.getByRole("link", { name: "Zaloguj się" }),
       ];

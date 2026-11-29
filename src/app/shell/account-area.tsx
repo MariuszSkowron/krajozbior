@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Role } from "@/features/identity/domain/actor";
 
 import styles from "../app-shell.module.css";
-import { GuestNewsLink } from "./guest-news-link";
+import { GuestNavLinks } from "./guest-nav-links";
 import { LoginLink } from "./login-link";
 import { LogoutForm } from "./logout-form";
 
@@ -27,7 +27,7 @@ export function AccountArea({
     <div className={styles.account}>
       {role === null ? (
         <>
-          <GuestNewsLink />
+          <GuestNavLinks />
           <LoginLink />
         </>
       ) : (

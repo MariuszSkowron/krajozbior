@@ -19,6 +19,7 @@ import {
 } from "@/features/catalog/domain/collection";
 import { cardCoverImage } from "@/features/catalog/domain/collection-cover";
 import { MAX_COLLECTIONS_PER_LIST } from "@/features/catalog/domain/limits";
+import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
 import {
   SEARCH_MAX_LENGTH,
@@ -26,11 +27,12 @@ import {
   SEARCH_RESULT_LIMIT,
   describeFound,
   formatCollectionCount,
+  formatLandCount,
+  formatThemeCollectionCount,
 } from "@/features/catalog/domain/search";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 
 import catalog from "../catalog.module.css";
-import home from "../home/home-sections.module.css";
 import { ResultAnnouncer } from "./result-announcer";
 import { SearchForm } from "./search-form";
 import styles from "./search.module.css";
@@ -90,7 +92,7 @@ function CollectionResults({
   collections,
 }: Readonly<{ collections: readonly RecentCollection[] }>) {
   return (
-    <ul className={home.cards}>
+    <ul className={styles.cards}>
       {collections.map((collection) => (
         <li key={collection.id}>
           <CollectionCard
@@ -99,6 +101,7 @@ function CollectionResults({
             regionLabel={regionsLabelOf(collection)}
             cover={cardCoverImage(collection.cover)}
             note={`${formatPlaceCount(collection.placeCount)} · ${collection.organization.name}`}
+            layout="row"
           />
         </li>
       ))}
@@ -113,7 +116,7 @@ function PlaceResults({ places }: Readonly<{ places: readonly SearchPlaceHit[] }
         <li key={place.id} className={catalog.item}>
           <Link className={catalog.itemLink} href={`/places/${place.id}`}>
             <span className={catalog.itemTitle}>{place.name}</span>
-            <span className={catalog.itemMeta}>{place.address}</span>
+            <span className={catalog.itemMeta}>{formatPlaceAddress(place.address)}</span>
             <span className={catalog.itemMeta}>Kolekcja: {place.collection.title}</span>
           </Link>
         </li>
@@ -122,19 +125,79 @@ function PlaceResults({ places }: Readonly<{ places: readonly SearchPlaceHit[] }
   );
 }
 
-function AllCollections({
+// Część listy wszystkich kolekcji: nagłówek z liczbą (cel odnośnika, fokus po przejściu z niego)
+// i zwarte karty. Pusta część nie jest rysowana.
+function CollectionPart({
+  id,
+  heading,
   collections,
-  region,
-}: Readonly<{ collections: readonly RecentCollection[]; region: Region | null }>) {
-  return collections.length === 0 ? (
-    <p>
-      {region === null
-        ? "Nie ma jeszcze opublikowanych kolekcji."
-        : `W województwie ${REGION_LOCATIVE[region]} nie ma jeszcze opublikowanych kolekcji.`}
-    </p>
-  ) : (
-    <CollectionResults collections={collections} />
+}: Readonly<{ id: string; heading: string; collections: readonly RecentCollection[] }>) {
+  return (
+    <section className={styles.section} aria-labelledby={id}>
+      <h2 id={id} tabIndex={-1} className={styles.partHeading}>
+        {heading}
+      </h2>
+      <CollectionResults collections={collections} />
+    </section>
   );
+}
+
+// "Wszystkie kolekcje": krainy i kolekcje tematyczne osobno, a nad nimi odnośniki do obu części
+// (gdy są obie). Przy braku kolekcji zostaje samo zdanie.
+function AllCollections({
+  lands,
+  themes,
+  region,
+}: Readonly<{
+  lands: readonly RecentCollection[];
+  themes: readonly RecentCollection[];
+  region: Region | null;
+}>) {
+  if (lands.length === 0 && themes.length === 0) {
+    return (
+      <p>
+        {region === null
+          ? "Nie ma jeszcze opublikowanych kolekcji."
+          : `W województwie ${REGION_LOCATIVE[region]} nie ma jeszcze opublikowanych kolekcji.`}
+      </p>
+    );
+  }
+
+  return (
+    <>
+      {lands.length > 0 && themes.length > 0 ? (
+        <nav aria-label="Rodzaje kolekcji" className={styles.partLinks}>
+          <a href="#krainy">Krainy ({lands.length})</a>
+          <a href="#kolekcje-tematyczne">Kolekcje tematyczne ({themes.length})</a>
+        </nav>
+      ) : null}
+      {lands.length === 0 ? null : (
+        <CollectionPart id="krainy" heading={formatLandCount(lands.length)} collections={lands} />
+      )}
+      {themes.length === 0 ? null : (
+        <CollectionPart
+          id="kolekcje-tematyczne"
+          heading={formatThemeCollectionCount(themes.length)}
+          collections={themes}
+        />
+      )}
+    </>
+  );
+}
+
+// Komunikat dla czytnika ekranu: liczby tylko niepustych części („89 krain i 36 kolekcji
+// tematycznych”), nigdy „0 kolekcji tematycznych”.
+function describeAll(lands: number, themes: number): string {
+  if (lands === 0 && themes === 0) {
+    return formatCollectionCount(0);
+  }
+
+  return [
+    lands === 0 ? null : formatLandCount(lands),
+    themes === 0 ? null : formatThemeCollectionCount(themes),
+  ]
+    .filter((part) => part !== null)
+    .join(" i ");
 }
 
 // `/search`: a phrase gives the matching collections and places; no phrase gives "Wszystkie
@@ -161,11 +224,28 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
   if (outcome.status === "ok") {
     const { collections, places, region } = outcome;
-    const found = describeFound(collections.length, places.length, {
-      collections: outcome.moreCollections,
-      places: outcome.morePlaces,
-    });
+    const found = describeFound(
+      collections.length,
+      places.length,
+      { collections: outcome.moreCollections, places: outcome.morePlaces },
+      outcome.firstSection,
+    );
     const empty = collections.length === 0 && places.length === 0;
+    // The more relevant part first (the announcer names the parts in the same order).
+    const collectionsSection =
+      collections.length === 0 ? null : (
+        <section className={styles.section} aria-labelledby="wyniki-kolekcje">
+          <h2 id="wyniki-kolekcje">Kolekcje</h2>
+          <CollectionResults collections={collections} />
+        </section>
+      );
+    const placesSection =
+      places.length === 0 ? null : (
+        <section className={styles.section} aria-labelledby="wyniki-miejsca">
+          <h2 id="wyniki-miejsca">Miejsca</h2>
+          <PlaceResults places={places} />
+        </section>
+      );
 
     return (
       <div className={`content-width-wide ${styles.page}`}>
@@ -190,24 +270,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             </p>
           </div>
         ) : null}
-        {collections.length === 0 ? null : (
-          <section className={styles.section} aria-labelledby="wyniki-kolekcje">
-            <h2 id="wyniki-kolekcje">Kolekcje</h2>
-            <CollectionResults collections={collections} />
-          </section>
-        )}
-        {places.length === 0 ? null : (
-          <section className={styles.section} aria-labelledby="wyniki-miejsca">
-            <h2 id="wyniki-miejsca">Miejsca</h2>
-            <PlaceResults places={places} />
-          </section>
-        )}
+        {outcome.firstSection === "places" ? placesSection : collectionsSection}
+        {outcome.firstSection === "places" ? collectionsSection : placesSection}
       </div>
     );
   }
 
   const { all, region } = outcome;
-  const count = formatCollectionCount(all.collections.length);
+  const count = describeAll(all.lands.length, all.themes.length);
   const heading =
     region === null ? "Wszystkie kolekcje" : `Kolekcje: ${REGION_LABELS[region].toLowerCase()}`;
   const message =
@@ -227,15 +297,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           {message}
         </p>
       )}
-      <section className={styles.section} aria-labelledby="wszystkie-kolekcje">
-        <h2 id="wszystkie-kolekcje">{count}</h2>
-        {all.truncated ? (
-          <p role="status" className={styles.notice}>
-            Pokazujemy pierwsze {MAX_COLLECTIONS_PER_LIST}. Wybierz województwo albo wpisz frazę.
-          </p>
-        ) : null}
-        <AllCollections collections={all.collections} region={region} />
-      </section>
+      {all.truncated ? (
+        <p role="status" className={styles.notice}>
+          Pokazujemy pierwsze {formatCollectionCount(MAX_COLLECTIONS_PER_LIST)}. Wybierz województwo
+          albo wpisz frazę.
+        </p>
+      ) : null}
+      <AllCollections lands={all.lands} themes={all.themes} region={region} />
     </div>
   );
 }

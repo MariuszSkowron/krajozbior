@@ -47,6 +47,8 @@ export type DecisionRefusal =
 export type MyReport = Readonly<{
   id: string;
   category: ReportCategory;
+  /** The author's own text; empty once the database has cleared it after a decision. */
+  message: string;
   status: ReportStatus;
   rejectReason: RejectReason | null;
   decisionNote: string | null;

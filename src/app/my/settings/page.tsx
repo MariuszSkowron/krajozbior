@@ -50,31 +50,34 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
   const email = await getRequestEmail();
 
   return (
-    <div className={`content-width ${styles.page}`}>
+    <div className={`content-width-wide ${styles.page}`}>
       <header className={styles.header}>
         <h1>Ustawienia</h1>
       </header>
-      <ProfileForm
-        profile={loaded.value}
-        result={result}
-        fields={first(params.pola)}
-        draft={draft}
-      />
-      <section aria-labelledby="settings-account" className={styles.section}>
-        <h2 id="settings-account">Konto</h2>
-        {email === null ? null : (
-          <p data-testid="account-email">
-            Adres e-mail konta: <strong>{email}</strong>
-          </p>
-        )}
-        <ul className={styles.links}>
-          <li>
-            <Link className={styles.link} href="/my/delete-account">
-              Usuń konto
-            </Link>
-          </li>
-        </ul>
-      </section>
+      {/* Od 64 rem: formularz profilu w lewej kolumnie (D-53), konto w prawej. */}
+      <div className={styles.columns}>
+        <ProfileForm
+          profile={loaded.value}
+          result={result}
+          fields={first(params.pola)}
+          draft={draft}
+        />
+        <section aria-labelledby="settings-account" className={styles.section}>
+          <h2 id="settings-account">Konto</h2>
+          {email === null ? null : (
+            <p data-testid="account-email">
+              Adres e-mail konta: <strong>{email}</strong>
+            </p>
+          )}
+          <ul className={styles.links}>
+            <li>
+              <Link className={styles.link} href="/my/delete-account">
+                Usuń konto
+              </Link>
+            </li>
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }

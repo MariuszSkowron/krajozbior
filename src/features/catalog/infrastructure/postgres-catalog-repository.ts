@@ -8,6 +8,7 @@ import {
 } from "./collection-cover-sql";
 import { pickBannerPhoto } from "../domain/collection-cover";
 import { placeInPublicCollection, publishedCollection } from "./public-visibility";
+import { buildSearchMatch } from "./search-sql";
 import type { TransactionContext } from "@/lib/db/user-context";
 
 import type {
@@ -39,7 +40,7 @@ import {
   MAX_PLACES_PER_COLLECTION,
   MAX_RELATED_COLLECTIONS,
 } from "../domain/limits";
-import { SEARCH_TIME_BUDGET_MS, foldSql, remainingBudgetMs } from "../domain/search";
+import { SEARCH_TIME_BUDGET_MS, normalizedSql, remainingBudgetMs } from "../domain/search";
 
 // Raw SQL on the transaction of the use case (user or guest context), so the
 // row policies decide what each statement sees or changes. No statement names
@@ -132,6 +133,7 @@ type CollectionCardRow = {
   title: string;
   region: Region;
   extraRegions: unknown;
+  kind: unknown;
   organizationName: string;
   placeCount: number;
   coverPhotoId: string | null;
@@ -147,10 +149,12 @@ const toRecentCollection = ({
   coverHeight,
   coverAltText,
   extraRegions,
+  kind,
   ...rest
 }: CollectionCardRow): RecentCollection => ({
   ...rest,
   extraRegions: knownRegions(extraRegions),
+  kind: knownKind(kind),
   organization: { name: organizationName },
   cover: toCardCover({ coverPhotoId, coverWidth, coverHeight, coverAltText }),
 });
@@ -158,7 +162,7 @@ const toRecentCollection = ({
 // The columns of a collection card (public fields only); the collection is `c`, its organization
 // `o`, its cover photo `cph` (see `collectionCardJoin`). A card shows the id, size and description
 // of the cover photo, never the author or any column the application role cannot read.
-const collectionCardColumns = `c.id, c.slug, c.title, c.region, c.extra_regions as "extraRegions",
+const collectionCardColumns = `c.id, c.slug, c.title, c.region, c.extra_regions as "extraRegions", c.kind,
   o.name as "organizationName",
   (select count(*)::int from public.collection_places cp
     where cp.collection_id = c.id) as "placeCount",
@@ -186,7 +190,14 @@ const placeOfDayCandidate = `
                 join public.organizations co on co.id = c.organization_id
                where cp.place_id = p.id and c.status = 'published' and co.status = 'approved')`;
 
-const LIKE = `like ? escape '\\'`;
+/** A search row without its score (the score only orders the rows and picks the first section). */
+function withoutScore<T extends { searchScore: number }>(row: T): Omit<T, "searchScore"> {
+  const copy: Partial<T> = { ...row };
+
+  delete copy.searchScore;
+
+  return copy as Omit<T, "searchScore">;
+}
 
 export const postgresCatalogRepository: CatalogRepository = {
   async permittedOrganizationIds(tx) {
@@ -1121,7 +1132,7 @@ export const postgresCatalogRepository: CatalogRepository = {
          join public.organizations o on o.id = c.organization_id
          ${collectionCardJoin}
         where ${publishedCollection} ${region === null ? "" : `and ${collectionInRegion("c")}`}
-        order by c.title, c.id
+        order by (c.kind = 'land') desc, c.title, c.id
         limit ?`,
       region === null ? [limit] : [region, region, limit],
     );
@@ -1145,39 +1156,60 @@ export const postgresCatalogRepository: CatalogRepository = {
     // The code is bound twice: the filter names it twice (main or extra voivodeship).
     const regionFilter = region === null ? [] : [region, region];
     const regionClause = region === null ? "" : `and ${collectionInRegion("c")}`;
-    const namedRegions = JSON.stringify(criteria.namedRegions);
     // One more than shown: the extra row only says "there is more".
     const take = limit + 1;
-    const collections = await tx.em.execute<CollectionCardRow[]>(
-      `select ${collectionCardColumns}
+    // Relevance is counted in the query, before the limit (the title counts 3 times, the
+    // summary once, a voivodeship name flat 2); every word must be met somewhere.
+    const collectionParams: unknown[] = [];
+    const collectionMatch = buildSearchMatch(
+      [normalizedSql("c.title"), normalizedSql("coalesce(c.summary, '')")],
+      [
+        { alias: "t", multiplier: 3 },
+        { alias: "s", multiplier: 1 },
+      ],
+      criteria.words,
+      criteria.normalized,
+      true,
+      collectionParams,
+    );
+    const collectionRows = await tx.em.execute<(CollectionCardRow & { searchScore: number })[]>(
+      `select ${collectionCardColumns}, ${collectionMatch.score}::int as "searchScore"
          from public.collections c
          join public.organizations o on o.id = c.organization_id
          ${collectionCardJoin}
+         ${collectionMatch.lateral}
         where ${publishedCollection} ${regionClause}
-          and (${foldSql("c.title")} ${LIKE}
-            or ${foldSql("c.summary")} ${LIKE}
-            or c.region in (select jsonb_array_elements_text(?::jsonb))
-            or c.extra_regions && array(select jsonb_array_elements_text(?::jsonb)))
-        order by (${foldSql("c.title")} ${LIKE}) desc, c.title, c.id
+          and ${collectionMatch.where}
+        order by ${collectionMatch.orderBy}, c.title, c.id
         limit ?`,
-      [
-        ...regionFilter,
-        criteria.contains,
-        criteria.contains,
-        namedRegions,
-        namedRegions,
-        criteria.prefix,
-        take,
-      ],
+      [...collectionParams, ...regionFilter, take],
     );
     await limitStatement();
     // The place counts in its first public collection (by title); with a region filter,
     // in the first one of that region. The guard of the place is the same as in the album.
-    const places = await tx.em.execute<
-      (Omit<SearchPlaceHit, "collection"> & { collectionSlug: string; collectionTitle: string })[]
+    const placeParams: unknown[] = [];
+    const placeMatch = buildSearchMatch(
+      [normalizedSql("p.name"), normalizedSql("p.address")],
+      [
+        { alias: "t", multiplier: 3 },
+        { alias: "a", multiplier: 1 },
+      ],
+      criteria.words,
+      criteria.normalized,
+      false,
+      placeParams,
+    );
+    const placeRows = await tx.em.execute<
+      (Omit<SearchPlaceHit, "collection"> & {
+        collectionSlug: string;
+        collectionTitle: string;
+        searchScore: number;
+      })[]
     >(
-      `select p.id, p.name, p.address, pc.slug as "collectionSlug", pc.title as "collectionTitle"
+      `select p.id, p.name, p.address, pc.slug as "collectionSlug", pc.title as "collectionTitle",
+              ${placeMatch.score}::int as "searchScore"
          from public.places p
+        ${placeMatch.lateral}
         cross join lateral (
           select c.slug, c.title
             from public.collection_places cp
@@ -1189,18 +1221,23 @@ export const postgresCatalogRepository: CatalogRepository = {
            limit 1
         ) pc
         where ${placeInPublicCollection}
-          and (${foldSql("p.name")} ${LIKE} or ${foldSql("p.address")} ${LIKE})
-        order by (${foldSql("p.name")} ${LIKE}) desc, p.name, p.id
+          and ${placeMatch.where}
+        order by ${placeMatch.orderBy}, p.name, p.id
         limit ?`,
-      [...regionFilter, criteria.contains, criteria.contains, criteria.prefix, take],
+      // The relevance comes before the collection lookup, so rows that do not match are
+      // dropped before the lookup runs for them.
+      [...placeParams, ...regionFilter, take],
     );
 
     return {
-      collections: collections.map(toRecentCollection),
-      places: places.map(({ collectionSlug, collectionTitle, ...rest }) => ({
-        ...rest,
-        collection: { slug: collectionSlug, title: collectionTitle },
-      })),
+      collections: collectionRows.map((row) => toRecentCollection(withoutScore(row))),
+      places: placeRows.map((row) => {
+        const { collectionSlug, collectionTitle, ...rest } = withoutScore(row);
+
+        return { ...rest, collection: { slug: collectionSlug, title: collectionTitle } };
+      }),
+      collectionsTopScore: collectionRows[0]?.searchScore ?? null,
+      placesTopScore: placeRows[0]?.searchScore ?? null,
     };
   },
 
