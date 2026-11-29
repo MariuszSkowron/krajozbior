@@ -24,7 +24,7 @@ import {
 } from "@/design-system/components/legendary-card-reveal";
 import {
   BookmarkIcon,
-  CardsIcon,
+  CardFanIcon,
   ColumnCapitalIcon,
   CompassRoseIcon,
   HomeIcon,
@@ -777,10 +777,19 @@ describe("scena odsłonięcia: gest i czas", () => {
   });
 });
 
+describe("ikona wachlarza kart", () => {
+  it("rysuje trzy karty (jeden prostokąt i dwie karty pod kątem), nie dwa prostokąty „kopiuj”", () => {
+    const html = render(createElement(CardFanIcon, { size: 24 }));
+
+    expect((html.match(/<rect /g) ?? []).length).toBe(1);
+    expect((html.match(/<path /g) ?? []).length).toBe(2);
+  });
+});
+
 describe("ikony", () => {
   it.each([
     HomeIcon,
-    CardsIcon,
+    CardFanIcon,
     BookmarkIcon,
     ProfileIcon,
     PinIcon,
