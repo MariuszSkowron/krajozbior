@@ -135,7 +135,7 @@ async function signedInPage(browser: Browser, viewport: { width: number; height:
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
@@ -310,7 +310,7 @@ test.describe("home page: reasons to return", () => {
       await expect(mine.getByText(/^Kolejny cel: \S/)).toBeVisible();
       await expect(mine.getByRole("link", { name: "Jestem na miejscu" })).toHaveAttribute(
         "href",
-        /^\/places\/[0-9a-f-]{36}$/,
+        /^\/places\/[0-9a-f-]{36}\?kolekcja=[a-z0-9-]+&sprawdz=1$/,
       );
       // The collection is saved, so there is no nudge to save it.
       await expect(
@@ -361,10 +361,11 @@ test.describe("home page: reasons to return", () => {
     await page.goto("/");
     await waitForHydration(page);
     await region(page, "Moje kolekcje").getByRole("link", { name: "Jestem na miejscu" }).click();
-    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}\?kolekcja=[a-z0-9-]+$/);
 
     const name = page.getByRole("heading", { level: 1 });
-    const confirm = page.getByRole("button", { name: "Potwierdzam wizytę" });
+    // The position is checked at once; this context has no permission, so the button offers a repeat.
+    const confirm = page.getByRole("button", { name: "Sprawdź ponownie" });
 
     await expect(name).toBeInViewport({ ratio: 1 });
     await expect(confirm).toBeInViewport({ ratio: 1 });

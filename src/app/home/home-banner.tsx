@@ -8,6 +8,7 @@ import { showsWhole } from "@/features/catalog/domain/collection-cover";
 import { THUMB_WIDTH } from "@/features/media/domain/limits";
 
 import { PhotoCreditLine } from "../places/[placeId]/photo-credit";
+import { placeHref } from "../places/[placeId]/place-context";
 
 import styles from "./home-banner.module.css";
 
@@ -107,6 +108,7 @@ export function HomeBanner({
 export function SavedCollectionBanner({
   cover,
   href,
+  collectionSlug,
   eyebrow,
   title,
   progress,
@@ -114,6 +116,8 @@ export function SavedCollectionBanner({
 }: Readonly<{
   cover: CollectionBanner | null;
   href: string;
+  /** Slug kolekcji z banera: miejsce kolejnego celu otwiera się w jej kontekście. */
+  collectionSlug: string;
   eyebrow: string;
   title: string;
   progress: Readonly<{ visited: number; total: number }> | null;
@@ -164,14 +168,18 @@ export function SavedCollectionBanner({
         <div className={styles.nextGoal}>
           <p className={styles.nextGoalText}>
             {goal.lead}{" "}
-            <Link href={`/places/${nextGoal.id}`} className={styles.nextGoalName}>
+            <Link href={placeHref(nextGoal.id, collectionSlug)} className={styles.nextGoalName}>
               {nextGoal.name}
             </Link>
             {goal.trail}
           </p>
           {/* Bez kotwicy: strona miejsca otwiera się od nazwy, a przycisk potwierdzenia jest na niej
-              przypięty na dole (kotwica przewijała stronę za nazwę miejsca). */}
-          <Link className="button button--primary" href={`/places/${nextGoal.id}`}>
+              przypięty na dole (kotwica przewijała stronę za nazwę miejsca). Miejsce otwiera się w
+              kontekście kolekcji z banera i od razu sprawdza położenie (jedno dotknięcie). */}
+          <Link
+            className="button button--primary"
+            href={placeHref(nextGoal.id, collectionSlug, { check: true })}
+          >
             Jestem na miejscu
           </Link>
         </div>

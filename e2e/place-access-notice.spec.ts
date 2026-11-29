@@ -81,7 +81,7 @@ test.describe("access notice of a place", () => {
     browser,
     page,
   }) => {
-    await page.goto("/login");
+    await page.goto("/login?haslo=1");
 
     await page.getByText("Logowanie hasłem").click();
 

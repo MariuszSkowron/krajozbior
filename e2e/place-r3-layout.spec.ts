@@ -134,7 +134,7 @@ async function open(
   const page = await context.newPage();
 
   if (options.explorer) {
-    await page.goto("/login");
+    await page.goto("/login?haslo=1");
     await page.getByText("Logowanie hasłem").click();
 
     const form = page.locator("form", { has: page.getByLabel("Hasło") });

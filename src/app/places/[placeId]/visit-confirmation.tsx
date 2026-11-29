@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 
 import { useHydrated } from "@/app/use-hydrated";
 import { CollectionProgress } from "@/design-system/components/collection-progress";
@@ -16,9 +16,11 @@ import {
 } from "@/features/visits/domain/visit-outcome";
 
 import { PastVisit } from "./past-visit";
+import { PLACE_CHECK_PARAM } from "./place-context";
 import { PinnedAction } from "./pinned-action";
 import { revealResult } from "./reveal-result";
 import styles from "./visit-confirmation.module.css";
+import { visitRefreshing } from "./stale-collections";
 import { newClientVisitId } from "./visit-id";
 import { WantToSeeButton } from "./want-to-see-button";
 
@@ -38,6 +40,8 @@ type Props = {
   placeName?: string;
   summary?: readonly AfterVisit[];
   showPastMark?: boolean;
+  /** Strona otwarta ze Startu: od razu sprawdź położenie (bez drugiego dotknięcia). */
+  checkNow?: boolean;
 };
 
 export type AfterVisit = Readonly<{
@@ -189,8 +193,10 @@ export function VisitConfirmation({
   placeName,
   summary = [],
   showPastMark = true,
+  checkNow = false,
 }: Props) {
   const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const [state, setState] = useState<State>({ kind: "idle" });
   const [seenPast, setSeenPast] = useState(past);
   // The state of "Chcę zobaczyć" changed in this session: the page still has the old one until it
@@ -211,6 +217,12 @@ export function VisitConfirmation({
   const [pastSaved, setPastSaved] = useState(false);
   // The form of a visit from the past is open: only one main (orange) button at a time.
   const [pastFormOpen, setPastFormOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    visitRefreshing.set(refreshing);
+
+    return () => visitRefreshing.set(false);
+  }, [refreshing]);
 
   // A visit from the past saved in the box below makes an old refusal of the location stale
   // ("Nie mamy zgody…", "Sprawdź ponownie"): the screen starts again from the state of the page.
@@ -257,6 +269,28 @@ export function VisitConfirmation({
     }
   }, [pastSaved, summaryKey]);
 
+  // „Jestem na miejscu” ze Startu: strona otwiera się z poleceniem sprawdzenia położenia (jedno
+  // dotknięcie). Sprawdzenie rusza raz, gdy przycisk jest już żywy; polecenie znika z adresu, więc
+  // odświeżenie strony nie pyta o położenie drugi raz. Odmowa, „za daleko” i inne wyniki to te same
+  // komunikaty co po dotknięciu „Potwierdzam wizytę”.
+  const autoChecked = useRef(false);
+
+  useEffect(() => {
+    if (!checkNow || !hydrated || visited || autoChecked.current) {
+      return;
+    }
+
+    autoChecked.current = true;
+
+    const url = new URL(window.location.href);
+
+    url.searchParams.delete(PLACE_CHECK_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+    void check();
+    // `check` zmienia się w każdym renderze; sprawdzenie ma ruszyć dokładnie raz.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkNow, hydrated, visited]);
+
   async function send(current: Attempt) {
     setState({ kind: "sending" });
 
@@ -280,7 +314,8 @@ export function VisitConfirmation({
           // progress and the next place below); this component stays mounted, so the message
           // and its focus stay too.
           setState({ kind: "recorded", collections: answer.collections });
-          router.refresh();
+          // Do końca odczytu strony lista „Kolekcje z tym miejscem” jest ukryta (stare liczniki).
+          startRefresh(() => router.refresh());
         } else {
           setState(
             answer.result === "out_of_range"

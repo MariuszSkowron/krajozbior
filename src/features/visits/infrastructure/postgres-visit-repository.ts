@@ -96,6 +96,20 @@ export const postgresVisitRepository: VisitRepository = {
     }));
   },
 
+  async lastVisitedPlaceOfCollection(tx, collectionId) {
+    const rows = await tx.em.execute<{ placeId: string }[]>(
+      `select v.place_id as "placeId"
+         from public.visits v
+         join public.collection_places cp on cp.place_id = v.place_id
+        where cp.collection_id = ?::uuid and v.user_id = app_current_user_id()
+        order by v.created_at desc, v.id desc
+        limit 1`,
+      [collectionId],
+    );
+
+    return rows[0]?.placeId ?? null;
+  },
+
   async markPastVisits(tx, placeIds, { visitedOn, precision }) {
     // The lock is a statement of its own: the statement below then takes its
     // snapshot after the lock is held, so two simultaneous batches of one actor

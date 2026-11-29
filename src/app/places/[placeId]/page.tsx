@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { getRequestActor, logReadFailure, loginHref, signupHref } from "@/app/request-actor";
+import { CollectionContext } from "@/app/shell/collection-context";
 import { getCollectionProgress } from "@/features/album/application/saved-collections";
 import { nextPlaceToVisit } from "@/features/album/domain/next-place";
 import { progressCounts } from "@/features/album/domain/progress";
@@ -36,9 +37,16 @@ import { ReportContentLink } from "../../report-content-link";
 import { PlaceAccessNotice } from "./place-access-notice";
 import { splitPlaceCollections } from "./collection-groups";
 import { PlaceCollections, type CollectionVisitProgress } from "./place-collections";
+import {
+  PLACE_CHECK_PARAM,
+  PLACE_COLLECTION_PARAM,
+  pickContextCollection,
+  wantsImmediateCheck,
+} from "./place-context";
 import styles from "./place-page.module.css";
 import { PlacePhoto } from "./place-photo";
 import { PlaceSources } from "./place-sources";
+import { HiddenWhileRefreshing } from "./stale-collections";
 import reportStyles from "./report-link.module.css";
 import { VisitConfirmation, type AfterVisit } from "./visit-confirmation";
 
@@ -47,6 +55,7 @@ import { VisitConfirmation, type AfterVisit } from "./visit-confirmation";
 export const dynamic = "force-dynamic";
 
 type Params = Promise<{ placeId: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const load = cache(async (placeId: string) => {
   try {
@@ -165,6 +174,9 @@ async function loadVisit(place: PublishedPlace) {
     return {
       kind: "explorer",
       progress,
+      savedSlugs: new Set(
+        place.collections.filter(({ id }) => savedIds.has(id)).map(({ slug }) => slug),
+      ),
       summary,
       visited: state.value.onSite,
       past:
@@ -186,8 +198,15 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return result.status === "ok" ? { title: `${result.value.name} — Krajozbiór` } : {};
 }
 
-export default async function PlacePage({ params }: { params: Params }) {
+export default async function PlacePage({
+  params,
+  searchParams = Promise.resolve({}),
+}: {
+  params: Params;
+  searchParams?: SearchParams;
+}) {
   const result = await load((await params).placeId);
+  const query = await searchParams;
 
   if (result.status === "not_found") {
     notFound();
@@ -200,8 +219,9 @@ export default async function PlacePage({ params }: { params: Params }) {
 
   const place = result.value;
   const visit = await loadVisit(place);
-  // The first collection (alphabetically) names the place number in the head: "Miejsce 1 z 13 · …".
-  const first = place.collections[0];
+  // The collection the explorer came from (the banner of the start page) names the place number in
+  // the head: "Miejsce 1 z 13 · …"; without a known one, the first (alphabetically).
+  const first = pickContextCollection(place.collections, query[PLACE_COLLECTION_PARAM]);
   // After a visit the saved collections are in "Twoje kolekcje z tym miejscem" (with progress and
   // the next goal); "Kolekcje z tym miejscem" keeps the rest, so no collection stands there twice.
   const inYours =
@@ -217,8 +237,15 @@ export default async function PlacePage({ params }: { params: Params }) {
           : "past"
       : undefined;
 
+  // „Moje kolekcje” w menu świeci tylko, gdy miejsce otwarto z zapisanej kolekcji (`?kolekcja=`).
+  const fromParam = query[PLACE_COLLECTION_PARAM];
+  const fromSlug = Array.isArray(fromParam) ? fromParam[0] : fromParam;
+  const fromSavedCollection =
+    visit.kind === "explorer" && fromSlug !== undefined && visit.savedSlugs.has(fromSlug);
+
   return (
     <div className={`content-width-wide ${styles.page}`}>
+      <CollectionContext active={fromSavedCollection} />
       <div className={styles.top}>
         <header className={styles.head}>
           {first === undefined ? null : (
@@ -260,7 +287,11 @@ export default async function PlacePage({ params }: { params: Params }) {
         )}
         <div className={styles.rest}>
           <PlaceAccessNotice restriction={place.accessRestriction} />
-          <VisitSection place={place} visit={visit} />
+          <VisitSection
+            place={place}
+            visit={visit}
+            checkNow={wantsImmediateCheck(query[PLACE_CHECK_PARAM])}
+          />
           <div>
             <dl className={styles.facts}>
               {place.address === "" ? null : (
@@ -291,13 +322,13 @@ export default async function PlacePage({ params }: { params: Params }) {
         aria-labelledby={listedCollections.length === 0 ? undefined : "kolekcje"}
       >
         {listedCollections.length === 0 ? null : (
-          <>
+          <HiddenWhileRefreshing className={styles.collectionsGroup}>
             <h2 id="kolekcje">Kolekcje z tym miejscem</h2>
             <PlaceCollections
               collections={listedCollections}
               progress={visit.kind === "explorer" ? visit.progress : new Map()}
             />
-          </>
+          </HiddenWhileRefreshing>
         )}
         {/* P4b: zgłoszenie problemu z miejscem; bez przełącznika odnośnika nie ma. Gość trafia
             na stronę zgłoszenia, która odsyła go do logowania i z powrotem. Oba odnośniki stoją
@@ -328,9 +359,11 @@ export default async function PlacePage({ params }: { params: Params }) {
 function VisitSection({
   place,
   visit,
+  checkNow,
 }: {
   place: PublishedPlace;
   visit: Awaited<ReturnType<typeof loadVisit>>;
+  checkNow: boolean;
 }) {
   return (
     <section className={styles.visit} aria-labelledby="wizyta">
@@ -363,6 +396,7 @@ function VisitSection({
           summary={visit.summary}
           showPastMark={place.cover === null}
           radiusM={place.visitRadiusM}
+          checkNow={checkNow}
         />
       ) : visit.kind === "unavailable" ? (
         <p className={albumStyles.feedback}>

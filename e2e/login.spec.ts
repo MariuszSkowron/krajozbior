@@ -63,8 +63,17 @@ test("a guest opening a private page is sent to login", async ({ page }) => {
 test.describe("sign-in with a code in two steps", () => {
   test.skip(!hasDatabase, "DATABASE_URL with a migrated database is required");
 
-  test("the password form is hidden until 'Logowanie hasłem' is opened", async ({ page }) => {
+  test("a visitor does not see the password form on /login", async ({ page }) => {
     await page.goto("/login");
+
+    await expect(page.getByText("Logowanie hasłem")).toHaveCount(0);
+    await expect(page.getByLabel("Hasło")).toHaveCount(0);
+  });
+
+  test("the password form is hidden until 'Logowanie hasłem' is opened on the team address", async ({
+    page,
+  }) => {
+    await page.goto("/login?haslo=1");
 
     await expect(page.getByLabel("Hasło")).toBeHidden();
 
@@ -152,6 +161,12 @@ test.describe("with seeded demo accounts", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
 
   async function logIn(page: import("@playwright/test").Page, email: string, pass: string) {
+    // The password form is for the team and shows only under the address with the parameter;
+    // the rest of the address (for example returnTo) stays.
+    const teamAddress = new URL(page.url());
+
+    teamAddress.searchParams.set("haslo", "1");
+    await page.goto(teamAddress.toString());
     await page.getByText("Logowanie hasłem").click();
 
     const form = page.locator("form", { has: page.getByLabel("Hasło") });

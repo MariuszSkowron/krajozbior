@@ -339,6 +339,29 @@ describe("public catalog pages", () => {
     expect(without).not.toContain(`/media/p/${cover.photoId}/`);
   });
 
+  it("name the collection from the start page in the head, and ignore an unknown one", async () => {
+    const other = { ...place.collections[0]!, slug: "inna-kolekcja", title: "Inna", position: 5 };
+    const both = { ...place, collections: [place.collections[0]!, other] };
+    const head = async (query: Record<string, string>) => {
+      mocks.place.mockResolvedValueOnce({ status: "ok", value: both });
+
+      return renderToStaticMarkup(
+        await placePage.default({
+          params: Promise.resolve({ placeId: next() }),
+          searchParams: Promise.resolve(query),
+        }),
+      );
+    };
+
+    expect(await head({})).toMatch(/Miejsce 2 z 13 · <a [^>]*>Wieże Tczewa<\/a>/);
+    expect(await head({ kolekcja: "inna-kolekcja" })).toMatch(
+      /Miejsce 5 z 13 · <a href="\/collections\/inna-kolekcja">Inna<\/a>/,
+    );
+    expect(await head({ kolekcja: "nie-ma-takiej" })).toMatch(
+      /Miejsce 2 z 13 · <a [^>]*>Wieże Tczewa<\/a>/,
+    );
+  });
+
   it("say so when a collection has no places yet", async () => {
     mocks.collection.mockResolvedValue({ status: "ok", value: { ...collection, places: [] } });
 

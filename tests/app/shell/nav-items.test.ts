@@ -22,8 +22,9 @@ describe("pozycje nawigacji", () => {
 
   it.each([
     ["/", "/"],
-    ["/collections/demo", "/"],
-    ["/places/abc", "/"],
+    ["/collections/demo", null],
+    ["/collections/demo/mapa", null],
+    ["/places/abc", null],
     ["/my", "/my"],
     ["/my/collections", "/my/collections"],
     ["/my/want-to-see", "/my/want-to-see"],
@@ -39,6 +40,20 @@ describe("pozycje nawigacji", () => {
     expect(activeNavHref(pathname)).toBe(expected);
   });
 
+  it.each([
+    ["/collections/demo", true, "/my/collections"],
+    ["/collections/demo", false, null],
+    ["/places/abc", true, "/my/collections"],
+    ["/places/abc", false, null],
+    ["/my/collections", false, "/my/collections"],
+    ["/", true, "/"],
+  ])(
+    "kolekcja zapisana lub własna i miejsce z jej kontekstu: %s, kontekst %s to %s",
+    (pathname, inMyCollections, expected) => {
+      expect(activeNavHref(pathname, inMyCollections)).toBe(expected);
+    },
+  );
+
   it("gość ma w nagłówku „Kolekcje” (do wyszukiwania) przed „Aktualnościami”", () => {
     expect(guestNavItems.map((item) => [item.label, item.href])).toEqual([
       ["Kolekcje", "/search"],
@@ -48,6 +63,8 @@ describe("pozycje nawigacji", () => {
 
   it.each([
     ["/search", "/search"],
+    ["/collections/demo", "/search"],
+    ["/places/abc", "/search"],
     ["/news/jak-zbierac-miejsca", "/news"],
     ["/", null],
     ["/searchx", null],

@@ -120,6 +120,28 @@ export async function getMyVisitOfPlace(actor: Actor | null, placeId: string, de
   }));
 }
 
+/** The place of the signed-in explorer's latest visit in a collection (for the next goal on the start page). */
+export async function getMyLastVisitedPlaceOfCollection(
+  actor: Actor | null,
+  collectionId: string,
+  deps: VisitDeps,
+) {
+  const who = await signedIn(actor);
+
+  if ("status" in who) {
+    return who;
+  }
+
+  if (!isUuid(collectionId)) {
+    return { status: "not_found" } as const;
+  }
+
+  return deps.withUserContext(who, async (tx) => ({
+    status: "ok" as const,
+    value: await deps.repository.lastVisitedPlaceOfCollection(tx, collectionId),
+  }));
+}
+
 /** The kinds of the signed-in explorer's visits for the places of a collection (for its page). */
 export async function listMyVisitKindsOfCollection(
   actor: Actor | null,

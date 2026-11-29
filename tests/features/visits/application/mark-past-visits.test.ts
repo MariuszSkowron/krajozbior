@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/features/identity/domain/actor";
 import {
   deleteMyPastVisit,
+  getMyLastVisitedPlaceOfCollection,
   getMyVisitOfPlace,
   listMyVisitKindsOfCollection,
   markPastVisits,
@@ -32,6 +33,7 @@ function makeDeps(counts = { visible: 2, recorded: 2 }, allowed = true) {
     deleteMyPastVisits: vi.fn(async () => 1),
     getMyVisitOfPlace: vi.fn(async () => ({ onSite: false, past: null })),
     listMyVisitKindsOfCollection: vi.fn(async () => [{ placeId: A, kind: "past" as const }]),
+    lastVisitedPlaceOfCollection: vi.fn(async () => A),
   };
 
   return {
@@ -155,5 +157,23 @@ describe("getMyVisitOfPlace and listMyVisitKindsOfCollection", () => {
       status: "not_found",
     });
     expect(withUserContext).not.toHaveBeenCalled();
+  });
+});
+
+describe("getMyLastVisitedPlaceOfCollection", () => {
+  it("reads the place of the last visit for the signed-in explorer only", async () => {
+    const { deps, withUserContext } = makeDeps();
+
+    expect(await getMyLastVisitedPlaceOfCollection(actor, B, deps)).toEqual({
+      status: "ok",
+      value: A,
+    });
+    expect(await getMyLastVisitedPlaceOfCollection(null, B, deps)).toEqual({
+      status: "unauthenticated",
+    });
+    expect(await getMyLastVisitedPlaceOfCollection(actor, "nope", deps)).toEqual({
+      status: "not_found",
+    });
+    expect(withUserContext).toHaveBeenCalledTimes(1);
   });
 });

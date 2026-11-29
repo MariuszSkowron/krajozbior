@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  nextGoalFromLastVisit,
   nextGoalParts,
   nextPlaceToVisit,
   visitRecordedText,
@@ -63,6 +64,35 @@ describe("the distance of the next goal", () => {
 
   it("gives no distance when it is not known", () => {
     expect(nextGoalParts(null)).toEqual({ lead: "Kolejny cel:", trail: "" });
+  });
+});
+
+describe("nextGoalFromLastVisit", () => {
+  // a (54.0) i c (54.01) leżą blisko siebie, b (54.5) daleko; numery na liście: a=1, b=2, c=3.
+  it("takes the nearest unvisited place counted from the place of the last visit", () => {
+    // Ostatnia wizyta w "a": z listy byłoby "b", ale najbliżej "a" jest "c".
+    expect(nextGoalFromLastVisit(PLACES, new Set(["a"]), "a")).toEqual({
+      id: "c",
+      name: "Miejsce c",
+    });
+  });
+
+  it("differs from the first unvisited place of the list when the last visit was elsewhere", () => {
+    const far = [place("p", 1, 50.0, 18.0), place("q", 2, 54.0, 18.0), place("r", 3, 54.02, 18.0)];
+
+    // Pierwsze z listy to "p", ale ostatnia wizyta była w "q": najbliżej jest "r".
+    expect(nextGoalFromLastVisit(far, new Set(["q"]), "q")).toEqual({ id: "r", name: "Miejsce r" });
+  });
+
+  it("falls back to the first unvisited place of the list when the last visit is not in it", () => {
+    expect(nextGoalFromLastVisit(PLACES, new Set(["a"]), "unknown")).toEqual({
+      id: "b",
+      name: "Miejsce b",
+    });
+  });
+
+  it("gives null when every place is visited", () => {
+    expect(nextGoalFromLastVisit(PLACES, new Set(["a", "b", "c"]), "b")).toBeNull();
   });
 });
 

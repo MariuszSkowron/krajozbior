@@ -32,7 +32,7 @@ async function expectNoAccessibilityViolations(page: Page) {
 }
 
 async function signInAsCurator(page: Page) {
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
 
   await page.getByText("Logowanie hasłem").click();
 
