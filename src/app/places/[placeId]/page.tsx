@@ -36,6 +36,12 @@ import { ReportContentLink } from "../../report-content-link";
 import { PlaceAccessNotice } from "./place-access-notice";
 import { splitPlaceCollections } from "./collection-groups";
 import { PlaceCollections, type CollectionVisitProgress } from "./place-collections";
+import {
+  PLACE_CHECK_PARAM,
+  PLACE_COLLECTION_PARAM,
+  pickContextCollection,
+  wantsImmediateCheck,
+} from "./place-context";
 import styles from "./place-page.module.css";
 import { PlacePhoto } from "./place-photo";
 import { PlaceSources } from "./place-sources";
@@ -47,6 +53,7 @@ import { VisitConfirmation, type AfterVisit } from "./visit-confirmation";
 export const dynamic = "force-dynamic";
 
 type Params = Promise<{ placeId: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const load = cache(async (placeId: string) => {
   try {
@@ -186,8 +193,15 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return result.status === "ok" ? { title: `${result.value.name} — Krajozbiór` } : {};
 }
 
-export default async function PlacePage({ params }: { params: Params }) {
+export default async function PlacePage({
+  params,
+  searchParams = Promise.resolve({}),
+}: {
+  params: Params;
+  searchParams?: SearchParams;
+}) {
   const result = await load((await params).placeId);
+  const query = await searchParams;
 
   if (result.status === "not_found") {
     notFound();
@@ -200,8 +214,9 @@ export default async function PlacePage({ params }: { params: Params }) {
 
   const place = result.value;
   const visit = await loadVisit(place);
-  // The first collection (alphabetically) names the place number in the head: "Miejsce 1 z 13 · …".
-  const first = place.collections[0];
+  // The collection the explorer came from (the banner of the start page) names the place number in
+  // the head: "Miejsce 1 z 13 · …"; without a known one, the first (alphabetically).
+  const first = pickContextCollection(place.collections, query[PLACE_COLLECTION_PARAM]);
   // After a visit the saved collections are in "Twoje kolekcje z tym miejscem" (with progress and
   // the next goal); "Kolekcje z tym miejscem" keeps the rest, so no collection stands there twice.
   const inYours =
@@ -260,7 +275,11 @@ export default async function PlacePage({ params }: { params: Params }) {
         )}
         <div className={styles.rest}>
           <PlaceAccessNotice restriction={place.accessRestriction} />
-          <VisitSection place={place} visit={visit} />
+          <VisitSection
+            place={place}
+            visit={visit}
+            checkNow={wantsImmediateCheck(query[PLACE_CHECK_PARAM])}
+          />
           <div>
             <dl className={styles.facts}>
               {place.address === "" ? null : (
@@ -328,9 +347,11 @@ export default async function PlacePage({ params }: { params: Params }) {
 function VisitSection({
   place,
   visit,
+  checkNow,
 }: {
   place: PublishedPlace;
   visit: Awaited<ReturnType<typeof loadVisit>>;
+  checkNow: boolean;
 }) {
   return (
     <section className={styles.visit} aria-labelledby="wizyta">
@@ -363,6 +384,7 @@ function VisitSection({
           summary={visit.summary}
           showPastMark={place.cover === null}
           radiusM={place.visitRadiusM}
+          checkNow={checkNow}
         />
       ) : visit.kind === "unavailable" ? (
         <p className={albumStyles.feedback}>

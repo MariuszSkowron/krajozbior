@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   connection: vi.fn(),
   getProfile: vi.fn(),
   listOwn: vi.fn(),
+  lastVisited: vi.fn(),
+  visitKinds: vi.fn(),
+  getCollection: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -40,6 +43,12 @@ vi.mock("@/features/catalog/application/public-catalog", () => ({
   getCollectionBanner: mocks.getBanner,
   getHomeBanner: mocks.getHomeBanner,
   getHomePublicReads: mocks.getHomePublicReads,
+  getPublishedCollection: mocks.getCollection,
+}));
+vi.mock("@/features/visits/infrastructure/visit-deps", () => ({ getVisitDeps: () => ({}) }));
+vi.mock("@/features/visits/application/mark-past-visits", () => ({
+  getMyLastVisitedPlaceOfCollection: mocks.lastVisited,
+  listMyVisitKindsOfCollection: mocks.visitKinds,
 }));
 vi.mock("@/features/news/infrastructure/news-read-deps", () => ({ getNewsReadDeps: () => ({}) }));
 vi.mock("@/features/news/application/public-news", () => ({
@@ -159,6 +168,10 @@ beforeEach(() => {
   mocks.listSaved.mockReset().mockResolvedValue({ status: "ok", value: [] });
   mocks.getProfile.mockReset().mockResolvedValue({ status: "ok", value: { firstName: "Anna" } });
   mocks.listOwn.mockReset().mockResolvedValue({ status: "ok", value: [] });
+  // No visit in the banner collection yet: the goal is its first unvisited place.
+  mocks.lastVisited.mockReset().mockResolvedValue({ status: "ok", value: null });
+  mocks.visitKinds.mockReset().mockResolvedValue({ status: "ok", value: [] });
+  mocks.getCollection.mockReset().mockResolvedValue({ status: "not_found" });
 });
 
 describe("home page of a guest", () => {
@@ -700,9 +713,14 @@ describe("home page of a signed-in explorer", () => {
     const html = await render();
 
     // Said with the shared wording and without a distance (the position is unknown here).
-    expect(html).toMatch(/Kolejny cel:\s*<a [^>]*href="\/places\/p-dwor"[^>]*>Dwór<\/a><\/p>/);
-    expect(html).toContain('href="/places/p-dwor"');
-    expect(html).toContain("Jestem na miejscu");
+    expect(html).toMatch(
+      /Kolejny cel:\s*<a [^>]*href="\/places\/p-dwor\?kolekcja=wiezyce"[^>]*>Dwór<\/a><\/p>/,
+    );
+    // The place opens in the context of the banner collection; the button checks the position at once.
+    expect(html).toContain('href="/places/p-dwor?kolekcja=wiezyce"');
+    expect(html).toMatch(
+      /<a [^>]*href="\/places\/p-dwor\?kolekcja=wiezyce&amp;sprawdz=1"[^>]*>Jestem na miejscu<\/a>/,
+    );
     expect(html).not.toContain("p-inna");
 
     // A complete banner collection (not among the unfinished ones) has no goal.
@@ -711,6 +729,71 @@ describe("home page of a signed-in explorer", () => {
     );
 
     expect(await render()).not.toContain("Jestem na miejscu");
+  });
+
+  it("counts the next goal from the place of the last visit in the banner collection", async () => {
+    const at = (placeId: string, position: number, latitude: number) => ({
+      id: placeId,
+      name: `Miejsce ${placeId}`,
+      position,
+      latitude,
+      longitude: 18,
+    });
+
+    mocks.getHomeAlbum.mockResolvedValue({
+      status: "ok",
+      value: {
+        ...album,
+        // The first unvisited place of the list is "p-a", far from the last visit.
+        homeReturn: {
+          hasSaved: true,
+          remaining: [
+            {
+              slug: "wiezyce",
+              title: "Wieżyce",
+              remaining: 2,
+              visited: 2,
+              total: 4,
+              names: [],
+              next: { id: "p-a", name: "Miejsce p-a" },
+            },
+          ],
+          saveNudge: null,
+        },
+      },
+    });
+    mocks.listSaved.mockResolvedValue({ status: "ok", value: ["wiezyce"] });
+    mocks.lastVisited.mockResolvedValue({ status: "ok", value: "p-c" });
+    mocks.visitKinds.mockResolvedValue({
+      status: "ok",
+      value: [
+        { placeId: "p-b", kind: "on_site" },
+        { placeId: "p-c", kind: "on_site" },
+      ],
+    });
+    mocks.getCollection.mockResolvedValue({
+      status: "ok",
+      value: {
+        places: [at("p-a", 1, 50), at("p-b", 2, 54), at("p-c", 3, 54.01), at("p-d", 4, 54.1)],
+      },
+    });
+
+    const html = await render();
+
+    // The same rule as the place page: the nearest one from the last visit ("p-d"), not "p-a".
+    expect(mocks.lastVisited).toHaveBeenCalledWith(expect.anything(), "c2", expect.anything());
+    expect(html).toMatch(/Kolejny cel:\s*<a [^>]*href="\/places\/p-d\?kolekcja=wiezyce"/);
+    expect(html).not.toContain("/places/p-a");
+
+    // A failed read of the collection leaves the first unvisited place.
+    mocks.getCollection.mockResolvedValue({ status: "failed" });
+
+    expect(await render()).toMatch(/Kolejny cel:\s*<a [^>]*href="\/places\/p-a\?kolekcja=wiezyce"/);
+
+    // So does an error: the page stays whole.
+    mocks.getCollection.mockRejectedValue(new Error("boom"));
+
+    expect(await render()).toMatch(/Kolejny cel:\s*<a [^>]*href="\/places\/p-a\?kolekcja=wiezyce"/);
   });
 
   it("keeps 'Moje kolekcje' to six cards: own collections fill what the saved ones leave", async () => {

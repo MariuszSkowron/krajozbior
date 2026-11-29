@@ -411,3 +411,44 @@ describe("VisitConfirmation scrolls the result into view (the button is in the p
     },
   );
 });
+
+describe("VisitConfirmation opened from the start page (check at once)", () => {
+  function open(props: { checkNow?: boolean; visited?: boolean }, hydrated = true) {
+    const replace = vi.fn();
+
+    hydration.hydrated = hydrated;
+    vi.stubGlobal("window", {
+      location: { href: "https://krajozbior.test/places/p1?kolekcja=a&sprawdz=1" },
+      history: { state: { keep: true }, replaceState: replace },
+    });
+    VisitConfirmation({ placeId: "p1", initialWanted: false, ...props });
+    store.effects.forEach((effect) => effect());
+    hydration.hydrated = true;
+    vi.unstubAllGlobals();
+
+    return replace;
+  }
+
+  it("starts the check once and drops the order from the address, keeping the collection", () => {
+    const replace = open({ checkNow: true });
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace.mock.calls[0]![0]).toEqual({ keep: true });
+    expect(String(replace.mock.calls[0]![2])).toBe("https://krajozbior.test/places/p1?kolekcja=a");
+    // The browser of the test has no geolocation: the same message as after a tap on the button.
+    expect(store.values[0]).toEqual({ kind: "problem", problem: "unsupported" });
+  });
+
+  it("waits until the button is alive", () => {
+    expect(open({ checkNow: true }, false)).not.toHaveBeenCalled();
+    expect(store.values[0]).toEqual({ kind: "idle" });
+  });
+
+  it.each([{ checkNow: false }, { checkNow: true, visited: true }, {}])(
+    "does nothing for %o",
+    (props) => {
+      expect(open(props)).not.toHaveBeenCalled();
+      expect(store.values[0]).toEqual({ kind: "idle" });
+    },
+  );
+});

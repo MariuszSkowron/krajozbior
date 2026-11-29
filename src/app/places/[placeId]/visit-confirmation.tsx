@@ -16,6 +16,7 @@ import {
 } from "@/features/visits/domain/visit-outcome";
 
 import { PastVisit } from "./past-visit";
+import { PLACE_CHECK_PARAM } from "./place-context";
 import { PinnedAction } from "./pinned-action";
 import { revealResult } from "./reveal-result";
 import styles from "./visit-confirmation.module.css";
@@ -38,6 +39,8 @@ type Props = {
   placeName?: string;
   summary?: readonly AfterVisit[];
   showPastMark?: boolean;
+  /** Strona otwarta ze Startu: od razu sprawdź położenie (bez drugiego dotknięcia). */
+  checkNow?: boolean;
 };
 
 export type AfterVisit = Readonly<{
@@ -189,6 +192,7 @@ export function VisitConfirmation({
   placeName,
   summary = [],
   showPastMark = true,
+  checkNow = false,
 }: Props) {
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "idle" });
@@ -256,6 +260,28 @@ export function VisitConfirmation({
       revealResult(document.getElementById(WHAT_NEXT_ID));
     }
   }, [pastSaved, summaryKey]);
+
+  // „Jestem na miejscu” ze Startu: strona otwiera się z poleceniem sprawdzenia położenia (jedno
+  // dotknięcie). Sprawdzenie rusza raz, gdy przycisk jest już żywy; polecenie znika z adresu, więc
+  // odświeżenie strony nie pyta o położenie drugi raz. Odmowa, „za daleko” i inne wyniki to te same
+  // komunikaty co po dotknięciu „Potwierdzam wizytę”.
+  const autoChecked = useRef(false);
+
+  useEffect(() => {
+    if (!checkNow || !hydrated || visited || autoChecked.current) {
+      return;
+    }
+
+    autoChecked.current = true;
+
+    const url = new URL(window.location.href);
+
+    url.searchParams.delete(PLACE_CHECK_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+    void check();
+    // `check` zmienia się w każdym renderze; sprawdzenie ma ruszyć dokładnie raz.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkNow, hydrated, visited]);
 
   async function send(current: Attempt) {
     setState({ kind: "sending" });

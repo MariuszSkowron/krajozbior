@@ -81,6 +81,7 @@ export function FavoriteCollections({
         <SavedCollectionBanner
           cover={banner}
           href={`/collections/${first.slug}`}
+          collectionSlug={first.slug}
           eyebrow={`Kolekcja · ${REGION_LABELS[first.region]}`}
           title={first.title}
           progress={first.progress.kind === "progress" ? progressCounts(first.progress) : null}
