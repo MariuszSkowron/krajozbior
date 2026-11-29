@@ -197,9 +197,22 @@ function Invoke-HostKeyViaClient([string]$sshTool, [int]$port, [string]$address,
   $ErrorActionPreference = 'Continue'
   try {
     if (Test-Path -LiteralPath $tempFile) { Remove-Item -LiteralPath $tempFile -Force }
-    & $sshTool -o 'StrictHostKeyChecking=accept-new' -o "UserKnownHostsFile=$tempFile" -o 'HashKnownHosts=no' `
-      -o 'HostKeyAlgorithms=ssh-ed25519' -o 'BatchMode=yes' -o 'PasswordAuthentication=no' `
-      -o 'ConnectTimeout=20' -p $port "kz-hostkey@$address" exit 2>$null | Out-Null
+    # A connection to a host whose key the owner has not confirmed yet must not offer any key,
+    # use the agent, forward anything, or run a command from the user's ssh config: -F none
+    # ignores ~/.ssh/config, the rest turns off every authentication and forwarding channel.
+    # Known limit: a space or % in the temp file path would break UserKnownHostsFile (the path
+    # lives in the secrets folder and has neither); behaviour is intentionally unchanged.
+    $probeArgs = @(
+      '-F', 'none', '-T',
+      '-o', 'StrictHostKeyChecking=accept-new', '-o', "UserKnownHostsFile=$tempFile", '-o', 'HashKnownHosts=no',
+      '-o', 'HostKeyAlgorithms=ssh-ed25519', '-o', 'BatchMode=yes',
+      '-o', 'PasswordAuthentication=no', '-o', 'KbdInteractiveAuthentication=no',
+      '-o', 'PubkeyAuthentication=no', '-o', 'IdentityAgent=none', '-o', 'IdentitiesOnly=yes',
+      '-o', 'ForwardAgent=no', '-o', 'ClearAllForwardings=yes', '-o', 'PermitLocalCommand=no',
+      '-o', 'ProxyCommand=none', '-o', 'ProxyJump=none',
+      '-o', 'ConnectTimeout=20', '-p', $port, "kz-hostkey@$address", 'exit'
+    )
+    & $sshTool @probeArgs 2>$null | Out-Null
     if (-not (Test-Path -LiteralPath $tempFile)) { return $null }
     return (Find-HostKey ([IO.File]::ReadAllText($tempFile)))
   }

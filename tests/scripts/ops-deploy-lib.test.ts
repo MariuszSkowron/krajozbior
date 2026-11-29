@@ -987,7 +987,7 @@ describe("host key pinning", () => {
 
     writeFileSync(
       script,
-      `const fs = require("fs");\nconst a = process.argv.slice(2);\nconst o = a.find((x) => x.startsWith("UserKnownHostsFile="));\nif (${clientWritesKey} && o) fs.writeFileSync(o.slice(19), "192.0.2.10 ssh-ed25519 ${blob}\\n");\nprocess.exit(255);\n`,
+      `const fs = require("fs");\nconst a = process.argv.slice(2);\nconst o = a.find((x) => x.startsWith("UserKnownHostsFile="));\nif (${clientWritesKey} && o) fs.writeFileSync(o.slice(19), "192.0.2.10 ssh-ed25519 ${blob}\\n");\nfs.writeFileSync(require("path").join(__dirname, "args.json"), JSON.stringify(a));\nprocess.exit(255);\n`,
     );
     writeFileSync(
       scan,
@@ -1020,6 +1020,39 @@ describe("host key pinning", () => {
       expect(result.stdout).toBe(`${blob}|False`);
     },
   );
+
+  // Security review: the probe goes to a host the owner has not confirmed yet, so it must not
+  // offer keys, use the agent, forward anything or read the user's ssh config.
+  psIt("probe connection offers no keys, agent, forwarding or user config", () => {
+    const directory = mkdtempSync(join(tmpdir(), "krajozbior-keyscan-"));
+    const t = fakeTools(directory, true, true);
+    const result = ps(
+      `$null = Get-ServerHostKey ${psString(t.scan)} ${psString(t.client)} 22 '192.0.2.10' ${psString(t.temp)}`,
+    );
+    const args = JSON.parse(readFileSync(join(directory, "args.json"), "utf8")) as string[];
+    const joined = args.join(" ");
+
+    expect(result.status).toBe(0);
+    expect(joined).toContain("-F none");
+    expect(args).toContain("-T");
+    for (const option of [
+      "StrictHostKeyChecking=accept-new",
+      "HostKeyAlgorithms=ssh-ed25519",
+      "BatchMode=yes",
+      "PasswordAuthentication=no",
+      "KbdInteractiveAuthentication=no",
+      "PubkeyAuthentication=no",
+      "IdentityAgent=none",
+      "IdentitiesOnly=yes",
+      "ForwardAgent=no",
+      "ClearAllForwardings=yes",
+      "PermitLocalCommand=no",
+      "ProxyCommand=none",
+      "ProxyJump=none",
+    ]) {
+      expect(args, option).toContain(option);
+    }
+  });
 
   psIt("does not use the client when the scan returns the key", () => {
     const directory = mkdtempSync(join(tmpdir(), "krajozbior-keyscan-"));
