@@ -31,7 +31,7 @@ Poza epikami jest lista rzeczy odłożonych na później (m.in. aplikacja na And
 
 Zadanie: `docs#13`. Cel: odkrywca i gość od pierwszego wejścia rozumieją produkt i znajdują kolekcje, a strona kolekcji działa jak album z makiet. Epik pochodzi z makiet ekranów („strona główna”, „kolekcja z wybranym miejscem”) i opisu produktu. Agent zaproponował go jako osobny epik, bo te ekrany nie mieściły się w żadnym innym; właściciel to przyjął.
 
-Epik E12 i historyjki S1–S4 są też zadaniami (Issues) w tym repozytorium: epik `TODO-ISSUE-E12`, historyjki `TODO-ISSUE-S1`, `TODO-ISSUE-S2`, `TODO-ISSUE-S3` i `TODO-ISSUE-S4`. Są to zamknięte zadania odtworzone 29 listopada 2026 roku na podstawie tego backlogu, dla oceniających; oryginały z datami są w prywatnym trackerze projektu.
+Epik E12 i historyjki S1–S4 są też zadaniami (Issues) w tym repozytorium: epik [#167](https://github.com/MariuszSkowron/krajozbior/issues/167), historyjki [#168](https://github.com/MariuszSkowron/krajozbior/issues/168), [#169](https://github.com/MariuszSkowron/krajozbior/issues/169), [#170](https://github.com/MariuszSkowron/krajozbior/issues/170) i [#171](https://github.com/MariuszSkowron/krajozbior/issues/171). Są to zamknięte zadania odtworzone 29 listopada 2026 roku na podstawie tego backlogu, dla oceniających; oryginały z datami są w prywatnym trackerze projektu.
 
 Dla wszystkich historyjek obowiązuje: interfejs po polsku, projekt najpierw na telefon, dostępność WCAG 2.2 na poziomie AA w obu motywach, test odmowy dostępu przy danych prywatnych.
 
