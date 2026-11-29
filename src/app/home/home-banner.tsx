@@ -122,10 +122,10 @@ export function SavedCollectionBanner({
   title: string;
   progress: Readonly<{ visited: number; total: number }> | null;
   /** Kolejny cel kolekcji: pod banerem, poza linkiem (linki nie mogą być zagnieżdżone). */
-  nextGoal?: Readonly<{ id: string; name: string }> | null;
+  nextGoal?: Readonly<{ id: string; name: string; closedUntil?: string | null }> | null;
 }>) {
   // On the start page the explorer's position is unknown, so the goal is said without a distance.
-  const goal = nextGoalParts(null);
+  const goal = nextGoalParts(null, nextGoal?.closedUntil ?? null);
 
   return (
     <div

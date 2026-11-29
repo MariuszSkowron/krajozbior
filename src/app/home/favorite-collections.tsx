@@ -35,7 +35,7 @@ export function FavoriteCollections({
   /** Własne kolekcje odkrywcy: bez zapisanej kolekcji stoją w sekcji zamiast pustego banera. */
   ownCollections?: readonly OwnCollectionSummary[];
   /** Kolejny cel pierwszej zapisanej kolekcji (przy banerze). */
-  nextGoal?: Readonly<{ id: string; name: string }> | null;
+  nextGoal?: Readonly<{ id: string; name: string; closedUntil?: string | null }> | null;
   /** Okładka pierwszej zapisanej kolekcji (`null`: brak zdjęcia albo nieudany odczyt). */
   banner: CollectionBanner | null;
   /** Zdjęcie banera, gdy odkrywca nie ma zapisanej kolekcji. */

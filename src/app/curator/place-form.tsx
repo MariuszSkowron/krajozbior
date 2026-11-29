@@ -5,6 +5,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { ACCESS_RESTRICTION_LABELS } from "@/features/catalog/domain/place-access-notice";
 import {
+  closedUntil,
+  type StoredUnavailability,
+  type UnavailableReason,
+} from "@/features/catalog/domain/place-availability";
+import {
   ACCESS_RESTRICTIONS,
   type AccessRestriction,
   PLACE_ACCESS_MAX_LENGTH,
@@ -30,6 +35,13 @@ import {
   type PinPosition,
 } from "./place-coordinates";
 import { PlaceMapLoader } from "./place-map-loader";
+import {
+  CLEAR_STATE_BODY,
+  draftBody,
+  initialDraft,
+  type UnavailabilityDraft,
+} from "./place-unavailability-draft";
+import { PlaceUnavailabilityFields } from "./place-unavailability-fields";
 import { useUnsavedChanges } from "./unsaved-changes";
 import { GEOCODE_QUERY_MAX_LENGTH, type GeocodeResult } from "@/features/catalog/domain/geocode";
 
@@ -57,7 +69,20 @@ type PlaceValues = Readonly<{
 
 type PlaceFormProps = Readonly<
   | { mode: "create"; collectionId: string; collectionPoints: readonly PinPosition[] }
-  | { mode: "edit"; collectionId: string; place: PlaceValues & { id: string; version: number } }
+  | {
+      mode: "edit";
+      collectionId: string;
+      /** Today in Poland (from the server): the limits of the date of the closure. */
+      today: string;
+      place: PlaceValues & {
+        id: string;
+        version: number;
+        unavailableUntil: string | null;
+        unavailableReason: UnavailableReason | null;
+        unavailableMessage: string | null;
+        unavailableSetOn: string | null;
+      };
+    }
 >;
 
 const FIELDS = {
@@ -66,6 +91,9 @@ const FIELDS = {
   address: ["place-address", "Adres"],
   accessInfo: ["place-access", "Dostęp"],
   accessRestriction: ["place-access-restriction", "Wejście na teren"],
+  unavailableUntil: ["place-unavailable-until", "Do kiedy (włącznie)"],
+  unavailableReason: ["place-unavailable-reason", "Powód"],
+  unavailableMessage: ["place-unavailable-message", "Komunikat dla odkrywców"],
   latitude: ["place-latitude", "Szerokość geograficzna"],
   longitude: ["place-longitude", "Długość geograficzna"],
   visitRadiusM: ["place-radius", "Promień potwierdzania wizyty"],
@@ -105,6 +133,17 @@ function PlaceFields({
   const hint = (name: keyof typeof FIELDS) =>
     refused.includes(name) ? fieldHints[name] : undefined;
   const stored = props.mode === "edit" ? props.place : null;
+  const today = props.mode === "edit" ? props.today : null;
+  const storedState: StoredUnavailability = {
+    until: stored?.unavailableUntil ?? null,
+    reason: stored?.unavailableReason ?? null,
+    message: stored?.unavailableMessage ?? null,
+  };
+  // Whether the closure lasted when the form was opened (decides what a switched-off state means).
+  const wasActive = today !== null && closedUntil(storedState.until, today) !== null;
+  const [draft, setDraft] = useState<UnavailabilityDraft>(() =>
+    initialDraft(storedState, today ?? ""),
+  );
   const [latitudeText, setLatitudeText] = useState(
     stored === null ? "" : formatCoordinate(stored.latitude),
   );
@@ -281,10 +320,33 @@ function PlaceFields({
     const result = await callApi("PATCH", `/api/curator/places/${props.place.id}`, "place", {
       version: props.place.version,
       ...values,
+      ...draftBody(draft, wasActive),
     });
 
     if (result.ok) {
       // The collection shows "Zapisano zmiany miejsca" at the row (K-40).
+      setDirty(false);
+      router.push(`/curator/collections/${props.collectionId}?saved=${props.place.id}`);
+    } else {
+      setPending(false);
+      onFeedback(failed(result.failure));
+    }
+  }
+
+  // "Miejsce znów dostępne" saves at once: only the state is sent, then the guard is lifted.
+  async function clearState() {
+    if (pending || props.mode !== "edit") {
+      return;
+    }
+
+    setPending(true);
+
+    const result = await callApi("PATCH", `/api/curator/places/${props.place.id}`, "place", {
+      version: props.place.version,
+      ...CLEAR_STATE_BODY,
+    });
+
+    if (result.ok) {
       setDirty(false);
       router.push(`/curator/collections/${props.collectionId}?saved=${props.place.id}`);
     } else {
@@ -392,6 +454,19 @@ function PlaceFields({
           </select>
         )}
       </Field>
+      {today === null ? null : (
+        <PlaceUnavailabilityFields
+          draft={draft}
+          onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+          stored={storedState}
+          setOn={stored?.unavailableSetOn ?? null}
+          today={today}
+          refused={refused}
+          active={wasActive}
+          busy={pending}
+          onClear={() => void clearState()}
+        />
+      )}
       <fieldset className={styles.fieldset}>
         <legend>Położenie miejsca</legend>
         <div className={styles.addressSearch}>

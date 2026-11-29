@@ -14,6 +14,8 @@ export type WantToSeePlace = Readonly<{
   visited: boolean;
   /** The first public photo of the place (as on a card of a collection), or `null`. */
   thumb: PlaceThumb | null;
+  /** Last day of a temporary closure ("YYYY-MM-DD"), or `null`; compare with today in Poland. */
+  unavailableUntil: string | null;
 }>;
 
 export type AddPlaceResult = "added" | "not_found" | "too_many";

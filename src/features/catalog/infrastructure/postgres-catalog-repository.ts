@@ -54,8 +54,19 @@ const returningCollection = `id, slug, organization_id as "organizationId", titl
   summary, region, extra_regions as "extraRegions", kind, status,
   first_published_at as "firstPublishedAt", version`;
 const placeColumns = `id, organization_id as "organizationId", name, description, address,
-  access_info as "accessInfo", access_restriction as "accessRestriction", latitude, longitude,
-  visit_radius_m as "visitRadiusM", version`;
+  access_info as "accessInfo", access_restriction as "accessRestriction",
+  to_char(unavailable_until, 'YYYY-MM-DD') as "unavailableUntil",
+  unavailable_reason as "unavailableReason", unavailable_message as "unavailableMessage",
+  to_char(unavailable_set_at at time zone 'Europe/Warsaw', 'YYYY-MM-DD') as "unavailableSetOn",
+  latitude, longitude, visit_radius_m as "visitRadiusM", version`;
+
+// The last day of a closure as text, for a place `p`; compared with today in Poland by the caller.
+const unavailableUntilText = `to_char(p.unavailable_until, 'YYYY-MM-DD')`;
+
+// A place that is not closed at the moment: it has no closure or its last day is already past.
+// Today is the day in Poland, the same definition as the trigger of the database. Used by every
+// surface that recommends a place (the place of the day and the banner of the start page).
+const placeNotClosed = `(p.unavailable_until is null or p.unavailable_until < public.app_warsaw_date(now()))`;
 
 const first = <T>(rows: readonly T[]): T | null => rows[0] ?? null;
 
@@ -182,6 +193,7 @@ const placeOfDayCandidate = `
   and not exists (select from public.place_sources ps
                    where ps.place_id = p.id and ps.description_method = 'facts_template')
   and p.access_restriction = 'none'
+  and ${placeNotClosed}
   and exists (select from public.organizations po where po.id = p.organization_id and po.status = 'approved')
   and exists (select from public.place_photos x
                where x.place_id = p.id and x.file_state = 'ready' and x.storage_key is not null)
@@ -452,6 +464,10 @@ export const postgresCatalogRepository: CatalogRepository = {
     return tx.em.execute<CuratorPlaceItem[]>(
       `select p.id, p.organization_id as "organizationId", p.name, p.description, p.address,
               p.access_info as "accessInfo", p.access_restriction as "accessRestriction",
+              ${unavailableUntilText} as "unavailableUntil",
+              p.unavailable_reason as "unavailableReason",
+              p.unavailable_message as "unavailableMessage",
+              to_char(p.unavailable_set_at at time zone 'Europe/Warsaw', 'YYYY-MM-DD') as "unavailableSetOn",
               p.latitude, p.longitude,
               p.visit_radius_m as "visitRadiusM", p.version, cp.position
          from public.collection_places cp
@@ -553,12 +569,31 @@ export const postgresCatalogRepository: CatalogRepository = {
     );
   },
 
-  async updatePlace(tx, id, version, values) {
+  async updatePlace(tx, id, version, values, availability) {
+    // The closure columns are written only on a deliberate change: otherwise a plain edit (the
+    // description, say) leaves them, expired or not, exactly as stored.
+    const closure =
+      availability.kind === "set"
+        ? {
+            sql: `, unavailable_until = ?, unavailable_reason = ?, unavailable_message = ?`,
+            params: [
+              availability.value.until,
+              availability.value.reason,
+              availability.value.message,
+            ],
+          }
+        : availability.kind === "clear"
+          ? {
+              sql: `, unavailable_until = null, unavailable_reason = null, unavailable_message = null`,
+              params: [],
+            }
+          : { sql: "", params: [] };
+
     return first(
       await tx.em.execute<PlaceRow[]>(
         `update public.places
             set name = ?, description = ?, address = ?, access_info = ?,
-                access_restriction = ?, latitude = ?, longitude = ?, visit_radius_m = ?,
+                access_restriction = ?, latitude = ?, longitude = ?, visit_radius_m = ?${closure.sql},
                 version = version + 1, updated_at = now()
           where id = ? and version = ?
           returning ${placeColumns}`,
@@ -571,6 +606,7 @@ export const postgresCatalogRepository: CatalogRepository = {
           values.latitude,
           values.longitude,
           values.visitRadiusM,
+          ...closure.params,
           id,
           version,
         ],
@@ -668,7 +704,7 @@ export const postgresCatalogRepository: CatalogRepository = {
       })[]
     >(
       `select p.id, p.name, p.address, (row_number() over (order by cp.position))::int as position,
-              p.latitude, p.longitude,
+              p.latitude, p.longitude, ${unavailableUntilText} as "unavailableUntil",
               ph.id as "photoId", ph.width as "photoWidth", ph.height as "photoHeight"
          from public.collection_places cp
          join public.places p on p.id = cp.place_id
@@ -938,7 +974,7 @@ export const postgresCatalogRepository: CatalogRepository = {
     // organizacji, z pierwszym gotowym zdjęciem nadającym się na baner (>= 1100 px, nie szersze niż
     // 16:9). Kontekst gościa zostawia tylko zdjęcie, które wolno zobaczyć każdemu; kolumny
     // `hidden_*` nie są czytane. Miejsce z ograniczeniem dostępu (`access_restriction` inne niż
-    // `none`) odpada, jak w „Miejscu dnia” (C-01). Ten sam QID u kilku miejsc daje jedno (najmniejsze `id`, stały wybór).
+    // `none`) i miejsce tymczasowo zamknięte odpadają, jak w „Miejscu dnia”. Ten sam QID u kilku miejsc daje jedno (najmniejsze `id`, stały wybór).
     return tx.em.execute<HomeBannerCandidate[]>(
       `select distinct on (s.wikidata_qid)
               s.wikidata_qid as qid,
@@ -962,6 +998,7 @@ export const postgresCatalogRepository: CatalogRepository = {
          ) ph on true
         where s.wikidata_qid in (${qids.map(() => "?").join(", ")})
           and p.access_restriction = 'none'
+          and ${placeNotClosed}
           and o.status = 'approved'
           and exists (
             select
@@ -987,7 +1024,11 @@ export const postgresCatalogRepository: CatalogRepository = {
         })[]
       >(
         `select p.id, p.name, p.description, p.address, p.access_info as "accessInfo",
-                p.access_restriction as "accessRestriction", p.latitude, p.longitude, p.visit_radius_m as "visitRadiusM",
+                p.access_restriction as "accessRestriction",
+                ${unavailableUntilText} as "unavailableUntil",
+                p.unavailable_reason as "unavailableReason",
+                p.unavailable_message as "unavailableMessage",
+                p.latitude, p.longitude, p.visit_radius_m as "visitRadiusM",
                 o.name as "organizationName", o.slug as "organizationSlug",
                 s.attribution, s.wikipedia_url as "wikipediaUrl", s.wikidata_qid as "wikidataQid"
            from public.places p

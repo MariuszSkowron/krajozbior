@@ -10,6 +10,7 @@ import type {
 } from "../domain/collection";
 import type { NearbyCandidate } from "../domain/nearby";
 import type { AccessRestriction, PlaceInput } from "../domain/place";
+import type { UnavailabilityChange, UnavailableReason } from "../domain/place-availability";
 import type { SearchWord } from "../domain/search";
 
 // What a curator sees of a collection and a place of the own organization.
@@ -30,7 +31,17 @@ export type CollectionRow = Readonly<{
 }>;
 
 export type PlaceRow = Readonly<
-  PlaceInput & { id: string; organizationId: string; version: number }
+  PlaceInput & {
+    id: string;
+    organizationId: string;
+    version: number;
+    /** Temporary closure: the three fields are all empty or all set (see `place-availability`). */
+    unavailableUntil: string | null;
+    unavailableReason: UnavailableReason | null;
+    unavailableMessage: string | null;
+    /** The day (in Poland) the closure was set; shown in the panel only, never to explorers. */
+    unavailableSetOn: string | null;
+  }
 >;
 
 // Panel read models (PR3): a list row, and an editor with the places in order.
@@ -87,6 +98,8 @@ export type PublishedPlaceSummary = Readonly<{
   longitude: number;
   /** The first public photo of the place (as on the place page): a thumbnail on the card, or `null`. */
   thumb: PlaceThumb | null;
+  /** Last day of a temporary closure ("YYYY-MM-DD"), or `null`; compare with today in Poland. */
+  unavailableUntil: string | null;
 }>;
 
 /** What a card of a place needs to show its photo: id and size (public fields). */
@@ -240,6 +253,10 @@ export type PublishedPlace = Readonly<{
   accessInfo: string;
   /** E1-S11: `none` or why the grounds should not be entered (private, fenced, ruin). */
   accessRestriction: AccessRestriction;
+  /** Temporary closure (all three empty or all set); compare the day with today in Poland. */
+  unavailableUntil: string | null;
+  unavailableReason: UnavailableReason | null;
+  unavailableMessage: string | null;
   latitude: number;
   longitude: number;
   visitRadiusM: number;
@@ -395,6 +412,8 @@ export interface CatalogRepository {
     id: string,
     version: number,
     values: PlaceInput,
+    /** What to do with the closure: keep it, clear it or write a new one. */
+    availability: Exclude<UnavailabilityChange, { kind: "invalid" }>,
   ): Promise<PlaceRow | null>;
   /**
    * After a curator changed the description: the source row of the place (if it has one)

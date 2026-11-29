@@ -31,10 +31,12 @@ import { getVisitDeps } from "@/features/visits/infrastructure/visit-deps";
 import { isWantedPlace } from "@/features/want-to-see/application/want-to-see";
 import { getWantToSeeDeps } from "@/features/want-to-see/infrastructure/want-to-see-deps";
 import { isPlaceReportsEnabled } from "@/lib/config/env";
+import { warsawToday } from "@/lib/time/warsaw-today";
 
 import albumStyles from "../../my/collections/collections.module.css";
 import { ReportContentLink } from "../../report-content-link";
 import { PlaceAccessNotice } from "./place-access-notice";
+import { PlaceUnavailableNotice } from "./place-unavailable-notice";
 import { splitPlaceCollections } from "./collection-groups";
 import { PlaceCollections, type CollectionVisitProgress } from "./place-collections";
 import {
@@ -153,7 +155,12 @@ async function loadVisit(place: PublishedPlace) {
             if (published.status === "ok" && kinds.status === "ok") {
               const visitedIds = new Set(kinds.value.map((kind) => kind.placeId));
 
-              next = nextPlaceToVisit(published.value.places, visitedIds, place);
+              next = nextPlaceToVisit(
+                published.value.places,
+                visitedIds,
+                place,
+                warsawToday(new Date()),
+              );
               counts ??= {
                 visited: published.value.places.filter((p) => visitedIds.has(p.id)).length,
                 total: published.value.places.length,
@@ -289,6 +296,12 @@ export default async function PlacePage({
           </div>
         )}
         <div className={styles.rest}>
+          <PlaceUnavailableNotice
+            until={place.unavailableUntil}
+            reason={place.unavailableReason}
+            message={place.unavailableMessage}
+            today={warsawToday(new Date())}
+          />
           <PlaceAccessNotice restriction={place.accessRestriction} />
           <VisitSection
             place={place}

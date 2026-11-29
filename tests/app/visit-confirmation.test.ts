@@ -262,7 +262,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
       title: "Mosty i zamki",
       visited: 1,
       total: 3,
-      next: { id: "p2", name: "Zamek w Gniewie", km: 9.4 },
+      next: { id: "p2", name: "Zamek w Gniewie", km: 9.4, closedUntil: null },
     },
   ];
 

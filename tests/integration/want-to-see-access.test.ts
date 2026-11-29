@@ -92,6 +92,7 @@ describe("the want-to-see use cases", () => {
         "name",
         "savedAt",
         "thumb",
+        "unavailableUntil",
         "visited",
       ]);
       expect(mine[0]!.thumb).toBeNull();

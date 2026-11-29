@@ -86,6 +86,37 @@ describe("PlaceTile (kafelek miejsca w kolekcji)", () => {
     expect(html).toContain(">Zamek w Pęzinie<");
   });
 
+  it("says in words until when a closed place is shut, in the row of the state", () => {
+    const html = render({ place: { ...place, closedUntil: "2027-03-15" }, state: "todo" });
+
+    expect(html).toContain("Zamknięte do 15 marca 2027");
+    expect(html).toMatch(/02 · <span>Do odkrycia<\/span> · <span[^>]*>Zamknięte do 15 marca 2027/);
+  });
+
+  it("shows the closed mark to a guest as well (no state)", () => {
+    const html = render({ place: { ...place, closedUntil: "2027-03-15" }, state: null });
+
+    expect(html).toContain("Zamknięte do 15 marca 2027");
+  });
+
+  it("in the plain mode gives the closed mark its own row, with no state row for a place not visited", () => {
+    const html = render({
+      place: { ...place, closedUntil: "2027-03-15" },
+      state: "todo",
+      plain: true,
+      note: "Zapisano: 1.12.2026",
+    });
+
+    expect(html).toContain("Zamknięte do 15 marca 2027");
+    expect(html).not.toContain("Do odkrycia");
+    expect(html.indexOf("Zamknięte do")).toBeLessThan(html.indexOf("Zapisano"));
+  });
+
+  it("shows nothing about a closure that does not last", () => {
+    expect(render({ place: { ...place, closedUntil: null } })).not.toContain("Zamknięte");
+    expect(render()).not.toContain("Zamknięte");
+  });
+
   it("is a label of the checkbox in the picking mode, not a link", () => {
     const html = render({ state: "todo", pick: createElement("input", { type: "checkbox" }) });
 

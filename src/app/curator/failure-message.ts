@@ -18,6 +18,10 @@ import {
   VISIT_RADIUS_MAX_M,
   VISIT_RADIUS_MIN_M,
 } from "@/features/catalog/domain/place";
+import {
+  UNAVAILABLE_MESSAGE_MAX_LENGTH,
+  UNAVAILABLE_MESSAGE_MIN_LENGTH,
+} from "@/features/catalog/domain/place-availability";
 
 export type Subject = "collection" | "place";
 
@@ -118,6 +122,9 @@ export const fieldHints: Readonly<Record<string, string>> = {
   address: `Adres może mieć najwyżej ${PLACE_ADDRESS_MAX_LENGTH} znaków.`,
   accessInfo: `Informacja o dostępie może mieć najwyżej ${PLACE_ACCESS_MAX_LENGTH} znaków.`,
   accessRestriction: "Wybierz jedną z opcji z listy.",
+  unavailableUntil: "Data musi być dzisiejsza albo późniejsza, najwyżej za rok.",
+  unavailableReason: "Wybierz powód z listy.",
+  unavailableMessage: `Komunikat musi mieć od ${UNAVAILABLE_MESSAGE_MIN_LENGTH} do ${UNAVAILABLE_MESSAGE_MAX_LENGTH} znaków, bez linków i adresów e-mail.`,
   latitude: "Podaj szerokość geograficzną od −90 do 90, na przykład 54,0928.",
   longitude: "Podaj długość geograficzną od −180 do 180, na przykład 18,7919.",
   visitRadiusM: `Promień: liczba całkowita od ${VISIT_RADIUS_MIN_M} do ${VISIT_RADIUS_MAX_M} m.`,

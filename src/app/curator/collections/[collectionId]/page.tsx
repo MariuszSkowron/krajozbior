@@ -4,7 +4,9 @@ import Link from "next/link";
 import { StatusBadge } from "@/design-system/components/status-badge";
 import { getCuratorCollection } from "@/features/catalog/application/curator-queries";
 import { COLLECTION_STATUS_LABELS, REGION_LABELS } from "@/features/catalog/domain/collection";
+import { closedUntil } from "@/features/catalog/domain/place-availability";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
+import { warsawToday } from "@/lib/time/warsaw-today";
 
 import { CollectionForm } from "../../collection-form";
 import { CollectionVersionProvider } from "../../collection-version";
@@ -97,7 +99,12 @@ export default async function CollectionEditorPage({
 
         <PlaceList
           collectionId={collection.id}
-          places={places.map(({ id, name, address }) => ({ id, name, address }))}
+          places={places.map(({ id, name, address, unavailableUntil }) => ({
+            id,
+            name,
+            address,
+            closedUntil: closedUntil(unavailableUntil, warsawToday(new Date())),
+          }))}
           otherPlaces={otherPlaces}
           notice={placeNotice(
             query,

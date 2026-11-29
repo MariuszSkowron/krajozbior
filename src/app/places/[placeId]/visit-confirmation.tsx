@@ -49,7 +49,12 @@ export type AfterVisit = Readonly<{
   title: string;
   visited: number;
   total: number;
-  next: Readonly<{ id: string; name: string; km: number | null }> | null;
+  next: Readonly<{
+    id: string;
+    name: string;
+    km: number | null;
+    closedUntil: string | null;
+  }> | null;
 }>;
 
 type Reading = { latitude: number; longitude: number; accuracy: number };
@@ -150,7 +155,8 @@ function whatNext(items: readonly AfterVisit[]) {
       </h3>
       <ul className={styles.progress} aria-labelledby="co-dalej-naglowek" id={WHAT_NEXT_ID}>
         {items.map((item) => {
-          const goal = item.next === null ? null : nextGoalParts(item.next.km);
+          const goal =
+            item.next === null ? null : nextGoalParts(item.next.km, item.next.closedUntil);
 
           return (
             <li key={item.slug} className={styles.progressItem}>

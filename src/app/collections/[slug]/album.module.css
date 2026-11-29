@@ -376,6 +376,13 @@
   letter-spacing: var(--font-tracking-label);
 }
 
+/* Odznaka tymczasowego zamknięcia: tekst, nie sam kolor; pogrubiona i ciemniejsza od reszty wiersza. */
+.closedMark {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-strong);
+  overflow-wrap: anywhere;
+}
+
 .tileName {
   color: var(--color-text-strong);
   font-family: var(--font-family-display);

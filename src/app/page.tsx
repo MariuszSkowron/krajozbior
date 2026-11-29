@@ -5,7 +5,7 @@ import { getRequestActor, logActorFailure, logReadFailure } from "@/app/request-
 import { getHomeAlbum } from "@/features/album/application/home-album";
 import { listMySavedCollectionSlugs } from "@/features/album/application/saved-collections";
 import { HOME_FAVORITES_LIMIT } from "@/features/album/domain/home-album";
-import { nextGoalFromLastVisit } from "@/features/album/domain/next-place";
+import { nextGoalFromLastVisit, type NextGoal } from "@/features/album/domain/next-place";
 import { getAlbumDeps } from "@/features/album/infrastructure/album-deps";
 import {
   getCollectionBanner,
@@ -37,6 +37,7 @@ import { getMyProfile } from "@/features/profile/application/profile";
 import { getProfileDeps } from "@/features/profile/infrastructure/profile-deps";
 import { listOwnCollections } from "@/features/own-collections/application/own-collections";
 import { getOwnCollectionsDeps } from "@/features/own-collections/infrastructure/own-collections-deps";
+import { warsawToday } from "@/lib/time/warsaw-today";
 
 import { AlbumSummary } from "./home/album-summary";
 import { CollectionsToDiscover } from "./home/collections-to-discover";
@@ -146,7 +147,7 @@ async function loadPublicReads(saved: ReadonlySet<string>) {
 async function loadNextGoal(
   actor: Actor,
   collection: Readonly<{ id: string; slug: string }>,
-  fallback: Readonly<{ id: string; name: string }> | null,
+  fallback: NextGoal | null,
 ) {
   try {
     const last = await getMyLastVisitedPlaceOfCollection(actor, collection.id, getVisitDeps());
@@ -168,6 +169,7 @@ async function loadNextGoal(
       published.value.places,
       new Set(kinds.value.map((kind) => kind.placeId)),
       last.value,
+      warsawToday(new Date()),
     );
   } catch (error) {
     logReadFailure("Home next goal read", error);

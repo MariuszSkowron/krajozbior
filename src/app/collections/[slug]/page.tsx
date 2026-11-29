@@ -35,7 +35,9 @@ import {
   ogCoverDescription,
   ogImageUrl,
 } from "@/features/catalog/domain/collection-cover";
+import { closedUntil } from "@/features/catalog/domain/place-availability";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
+import { warsawToday } from "@/lib/time/warsaw-today";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import { listMyVisitKindsOfCollection } from "@/features/visits/application/mark-past-visits";
 import { getVisitDeps } from "@/features/visits/infrastructure/visit-deps";
@@ -245,6 +247,7 @@ export default async function CollectionPage({
   const stan = kinds === null ? "wszystkie" : parseStateFilter(query.stan);
   const widok = parseView(query.widok);
   const shown = kinds === null ? collection.places : filterByState(collection.places, stan, kinds);
+  const today = warsawToday(new Date());
   const counts =
     kinds === null
       ? null
@@ -422,13 +425,21 @@ export default async function CollectionPage({
                       address: place.address,
                       position: place.position,
                       thumb: place.thumb,
+                      closedUntil: closedUntil(place.unavailableUntil, today),
                       kind: kinds.get(place.id) ?? null,
                     }))}
                   />
                 ) : (
                   <ol className={panelStyles.grid}>
                     {shown.map((place) => (
-                      <PlaceTile key={place.id} place={place} state={null} />
+                      <PlaceTile
+                        key={place.id}
+                        place={{
+                          ...place,
+                          closedUntil: closedUntil(place.unavailableUntil, today),
+                        }}
+                        state={null}
+                      />
                     ))}
                   </ol>
                 )}

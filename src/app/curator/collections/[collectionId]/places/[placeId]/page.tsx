@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { getCuratorPlace } from "@/features/catalog/application/curator-queries";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
+import { warsawToday } from "@/lib/time/warsaw-today";
 
 import styles from "../../../../curator.module.css";
 import { pageValue, requireCurator } from "../../../../curator-session";
@@ -49,6 +50,7 @@ export default async function PlaceEditorPage({
       <PlaceForm
         mode="edit"
         collectionId={collection.id}
+        today={warsawToday(new Date())}
         place={{
           id: place.id,
           name: place.name,
@@ -56,6 +58,10 @@ export default async function PlaceEditorPage({
           address: place.address,
           accessInfo: place.accessInfo,
           accessRestriction: place.accessRestriction,
+          unavailableUntil: place.unavailableUntil,
+          unavailableReason: place.unavailableReason,
+          unavailableMessage: place.unavailableMessage,
+          unavailableSetOn: place.unavailableSetOn,
           latitude: place.latitude,
           longitude: place.longitude,
           visitRadiusM: place.visitRadiusM,
