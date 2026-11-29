@@ -149,7 +149,9 @@ describe("NewsCard", () => {
 
   it("does not give the featured card its own photo column (all cards share one field width)", () => {
     const css = readFileSync("src/app/news/news.module.css", "utf8");
-    const featuredRules = [...css.matchAll(/(?:^|\n)\s*\.featured\s*\{([^}]*)\}/g)].map((m) => m[1]);
+    const featuredRules = [...css.matchAll(/(?:^|\n)\s*\.featured\s*\{([^}]*)\}/g)].map(
+      (m) => m[1],
+    );
 
     for (const rule of featuredRules) {
       expect(rule).not.toContain("grid-template-columns");
