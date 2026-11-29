@@ -3,8 +3,9 @@
   Ustawia statusy przegladu (agent-review, security-review) na biezacym commicie PR.
 
 .DESCRIPTION
-  Uruchamia wlasciciel, bo Claude Code blokuje agentowi ustawianie statusow
-  przegladu na wlasnym PR (docs/agent-workflow.md, etap 5).
+  Uruchamia orkiestrator (zgoda wlasciciela z 18.11), gdy biezacy commit ma
+  przeglad kodu, przeglad bezpieczenstwa i weryfikacje poprawek. Gdy Claude Code
+  zablokuje skrypt, statusy ustawia wlasciciel (docs/agent-workflow.md, etap 5).
 
   1. Odswieza token aplikacji (scripts/bot-token.ps1), chyba ze -SkipToken.
   2. Dla kazdego PR pobiera SHA biezacego commitu (gh pr view) i ustawia dwa

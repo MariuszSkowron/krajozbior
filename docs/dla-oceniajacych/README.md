@@ -91,7 +91,7 @@ Kierunek zależności jest zawsze ten sam: **zadanie (`docs#N`) → specyfikacja
 | Design system                              | [docs/design/](../design/README.md), tokeny i komponenty w `src/design-system/`, podgląd w Storybooku (budowany w CI). Wygląd „nocny album”: #25, #28, #31; wspólna rama strony (D-53): #127; nowy wygląd stron kolekcji, miejsca i strony głównej (D-57): #129, #130, #132.              |
 | Skanowanie sekretów i zależności w CI      | `gitleaks` na całej historii, `npm audit` dla zależności produkcyjnych (blokujące przy poziomie wysokim i krytycznym), analiza kodu CodeQL ([`.github/workflows/codeql.yml`](../../.github/workflows/codeql.yml)), Dependabot ([`.github/dependabot.yml`](../../.github/dependabot.yml)). |
 | Aplikacja pod publicznym adresem, rollback | Narzędzia są scalone: obraz produkcyjny i konfiguracja serwera (#55), wdrożenie jednym poleceniem z powrotem do poprzedniej wersji (#62). Opis: [docs/deployment.md](../deployment.md). Serwis działa pod adresem <https://krajozbior.pl>.                                                |
-| Wydanie z listą zmian                      | Wydanie konkursowe z 29 listopada 2026 roku i jego lista zmian (sekcja 1.0.0): [CHANGELOG.md](../../CHANGELOG.md). Nie ma jeszcze znacznika wersji (tagu) ani Release na GitHubie, a `package.json` ma wersję 0.1.0; numer 1.0.0 opisuje stan wydania konkursowego.                       |
+| Wydanie z listą zmian                      | Wydanie konkursowe z 29 listopada 2026 roku i jego lista zmian (sekcja 1.0.0): [CHANGELOG.md](../../CHANGELOG.md). `package.json` ma wersję 1.0.0, a znacznik wersji (tag) `v1.0.0` i Release na GitHubie opisują stan wydania konkursowego.                                              |
 
 ## Jak sprawdzić samodzielnie
 
