@@ -199,7 +199,17 @@ test.describe("the want-to-see list", () => {
     await expect(item).toContainText("Zapisano:");
     // The list has no order: no position number, no "Do odkrycia", no dimming of the photo.
     await expect(item).not.toContainText("Do odkrycia");
-    await expect(item).not.toContainText(/\b0\d\b/);
+    // The number would sit in a state row of its own; the only row here is the "Zapisano: DD.MM"
+    // note, whose date also looks like "0X", so the check skips the note and reads the other texts.
+    const otherTexts = await item.evaluate((link) =>
+      [...link.querySelectorAll("span")]
+        .filter((span) => span.children.length === 0)
+        .map((span) => span.textContent ?? "")
+        .filter((text) => !text.startsWith("Zapisano:")),
+    );
+
+    expect(otherTexts.length).toBeGreaterThan(0);
+    expect(otherTexts.filter((text) => /^\s*0\d\b/.test(text))).toEqual([]);
     expect(
       await item.locator("xpath=..").evaluate((tile) => {
         const photo = tile.querySelector("span");

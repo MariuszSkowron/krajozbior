@@ -30,8 +30,9 @@ function declarations(body: string): Map<string, string> {
 }
 
 const darkBlock = declarations(block(":root,\n.theme-dark"));
-// Blok jasny nie stosuje się na stronie nocnej (`data-night-page`, scena powitalna).
-const LIGHT_SELECTOR = ".theme-light:not(:has([data-night-page]))";
+const LIGHT_SELECTOR = ".theme-light";
+// Strona nocna (`data-night-page`, scena powitalna) w jasnym motywie: osobna reguła z wartościami nocnymi.
+const NIGHT_PAGE_SELECTOR = ".theme-light:has([data-night-page])";
 const lightBlock = declarations(block(LIGHT_SELECTOR));
 const sharedBlock = declarations(block(":root"));
 
@@ -120,8 +121,18 @@ describe("motywy z jednych tokenów", () => {
     expect(block(LIGHT_SELECTOR)).toMatch(/color-scheme:\s*light;/);
   });
 
-  it("blok jasny stoi po nocnym (ta sama specyficzność)", () => {
+  it("blok jasny stoi po nocnym (ta sama specyficzność, wygrywa kolejność)", () => {
     expect(css.indexOf(`${LIGHT_SELECTOR} {`)).toBeGreaterThan(css.indexOf(".theme-dark {"));
+  });
+
+  it("strona nocna w jasnym motywie ma dokładnie wartości bloku nocnego", () => {
+    const night = declarations(block(NIGHT_PAGE_SELECTOR));
+
+    expect([...night.entries()].sort()).toEqual([...darkBlock.entries()].sort());
+    expect(block(NIGHT_PAGE_SELECTOR)).toMatch(/color-scheme:\s*dark;/);
+    expect(css.indexOf(`${NIGHT_PAGE_SELECTOR} {`)).toBeGreaterThan(
+      css.indexOf(`${LIGHT_SELECTOR} {`),
+    );
   });
 
   it("stała themeColor zgadza się z tłem strony w obu motywach", () => {

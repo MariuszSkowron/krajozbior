@@ -74,7 +74,8 @@ export const postgresWantToSeeRepository: WantToSeeRepository = {
          join lateral (
            select id, width, height
              from public.place_photos
-            where place_id = p.id and file_state = 'ready' and storage_key is not null            order by position
+            where place_id = p.id and file_state = 'ready' and storage_key is not null
+            order by position
             limit 1
          ) ph on true`,
       [placeIds],
