@@ -250,7 +250,7 @@ test.describe("the result of a visit is visible", () => {
       const message = page
         .getByRole("status")
         .filter({ hasText: "Most Tczewski jest w Twoim albumie." });
-      const next = page.getByRole("list", { name: "Co dalej" });
+      const next = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
       await expect(next.getByRole("link", { name: "Zamek w Malborku" })).toBeVisible();
       await expectInWindowAboveBar(page, message);
@@ -271,7 +271,7 @@ test.describe("the result of a visit is visible", () => {
       const message = page
         .getByRole("status")
         .filter({ hasText: "Dawna wizyta jest w Twoim albumie." });
-      const next = page.getByRole("list", { name: "Co dalej" });
+      const next = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
       await expect(next.getByRole("link", { name: "Zamek w Malborku" })).toBeVisible();
       await expectInWindowAboveBar(page, message);
@@ -291,9 +291,9 @@ test.describe("the result of a visit is visible", () => {
     await openBridge(page);
     await confirmOnSite(page);
 
-    const next = page.getByRole("list", { name: "Co dalej" });
+    const next = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
-    await expect(next).toContainText("Kolekcja kompletna");
+    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
     await expect(next).not.toContainText("Kolejny cel");
     await expectCompleteEverywhere(page);
     await page.context().close();
@@ -309,9 +309,9 @@ test.describe("the result of a visit is visible", () => {
     await openBridge(page);
     await savePastVisitOfBridge(page);
 
-    const next = page.getByRole("list", { name: "Co dalej" });
+    const next = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
-    await expect(next).toContainText("Kolekcja kompletna");
+    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
     await expect(next).not.toContainText("Kolejny cel");
     await expectCompleteEverywhere(page);
     await page.context().close();

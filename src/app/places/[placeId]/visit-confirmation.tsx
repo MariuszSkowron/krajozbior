@@ -144,7 +144,7 @@ function whatNext(items: readonly AfterVisit[]) {
       <h3 id="co-dalej-naglowek" className={styles.whatNextTitle}>
         Twoje kolekcje z tym miejscem
       </h3>
-      <ul className={styles.progress} aria-label="Co dalej" id={WHAT_NEXT_ID}>
+      <ul className={styles.progress} aria-labelledby="co-dalej-naglowek" id={WHAT_NEXT_ID}>
         {items.map((item) => {
           const goal = item.next === null ? null : nextGoalParts(item.next.km);
 
@@ -156,6 +156,7 @@ function whatNext(items: readonly AfterVisit[]) {
               <CollectionProgress
                 visited={item.visited}
                 total={item.total}
+                discovered
                 label={`Postęp w kolekcji ${item.title}`}
               />
               {item.next === null || goal === null ? null : (

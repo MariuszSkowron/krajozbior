@@ -58,18 +58,18 @@ export const NEXT_GOAL_NEAR_KM = 15;
 
 /**
  * Zdanie o kolejnym celu dzielone wokół nazwy miejsca (nazwa jest linkiem): do 15 km włącznie
- * „Kolejny cel jest blisko: X”, dalej „Kolejny cel: X, 42 km stąd”. Bez znanej odległości
- * „Kolejny cel: X”.
+ * „Kolejny cel jest blisko: X”, dalej „Kolejny cel: X, 42 km” (bez „stąd”: po wizycie z przeszłości
+ * odległość liczy się od miejsca wizyty). Bez znanej odległości „Kolejny cel: X”.
  */
 export function nextGoalParts(km: number | null): Readonly<{ lead: string; trail: string }> {
-  // The rounded distance decides, so „15 km stąd” is never written beside the threshold.
+  // The rounded distance decides, so „15 km” is never written beside the threshold.
   if (km !== null && Math.round(km) <= NEXT_GOAL_NEAR_KM) {
     return { lead: "Kolejny cel jest blisko:", trail: "" };
   }
 
   return {
     lead: "Kolejny cel:",
-    trail: km === null ? "" : ` · ${formatNearbyDistance(km)}`,
+    trail: km === null ? "" : `, ${formatNearbyDistance(km)}`,
   };
 }
 

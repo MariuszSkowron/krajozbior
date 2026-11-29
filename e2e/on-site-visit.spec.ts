@@ -151,7 +151,7 @@ test.describe("confirming a visit on site", () => {
     const message = a
       .getByRole("status")
       .filter({ hasText: "Most Tczewski jest w Twoim albumie." });
-    const next = a.getByRole("list", { name: "Co dalej" });
+    const next = a.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
     // The page is read again after the visit: only then the list names the next place. The focus
     // is checked after that, so it proves the message survived the refresh.
@@ -159,7 +159,7 @@ test.describe("confirming a visit on site", () => {
       "href",
       malborkHref,
     );
-    await expect(next).toContainText("1/3");
+    await expect(next).toContainText("1 z 3 odkrytych");
     await expect(next).toContainText("Kolejny cel");
     await expect(next.getByRole("link", { name: "Zamek w Gniewie" })).toHaveCount(0);
     await expect(message).toBeFocused();
@@ -326,9 +326,11 @@ test.describe("confirming a visit on site", () => {
       await openBridge(page);
       await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
 
-      const link = page.getByRole("list", { name: "Co dalej" }).getByRole("link", {
-        name: longName,
-      });
+      const link = page
+        .getByRole("list", { name: "Twoje kolekcje z tym miejscem" })
+        .getByRole("link", {
+          name: longName,
+        });
 
       await expect(link).toBeVisible();
 
