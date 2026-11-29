@@ -140,12 +140,14 @@ for (const path of ["/regulamin", "/zrodla"]) {
   }
 }
 
-// Układ stron dokumentów na szerokich ekranach: treść i spis treści stoją jako jedna wyśrodkowana
-// grupa w obszarze treści, spis jest dość szeroki na pozycje w jednej–dwóch liniach, a gdy mieści
-// się w oknie, nie ma własnego paska przewijania.
+// Układ stron dokumentów na szerokich ekranach: pozycje liczone względem obszaru treści (`main`),
+// nie okna. Tekst zaczyna się tam, gdzie na innych stronach (przy lewej krawędzi obszaru treści
+// albo ramy 90 rem), a artykuł wychodzi poza ramę aż do prawej krawędzi `main`; spis stoi przy
+// niej (18 rem przy 1280 px, szerszy na dużych ekranach, nie więcej niż 28 rem). Spis przewija się
+// wewnętrznie tylko wtedy, gdy jest wyższy niż okno.
 for (const path of ["/regulamin", "/zrodla"]) {
   for (const width of [1280, 1440, 1920]) {
-    test(`spis treści ${path} i tekst są wyśrodkowane, a spis bez przewijania przy ${width} px`, async ({
+    test(`tekst ${path} zajmuje całą szerokość, a spis stoi przy prawej krawędzi przy ${width} px`, async ({
       browser,
     }) => {
       const context = await browser.newContext({ viewport: { width, height: 1080 } });
@@ -159,28 +161,57 @@ for (const path of ["/regulamin", "/zrodla"]) {
 
       const tocBox = (await toc.boundingBox())!;
       const titleBox = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
-      const mainBox = (await page.locator("main").first().boundingBox())!;
+      const article = page.locator("article").first();
+      const articleBox = (await article.boundingBox())!;
+      const mainBox = (await page.getByRole("main").boundingBox())!;
+      const padding = await article.evaluate((element) => {
+        const style = getComputedStyle(element);
 
-      // Spis ma miejsce na pozycje w jednej–dwóch liniach (co najmniej 17 rem = 272 px).
-      expect(tocBox.width).toBeGreaterThanOrEqual(272);
+        return { left: parseFloat(style.paddingLeft), right: parseFloat(style.paddingRight) };
+      });
+      const rem = 16;
 
-      // Wolne miejsce po lewej i po prawej grupy (tekst + spis) różni się najwyżej o jeden odstęp.
-      const free = {
-        left: titleBox.x - mainBox.x,
-        right: mainBox.x + mainBox.width - (tocBox.x + tocBox.width),
-      };
+      // Lewa krawędź tekstu: lewa krawędź obszaru treści (albo ramy 90 rem na bardzo szerokim
+      // ekranie) plus margines boczny strony.
+      const frameLeft = mainBox.x + Math.max(0, (mainBox.width - 90 * rem) / 2);
 
-      expect(Math.abs(free.left - free.right)).toBeLessThanOrEqual(48);
+      expect(Math.abs(articleBox.x - frameLeft)).toBeLessThanOrEqual(2);
+      expect(Math.abs(titleBox.x - (frameLeft + padding.left))).toBeLessThanOrEqual(2);
 
-      // Spis nie przewija się wewnętrznie, gdy mieści się w oknie.
+      // Prawa krawędź spisu: prawa krawędź `main` minus ten sam margines boczny.
+      expect(
+        Math.abs(tocBox.x + tocBox.width - (mainBox.x + mainBox.width - padding.right)),
+      ).toBeLessThanOrEqual(2);
+
+      // Szerokość spisu: co najmniej 14 rem; przy 1920 px szerszy niż 18 rem, nigdy ponad 28 rem.
+      expect(tocBox.width).toBeGreaterThanOrEqual(14 * rem);
+      expect(tocBox.width).toBeLessThanOrEqual(28 * rem + 1);
+
+      if (width === 1920) {
+        expect(tocBox.width).toBeGreaterThan(18 * rem + 8);
+      }
+
+      // Kolumna tekstu jest szersza niż dawne 40 rem (przy 1920 px).
+      if (width === 1920) {
+        const textWidth = await page
+          .locator("article h2")
+          .filter({ hasNotText: "W tym dokumencie" })
+          .first()
+          .evaluate((heading) => heading.parentElement!.getBoundingClientRect().width);
+
+        expect(textWidth).toBeGreaterThan(40 * rem);
+      }
+
+      // Spis przewija się wewnętrznie tylko wtedy, gdy jest wyższy niż okno.
       const scroll = await toc.evaluate((element) => ({
         scrollHeight: element.scrollHeight,
         clientHeight: element.clientHeight,
       }));
 
-      expect(scroll.scrollHeight).toBeLessThanOrEqual(scroll.clientHeight);
+      if (scroll.scrollHeight <= 1080 - 2 * 24) {
+        expect(scroll.scrollHeight).toBeLessThanOrEqual(scroll.clientHeight);
+      }
 
-      await page.screenshot({ path: `.ai/tmp/agent-spis/${path.slice(1)}-${width}.png` });
       await context.close();
     });
   }

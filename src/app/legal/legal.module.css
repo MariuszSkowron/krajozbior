@@ -1,5 +1,5 @@
 /*
- * Strony prawne (F-K3): czytelny tekst w kolumnie 48 rem, spis treści, tabele z przewijaniem.
+ * Strony prawne (F-K3): czytelny tekst, spis treści, tabele z przewijaniem.
  * Tylko tokeny z tokens.css; kolory i odstępy z design systemu.
  */
 .page {
@@ -9,20 +9,37 @@
   padding-block: var(--space-lg) var(--space-xl);
 }
 
+.head,
+.text {
+  display: grid;
+  gap: var(--space-md);
+  align-content: start;
+}
+
 /*
- * Od 1200 px strona ze spisem treści to dwie kolumny: tekst (40 rem, czytelna długość linii)
- * i spis (do 18 rem). Obie stoją jako jedna grupa wyśrodkowana w obszarze treści. Podwojona
- * klasa wygrywa z `.content-width` (kolumna przy lewej krawędzi ramy), który nie dotyczy
- * tej strony na szerokich ekranach.
+ * Od 1200 px strona ze spisem treści to dwie kolumny: tekst i spis (od 18 do 28 rem, zależnie od
+ * szerokości okna) przy prawej krawędzi obszaru treści. Artykuł zaczyna się tam, gdzie inne
+ * strony (lewa krawędź tekstu się nie zmienia), ale wychodzi poza ramę 90 rem i sięga prawej
+ * krawędzi obszaru treści. Podwojona klasa wygrywa z `.content-width` (kolumna 40 rem). Spis
+ * obejmuje dwa wiersze (nagłówek i tekst), więc przykleja się na całej długości dokumentu.
  */
 @media (min-width: 1200px) {
   .page.withToc {
-    grid-template-columns: minmax(0, 40rem) minmax(14rem, 18rem);
+    grid-template-columns: minmax(0, 1fr) clamp(18rem, 22vw, 28rem);
     column-gap: var(--space-xl);
-    justify-content: center;
     align-content: start;
+    width: auto;
     max-width: none;
-    margin-inline: 0;
+  }
+
+  .withToc .head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .withToc .text {
+    grid-column: 1;
+    grid-row: 2;
   }
 }
 

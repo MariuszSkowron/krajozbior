@@ -66,82 +66,85 @@ const SOURCES: readonly Source[] = [
 export default function SourcesPage() {
   return (
     <article className={`content-width ${styles.page}`}>
-      <h1>Źródła danych</h1>
-      <p>
-        Miejsca w Krajozbiorze pochodzą z otwartych danych publicznych. Pod opisem każdego takiego
-        miejsca widać podpis jego źródeł.
-      </p>
-      <p>Dane pobrano: {DATA_RETRIEVED}.</p>
+      <div className={styles.head}>
+        <h1>Źródła danych</h1>
+        <p>
+          Miejsca w Krajozbiorze pochodzą z otwartych danych publicznych. Pod opisem każdego takiego
+          miejsca widać podpis jego źródeł.
+        </p>
+        <p>Dane pobrano: {DATA_RETRIEVED}.</p>
+      </div>
       <DocumentToc items={TOC_ITEMS} />
+      <div className={styles.text}>
+        <section aria-labelledby="skad-dane" className={styles.section}>
+          <h2 id="skad-dane">Skąd pochodzą dane</h2>
+          <ul className={styles.sources}>
+            {SOURCES.map((source) => (
+              <li key={source.id} className={styles.source}>
+                <h3>{source.name}</h3>
+                <p>{source.used}</p>
+                <p>
+                  Licencja:{" "}
+                  <a href={source.licenseUrl} rel="noopener noreferrer">
+                    {source.license}
+                  </a>
+                </p>
+                <p>
+                  <a href={source.homeUrl} rel="noopener noreferrer">
+                    {source.homeLabel}
+                  </a>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section aria-labelledby="skad-dane" className={styles.section}>
-        <h2 id="skad-dane">Skąd pochodzą dane</h2>
-        <ul className={styles.sources}>
-          {SOURCES.map((source) => (
-            <li key={source.id} className={styles.source}>
-              <h3>{source.name}</h3>
-              <p>{source.used}</p>
-              <p>
-                Licencja:{" "}
-                <a href={source.licenseUrl} rel="noopener noreferrer">
-                  {source.license}
-                </a>
-              </p>
-              <p>
-                <a href={source.homeUrl} rel="noopener noreferrer">
-                  {source.homeLabel}
-                </a>
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section aria-labelledby="wikipedia" className={styles.section}>
+          <h2 id="wikipedia">Wikipedia</h2>
+          <p>
+            Przy miejscach, które mają artykuł w polskiej Wikipedii, dajemy odnośnik „Więcej w
+            Wikipedii”. Fakty z artykułów Wikipedii wykorzystujemy jako jedno ze źródeł; nie
+            kopiujemy tekstu artykułów. Autorów artykułu i jego licencję (CC BY-SA 4.0) zobaczysz na
+            stronie samego artykułu.
+          </p>
+        </section>
 
-      <section aria-labelledby="wikipedia" className={styles.section}>
-        <h2 id="wikipedia">Wikipedia</h2>
-        <p>
-          Przy miejscach, które mają artykuł w polskiej Wikipedii, dajemy odnośnik „Więcej w
-          Wikipedii”. Fakty z artykułów Wikipedii wykorzystujemy jako jedno ze źródeł; nie kopiujemy
-          tekstu artykułów. Autorów artykułu i jego licencję (CC BY-SA 4.0) zobaczysz na stronie
-          samego artykułu.
-        </p>
-      </section>
+        <section aria-labelledby="zdjecia" className={styles.section}>
+          <h2 id="zdjecia">Zdjęcia z Wikimedia Commons</h2>
+          <p>
+            Zdjęcia miejsc pochodzą z{" "}
+            <a href="https://commons.wikimedia.org/" rel="noopener noreferrer">
+              Wikimedia Commons
+            </a>
+            , wolnego zbioru plików. Każde zdjęcie ma własnego autora i własną licencję, na przykład
+            CC BY-SA albo CC BY. Pod zdjęciem podajemy tytuł pliku (jeśli jest), autora, odnośnik do
+            strony pliku w Commons i licencję z odnośnikiem do jej dokładnej wersji.
+          </p>
+          <p>
+            Słowo „zmieniono” przy zdjęciu znaczy: zmniejszyliśmy je i zapisaliśmy w formacie WebP.
+            Poza tym nie przerabiamy zdjęć. Licencja zostaje ta sama.
+          </p>
+        </section>
 
-      <section aria-labelledby="zdjecia" className={styles.section}>
-        <h2 id="zdjecia">Zdjęcia z Wikimedia Commons</h2>
-        <p>
-          Zdjęcia miejsc pochodzą z{" "}
-          <a href="https://commons.wikimedia.org/" rel="noopener noreferrer">
-            Wikimedia Commons
-          </a>
-          , wolnego zbioru plików. Każde zdjęcie ma własnego autora i własną licencję, na przykład
-          CC BY-SA albo CC BY. Pod zdjęciem podajemy tytuł pliku (jeśli jest), autora, odnośnik do
-          strony pliku w Commons i licencję z odnośnikiem do jej dokładnej wersji.
-        </p>
-        <p>
-          Słowo „zmieniono” przy zdjęciu znaczy: zmniejszyliśmy je i zapisaliśmy w formacie WebP.
-          Poza tym nie przerabiamy zdjęć. Licencja zostaje ta sama.
-        </p>
-      </section>
+        <section aria-labelledby="opisy" className={styles.section}>
+          <h2 id="opisy">Opisy miejsc</h2>
+          <p>
+            Opisy miejsc przygotowuje redakcja serwisu na podstawie źródeł wymienionych na tej
+            stronie, korzystając z narzędzi, w tym ze sztucznej inteligencji. Redakcja na bieżąco
+            przegląda i poprawia opisy, także po zgłoszeniach odkrywców. Kurator może opis poprawić;
+            wtedy tekst jest już jego autorstwa.
+          </p>
+        </section>
 
-      <section aria-labelledby="opisy" className={styles.section}>
-        <h2 id="opisy">Opisy miejsc</h2>
-        <p>
-          Opisy miejsc przygotowuje redakcja serwisu na podstawie źródeł wymienionych na tej
-          stronie, korzystając z narzędzi, w tym ze sztucznej inteligencji. Redakcja na bieżąco
-          przegląda i poprawia opisy, także po zgłoszeniach odkrywców. Kurator może opis poprawić;
-          wtedy tekst jest już jego autorstwa.
-        </p>
-      </section>
-
-      <section aria-labelledby="odpowiedzialnosc" className={styles.section}>
-        <h2 id="odpowiedzialnosc">Odpowiedzialność</h2>
-        <p>
-          Dane przetworzył Krajozbiór. Wydawcy danych nie odpowiadają za aplikację ani za to, jak
-          pokazujemy ich dane. Jeśli widzisz błąd w opisie miejsca, wybierz „Zgłoś problem z
-          miejscem” przy tym miejscu albo napisz do nas na adres z dołu strony.
-        </p>
-      </section>
+        <section aria-labelledby="odpowiedzialnosc" className={styles.section}>
+          <h2 id="odpowiedzialnosc">Odpowiedzialność</h2>
+          <p>
+            Dane przetworzył Krajozbiór. Wydawcy danych nie odpowiadają za aplikację ani za to, jak
+            pokazujemy ich dane. Jeśli widzisz błąd w opisie miejsca, wybierz „Zgłoś problem z
+            miejscem” przy tym miejscu albo napisz do nas na adres z dołu strony.
+          </p>
+        </section>
+      </div>
     </article>
   );
 }

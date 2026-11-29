@@ -122,6 +122,7 @@
 
 .section {
   display: grid;
+  align-content: start;
   gap: var(--space-sm);
 }
 
