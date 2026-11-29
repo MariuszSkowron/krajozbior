@@ -528,12 +528,11 @@ describe("app shell", () => {
       ]);
     });
 
-    it("draws the bar of a signed-in explorer on a public page with the collections item current, not the start item", async () => {
+    it("draws the bar of a signed-in explorer on a collection page with no item current (the page has not said it is saved), not the start item", async () => {
       mocks.getActor.mockResolvedValue(as("user"));
       mocks.pathname = "/collections/demo";
 
-      expect(nav(await shell())).toMatch(/aria-current="page" href="\/my\/collections"/);
-      expect(nav(await shell())).not.toMatch(/aria-current="page" href="\/"/);
+      expect(nav(await shell())).not.toMatch(/aria-current="page"/);
     });
   });
 

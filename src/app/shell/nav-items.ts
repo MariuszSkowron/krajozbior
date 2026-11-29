@@ -17,16 +17,16 @@ const within = (pathname: string, base: string) =>
 
 /**
  * Adres pozycji, która jest bieżąca na danej trasie, albo null (np. strona logowania).
- * Strona startowa należy do „Start”; kolekcja i miejsce (także bez wskazanej kolekcji) do
- * pozycji z kolekcjami.
+ * Strona startowa należy do „Start”. Kolekcja i miejsce należą do „Moich kolekcji” tylko wtedy,
+ * gdy strona to potwierdza (`inMyCollections`: kolekcja zapisana albo miejsce otwarte z takiej
+ * kolekcji); inaczej nie jest bieżąca żadna pozycja.
  */
-export function activeNavHref(pathname: string): string | null {
-  if (
-    within(pathname, "/my/collections") ||
-    within(pathname, "/collections") ||
-    within(pathname, "/places")
-  ) {
+export function activeNavHref(pathname: string, inMyCollections = false): string | null {
+  if (within(pathname, "/my/collections")) {
     return "/my/collections";
+  }
+  if (within(pathname, "/collections") || within(pathname, "/places")) {
+    return inMyCollections ? "/my/collections" : null;
   }
   if (within(pathname, "/my/want-to-see")) return "/my/want-to-see";
   if (pathname === "/my" || within(pathname, "/my/reports")) return "/my";

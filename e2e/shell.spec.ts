@@ -33,6 +33,64 @@ async function expectNoViolations(page: Page) {
 }
 const emailOf = (name: string) => `${name}@demo.krajozbior.local`;
 
+const COLLECTION = "demo-mosty-i-zamki-nad-wisla";
+
+// Menu zalogowanego odkrywcy zaznacza „Moje kolekcje” tylko na kolekcji zapisanej i na miejscu
+// otwartym z takiej kolekcji; na niezapisanej i na miejscu bez kontekstu nie zaznacza nic.
+// Zapis, który test zmienił, na końcu wraca do stanu wyjściowego.
+async function expectCollectionMenuFollowsSave(page: Page) {
+  const current = page.locator(NAV).locator('a[aria-current="page"]');
+  const remove = page.getByRole("button", { name: "Usuń z zapisanych" });
+  const save = page.getByRole("button", { name: "Zapisuję kolekcję" });
+
+  await page.goto(`/collections/${COLLECTION}`);
+  await waitForHydration(page);
+
+  const wasSaved = await remove.isVisible();
+
+  if (wasSaved) {
+    await remove.click();
+  }
+
+  await expect(save).toBeVisible();
+  await expect(current).toHaveCount(0);
+
+  const placeHref = await page
+    .getByRole("main")
+    .locator('a[href^="/places/"]')
+    .first()
+    .getAttribute("href");
+  const placePath = placeHref?.split("?")[0] ?? "/places/none";
+
+  // Miejsce z kolekcji niezapisanej, z kontekstem i bez niego: nic nie jest zaznaczone.
+  await page.goto(`${placePath}?kolekcja=${COLLECTION}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(current).toHaveCount(0);
+
+  await page.goto(`/collections/${COLLECTION}`);
+  await waitForHydration(page);
+  await save.click();
+  await expect(remove).toBeVisible();
+  await expect(current).toHaveCount(1);
+  await expect(current).toHaveText("Moje kolekcje");
+
+  await page.goto(`${placePath}?kolekcja=${COLLECTION}`);
+  await expect(current).toHaveText("Moje kolekcje");
+  await expect(current).toHaveCount(1);
+
+  // Bez wskazanej kolekcji strona miejsca nie jest w żadnej z pozycji menu.
+  await page.goto(placePath);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(current).toHaveCount(0);
+
+  if (!wasSaved) {
+    await page.goto(`/collections/${COLLECTION}`);
+    await waitForHydration(page);
+    await remove.click();
+    await expect(save).toBeVisible();
+  }
+}
+
 async function signedInPage(
   browser: Browser,
   name: string,
@@ -185,26 +243,12 @@ test.describe("dolny pasek na telefonie", () => {
     await page.context().close();
   });
 
-  test("na stronie kolekcji i miejsca bieżąca jest pozycja z kolekcjami, nie „Start”", async ({
+  test("na kolekcji niezapisanej menu nie zaznacza nic, na zapisanej „Moje kolekcje”", async ({
     browser,
   }) => {
     const page = await signedInPage(browser, "user", PHONE);
-    const current = page.locator(NAV).locator('a[aria-current="page"]');
 
-    await page.goto("/collections/demo-mosty-i-zamki-nad-wisla");
-    await expect(current).toHaveCount(1);
-    await expect(current).toHaveText("Moje kolekcje");
-
-    const placeHref = await page
-      .getByRole("main")
-      .locator('a[href^="/places/"]')
-      .first()
-      .getAttribute("href");
-
-    // Strona miejsca bez parametru kolekcji też należy do kolekcji.
-    await page.goto(placeHref?.split("?")[0] ?? "/places/none");
-    await expect(current).toHaveCount(1);
-    await expect(current).toHaveText("Moje kolekcje");
+    await expectCollectionMenuFollowsSave(page);
     await page.context().close();
   });
 
@@ -376,25 +420,12 @@ test.describe("menu boczne na komputerze", () => {
     }
   }
 
-  test("menu boczne na stronie kolekcji i miejsca zaznacza pozycję z kolekcjami", async ({
+  test("menu boczne: kolekcja niezapisana bez zaznaczenia, zapisana z „Moje kolekcje”", async ({
     browser,
   }) => {
     const page = await signedInPage(browser, "user", DESKTOP);
-    const current = page.locator(NAV).locator('a[aria-current="page"]');
 
-    await page.goto("/collections/demo-mosty-i-zamki-nad-wisla");
-    await expect(current).toHaveCount(1);
-    await expect(current).toHaveText("Moje kolekcje");
-
-    const placeHref = await page
-      .getByRole("main")
-      .locator('a[href^="/places/"]')
-      .first()
-      .getAttribute("href");
-
-    await page.goto(placeHref?.split("?")[0] ?? "/places/none");
-    await expect(current).toHaveCount(1);
-    await expect(current).toHaveText("Moje kolekcje");
+    await expectCollectionMenuFollowsSave(page);
     await page.context().close();
   });
 

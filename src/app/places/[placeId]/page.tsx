@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { getRequestActor, logReadFailure, loginHref, signupHref } from "@/app/request-actor";
+import { CollectionContext } from "@/app/shell/collection-context";
 import { getCollectionProgress } from "@/features/album/application/saved-collections";
 import { nextPlaceToVisit } from "@/features/album/domain/next-place";
 import { progressCounts } from "@/features/album/domain/progress";
@@ -172,6 +173,9 @@ async function loadVisit(place: PublishedPlace) {
     return {
       kind: "explorer",
       progress,
+      savedSlugs: new Set(
+        place.collections.filter(({ id }) => savedIds.has(id)).map(({ slug }) => slug),
+      ),
       summary,
       visited: state.value.onSite,
       past:
@@ -232,8 +236,15 @@ export default async function PlacePage({
           : "past"
       : undefined;
 
+  // „Moje kolekcje” w menu świeci tylko, gdy miejsce otwarto z zapisanej kolekcji (`?kolekcja=`).
+  const fromParam = query[PLACE_COLLECTION_PARAM];
+  const fromSlug = Array.isArray(fromParam) ? fromParam[0] : fromParam;
+  const fromSavedCollection =
+    visit.kind === "explorer" && fromSlug !== undefined && visit.savedSlugs.has(fromSlug);
+
   return (
     <div className={`content-width-wide ${styles.page}`}>
+      <CollectionContext active={fromSavedCollection} />
       <div className={styles.top}>
         <header className={styles.head}>
           {first === undefined ? null : (

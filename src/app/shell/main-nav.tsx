@@ -14,6 +14,7 @@ import {
 } from "@/design-system/icons/icons";
 
 import styles from "../app-shell.module.css";
+import { collectionContext } from "./collection-context";
 import { activeNavHref, isCuratorPath, navItems, type NavIconName } from "./nav-items";
 
 const icons = {
@@ -30,7 +31,7 @@ const icons = {
 // nie zawsze ma 4,5:1). Link nie ma podkreślenia: rozpoznaje się go po kształcie i położeniu.
 export function MainNav({ initialCollapsed = true }: Readonly<{ initialCollapsed?: boolean }>) {
   const pathname = usePathname() ?? "";
-  const active = activeNavHref(pathname);
+  const active = activeNavHref(pathname, collectionContext.use());
   const navRef = useRef<HTMLElement>(null);
   // Menu boczne (tylko od 1024 px; niżej CSS to ignoruje) jest domyślnie zwinięte do ikon. Wybór
   // żyje wyłącznie w pamięci strony (nic nie trafia do przeglądarki), więc rozwinięcie trwa do

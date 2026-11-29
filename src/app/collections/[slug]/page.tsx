@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { getRequestActor, logReadFailure, loginHref, signupHref } from "@/app/request-actor";
+import { CollectionContext } from "@/app/shell/collection-context";
 import { getCollectionProgress } from "@/features/album/application/saved-collections";
 import { getAlbumDeps } from "@/features/album/infrastructure/album-deps";
 import { progressCounts } from "@/features/album/domain/progress";
@@ -254,6 +255,7 @@ export default async function CollectionPage({
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
+      <CollectionContext active={album.kind === "explorer" && album.saved} />
       <CollectionCover
         cover={collection.cover}
         eyebrow={`Kolekcja · ${regionsLabelOf(collection)}`}
