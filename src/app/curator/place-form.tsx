@@ -5,6 +5,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { ACCESS_RESTRICTION_LABELS } from "@/features/catalog/domain/place-access-notice";
 import {
+  closedUntil,
+  type StoredUnavailability,
+  type UnavailableReason,
+} from "@/features/catalog/domain/place-availability";
+import {
   ACCESS_RESTRICTIONS,
   type AccessRestriction,
   PLACE_ACCESS_MAX_LENGTH,
@@ -30,6 +35,13 @@ import {
   type PinPosition,
 } from "./place-coordinates";
 import { PlaceMapLoader } from "./place-map-loader";
+import {
+  CLEAR_STATE_BODY,
+  draftBody,
+  initialDraft,
+  type UnavailabilityDraft,
+} from "./place-unavailability-draft";
+import { PlaceUnavailabilityFields } from "./place-unavailability-fields";
 import { useUnsavedChanges } from "./unsaved-changes";
 import { GEOCODE_QUERY_MAX_LENGTH, type GeocodeResult } from "@/features/catalog/domain/geocode";
 
@@ -57,7 +69,20 @@ type PlaceValues = Readonly<{
 
 type PlaceFormProps = Readonly<
   | { mode: "create"; collectionId: string; collectionPoints: readonly PinPosition[] }
-  | { mode: "edit"; collectionId: string; place: PlaceValues & { id: string; version: number } }
+  | {
+      mode: "edit";
+      collectionId: string;
+      /** Today in Poland (from the server): the limits of the date of the closure. */
+      today: string;
+      place: PlaceValues & {
+        id: string;
+        version: number;
+        unavailableUntil: string | null;
+        unavailableReason: UnavailableReason | null;
+        unavailableMessage: string | null;
+        unavailableSetOn: string | null;
+      };
+    }
 >;
 
 const FIELDS = {
@@ -66,6 +91,9 @@ const FIELDS = {
   address: ["place-address", "Adres"],
   accessInfo: ["place-access", "Dostęp"],
   accessRestriction: ["place-access-restriction", "Wejście na teren"],
+  unavailableUntil: ["place-unavailable-until", "Do kiedy (włącznie)"],
+  unavailableReason: ["place-unavailable-reason", "Powód"],
+  unavailableMessage: ["place-unavailable-message", "Komunikat dla odkrywców"],
   latitude: ["place-latitude", "Szerokość geograficzna"],
   longitude: ["place-longitude", "Długość geograficzna"],
   visitRadiusM: ["place-radius", "Promień potwierdzania wizyty"],
@@ -105,6 +133,17 @@ function PlaceFields({
   const hint = (name: keyof typeof FIELDS) =>
     refused.includes(name) ? fieldHints[name] : undefined;
   const stored = props.mode === "edit" ? props.place : null;
+  const today = props.mode === "edit" ? props.today : null;
+  const storedState: StoredUnavailability = {
+    until: stored?.unavailableUntil ?? null,
+    reason: stored?.unavailableReason ?? null,
+    message: stored?.unavailableMessage ?? null,
+  };
+  // Whether the closure lasted when the form was opened (decides what a switched-off state means).
+  const wasActive = today !== null && closedUntil(storedState.until, today) !== null;
+  const [draft, setDraft] = useState<UnavailabilityDraft>(() =>
+    initialDraft(storedState, today ?? ""),
+  );
   const [latitudeText, setLatitudeText] = useState(
     stored === null ? "" : formatCoordinate(stored.latitude),
   );
@@ -133,6 +172,8 @@ function PlaceFields({
   const missingNotice = useRef<HTMLParagraphElement>(null);
   const mapHolder = useRef<HTMLDivElement>(null);
   const focusShowButton = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const clearRequested = useRef(false);
   const coordinatesRefused = ["latitude", "longitude", "visitRadiusM"].some((name) =>
     refused.includes(name),
   );
@@ -155,6 +196,19 @@ function PlaceFields({
       mapHolder.current?.focus();
     }
   }, [mapShown]);
+
+  // A refused closure field takes the focus (the summary above names it too): the first refused
+  // field in the order of the form, when it belongs to the closure part.
+  useEffect(() => {
+    const fields = feedback?.kind === "error" ? feedback.fields : [];
+    const first = (Object.keys(FIELDS) as (keyof typeof FIELDS)[]).find((name) =>
+      fields.includes(name),
+    );
+
+    if (first?.startsWith("unavailable")) {
+      document.getElementById(FIELDS[first][0])?.focus();
+    }
+  }, [feedback]);
 
   // The fields are remounted on a new version: nothing typed is left, so nothing is unsaved.
   useEffect(() => () => setDirty(false), [setDirty]);
@@ -217,6 +271,10 @@ function PlaceFields({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    const clearing = clearRequested.current;
+
+    clearRequested.current = false;
 
     if (pending) {
       return;
@@ -281,6 +339,7 @@ function PlaceFields({
     const result = await callApi("PATCH", `/api/curator/places/${props.place.id}`, "place", {
       version: props.place.version,
       ...values,
+      ...(clearing ? CLEAR_STATE_BODY : draftBody(draft, wasActive)),
     });
 
     if (result.ok) {
@@ -293,8 +352,20 @@ function PlaceFields({
     }
   }
 
+  // "Miejsce znów dostępne" saves the whole form (nothing typed is lost) with the closure taken
+  // away, the same way and with the same checks as "Zapisz zmiany".
+  function clearState() {
+    if (pending || props.mode !== "edit") {
+      return;
+    }
+
+    clearRequested.current = true;
+    formRef.current?.requestSubmit();
+  }
+
   return (
     <form
+      ref={formRef}
       className={styles.form}
       onSubmit={submit}
       onChange={(event) => {
@@ -392,6 +463,19 @@ function PlaceFields({
           </select>
         )}
       </Field>
+      {today === null ? null : (
+        <PlaceUnavailabilityFields
+          draft={draft}
+          onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+          stored={storedState}
+          setOn={stored?.unavailableSetOn ?? null}
+          today={today}
+          refused={refused}
+          active={wasActive}
+          busy={pending}
+          onClear={() => void clearState()}
+        />
+      )}
       <fieldset className={styles.fieldset}>
         <legend>Położenie miejsca</legend>
         <div className={styles.addressSearch}>

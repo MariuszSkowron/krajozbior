@@ -1,4 +1,5 @@
 import type { Actor } from "@/features/identity/domain/actor";
+import { warsawToday } from "@/lib/time/warsaw-today";
 
 import { HOME_FAVORITES_LIMIT, HOME_RECENT_VISITS_LIMIT } from "../domain/home-album";
 import type { Progress } from "../domain/progress";
@@ -42,6 +43,7 @@ export async function getAlbumSummary(
 export async function getHomeAlbum(
   actor: Actor | null,
   deps: AlbumDeps,
+  now: Date = new Date(),
 ): Promise<AlbumOutcome<HomeAlbum>> {
   if (actor === null) {
     return { status: "unauthenticated" };
@@ -86,7 +88,7 @@ export async function getHomeAlbum(
         recentVisits,
         homeReturn: {
           hasSaved,
-          remaining: remainingCollections(open, unvisited),
+          remaining: remainingCollections(open, unvisited, warsawToday(now)),
           saveNudge: saveNudge ?? null,
         },
       },

@@ -261,6 +261,58 @@ test.describe("kolejny cel na Starcie", () => {
     await page.context().close();
   });
 
+  test("when every place is closed the goal is the one that opens first, and the main button does not lead to a closed place", async ({
+    browser,
+  }) => {
+    const day = (offset: number) => {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(
+        new Date(),
+      );
+      const [year, month, date] = today.split("-").map(Number);
+
+      return new Date(Date.UTC(year!, month! - 1, date! + offset)).toISOString().slice(0, 10);
+    };
+    // The place that opens first is neither the first of the list nor the nearest to anything.
+    const closures: [string, number][] = [
+      [seeded!.names.origin, 30],
+      [seeded!.names.far, 9],
+      [seeded!.names.near, 10],
+      [seeded!.names.farther, 40],
+    ];
+    const setClosures = (on: boolean) =>
+      explorerData(async (client) => {
+        for (const [name, offset] of closures) {
+          await client.query(
+            `update public.places
+                set unavailable_until = $2::date,
+                    unavailable_reason = case when $2::date is null then null else 'works' end,
+                    unavailable_message = case when $2::date is null then null
+                                               else 'Trwa remont, wejście zamknięte.' end
+              where name = $1`,
+            [name, on ? day(offset) : null],
+          );
+        }
+      });
+
+    await setClosures(true);
+    try {
+      const page = await signedInPage(browser, ORIGIN);
+
+      await page.goto("/");
+      await waitForHydration(page);
+      await expect(mine(page).getByText(/^Kolejny cel: /)).toContainText(seeded!.names.far);
+      await expect(mine(page).getByText(/^Kolejny cel: /)).toContainText("Zamknięte do");
+      await expect(mine(page).getByRole("link", { name: "Jestem na miejscu" })).toHaveCount(0);
+      await mine(page).getByRole("link", { name: "Zobacz miejsce" }).click();
+      await expect(page).toHaveURL(new RegExp(`/places/[0-9a-f-]+\\?kolekcja=${seeded!.slug}$`));
+      await expect(page.getByTestId("visit-closed-note")).toContainText("Zamknięte do");
+      await expect(page.getByRole("button", { name: "Potwierdzam wizytę" })).toBeVisible();
+      await page.context().close();
+    } finally {
+      await setClosures(false);
+    }
+  });
+
   test("too far: the same message as after „Potwierdzam wizytę”, and the check can be repeated", async ({
     browser,
   }) => {

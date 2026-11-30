@@ -6,6 +6,7 @@ import { PinIcon } from "@/design-system/icons/icons";
 import type { PlaceThumb as PlaceThumbData } from "@/features/catalog/application/catalog-types";
 
 import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
+import { closedBadge } from "@/features/catalog/domain/place-availability";
 
 import styles from "./album.module.css";
 import { PlaceThumb } from "./place-thumb";
@@ -16,6 +17,8 @@ export type TilePlace = {
   address: string;
   position: number;
   thumb: PlaceThumbData | null;
+  /** Last day of a closure that lasts today (already checked against today in Poland), or `null`. */
+  closedUntil?: string | null;
 };
 
 // Stan miejsca dla odkrywcy: odwiedzone na miejscu, z przeszłości albo jeszcze nie. Gość nie ma
@@ -55,6 +58,9 @@ export function PlaceTile({
   const visited = state === "on_site" || state === "past";
   const dimmed = state === "todo" && !plain;
   const showState = state !== null && (!plain || visited);
+  const closed = place.closedUntil ?? null;
+  const closedMark =
+    closed === null ? null : <span className={styles.closedMark}>{closedBadge(closed)}</span>;
   const body = (
     <>
       <span className={styles.photo}>
@@ -91,12 +97,16 @@ export function PlaceTile({
                 )}
               </>
             ) : null}
+            {plain || closedMark === null ? null : closedMark}
           </span>
         )}
         <span className={styles.tileName}>{place.name}</span>
         {place.address === "" ? null : (
           <span className={styles.tileAddress}>{formatPlaceAddress(place.address)}</span>
         )}
+        {plain && closedMark !== null ? (
+          <span className={styles.stateRow}>{closedMark}</span>
+        ) : null}
         {note === undefined ? null : <span className={styles.stateRow}>{note}</span>}
       </span>
     </>

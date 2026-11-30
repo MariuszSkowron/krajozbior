@@ -145,6 +145,7 @@ describe("listWantToSee", () => {
         address: "Tczew",
         savedAt: new Date(0),
         visited: true,
+        unavailableUntil: null,
         thumb: null,
       },
     ];
@@ -163,6 +164,7 @@ describe("listWantToSee", () => {
         address: "Tczew",
         savedAt: new Date(0),
         visited: false,
+        unavailableUntil: null,
         thumb: null,
       },
     ];

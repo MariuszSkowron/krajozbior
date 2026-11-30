@@ -80,6 +80,22 @@ describe("decidePlace", () => {
     expect(decidePlace(placeKey, null, wantedPlace)).toBe("kept_manual_delete");
   });
 
+  it("does not take a temporary closure of the stored place into the comparison", () => {
+    // The closure is day-to-day handling, not content of the file: loading the file again
+    // neither overwrites nor clears it, and a place that differs only by it stays unchanged.
+    const closed = {
+      version: 2,
+      content: {
+        ...wantedPlace,
+        unavailableUntil: "2027-01-15",
+        unavailableReason: "works",
+        unavailableMessage: "Trwa remont dachu wieży.",
+      },
+    } as unknown as StoredPlace;
+
+    expect(decidePlace(placeKey, closed, wantedPlace)).toBe("noop");
+  });
+
   it("keeps a place whose version moved", () => {
     expect(decidePlace(placeKey, storedPlace({}, 3), wantedPlace)).toBe("kept_manual_edit");
   });

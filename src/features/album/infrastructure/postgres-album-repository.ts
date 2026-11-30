@@ -219,9 +219,19 @@ export const postgresAlbumRepository: AlbumRepository = {
     // The ids come from the use case, but the statement checks again that each collection is saved
     // by the actor and public, so a foreign id gives nothing.
     return tx.em.execute<UnvisitedPlace[]>(
-      `select x.collection_id as "collectionId", x.place_id as "placeId", x.name, x.position
+      `select x.collection_id as "collectionId", x.place_id as "placeId", x.name, x.position,
+              x.unavailable_until as "unavailableUntil"
          from (select cp.collection_id, p.id as place_id, p.name, cp.position,
-                      row_number() over (partition by cp.collection_id order by cp.position) as rn
+                      to_char(p.unavailable_until, 'YYYY-MM-DD') as unavailable_until,
+                      -- A place closed today comes after the open ones, so the few places read
+                      -- are the ones an explorer can visit; closed ones fill the rest.
+                      row_number() over (
+                        partition by cp.collection_id
+                        order by coalesce(p.unavailable_until >= public.app_warsaw_date(now()), false),
+                                 case when p.unavailable_until >= public.app_warsaw_date(now())
+                                      then p.unavailable_until end,
+                                 cp.position
+                      ) as rn
                  from public.saved_collections sc
                  join public.collections c on c.id = sc.collection_id
                  join public.organizations o on o.id = c.organization_id
