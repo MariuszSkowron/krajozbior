@@ -811,6 +811,10 @@ describe("place_reports: access of the author and the curator (P4b)", () => {
       "app_decide_report",
       "app_report_counts",
       "app_report_queue",
+      // The daily e-mail to the teams (D-77): counts open reports of every approved organization;
+      // run only by the sign-in role, returns numbers (no author, no text). The two other
+      // functions of the digest do not read this table.
+      "auth_report_digest_claim",
       // PR B: the count of open reports of a place (limit) and the removal of an open report
       // whose author deleted the account; both read only `place_reports`
       "place_reports_place_limit",

@@ -27,7 +27,7 @@ export function escapeHtml(value: string): string {
 /** Footer line required by the privacy policy (D-36 pkt 1, E11 5.8). */
 export const DATA_CONTROLLER_LINE = `Administrator danych: Mariusz Skowron, ${CONTACT_ADDRESSES.privacy}`;
 
-const FOOTER_NAME = `${APP_NAME} — album odwiedzonych miejsc`;
+export const FOOTER_NAME = `${APP_NAME} — album odwiedzonych miejsc`;
 
 export const PRIVACY_POLICY_PATH = "/polityka-prywatnosci";
 

@@ -1,0 +1,58 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { getRequestActor, loginHref } from "@/app/request-actor";
+import { isReportQueueState } from "@/features/reports/domain/report";
+import { setReportDigestSetting } from "@/features/reports/application/report-digest-optout";
+import { getDigestOptOutDeps } from "@/features/reports/infrastructure/postgres-digest-optout-repository";
+import { logFailure } from "@/lib/log-failure";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * "Wyłącz" / "Włącz" e-mail o nowych zgłoszeniach, dla zalogowanej osoby i wybranej organizacji.
+ * Natywny formularz, więc działa bez JavaScriptu. Ochronę przed wywołaniem z obcej strony daje
+ * sprawdzanie nagłówka Origin w akcjach serwera; właścicielem ustawienia jest zawsze osoba
+ * z sesji, nigdy pole formularza (pole niesie tylko wybraną organizację i żądany stan, a o tym,
+ * czy osoba w niej jest, decyduje przypadek użycia i baza).
+ */
+export async function setDigestSetting(formData: FormData): Promise<void> {
+  const organizationId = formData.get("organizationId")?.toString() ?? "";
+  const enabled = formData.get("enabled")?.toString() === "true";
+  const actor = await getRequestActor();
+
+  if (actor === null) {
+    redirect(loginHref("/curator/reports"));
+  }
+
+  let saved = false;
+
+  try {
+    saved =
+      (await setReportDigestSetting(actor, organizationId, enabled, getDigestOptOutDeps()))
+        .status === "ok";
+  } catch (error) {
+    logFailure("Report digest setting", error);
+  }
+
+  revalidatePath("/curator/reports");
+
+  if (UUID.test(organizationId)) {
+    // Both outcomes land on a clean address, so the failure notice of an earlier try
+    // does not stay next to a saved switch.
+    const state = formData.get("state")?.toString() ?? "";
+    const query = new URLSearchParams({ organization: organizationId });
+
+    if (isReportQueueState(state)) {
+      query.set("state", state);
+    }
+
+    if (!saved) {
+      query.set("digest", "error");
+    }
+
+    redirect(`/curator/reports?${query.toString()}`);
+  }
+}
