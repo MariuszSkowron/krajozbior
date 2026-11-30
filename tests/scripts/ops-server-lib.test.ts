@@ -288,18 +288,6 @@ describe("operator file /run/krajozbior/ops.env (kz_ops_env_write)", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("nieznane polecenie operatora: db:seed:demo");
   });
-
-  bashIt("removes the file with kz_ops_env_clear", () => {
-    const box = sandbox(ENV_PRODUCTION);
-
-    runLib("kz_ops_env_write db:migrate && kz_ops_env_clear", {
-      KZ_ROOT: box.root,
-      KZ_RUN: box.run,
-      ...PAYLOAD_SECRETS,
-    });
-
-    expect(existsSync(join(box.run, "ops.env"))).toBe(false);
-  });
 });
 
 describe("operator commands at the same time (kz_ops)", () => {

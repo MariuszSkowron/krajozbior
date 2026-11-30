@@ -8,7 +8,9 @@ const DIGEST_STATE_ID = "digest-state";
  * Tekst stanu e-maila o zgłoszeniach. Po przełączeniu akcja serwera przekierowuje na
  * `#digest-state`, ale nawigacja Next.js tylko przewija do kotwicy i nie rusza fokusu.
  * Dlatego po powrocie z akcji (kotwica w adresie) fokus przenosimy tu sami: osoba
- * z klawiaturą zostaje przy przełączniku, a czytnik odczytuje nowy stan (`aria-live`).
+ * z klawiaturą zostaje przy przełączniku, a czytnik odczytuje nowy stan z samego fokusu
+ * (bez `aria-live`, żeby stan nie był czytany dwa razy). Błąd zapisu ogłasza osobny akapit
+ * z `role="alert"` na stronie.
  */
 export function DigestState({
   enabled,
@@ -24,7 +26,7 @@ export function DigestState({
   }, [enabled]);
 
   return (
-    <p ref={ref} id={DIGEST_STATE_ID} className={className} aria-live="polite" tabIndex={-1}>
+    <p ref={ref} id={DIGEST_STATE_ID} className={className} tabIndex={-1}>
       {children}
     </p>
   );
