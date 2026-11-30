@@ -80,6 +80,8 @@ describe("setDigestSetting", () => {
     expect(target).not.toContain("digest=error");
     expect(target).toContain(`organization=${ORGANIZATION}`);
     expect(target).toContain("state=open");
+    // The focus lands on the state text, so the new state is read out.
+    expect(target).toMatch(/#digest-state$/);
   });
 
   it("drops an unknown queue state instead of passing it on", async () => {

@@ -225,7 +225,7 @@ export function PlaceList({ collectionId, places, otherPlaces, notice }: PlaceLi
                   </span>
                   {place.closedUntil == null ? null : (
                     <span className={styles.muted}>
-                      Tymczasowo niedostępne do {formatUnavailableDay(place.closedUntil)}
+                      Zamknięte do {formatUnavailableDay(place.closedUntil)}
                     </span>
                   )}
                   {rowNotice?.placeId === place.id ? (

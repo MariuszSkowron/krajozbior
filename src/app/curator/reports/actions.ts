@@ -53,6 +53,8 @@ export async function setDigestSetting(formData: FormData): Promise<void> {
       query.set("digest", "error");
     }
 
-    redirect(`/curator/reports?${query.toString()}`);
+    // The fragment puts the focus on the state text (`#digest-state`), so a keyboard or screen
+    // reader user stays at the switch and hears the new state.
+    redirect(`/curator/reports?${query.toString()}#digest-state`);
   }
 }

@@ -86,12 +86,13 @@ describe("PlaceTile (kafelek miejsca w kolekcji)", () => {
     expect(html).toContain(">Zamek w Pęzinie<");
   });
 
-  it("says in words until when a closed place is shut, in the row of the state", () => {
+  it("says in words until when a closed place is shut, below the address (the name keeps its height)", () => {
     const html = render({ place: { ...place, closedUntil: "2027-03-15" }, state: "todo" });
 
     expect(html).toContain("Zamknięte do 15 marca 2027");
-    // The mark is its own line of the row (block), so the date never splits beside the number.
-    expect(html).toMatch(/02 · <span>Do odkrycia<\/span><span[^>]*>Zamknięte do 15 marca 2027/);
+    // Not above the name: titles of the tiles in a row start at the same height.
+    expect(html.indexOf("Zamknięte do")).toBeGreaterThan(html.indexOf(">Zamek w Pęzinie<"));
+    expect(html).not.toMatch(/Do odkrycia<\/span><span[^>]*>Zamknięte do/);
   });
 
   it("shows the closed mark to a guest as well (no state)", () => {

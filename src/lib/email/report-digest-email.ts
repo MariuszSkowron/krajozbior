@@ -29,7 +29,7 @@ export function renderReportDigestEmail(input: ReportDigestEmailInput): Rendered
   const base = input.siteUrl.replace(/\/+$/, "");
   const link = `${base}/curator/reports?organization=${encodeURIComponent(organizationId)}`;
   const subject = `${formatNewReports(newCount)} od odkrywców: ${organization}`;
-  const summary = `Nowe: ${newCount}. Czeka razem: ${openCount}.`;
+  const summary = `Nowe: ${newCount}. Czeka łącznie: ${openCount}.`;
   const check = `Sprawdź w panelu: ${link}`;
   const reason = `Dostajesz tę wiadomość, bo jesteś w zespole ${organization}. Możesz ją wyłączyć w panelu zgłoszeń.`;
   const privacy = `Polityka prywatności: ${base}${PRIVACY_POLICY_PATH}`;

@@ -116,8 +116,8 @@ export default async function CuratorReports({
           <input type="hidden" name="organizationId" value={organization.id} />
           <input type="hidden" name="enabled" value={digest.enabled ? "false" : "true"} />
           <input type="hidden" name="state" value={state} />
-          <p id="digest-state" className={styles.digestState} aria-live="polite">
-            E-mail o nowych zgłoszeniach: {digest.enabled ? "włączony" : "wyłączony"}
+          <p id="digest-state" className={styles.digestState} aria-live="polite" tabIndex={-1}>
+            Codzienny e-mail o nowych zgłoszeniach: {digest.enabled ? "włączony" : "wyłączony"}
           </p>
           <button
             type="submit"

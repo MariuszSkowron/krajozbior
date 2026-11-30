@@ -197,6 +197,13 @@
   font-size: var(--font-size-sm);
 }
 
+/* Licznik po przekroczeniu limitu: kolor błędu i pogrubienie, a znaczenie niesie też tekst „Za długo”. */
+.helpOver {
+  color: var(--color-feedback-danger);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
+}
+
 .fieldError {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-strong);
@@ -209,6 +216,7 @@
 .row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: var(--space-lg);
 }
 

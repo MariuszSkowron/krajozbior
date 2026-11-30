@@ -8,7 +8,7 @@ import {
 } from "@/features/catalog/domain/place-availability";
 
 export type UnavailabilityDraft = Readonly<{
-  /** The switch "Miejsce jest tymczasowo niedostępne". */
+  /** The switch "Miejsce jest tymczasowo zamknięte". */
   on: boolean;
   until: string;
   reason: string;
@@ -55,7 +55,7 @@ export function draftBody(
     : {};
 }
 
-/** The whole body of the request that takes the state away at once ("Miejsce znów dostępne"). */
+/** The whole body of the request that takes the state away at once ("Miejsce znów otwarte"). */
 export const CLEAR_STATE_BODY = {
   unavailableUntil: null,
   unavailableReason: null,

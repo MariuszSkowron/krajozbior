@@ -11,9 +11,21 @@ import {
   normalizeUnavailableMessage,
   placeAvailability,
   unavailableMessageLength,
+  UNAVAILABLE_REASON_LABELS,
   validateUnavailability,
 } from "@/features/catalog/domain/place-availability";
 import { warsawToday } from "@/lib/time/warsaw-today";
+
+describe("UNAVAILABLE_REASON_LABELS", () => {
+  it("names the reasons as short nouns, stored values unchanged", () => {
+    expect(UNAVAILABLE_REASON_LABELS).toEqual({
+      works: "Remont lub prace",
+      seasonal: "Poza sezonem",
+      hazard: "Zagrożenie",
+      other: "Inny powód",
+    });
+  });
+});
 
 const TODAY = "2026-12-10";
 const MESSAGE = "Trwa remont dachu wieży.";
