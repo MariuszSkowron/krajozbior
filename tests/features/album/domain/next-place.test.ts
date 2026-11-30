@@ -166,8 +166,9 @@ describe("the distance of the next goal", () => {
       lead: "Kolejny cel:",
       trail: ". Zamknięte do 15 marca 2027",
     });
+    // A closed place is never „blisko”: no invitation beside the note about the closure.
     expect(nextGoalParts(5, "2027-03-15")).toEqual({
-      lead: "Kolejny cel jest blisko:",
+      lead: "Kolejny cel:",
       trail: ". Zamknięte do 15 marca 2027",
     });
     expect(nextGoalParts(42.4, "2027-03-15").trail).toBe(", 42 km. Zamknięte do 15 marca 2027");

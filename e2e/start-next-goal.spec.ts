@@ -305,7 +305,11 @@ test.describe("kolejny cel na Starcie", () => {
       await expect(mine(page).getByRole("link", { name: "Jestem na miejscu" })).toHaveCount(0);
       await mine(page).getByRole("link", { name: "Zobacz miejsce" }).click();
       await expect(page).toHaveURL(new RegExp(`/places/[0-9a-f-]+\\?kolekcja=${seeded!.slug}$`));
-      await expect(page.getByTestId("visit-closed-note")).toContainText("Zamknięte do");
+      // Desktop viewport: the date stands in the frame above the visit, the pinned-bar line is hidden.
+      await expect(page.getByTestId("visit-closed-note")).toBeHidden();
+      await expect(page.getByTestId("place-unavailable-notice")).toContainText(
+        /Tymczasowo zamknięte do \d{1,2} \p{L}+ \d{4}/u,
+      );
       await expect(page.getByRole("button", { name: "Potwierdzam wizytę" })).toBeVisible();
       await page.context().close();
     } finally {

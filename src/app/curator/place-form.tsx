@@ -352,7 +352,7 @@ function PlaceFields({
     }
   }
 
-  // "Miejsce znów dostępne" saves the whole form (nothing typed is lost) with the closure taken
+  // "Miejsce znów otwarte" saves the whole form (nothing typed is lost) with the closure taken
   // away, the same way and with the same checks as "Zapisz zmiany".
   function clearState() {
     if (pending || props.mode !== "edit") {

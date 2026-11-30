@@ -378,9 +378,11 @@
 
 /* Odznaka tymczasowego zamknięcia: tekst, nie sam kolor; pogrubiona i ciemniejsza od reszty wiersza. */
 .closedMark {
-  /* Własny wiersz pod numerem: data nie dzieli się na dwa wiersze obok numeru pozycji. */
+  /* Własny wiersz pod adresem, w czcionce tekstu (nie 11 px o stałej szerokości). */
   display: block;
   color: var(--color-text-primary);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-strong);
   overflow-wrap: anywhere;
 }

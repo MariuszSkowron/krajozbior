@@ -7,7 +7,7 @@ import { waitForHydration } from "../tests/support/e2e-hydration";
 
 // A place marked as temporarily closed: the curator sets the closure in the place editor (a last
 // day, a reason, a message), a guest sees the notice on the place page and the mark on the tile of
-// the collection, in both themes, without accessibility violations; "Miejsce znów dostępne" takes
+// the collection, in both themes, without accessibility violations; "Miejsce znów otwarte" takes
 // it away at once. An expired closure shows nothing to a guest and stays in the editor. Needs a
 // migrated, seeded database like the other specs that sign in; without it the spec is skipped.
 const password = process.env.DEMO_ACCOUNT_PASSWORD;
@@ -160,7 +160,7 @@ test.describe("temporary closure of a place", () => {
     await waitForHydration(page);
 
     const section = page.getByRole("group", { name: "Stan miejsca" });
-    const toggle = section.getByLabel("Miejsce jest tymczasowo niedostępne");
+    const toggle = section.getByLabel("Miejsce jest tymczasowo zamknięte");
 
     await expect(toggle).not.toBeChecked();
     await expect(section.getByLabel("Do kiedy (włącznie)")).toHaveCount(0);
@@ -195,7 +195,7 @@ test.describe("temporary closure of a place", () => {
     await expect(
       page.getByRole("status").filter({ hasText: "Zapisano zmiany miejsca" }),
     ).toBeVisible();
-    await expect(page.getByText(/Tymczasowo niedostępne do \d{1,2} \p{L}+ \d{4}/u)).toBeVisible();
+    await expect(page.getByText(/Zamknięte do \d{1,2} \p{L}+ \d{4}/u)).toBeVisible();
 
     // A guest sees the notice on the place page, in both themes, on a phone.
     for (const theme of ["light", "dark"] as const) {
@@ -264,9 +264,9 @@ test.describe("temporary closure of a place", () => {
       section.getByText(/^(Od \d{1,2} \p{L}+ \d{4} do|Do) \d{1,2} \p{L}+ \d{4} włącznie\.$/u),
     ).toBeVisible();
     await expect(toggle).toBeChecked();
-    // Another field changed and not saved yet: "Miejsce znów dostępne" saves it too (nothing is lost).
+    // Another field changed and not saved yet: "Miejsce znów otwarte" saves it too (nothing is lost).
     await page.getByLabel("Nazwa").fill("Zamek nad rzeką Wisłą");
-    await section.getByRole("button", { name: "Miejsce znów dostępne" }).click();
+    await section.getByRole("button", { name: "Miejsce znów otwarte" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: "Zapisano zmiany miejsca" }),
     ).toBeVisible();
@@ -345,9 +345,9 @@ test.describe("temporary closure of a place", () => {
 
     const section = page.getByRole("group", { name: "Stan miejsca" });
 
-    await expect(section.getByText(/^Zamknięcie wygasło \d{1,2} \p{L}+ \d{4}\.$/u)).toBeVisible();
-    await expect(section.getByLabel("Miejsce jest tymczasowo niedostępne")).not.toBeChecked();
-    await expect(section.getByRole("button", { name: "Miejsce znów dostępne" })).toHaveCount(0);
+    await expect(section.getByText(/^Zamknięcie trwało do \d{1,2} \p{L}+ \d{4}\.$/u)).toBeVisible();
+    await expect(section.getByLabel("Miejsce jest tymczasowo zamknięte")).not.toBeChecked();
+    await expect(section.getByRole("button", { name: "Miejsce znów otwarte" })).toHaveCount(0);
 
     // A plain edit of the description leaves the stored closure as it is.
     await page.getByLabel("Opis").fill("Kamienny most z XIX wieku.");

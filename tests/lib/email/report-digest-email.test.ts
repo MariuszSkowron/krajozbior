@@ -17,14 +17,14 @@ describe("renderReportDigestEmail", () => {
       "https://krajozbior.example/curator/reports?organization=22222222-2222-4222-8222-222222222222";
 
     expect(subject).toBe("3 nowe zgłoszenia od odkrywców: Gmina Testowa");
-    expect(text).toContain("Nowe: 3. Czeka razem: 7.");
+    expect(text).toContain("Nowe: 3. Czeka łącznie: 7.");
     expect(text).toContain(`Sprawdź w panelu: ${link}`);
     expect(text.split(link)).toHaveLength(2);
     expect(text).toContain(
       "Dostajesz tę wiadomość, bo jesteś w zespole Gmina Testowa. Możesz ją wyłączyć w panelu zgłoszeń.",
     );
     expect(text).toContain("Polityka prywatności: https://krajozbior.example/polityka-prywatnosci");
-    expect(html).toContain("Nowe: 3. Czeka razem: 7.");
+    expect(html).toContain("Nowe: 3. Czeka łącznie: 7.");
   });
 
   it("uses the singular and the plural forms in the subject", () => {

@@ -57,7 +57,9 @@ test.describe("switch of the daily e-mail about new reports", () => {
     try {
       for (const page of [first, second]) {
         await page.goto("/curator/reports");
-        await expect(page.getByText("E-mail o nowych zgłoszeniach: włączony")).toBeVisible();
+        await expect(
+          page.getByText("Codzienny e-mail o nowych zgłoszeniach: włączony"),
+        ).toBeVisible();
         await expect(page.getByRole("button", { name: "Wyłącz" })).toBeVisible();
       }
 
@@ -65,27 +67,41 @@ test.describe("switch of the daily e-mail about new reports", () => {
 
       // Off: the state and the button change, and it stays after a reload.
       await first.getByRole("button", { name: "Wyłącz" }).click();
-      await expect(first.getByText("E-mail o nowych zgłoszeniach: wyłączony")).toBeVisible();
+      await expect(
+        first.getByText("Codzienny e-mail o nowych zgłoszeniach: wyłączony"),
+      ).toBeVisible();
       await expect(first.getByRole("button", { name: "Włącz" })).toBeVisible();
+      // The focus moves to the state text, so a screen reader reads the new state.
+      await expect(first.locator("#digest-state")).toBeFocused();
       await first.reload();
-      await expect(first.getByText("E-mail o nowych zgłoszeniach: wyłączony")).toBeVisible();
+      await expect(
+        first.getByText("Codzienny e-mail o nowych zgłoszeniach: wyłączony"),
+      ).toBeVisible();
       await expectNoAccessibilityViolations(first);
 
       // The other curator (another person, another organization) still has it on.
       await second.reload();
-      await expect(second.getByText("E-mail o nowych zgłoszeniach: włączony")).toBeVisible();
+      await expect(
+        second.getByText("Codzienny e-mail o nowych zgłoszeniach: włączony"),
+      ).toBeVisible();
 
       // On again.
       await first.getByRole("button", { name: "Włącz" }).click();
-      await expect(first.getByText("E-mail o nowych zgłoszeniach: włączony")).toBeVisible();
+      await expect(
+        first.getByText("Codzienny e-mail o nowych zgłoszeniach: włączony"),
+      ).toBeVisible();
       await first.reload();
-      await expect(first.getByText("E-mail o nowych zgłoszeniach: włączony")).toBeVisible();
+      await expect(
+        first.getByText("Codzienny e-mail o nowych zgłoszeniach: włączony"),
+      ).toBeVisible();
     } finally {
       // Leave the demo account as it was, also when an assertion above failed.
       await first.goto("/curator/reports");
       if (await first.getByRole("button", { name: "Włącz" }).isVisible()) {
         await first.getByRole("button", { name: "Włącz" }).click();
-        await expect(first.getByText("E-mail o nowych zgłoszeniach: włączony")).toBeVisible();
+        await expect(
+          first.getByText("Codzienny e-mail o nowych zgłoszeniach: włączony"),
+        ).toBeVisible();
       }
       await first.context().close();
       await second.context().close();

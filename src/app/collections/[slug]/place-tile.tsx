@@ -97,16 +97,14 @@ export function PlaceTile({
                 )}
               </>
             ) : null}
-            {plain || closedMark === null ? null : closedMark}
           </span>
         )}
         <span className={styles.tileName}>{place.name}</span>
         {place.address === "" ? null : (
           <span className={styles.tileAddress}>{formatPlaceAddress(place.address)}</span>
         )}
-        {plain && closedMark !== null ? (
-          <span className={styles.stateRow}>{closedMark}</span>
-        ) : null}
+        {/* Pod adresem, nie nad nazwą: tytuły kafelków w rzędzie zaczynają się na tej samej wysokości. */}
+        {closedMark}
         {note === undefined ? null : <span className={styles.stateRow}>{note}</span>}
       </span>
     </>

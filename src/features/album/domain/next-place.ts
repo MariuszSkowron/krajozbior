@@ -107,7 +107,8 @@ export function nextGoalParts(
 
   // The rounded distance decides, so „15 km” is never written beside the threshold.
   if (km !== null && Math.round(km) <= NEXT_GOAL_NEAR_KM) {
-    return { lead: "Kolejny cel jest blisko:", trail: note };
+    // Next to the note about the closure „jest blisko” would sound like an invitation.
+    return { lead: closed === null ? "Kolejny cel jest blisko:" : "Kolejny cel:", trail: note };
   }
 
   return {

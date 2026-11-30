@@ -59,7 +59,7 @@ export function PlaceUnavailabilityFields({
         </p>
       ) : null}
       {expired && stored.until !== null ? (
-        <p className={styles.muted}>Zamknięcie wygasło {formatUnavailableDay(stored.until)}.</p>
+        <p className={styles.muted}>Zamknięcie trwało do {formatUnavailableDay(stored.until)}.</p>
       ) : null}
       {expired && stored.message !== null ? (
         <details>
@@ -73,7 +73,7 @@ export function PlaceUnavailabilityFields({
           checked={draft.on}
           onChange={(event) => onChange({ on: event.target.checked, touched: true })}
         />
-        Miejsce jest tymczasowo niedostępne
+        Miejsce jest tymczasowo zamknięte
       </label>
       {draft.on ? (
         <>
@@ -138,8 +138,14 @@ export function PlaceUnavailabilityFields({
               />
             )}
           </Field>
-          <p id={COUNT_ID} className={styles.help}>
+          <p
+            id={COUNT_ID}
+            className={length > UNAVAILABLE_MESSAGE_MAX_LENGTH ? styles.helpOver : styles.help}
+          >
             {length}/{UNAVAILABLE_MESSAGE_MAX_LENGTH} (najmniej {UNAVAILABLE_MESSAGE_MIN_LENGTH})
+            {length > UNAVAILABLE_MESSAGE_MAX_LENGTH
+              ? `. Za długo o ${length - UNAVAILABLE_MESSAGE_MAX_LENGTH}.`
+              : ""}
           </p>
           <p role="status" aria-live="polite" className={styles.visuallyHidden}>
             {counterAnnouncement(length, UNAVAILABLE_MESSAGE_MAX_LENGTH)}
@@ -158,7 +164,7 @@ export function PlaceUnavailabilityFields({
               }
             }}
           >
-            Miejsce znów dostępne
+            Miejsce znów otwarte
           </button>
         </div>
       ) : null}

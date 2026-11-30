@@ -12,8 +12,8 @@ export type UnavailableReason = (typeof UNAVAILABLE_REASONS)[number];
 
 export const UNAVAILABLE_REASON_LABELS: Readonly<Record<UnavailableReason, string>> = {
   works: "Remont lub prace",
-  seasonal: "Zamknięte sezonowo",
-  hazard: "Zagrożenie lub utrudniony dojazd",
+  seasonal: "Poza sezonem",
+  hazard: "Zagrożenie",
   other: "Inny powód",
 };
 
