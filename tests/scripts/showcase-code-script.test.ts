@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -25,10 +26,11 @@ function b64(text: string): string {
   ).join("\r\n");
 }
 
-function multipart(to: string, text: string): string {
+function multipart(to: string, text: string, tag = "sign_in_code"): string {
   return [
     "From: Krajozbior <noreply@krajozbior.local>",
     `To: ${to}`,
+    `X-App-Tag: ${tag}`,
     "Subject: =?UTF-8?B?a29k?=",
     'Content-Type: multipart/alternative; boundary="b"',
     "",
@@ -57,7 +59,11 @@ function put(name: string, content: string, ageSeconds: number) {
   utimesSync(file, when, when);
 }
 
-function run(email: string, extra: string[] = []) {
+// File times are set explicitly, so unless a test says otherwise every file counts as new.
+const LONG_AGO = "2000-01-01T00:00:00Z";
+
+function run(email: string, extra: string[] = [], dir?: string) {
+  const since = extra.includes("-Since") ? [] : ["-Since", LONG_AGO];
   const result = spawnSync(
     shell!,
     [
@@ -70,9 +76,10 @@ function run(email: string, extra: string[] = []) {
       "-Email",
       email,
       "-OutboxDir",
-      outbox,
+      dir ?? outbox,
       "-WaitSeconds",
       "0",
+      ...since,
       ...extra,
     ],
     { encoding: "utf8" },
@@ -94,8 +101,7 @@ describe("showcase-code.ps1 source", () => {
 
 describe.skipIf(!shell)("showcase-code.ps1", () => {
   beforeAll(() => {
-    mkdirSync(path.join(".ai", "tmp", "ws-98"), { recursive: true });
-    root = mkdtempSync(path.join(".ai", "tmp", "ws-98", "code-"));
+    root = mkdtempSync(path.join(tmpdir(), "showcase-code-"));
   });
 
   afterAll(() => {
@@ -116,8 +122,80 @@ describe.skipIf(!shell)("showcase-code.ps1", () => {
     expect(run(DEMO)).toEqual({ code: 0, out: "SHOWCASE_CODE=333333" });
     expect(run(OTHER)).toEqual({ code: 0, out: "SHOWCASE_CODE=222222" });
 
-    put("d-plain.eml", `From: a@b.c\nTo: Ala <${OTHER}>\nSubject: x\n\nKod 444444\n`, 1);
+    put(
+      "d-plain.eml",
+      `From: a@b.c\nTo: Ala <${OTHER}>\nX-App-Tag: sign_in_code\nSubject: x\n\nKod 444444\n`,
+      1,
+    );
     expect(run(OTHER)).toEqual({ code: 0, out: "SHOWCASE_CODE=444444" });
+  });
+
+  it("finds the code in a plain-text message with several blank lines in the body", () => {
+    fresh();
+    put(
+      "a.eml",
+      `From: a@b.c\nTo: ${DEMO}\nX-App-Tag: sign_in_code\nSubject: x\n\nCzesc\n\nTwoj kod:\n\n848484\n\nPa\n`,
+      1,
+    );
+
+    expect(run(DEMO)).toEqual({ code: 0, out: "SHOWCASE_CODE=848484" });
+  });
+
+  it("skips messages that are not sign-in codes (a newer digest with a UUID)", () => {
+    fresh();
+    put("a-code.eml", multipart(DEMO, "Twoj kod: 123456"), 20);
+    put(
+      "b-digest.eml",
+      multipart(DEMO, "Zgloszenia: /raport/3f2a123456b7-4c1d-9e8f-0a1b2c3d4e5f", "report_digest"),
+      2,
+    );
+
+    expect(run(DEMO)).toEqual({ code: 0, out: "SHOWCASE_CODE=123456" });
+  });
+
+  it("ignores messages written before Since (an earlier login's code)", () => {
+    fresh();
+    put("a.eml", multipart(DEMO, "Kod 135791"), 30);
+
+    const after = new Date(Date.now() - 10_000).toISOString();
+    const before = new Date(Date.now() - 60_000).toISOString();
+
+    expect(run(DEMO, ["-Since", after])).toEqual({ code: 1, out: "SHOWCASE_CODE=none" });
+    expect(run(DEMO, ["-Since", before])).toEqual({ code: 0, out: "SHOWCASE_CODE=135791" });
+  });
+
+  it("by default ignores a message older than a few seconds", () => {
+    fresh();
+    put("a.eml", multipart(DEMO, "Kod 246802"), 60);
+
+    const result = spawnSync(
+      shell!,
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Email", DEMO].concat([
+        "-OutboxDir",
+        outbox,
+        "-WaitSeconds",
+        "0",
+      ]),
+      { encoding: "utf8" },
+    );
+
+    expect(`${result.stdout}`.trim()).toBe("SHOWCASE_CODE=none");
+  });
+
+  it("rejects an OutboxDir outside .ai/tmp and the system temp folder", () => {
+    const { code, out } = run(DEMO, [], path.resolve("scripts"));
+
+    expect(code).toBe(2);
+    expect(out).not.toContain("SHOWCASE_CODE=");
+  });
+
+  it("rejects an OutboxDir that escapes the allowed folder with ..", () => {
+    fresh();
+    // Built as a string: path.join would normalize the ".." away before the script sees it.
+    const up = `${path.sep}..`.repeat(12);
+    const { code } = run(DEMO, [], `${outbox}${up}${path.sep}Windows`);
+
+    expect(code).toBe(2);
   });
 
   it("rejects an address outside the demo domain without reading the outbox", () => {
