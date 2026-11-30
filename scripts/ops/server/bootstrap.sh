@@ -208,12 +208,15 @@ kz_bootstrap_backup_key() {
 }
 
 kz_bootstrap_timers() {
-  kz_step "timery: kopia 3:15, test odtworzenia w niedziele 4:00, kontrola co godzine, usuwanie kont bez akceptacji 4:30"
-  local name script when
+  kz_step "timery: kopia 3:15, test odtworzenia w niedziele 4:00, kontrola co godzine, usuwanie kont bez akceptacji 4:30, e-mail o zgloszeniach 7:05 czasu polskiego"
+  local name script when units="${KZ_SYSTEMD_DIR:-/etc/systemd/system}"
+  # The separator `|` lets the schedule keep its spaces; the last timer names its zone itself
+  # (systemd reads a zone in OnCalendar), the others follow the server clock (UTC).
   for entry in "backup|backup.sh|*-*-* 03:15:00" "restore-test|restore-test.sh|Sun *-*-* 04:00:00" \
-    "health|health-report.sh|hourly" "cleanup-abandoned|cleanup-abandoned.sh|*-*-* 04:30:00"; do
+    "health|health-report.sh|hourly" "cleanup-abandoned|cleanup-abandoned.sh|*-*-* 04:30:00" \
+    "report-digest|report-digest.sh|*-*-* 07:05:00 Europe/Warsaw"; do
     IFS='|' read -r name script when <<<"$entry"
-    cat >"/etc/systemd/system/krajozbior-$name.service" <<EOF
+    cat >"$units/krajozbior-$name.service" <<EOF
 [Unit]
 Description=Krajozbior $name
 [Service]
@@ -221,7 +224,7 @@ Type=oneshot
 User=deploy
 ExecStart=/bin/bash $KZ_SRC/scripts/ops/server/$script
 EOF
-    cat >"/etc/systemd/system/krajozbior-$name.timer" <<EOF
+    cat >"$units/krajozbior-$name.timer" <<EOF
 [Timer]
 OnCalendar=$when
 Persistent=true
@@ -231,7 +234,7 @@ EOF
   done
   systemctl daemon-reload
   systemctl enable --now krajozbior-backup.timer krajozbior-restore-test.timer krajozbior-health.timer \
-    krajozbior-cleanup-abandoned.timer krajozbior-freeze-on.timer krajozbior-freeze-off.timer >/dev/null
+    krajozbior-cleanup-abandoned.timer krajozbior-report-digest.timer krajozbior-freeze-on.timer krajozbior-freeze-off.timer >/dev/null
 }
 
 # Ports of public TCP listeners other than 22, 80 and 443, read from `ss -H -ltn` on stdin.

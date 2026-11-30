@@ -162,3 +162,26 @@
   outline: 3px solid var(--color-border-focus);
   outline-offset: 3px;
 }
+
+/* Osobisty przełącznik e-maila o nowych zgłoszeniach: jedna linia nad kolejką. */
+.digest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+}
+
+.digestState {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+/* Stała szerokość: napis stanu nie przesuwa się przy zmianie „Wyłącz” na „Włącz”. */
+.digestButton {
+  min-width: 6.5rem;
+}
+
+.digestError {
+  margin: 0;
+  color: var(--color-feedback-danger);
+}

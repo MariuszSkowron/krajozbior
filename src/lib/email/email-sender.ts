@@ -4,7 +4,7 @@ export type EmailMessage = Readonly<{
   text: string;
   html: string;
   // One value per kind of message; extend the union with each new kind.
-  tag: "sign_in_code";
+  tag: "sign_in_code" | "report_digest";
 }>;
 
 export type SendResult =

@@ -105,6 +105,21 @@
 /tests/features/reports/           @MariuszSkowron
 /e2e/place-reports*.spec.ts        @MariuszSkowron
 
+# Dzienny e-mail o nowych zgłoszeniach (D-77; dziennik wysyłek SYS i wyłączenia członków CUR; wysyła
+# polecenie operatora jako rola logowania z kluczem poczty). Moduł i test odmowy dostępu mają już
+# właściciela przez ścieżki wyżej i /tests/integration/; jawnie: polecenie, skrypt serwera
+# (timer), przypadki użycia, szablon wiadomości i test przełącznika w panelu.
+/scripts/report-digest.ts          @MariuszSkowron
+/scripts/ops/server/report-digest.sh @MariuszSkowron
+/src/features/reports/application/report-digest.ts @MariuszSkowron
+/src/features/reports/application/report-digest-optout.ts @MariuszSkowron
+/src/features/reports/infrastructure/postgres-report-digest-repository.ts @MariuszSkowron
+/src/features/reports/infrastructure/postgres-digest-optout-repository.ts @MariuszSkowron
+/src/lib/email/report-digest-email.ts @MariuszSkowron
+/src/app/curator/reports/actions.ts @MariuszSkowron
+/tests/integration/report-digest-access.test.ts @MariuszSkowron
+/e2e/report-digest-optout.spec.ts  @MariuszSkowron
+
 # Zdjęcia miejsc (E4-2a, tabela `place_photos`: klasa Publiczna po publikacji, inaczej CUR):
 # pobieranie z Wikimedia Commons jako rola operatora (`photos:fetch`); migracja i testy dostępu
 # mają właściciela przez /src/lib/db/ i /tests/integration/
