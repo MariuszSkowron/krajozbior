@@ -91,6 +91,8 @@ describe("setDigestSetting", () => {
       form({ organizationId: ORGANIZATION, enabled: "true", state: "<x>" }),
     );
 
+    expect(target).not.toBeNull();
+    expect(target).toContain(`organization=${ORGANIZATION}`);
     expect(target).not.toContain("state=");
   });
 });
