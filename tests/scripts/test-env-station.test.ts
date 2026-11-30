@@ -216,4 +216,18 @@ describe("PowerShell scripts follow the station rules", () => {
     expect(script("test-env-test.ps1")).toContain("Enter-MachineLock $E2eLockName");
     expect(script("test-env-lib.ps1")).toContain('"Global\\$name"');
   });
+
+  it("reports the lock holder, waits for the host port and for free memory", () => {
+    const lib = script("test-env-lib.ps1");
+    const up = script("test-env-up.ps1");
+
+    expect(lib).toContain("Write-LockHolder $name $purpose");
+    expect(lib).toContain("Holder: $(Read-LockHolder $name)");
+    expect(up).toMatch(
+      /Wait-Postgres \$IntContainer[\s\S]*?Wait-HostPort \$p 60[\s\S]*?\$PrepCommands/,
+    );
+    expect(up).toMatch(
+      /Get-FreeMemoryMb[\s\S]*?\$BuildMinFreeMb[\s\S]*?npm\.cmd' @\('run', 'build'\)/,
+    );
+  });
 });

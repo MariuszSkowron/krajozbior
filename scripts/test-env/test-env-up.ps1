@@ -45,6 +45,7 @@ $PrepCommands     = @('db:roles', 'db:migrate', 'db:seed:demo')      # npm scrip
 $BuildInputs      = @('src', 'public', 'package.json', 'package-lock.json', 'next.config.ts', 'tsconfig.json')
 $BuildEnvVars     = @()                                              # no env var shapes the build output today
 $Artifacts        = @('.next/BUILD_ID')
+$BuildMinFreeMb   = 1500
 $TtlSeconds       = 3600
 if ($env:TEST_ENV_CACHE_TTL_SECONDS -match '^\d+$') { $TtlSeconds = [int]$env:TEST_ENV_CACHE_TTL_SECONDS }
 
@@ -277,6 +278,9 @@ try {
   Start-Postgres $IntContainer $intPort $IntAdminUser $s.IntAdmin $IntDatabase
   Wait-Postgres $E2eContainer $E2eAdminUser $E2eDatabase
   Wait-Postgres $IntContainer $IntAdminUser $IntDatabase
+  foreach ($p in @($e2ePort, $intPort)) {
+    if (-not (Wait-HostPort $p 60)) { throw "Published port 127.0.0.1:$p does not accept connections (Docker Desktop port forwarding); restart Docker Desktop" }
+  }
 
   $appPort = Select-Port $AppPreferredPort
   $baseUrl = "http://127.0.0.1:$appPort"
@@ -328,7 +332,16 @@ try {
   $buildReason = Test-BuildNeeded $fp
   $rebuilt = $false
   if ($buildReason) {
-    Write-Step "npm run build ($buildReason)"
+    # next build needs about 1.2 GB of node processes; with less free memory it stalls in swap.
+    $freeMb = Get-FreeMemoryMb
+    $memDeadline = (Get-Date).AddMinutes(5)
+    while ($freeMb -gt 0 -and $freeMb -lt $BuildMinFreeMb -and (Get-Date) -lt $memDeadline) {
+      Write-Step "only ${freeMb} MB of free memory (build wants $BuildMinFreeMb MB): waiting for other work to finish"
+      Start-Sleep -Seconds 20
+      $freeMb = Get-FreeMemoryMb
+    }
+    if ($freeMb -gt 0 -and $freeMb -lt $BuildMinFreeMb) { Write-Step "WARNING: building with only ${freeMb} MB of free memory; the build may be very slow" }
+    Write-Step "npm run build ($buildReason; free memory ${freeMb} MB)"
     Invoke-Native 'npm.cmd' @('run', 'build')
     $rebuilt = $true
     $fp = Get-Fingerprint   # next build may touch tsconfig.json
