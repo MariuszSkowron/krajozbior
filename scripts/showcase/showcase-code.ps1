@@ -1,20 +1,23 @@
 # Prints the newest 6-digit sign-in code sent to a demo account of the local showcase.
-# Usage: showcase-code.ps1 -Email user@demo.krajozbior.local [-WaitSeconds 20] [-MaxAgeSeconds 300]
+# Usage: showcase-code.ps1 -Email user@demo.krajozbior.local [-WaitSeconds 20] [-MaxAgeSeconds 300] [-Since <datetime>]
 # Output: exactly one line, SHOWCASE_CODE=<6 digits> (exit 0) or SHOWCASE_CODE=none (exit 1).
 # Nothing else from the message is printed; the secrets file is never read.
 # Design: only sign-in messages (header X-App-Tag: sign_in_code) written in the last
 # MaxAgeSeconds count (an old code would be expired anyway). Only files newer than -Since
-# count too (default: script start minus 5 s), so a code from an earlier login is never
-# returned while the new one does not exist yet. The script polls up to WaitSeconds for a
-# fresh message: click "send code" in the browser and then run this script, or run it right
-# after the click - it waits for the message.
+# count too (default: script start minus 120 s: the agent runs the script several to a dozen
+# seconds after the click and the file clock from Docker can be skewed). The NEWEST sign-in
+# message to the address always wins, so an older code from the last 2 minutes is returned
+# only while the new one has not arrived yet. Best: note the time before clicking "send code"
+# and pass it as -Since, or run the script right after the click - it polls up to
+# WaitSeconds for a message.
+# Known and accepted: an OutboxDir under the system temp folder may be a junction elsewhere.
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
 
 param(
   [Parameter(Mandatory = $true)][string]$Email,
   [int]$WaitSeconds = 20,
   [int]$MaxAgeSeconds = 300,
-  # Only message files written after this moment count; default: now minus 5 seconds.
+  # Only message files written after this moment count; default: now minus 120 seconds.
   [datetime]$Since = [datetime]::MinValue,
   # Override for tests; defaults to the showcase outbox (.data/showcase/outbox).
   # An override must point under .ai\tmp of the repository or under the system temp folder.
@@ -48,7 +51,7 @@ if ($OutboxDir -eq '') {
   }
   $OutboxDir = $full
 }
-if ($Since -eq [datetime]::MinValue) { $Since = (Get-Date).AddSeconds(-5) }
+if ($Since -eq [datetime]::MinValue) { $Since = (Get-Date).AddSeconds(-120) }
 $SinceUtc = $Since.ToUniversalTime()
 
 # Text of the message parts (base64 decoded, or the raw body for plain messages).

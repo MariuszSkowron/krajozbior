@@ -146,7 +146,7 @@ describe.skipIf(!shell)("showcase-code.ps1", () => {
     put("a-code.eml", multipart(DEMO, "Twoj kod: 123456"), 20);
     put(
       "b-digest.eml",
-      multipart(DEMO, "Zgloszenia: /raport/3f2a123456b7-4c1d-9e8f-0a1b2c3d4e5f", "report_digest"),
+      multipart(DEMO, "Zgloszenia: /raport/3f2a987654b7-4c1d-9e8f-0a1b2c3d4e5f", "report_digest"),
       2,
     );
 
@@ -164,22 +164,28 @@ describe.skipIf(!shell)("showcase-code.ps1", () => {
     expect(run(DEMO, ["-Since", before])).toEqual({ code: 0, out: "SHOWCASE_CODE=135791" });
   });
 
-  it("by default ignores a message older than a few seconds", () => {
+  it("by default (Since = start minus 120 s) finds a 60 s old message but not a 200 s old one", () => {
+    const runDefault = () => {
+      const result = spawnSync(
+        shell!,
+        ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Email", DEMO].concat([
+          "-OutboxDir",
+          outbox,
+          "-WaitSeconds",
+          "0",
+        ]),
+        { encoding: "utf8" },
+      );
+      return { code: result.status, out: `${result.stdout}`.trim() };
+    };
+
     fresh();
     put("a.eml", multipart(DEMO, "Kod 246802"), 60);
+    expect(runDefault()).toEqual({ code: 0, out: "SHOWCASE_CODE=246802" });
 
-    const result = spawnSync(
-      shell!,
-      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Email", DEMO].concat([
-        "-OutboxDir",
-        outbox,
-        "-WaitSeconds",
-        "0",
-      ]),
-      { encoding: "utf8" },
-    );
-
-    expect(`${result.stdout}`.trim()).toBe("SHOWCASE_CODE=none");
+    fresh();
+    put("a.eml", multipart(DEMO, "Kod 246802"), 200);
+    expect(runDefault()).toEqual({ code: 1, out: "SHOWCASE_CODE=none" });
   });
 
   it("rejects an OutboxDir outside .ai/tmp and the system temp folder", () => {
