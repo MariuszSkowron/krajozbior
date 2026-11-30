@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -230,4 +231,48 @@ describe("PowerShell scripts follow the station rules", () => {
       /Get-FreeMemoryMb[\s\S]*?\$BuildMinFreeMb[\s\S]*?npm\.cmd' @\('run', 'build'\)/,
     );
   });
+
+  it("checks database readiness with pg_isready and retries migrations once", () => {
+    const up = script("test-env-up.ps1");
+
+    expect(up).toMatch(/'exec', \$container, 'pg_isready', '-h', '127\.0\.0\.1'/);
+    expect(up).toMatch(
+      /\$cmd -notin @\('db:roles', 'db:migrate'\)\) \{ throw \}[\s\S]*?retrying once/,
+    );
+  });
+
+  it("removes the lock holder note on release, with a full date in it", () => {
+    const lib = script("test-env-lib.ps1");
+
+    expect(lib).toContain("yyyy-MM-dd HH:mm:ss");
+    expect(lib).toMatch(/File\]::Delete\([\s\S]*?\$mutex\.ReleaseMutex\(\)/);
+  });
+
+  it.runIf(process.platform === "win32")(
+    "Exit-MachineLock deletes the holder note and Read-LockHolder flags a dead pid",
+    () => {
+      const lib = join(process.cwd(), "scripts/test-env/test-env-lib.ps1");
+      const name = `krajozbior-test-lock-${process.pid}`;
+      const command = [
+        `. '${lib}'`,
+        `$m = Enter-MachineLock '${name}' 1 'unit test'`,
+        `$p = Get-LockHolderPath '${name}'`,
+        `$a = Test-Path $p`,
+        `Exit-MachineLock $m`,
+        `$b = Test-Path $p`,
+        `[System.IO.File]::WriteAllText($p, 'x; pid 999999; folder y; since z')`,
+        `$h = Read-LockHolder '${name}'`,
+        `[System.IO.File]::Delete($p)`,
+        `Write-Output "$a $b $h"`,
+      ].join("; ");
+      const out = execFileSync(
+        "powershell",
+        ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+        { encoding: "utf8" },
+      ).trim();
+
+      expect(out).toMatch(/^True False x; pid 999999;.*stale entry/);
+    },
+    30_000,
+  );
 });

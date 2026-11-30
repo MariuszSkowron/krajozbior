@@ -8,6 +8,7 @@
 # also after an error or a crash, so a lock never outlives its holder.
 
 $TestEnvStationScript = Join-Path $PSScriptRoot 'test-env-station.mjs'
+$script:LockHolderFiles = @{}   # mutex -> its holder note, removed by Exit-MachineLock
 
 function Get-NodeExe {
   return (Get-Command node -CommandType Application | Select-Object -First 1).Source
@@ -61,6 +62,7 @@ function Enter-MachineLock([string]$name, [int]$timeoutMinutes, [string]$purpose
     if ($acquired) {
       if ($announced) { Write-Host "[test-env] machine-wide lock $name acquired" }
       Write-LockHolder $name $purpose
+      $script:LockHolderFiles[$mutex] = Get-LockHolderPath $name
       return $mutex
     }
     if (-not $announced -or ((Get-Date) - $lastReport).TotalSeconds -ge 60) {
@@ -83,13 +85,18 @@ function Get-LockHolderPath([string]$name) {
 # Records who holds the lock (informational only; the mutex is the lock).
 function Write-LockHolder([string]$name, [string]$purpose) {
   try {
-    $text = "$purpose; pid $PID; folder $((Get-Location).Path); since $((Get-Date).ToString('HH:mm:ss'))"
+    $text = "$purpose; pid $PID; folder $((Get-Location).Path); since $((Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))"
     [System.IO.File]::WriteAllText((Get-LockHolderPath $name), $text)
   } catch { }
 }
 
 function Read-LockHolder([string]$name) {
-  try { return ([System.IO.File]::ReadAllText((Get-LockHolderPath $name))).Trim() } catch { return 'unknown' }
+  try {
+    $text = ([System.IO.File]::ReadAllText((Get-LockHolderPath $name))).Trim()
+    # A note left by a crashed holder names a process that no longer exists.
+    if ($text -match 'pid (\d+);' -and -not (Get-Process -Id ([int]$Matches[1]) -ErrorAction SilentlyContinue)) { $text += ' (stale entry: that process is gone)' }
+    return $text
+  } catch { return 'unknown' }
 }
 
 # Waits until the host side of a published container port accepts TCP connections.
@@ -115,6 +122,11 @@ function Get-FreeMemoryMb {
 
 function Exit-MachineLock($mutex) {
   if ($null -eq $mutex) { return }
+  # The holder note goes first: after ReleaseMutex a new owner may already have written its own.
+  if ($script:LockHolderFiles -and $script:LockHolderFiles.ContainsKey($mutex)) {
+    try { [System.IO.File]::Delete($script:LockHolderFiles[$mutex]) } catch { }
+    $script:LockHolderFiles.Remove($mutex)
+  }
   try { $mutex.ReleaseMutex() } catch { }
   $mutex.Dispose()
 }

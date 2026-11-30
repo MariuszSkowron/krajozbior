@@ -207,8 +207,12 @@ function Wait-Postgres([string]$container, [string]$user, [string]$db) {
   $deadline = (Get-Date).AddSeconds(90)
   while ((Get-Date) -lt $deadline) {
     # TCP inside the container: the image's init phase listens on the socket only.
-    $r = Invoke-Quiet 'docker' @('exec', $container, 'psql', '-h', '127.0.0.1', '-U', $user, '-d', $db, '-tAc', 'select 1')
-    if ($r.Code -eq 0 -and $r.Out.Trim() -eq '1') { return }
+    # pg_isready is the server's own readiness answer; the query then proves the database accepts logins.
+    $ready = Invoke-Quiet 'docker' @('exec', $container, 'pg_isready', '-h', '127.0.0.1', '-U', $user, '-d', $db)
+    if ($ready.Code -eq 0) {
+      $r = Invoke-Quiet 'docker' @('exec', $container, 'psql', '-h', '127.0.0.1', '-U', $user, '-d', $db, '-tAc', 'select 1')
+      if ($r.Code -eq 0 -and $r.Out.Trim() -eq '1') { return }
+    }
     Start-Sleep -Seconds 1
   }
   throw "PostgreSQL in $container did not become ready within 90s"
@@ -324,7 +328,16 @@ try {
   # 6. Database preparation (fresh per environment)
   foreach ($cmd in $PrepCommands) {
     Write-Step "npm run $cmd"
-    Invoke-Native 'npm.cmd' @('run', '--silent', $cmd)
+    try { Invoke-Native 'npm.cmd' @('run', '--silent', $cmd) }
+    catch {
+      # The host side of a published port can still refuse the first real connection after
+      # the container is ready (Docker Desktop port forwarding); db:roles and db:migrate are
+      # idempotent, so one retry after a short pause is safe. Other failures stay fatal.
+      if ($cmd -notin @('db:roles', 'db:migrate')) { throw }
+      Write-Step "npm run $cmd failed ($($_.Exception.Message)); retrying once in 5s"
+      Start-Sleep -Seconds 5
+      Invoke-Native 'npm.cmd' @('run', '--silent', $cmd)
+    }
   }
 
   # 7. Build (cached)
