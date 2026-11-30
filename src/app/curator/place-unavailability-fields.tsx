@@ -144,7 +144,7 @@ export function PlaceUnavailabilityFields({
           >
             {length}/{UNAVAILABLE_MESSAGE_MAX_LENGTH} (najmniej {UNAVAILABLE_MESSAGE_MIN_LENGTH})
             {length > UNAVAILABLE_MESSAGE_MAX_LENGTH
-              ? `. Za długo o ${length - UNAVAILABLE_MESSAGE_MAX_LENGTH}`
+              ? `. Za długo o ${length - UNAVAILABLE_MESSAGE_MAX_LENGTH}.`
               : ""}
           </p>
           <p role="status" aria-live="polite" className={styles.visuallyHidden}>

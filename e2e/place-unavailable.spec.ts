@@ -195,7 +195,7 @@ test.describe("temporary closure of a place", () => {
     await expect(
       page.getByRole("status").filter({ hasText: "Zapisano zmiany miejsca" }),
     ).toBeVisible();
-    await expect(page.getByText(/Zamknięte do\d{1,2} \p{L}+ \d{4}/u)).toBeVisible();
+    await expect(page.getByText(/Zamknięte do \d{1,2} \p{L}+ \d{4}/u)).toBeVisible();
 
     // A guest sees the notice on the place page, in both themes, on a phone.
     for (const theme of ["light", "dark"] as const) {
@@ -345,7 +345,7 @@ test.describe("temporary closure of a place", () => {
 
     const section = page.getByRole("group", { name: "Stan miejsca" });
 
-    await expect(section.getByText(/^Zamknięcie trwało do\d{1,2} \p{L}+ \d{4}\.$/u)).toBeVisible();
+    await expect(section.getByText(/^Zamknięcie trwało do \d{1,2} \p{L}+ \d{4}\.$/u)).toBeVisible();
     await expect(section.getByLabel("Miejsce jest tymczasowo zamknięte")).not.toBeChecked();
     await expect(section.getByRole("button", { name: "Miejsce znów otwarte" })).toHaveCount(0);
 

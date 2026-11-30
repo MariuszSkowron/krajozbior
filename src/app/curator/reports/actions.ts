@@ -53,8 +53,9 @@ export async function setDigestSetting(formData: FormData): Promise<void> {
       query.set("digest", "error");
     }
 
-    // The fragment puts the focus on the state text (`#digest-state`), so a keyboard or screen
-    // reader user stays at the switch and hears the new state.
+    // The fragment only scrolls to the state text (`#digest-state`); Next.js leaves the focus
+    // alone on such a redirect. The `DigestState` component moves the focus there when it sees
+    // the fragment, so a keyboard or screen reader user stays at the switch and hears the new state.
     redirect(`/curator/reports?${query.toString()}#digest-state`);
   }
 }
