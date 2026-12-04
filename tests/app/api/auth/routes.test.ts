@@ -656,7 +656,7 @@ describe("POST /api/auth/login sign-in limit (issue #39)", () => {
 });
 
 describe("POST /api/auth/login: staff sign-in event for the hourly alarm", () => {
-  function loggedEvents(warn: ReturnType<typeof vi.spyOn>) {
+  function loggedEvents(warn: { mock: { calls: unknown[][] } }) {
     return warn.mock.calls.map(([line]) => String(line));
   }
 
