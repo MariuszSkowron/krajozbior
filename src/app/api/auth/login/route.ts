@@ -65,6 +65,12 @@ export async function POST(request: Request) {
 
     await throttle.clearAccount(attempt.subject);
 
+    // The hourly check (scripts/ops/server/health-report.sh) e-mails the owner for every staff
+    // sign-in. Only the event and the role: never the address, the IP or the account id.
+    if (result.actor.role === "admin") {
+      console.warn(JSON.stringify({ event: "auth.staff_sign_in", role: result.actor.role }));
+    }
+
     // A session the browser already had must not outlive this sign-in. Revoked
     // only after success, so a failed attempt keeps the current user signed in.
     await provider.signOut(request.headers);

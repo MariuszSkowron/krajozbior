@@ -655,6 +655,49 @@ describe("POST /api/auth/login sign-in limit (issue #39)", () => {
   });
 });
 
+describe("POST /api/auth/login: staff sign-in event for the hourly alarm", () => {
+  function loggedEvents(warn: ReturnType<typeof vi.spyOn>) {
+    return warn.mock.calls.map(([line]) => String(line));
+  }
+
+  it("logs auth.staff_sign_in for an administrator, without the address or the account id", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    try {
+      provider.signIn.mockResolvedValue({ actor, setCookies: [] });
+
+      await login(jsonLogin('{"email":"owner@example.test","password":"pw"}'));
+
+      const lines = loggedEvents(warn);
+
+      expect(lines).toContain(JSON.stringify({ event: "auth.staff_sign_in", role: "admin" }));
+      expect(lines.join("\n")).not.toContain("owner@example.test");
+      expect(lines.join("\n")).not.toContain(actor.id);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("does not log it for a failed sign-in or for an ordinary account", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    try {
+      provider.signIn.mockResolvedValueOnce(null);
+      await login(jsonLogin('{"email":"owner@example.test","password":"wrong"}'));
+
+      provider.signIn.mockResolvedValueOnce({
+        actor: { id: actor.id, role: "user" },
+        setCookies: [],
+      });
+      await login(jsonLogin('{"email":"jan@example.test","password":"pw"}'));
+
+      expect(loggedEvents(warn).join("\n")).not.toContain("auth.staff_sign_in");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
 describe("POST /api/auth/login", () => {
   it("sets the session cookies and redirects a form post to a safe returnTo", async () => {
     provider.signIn.mockResolvedValue({
