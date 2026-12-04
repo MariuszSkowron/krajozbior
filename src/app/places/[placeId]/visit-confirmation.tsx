@@ -9,6 +9,7 @@ import { CollectionProgress } from "@/design-system/components/collection-progre
 import { VisitMark } from "@/design-system/components/visit-mark";
 import { nextGoalParts, visitRecordedText } from "@/features/album/domain/next-place";
 import { progressCounts, type Progress } from "@/features/album/domain/progress";
+import { closedBadge } from "@/features/catalog/domain/place-availability";
 import {
   geolocationProblemMessage,
   visitOutcomeMessage,
@@ -42,6 +43,8 @@ type Props = {
   showPastMark?: boolean;
   /** Strona otwarta ze Startu: od razu sprawdź położenie (bez drugiego dotknięcia). */
   checkNow?: boolean;
+  /** Last day of the closure when the place is closed today: said beside the button. */
+  closedUntil?: string | null;
 };
 
 export type AfterVisit = Readonly<{
@@ -49,7 +52,12 @@ export type AfterVisit = Readonly<{
   title: string;
   visited: number;
   total: number;
-  next: Readonly<{ id: string; name: string; km: number | null }> | null;
+  next: Readonly<{
+    id: string;
+    name: string;
+    km: number | null;
+    closedUntil: string | null;
+  }> | null;
 }>;
 
 type Reading = { latitude: number; longitude: number; accuracy: number };
@@ -150,7 +158,8 @@ function whatNext(items: readonly AfterVisit[]) {
       </h3>
       <ul className={styles.progress} aria-labelledby="co-dalej-naglowek" id={WHAT_NEXT_ID}>
         {items.map((item) => {
-          const goal = item.next === null ? null : nextGoalParts(item.next.km);
+          const goal =
+            item.next === null ? null : nextGoalParts(item.next.km, item.next.closedUntil);
 
           return (
             <li key={item.slug} className={styles.progressItem}>
@@ -194,6 +203,7 @@ export function VisitConfirmation({
   summary = [],
   showPastMark = true,
   checkNow = false,
+  closedUntil = null,
 }: Props) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
@@ -467,6 +477,12 @@ export function VisitConfirmation({
               : "Potwierdź wizytę, gdy tu będziesz. Nie zapisujemy współrzędnych."}
           </p>
         ) : null}
+        {/* Przy pasku (telefon: nad przyciskiem) zamknięcie widać bez przewijania do nagłówka. */}
+        {closedUntil === null ? null : (
+          <p className={styles.closedNote} data-testid="visit-closed-note">
+            {closedBadge(closedUntil)}
+          </p>
+        )}
       </PinnedAction>
       <p
         className={`${styles.feedback} ${

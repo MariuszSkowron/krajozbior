@@ -89,6 +89,10 @@ describe("updatePlace and the way the description was written", () => {
     longitude: 18.7,
     visitRadiusM: 200,
     version: 3,
+    unavailableUntil: null,
+    unavailableReason: null,
+    unavailableMessage: null,
+    unavailableSetOn: null,
   };
 
   function setupUpdate(updated: typeof stored | null) {
@@ -145,6 +149,129 @@ describe("updatePlace and the way the description was written", () => {
       reason: "stale_version",
     });
     expect(markDescriptionCurated).not.toHaveBeenCalled();
+  });
+});
+
+describe("updatePlace and the temporary closure of the place", () => {
+  // Fixed clock: today in Poland is 2026-12-10.
+  const NOW = new Date("2026-12-10T09:00:00Z");
+  const closed = {
+    id: placeA,
+    organizationId: "org",
+    name: "Zamek",
+    description: "Opis.",
+    address: "",
+    accessInfo: "",
+    accessRestriction: "none" as const,
+    latitude: 54.1,
+    longitude: 18.7,
+    visitRadiusM: 200,
+    version: 3,
+    unavailableUntil: "2027-01-15",
+    unavailableReason: "works" as const,
+    unavailableMessage: "Trwa remont dachu wieży.",
+    unavailableSetOn: "2026-12-01",
+  };
+  const open = {
+    ...closed,
+    unavailableUntil: null,
+    unavailableReason: null,
+    unavailableMessage: null,
+    unavailableSetOn: null,
+  };
+
+  function setupClosure(current: typeof closed | typeof open) {
+    const updatePlaceRow = vi.fn(async () => ({ ...current, version: 4 }));
+    const deps = {
+      withUserContext: (_who: unknown, work: (tx: unknown) => Promise<unknown>) => work({}),
+      limiter: { reserve: async () => ({ allowed: true }) },
+      repository: {
+        permittedOrganizationIds: async () => ["org"],
+        findEditablePlace: async () => current,
+        updatePlace: updatePlaceRow,
+        markDescriptionCurated: async () => undefined,
+      },
+    } as unknown as CatalogDeps;
+    const save = (input: Record<string, unknown>) =>
+      updatePlace(actor, placeA, { version: 3, ...input }, deps, NOW);
+
+    return { save, updatePlaceRow };
+  }
+
+  const lastAvailability = (mock: ReturnType<typeof setupClosure>["updatePlaceRow"]) =>
+    (mock.mock.calls.at(-1) as unknown as unknown[])[4];
+
+  it("leaves a stored closure alone when the request has no closure keys", async () => {
+    const { save, updatePlaceRow } = setupClosure(closed);
+
+    expect((await save({ description: "Nowy opis." })).status).toBe("ok");
+    expect(lastAvailability(updatePlaceRow)).toEqual({ kind: "unchanged" });
+  });
+
+  it("takes the closure away when the keys are sent as null", async () => {
+    const { save, updatePlaceRow } = setupClosure(closed);
+
+    expect(
+      (
+        await save({
+          unavailableUntil: null,
+          unavailableReason: null,
+          unavailableMessage: null,
+        })
+      ).status,
+    ).toBe("ok");
+    expect(lastAvailability(updatePlaceRow)).toEqual({ kind: "clear" });
+  });
+
+  it("answers with the field when the database refuses the closure", async () => {
+    const { save, updatePlaceRow } = setupClosure(open);
+
+    updatePlaceRow.mockResolvedValueOnce({ rejected: "unavailableUntil" } as never);
+
+    expect(
+      await save({
+        unavailableUntil: "2027-02-01",
+        unavailableReason: "seasonal",
+        unavailableMessage: "Zamek zamknięty na zimę.",
+      }),
+    ).toEqual({ status: "invalid", errors: ["unavailableUntil"] });
+  });
+
+  it("writes a new closure with the text normalized", async () => {
+    const { save, updatePlaceRow } = setupClosure(open);
+
+    await save({
+      unavailableUntil: "2027-02-01",
+      unavailableReason: "seasonal",
+      unavailableMessage: "  Zamek zamknięty\r\nna zimę.  ",
+    });
+
+    expect(lastAvailability(updatePlaceRow)).toEqual({
+      kind: "set",
+      value: { until: "2027-02-01", reason: "seasonal", message: "Zamek zamknięty na zimę." },
+    });
+  });
+
+  it("refuses a day in the past, naming the field, and writes nothing", async () => {
+    const { save, updatePlaceRow } = setupClosure(open);
+
+    expect(
+      await save({
+        unavailableUntil: "2026-12-09",
+        unavailableReason: "works",
+        unavailableMessage: "Trwa remont dachu wieży.",
+      }),
+    ).toEqual({ status: "invalid", errors: ["unavailableUntil"] });
+    expect(updatePlaceRow).not.toHaveBeenCalled();
+  });
+
+  it("refuses a closure with a missing part, naming the field", async () => {
+    const { save } = setupClosure(open);
+
+    expect(await save({ unavailableUntil: "2027-01-01" })).toEqual({
+      status: "invalid",
+      errors: ["unavailableReason", "unavailableMessage"],
+    });
   });
 });
 

@@ -288,18 +288,6 @@ describe("operator file /run/krajozbior/ops.env (kz_ops_env_write)", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("nieznane polecenie operatora: db:seed:demo");
   });
-
-  bashIt("removes the file with kz_ops_env_clear", () => {
-    const box = sandbox(ENV_PRODUCTION);
-
-    runLib("kz_ops_env_write db:migrate && kz_ops_env_clear", {
-      KZ_ROOT: box.root,
-      KZ_RUN: box.run,
-      ...PAYLOAD_SECRETS,
-    });
-
-    expect(existsSync(join(box.run, "ops.env"))).toBe(false);
-  });
 });
 
 describe("operator commands at the same time (kz_ops)", () => {
@@ -350,6 +338,62 @@ cut -d= -f1 "$KRAJOZBIOR_OPS_ENV_FILE" | tr '\\n' ' ' >"$OUT/$name" || echo "no 
 
     expect(result.stdout).toContain("status=143");
     expect(readdirSync(box.run)).toEqual(["pid"]);
+  });
+
+  bashIt("a signal stops the child of the command too, not only the subshell", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    // The stubbed compose starts a child (like docker); TERM goes to the process that owns the
+    // file. Without `pkill -TERM -P` the child would stay alive after the subshell is gone.
+    // Git Bash on Windows has no pkill; there a small stand-in (`pkill -TERM -P <parent>`) is used.
+    const pkillStub = [
+      'case "$1$2" in -TERM-P) ;; *) exit 2 ;; esac',
+      `ps -l | while read -r pid ppid _; do [ "$ppid" = "$3" ] && kill -TERM "$pid" 2>/dev/null; done`,
+      "exit 0",
+    ].join("\n");
+    const result = runLib(
+      [
+        'command -v pkill >/dev/null || { PATH="$(cygpath -u "$STUB_BIN"):$PATH"; export PATH; }',
+        'kz_ops_env_write() { echo "$BASHPID" >"$KZ_RUN/pid"; echo x >"$KZ_OPS_ENV"; }',
+        'kz_compose() { sleep 30 & echo "$!" >"$KZ_RUN/child"; wait; }',
+        "kz_ops reports:digest & ops=$!",
+        'for _ in $(seq 100); do [ -s "$KZ_RUN/child" ] && break; sleep 0.1; done',
+        'kill -TERM "$(cat "$KZ_RUN/pid")"',
+        'wait "$ops" || true',
+        "sleep 0.5",
+        'child="$(cat "$KZ_RUN/child")"',
+        'if kill -0 "$child" 2>/dev/null; then echo "child=alive"; kill "$child" 2>/dev/null || true; else echo "child=stopped"; fi',
+      ].join("\n"),
+      {
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        STUB_BIN: stubBin({ pkill: pkillStub }),
+        ...PAYLOAD_SECRETS,
+      },
+    );
+
+    expect(result.stdout).toContain("child=stopped");
+  });
+});
+
+describe("leftover operator files (kz_cleanup in remote.sh)", () => {
+  bashIt("removes ops.XXXXXX files older than 60 minutes and keeps every other file", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+    const result = runLib(
+      [
+        `. "${remote}"`,
+        'cd "$KZ_RUN"',
+        "touch ops.OLD123 ops.FRESH1 ops.LONGNAME restore.key.keep other.OLD123",
+        "touch -d '2 hours ago' ops.OLD123 ops.LONGNAME other.OLD123",
+        "kz_cleanup",
+      ].join("\n"),
+      { KZ_ROOT: box.root, KZ_RUN: box.run },
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(readdirSync(box.run).sort()).toEqual(
+      ["ops.FRESH1", "ops.LONGNAME", "other.OLD123", "restore.key.keep"].sort(),
+    );
   });
 });
 

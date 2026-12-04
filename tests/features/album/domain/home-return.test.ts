@@ -6,6 +6,8 @@ import {
   saveNudgeText,
 } from "@/features/album/domain/home-return";
 
+const TODAY = "2026-12-10";
+
 const collection = (id: string, visited: number, total: number) => ({
   id,
   slug: `slug-${id}`,
@@ -35,11 +37,12 @@ describe("remainingCollections", () => {
     const rows = remainingCollections(
       [collection("a", 1, 4), collection("b", 0, 1), collection("c", 2, 2)],
       [
-        { collectionId: "a", placeId: "p3", name: "Trzecie", position: 3 },
-        { collectionId: "a", placeId: "p2", name: "Drugie", position: 2 },
-        { collectionId: "a", placeId: "p4", name: "Czwarte", position: 4 },
-        { collectionId: "b", placeId: "p1", name: "Jedyne", position: 1 },
+        { collectionId: "a", placeId: "p3", name: "Trzecie", position: 3, unavailableUntil: null },
+        { collectionId: "a", placeId: "p2", name: "Drugie", position: 2, unavailableUntil: null },
+        { collectionId: "a", placeId: "p4", name: "Czwarte", position: 4, unavailableUntil: null },
+        { collectionId: "b", placeId: "p1", name: "Jedyne", position: 1, unavailableUntil: null },
       ],
+      TODAY,
     );
 
     expect(rows).toEqual([
@@ -50,7 +53,7 @@ describe("remainingCollections", () => {
         visited: expect.any(Number),
         total: expect.any(Number),
         names: ["Drugie", "Trzecie"],
-        next: { id: "p2", name: "Drugie" },
+        next: { id: "p2", name: "Drugie", closedUntil: null },
       },
       {
         slug: "slug-b",
@@ -59,13 +62,13 @@ describe("remainingCollections", () => {
         visited: expect.any(Number),
         total: expect.any(Number),
         names: ["Jedyne"],
-        next: { id: "p1", name: "Jedyne" },
+        next: { id: "p1", name: "Jedyne", closedUntil: null },
       },
     ]);
   });
 
   it("gives a row without names when none were read", () => {
-    expect(remainingCollections([collection("a", 0, 2)], [])).toEqual([
+    expect(remainingCollections([collection("a", 0, 2)], [], TODAY)).toEqual([
       {
         slug: "slug-a",
         title: "Kolekcja a",
@@ -79,7 +82,34 @@ describe("remainingCollections", () => {
   });
 
   it("is empty when everything is complete", () => {
-    expect(remainingCollections([collection("a", 2, 2)], [])).toEqual([]);
+    expect(remainingCollections([collection("a", 2, 2)], [], TODAY)).toEqual([]);
+  });
+
+  it("takes the first open place as the next goal and a closed one only when nothing else is read", () => {
+    const place = (placeId: string, position: number, unavailableUntil: string | null) => ({
+      collectionId: "a",
+      placeId,
+      name: placeId,
+      position,
+      unavailableUntil,
+    });
+    const next = (unvisited: ReturnType<typeof place>[]) =>
+      remainingCollections([collection("a", 0, 3)], unvisited, TODAY)[0]?.next;
+
+    // The first place is closed until the day after today, the second is open.
+    expect(next([place("p1", 1, "2026-12-11"), place("p2", 2, null)])).toEqual({
+      id: "p2",
+      name: "p2",
+      closedUntil: null,
+    });
+    // The closure ended yesterday: the place counts as open again.
+    expect(next([place("p1", 1, "2026-12-09"), place("p2", 2, null)])).toMatchObject({ id: "p1" });
+    // Only closed places are left: the one that opens first, with its last day.
+    expect(next([place("p1", 1, "2027-02-01"), place("p2", 2, "2027-01-01")])).toEqual({
+      id: "p2",
+      name: "p2",
+      closedUntil: "2027-01-01",
+    });
   });
 });
 

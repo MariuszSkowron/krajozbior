@@ -184,7 +184,7 @@ describe("home page: reasons to return", () => {
         remaining: 2,
         names: ["Młyn", "Most"],
         // The next goal of the banner: the first unvisited place, with its id (for the link).
-        next: { id: placeIds[1]!, name: "Młyn" },
+        next: { id: placeIds[1]!, name: "Młyn", closedUntil: null },
         visited: 1,
         total: 3,
       },
@@ -433,6 +433,90 @@ describe("home page: reasons to return", () => {
     expect(ids).not.toContain(template.placeIds[0]);
     expect(ids).toContain(editorial.placeIds[0]);
     expect(ids).toContain(unsourced.placeIds[0]);
+  });
+
+  // Miejsce tymczasowo zamknięte nie jest „Miejscem dnia”: wypada z losowania i z liczby
+  // kandydatów, a po dniu końca zamknięcia wraca. Pamięć „Miejsca dnia” jest czyszczona przed
+  // każdym odczytem (bez tego zmiana doszłaby po kwadransie).
+  it("never draws a place that is temporarily closed as the place of the day, and draws it again once it ended", async () => {
+    const made = await f.publishedCollection(curA, orgA, 1);
+    const placeId = made.placeIds[0]!;
+
+    await describePlace(orgA, placeId);
+
+    const placeOfDayIds = async () => {
+      resetPlaceOfDayCache();
+
+      return runInGuestContext(app.em, async (tx) => {
+        const count = await postgresCatalogRepository.countPlaceOfDayCandidates(tx);
+        const ids: string[] = [];
+
+        for (let offset = 0; offset < count; offset += 1) {
+          const place = await postgresCatalogRepository.findPlaceOfDayAt(tx, offset);
+
+          if (place !== null) {
+            ids.push(place.id);
+          }
+        }
+
+        return ids;
+      });
+    };
+    const closeUntil = (offsetDays: number) =>
+      admin$(
+        `update public.places
+            set unavailable_until = public.app_warsaw_date(now()) + $2::int,
+                unavailable_reason = 'works', unavailable_message = 'Trwa remont dachu wieży.'
+          where id = $1`,
+        [placeId, offsetDays],
+      );
+
+    expect(await placeOfDayIds()).toContain(placeId);
+
+    await closeUntil(0);
+    expect(await placeOfDayIds()).not.toContain(placeId);
+
+    await closeUntil(7);
+    expect(await placeOfDayIds()).not.toContain(placeId);
+
+    // The state expired by itself: yesterday was the last day (the trigger would refuse it).
+    await admin$(`alter table public.places disable trigger places_unavailability`);
+    try {
+      await closeUntil(-1);
+    } finally {
+      await admin$(`alter table public.places enable trigger places_unavailability`);
+    }
+
+    expect(await placeOfDayIds()).toContain(placeId);
+  });
+
+  it("reads the unvisited places of a saved collection with the closed ones after the open ones", async () => {
+    const owner = await explorer("owner-closed");
+    const made = await f.publishedCollection(curA, orgA, 3);
+
+    await save(owner, made.collectionId);
+    await admin$(
+      `update public.places
+          set unavailable_until = public.app_warsaw_date(now()) + 5,
+              unavailable_reason = 'works', unavailable_message = 'Trwa remont dachu wieży.'
+        where id = $1`,
+      [made.placeIds[0]],
+    );
+
+    const rows = await runInUserContext(app.em, { id: owner.id }, (tx) =>
+      postgresAlbumRepository.homeUnvisitedPlaces(tx, [made.collectionId], 2),
+    );
+
+    // The first place of the list is closed: the two read are the open ones that follow it.
+    expect(rows.map((row) => row.placeId)).toEqual([made.placeIds[1], made.placeIds[2]]);
+    expect(rows.every((row) => row.unavailableUntil === null)).toBe(true);
+
+    const all = await runInUserContext(app.em, { id: owner.id }, (tx) =>
+      postgresAlbumRepository.homeUnvisitedPlaces(tx, [made.collectionId], 3),
+    );
+
+    expect(all.map((row) => row.placeId)).toEqual(made.placeIds);
+    expect(all[0]?.unavailableUntil).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   // C-01: serwis nie poleca na Starcie terenu prywatnego, ogrodzonego ani ruiny (regulamin,

@@ -45,6 +45,7 @@ $PrepCommands     = @('db:roles', 'db:migrate', 'db:seed:demo')      # npm scrip
 $BuildInputs      = @('src', 'public', 'package.json', 'package-lock.json', 'next.config.ts', 'tsconfig.json')
 $BuildEnvVars     = @()                                              # no env var shapes the build output today
 $Artifacts        = @('.next/BUILD_ID')
+$BuildMinFreeMb   = 1500
 $TtlSeconds       = 3600
 if ($env:TEST_ENV_CACHE_TTL_SECONDS -match '^\d+$') { $TtlSeconds = [int]$env:TEST_ENV_CACHE_TTL_SECONDS }
 
@@ -206,8 +207,12 @@ function Wait-Postgres([string]$container, [string]$user, [string]$db) {
   $deadline = (Get-Date).AddSeconds(90)
   while ((Get-Date) -lt $deadline) {
     # TCP inside the container: the image's init phase listens on the socket only.
-    $r = Invoke-Quiet 'docker' @('exec', $container, 'psql', '-h', '127.0.0.1', '-U', $user, '-d', $db, '-tAc', 'select 1')
-    if ($r.Code -eq 0 -and $r.Out.Trim() -eq '1') { return }
+    # pg_isready is the server's own readiness answer; the query then proves the database accepts logins.
+    $ready = Invoke-Quiet 'docker' @('exec', $container, 'pg_isready', '-h', '127.0.0.1', '-U', $user, '-d', $db)
+    if ($ready.Code -eq 0) {
+      $r = Invoke-Quiet 'docker' @('exec', $container, 'psql', '-h', '127.0.0.1', '-U', $user, '-d', $db, '-tAc', 'select 1')
+      if ($r.Code -eq 0 -and $r.Out.Trim() -eq '1') { return }
+    }
     Start-Sleep -Seconds 1
   }
   throw "PostgreSQL in $container did not become ready within 90s"
@@ -277,6 +282,9 @@ try {
   Start-Postgres $IntContainer $intPort $IntAdminUser $s.IntAdmin $IntDatabase
   Wait-Postgres $E2eContainer $E2eAdminUser $E2eDatabase
   Wait-Postgres $IntContainer $IntAdminUser $IntDatabase
+  foreach ($p in @($e2ePort, $intPort)) {
+    if (-not (Wait-HostPort $p 60)) { throw "Published port 127.0.0.1:$p does not accept connections (Docker Desktop port forwarding); restart Docker Desktop" }
+  }
 
   $appPort = Select-Port $AppPreferredPort
   $baseUrl = "http://127.0.0.1:$appPort"
@@ -320,7 +328,16 @@ try {
   # 6. Database preparation (fresh per environment)
   foreach ($cmd in $PrepCommands) {
     Write-Step "npm run $cmd"
-    Invoke-Native 'npm.cmd' @('run', '--silent', $cmd)
+    try { Invoke-Native 'npm.cmd' @('run', '--silent', $cmd) }
+    catch {
+      # The host side of a published port can still refuse the first real connection after
+      # the container is ready (Docker Desktop port forwarding); db:roles and db:migrate are
+      # idempotent, so one retry after a short pause is safe. Other failures stay fatal.
+      if ($cmd -notin @('db:roles', 'db:migrate')) { throw }
+      Write-Step "npm run $cmd failed ($($_.Exception.Message)); retrying once in 5s"
+      Start-Sleep -Seconds 5
+      Invoke-Native 'npm.cmd' @('run', '--silent', $cmd)
+    }
   }
 
   # 7. Build (cached)
@@ -328,7 +345,16 @@ try {
   $buildReason = Test-BuildNeeded $fp
   $rebuilt = $false
   if ($buildReason) {
-    Write-Step "npm run build ($buildReason)"
+    # next build needs about 1.2 GB of node processes; with less free memory it stalls in swap.
+    $freeMb = Get-FreeMemoryMb
+    $memDeadline = (Get-Date).AddMinutes(5)
+    while ($freeMb -gt 0 -and $freeMb -lt $BuildMinFreeMb -and (Get-Date) -lt $memDeadline) {
+      Write-Step "only ${freeMb} MB of free memory (build wants $BuildMinFreeMb MB): waiting for other work to finish"
+      Start-Sleep -Seconds 20
+      $freeMb = Get-FreeMemoryMb
+    }
+    if ($freeMb -gt 0 -and $freeMb -lt $BuildMinFreeMb) { Write-Step "WARNING: building with only ${freeMb} MB of free memory; the build may be very slow" }
+    Write-Step "npm run build ($buildReason; free memory ${freeMb} MB)"
     Invoke-Native 'npm.cmd' @('run', 'build')
     $rebuilt = $true
     $fp = Get-Fingerprint   # next build may touch tsconfig.json

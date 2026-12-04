@@ -18,6 +18,7 @@ import { getReportsDeps } from "@/features/reports/infrastructure/reports-deps";
 import curator from "../curator.module.css";
 import { firstParam, formatDate, requireCurator } from "../curator-session";
 import { setDigestSetting } from "./actions";
+import { DigestState } from "./digest-state";
 import styles from "./reports.module.css";
 import { ReportsQueue, type ReportRow } from "./reports-queue";
 
@@ -116,9 +117,9 @@ export default async function CuratorReports({
           <input type="hidden" name="organizationId" value={organization.id} />
           <input type="hidden" name="enabled" value={digest.enabled ? "false" : "true"} />
           <input type="hidden" name="state" value={state} />
-          <p id="digest-state" className={styles.digestState} aria-live="polite">
-            E-mail o nowych zgłoszeniach: {digest.enabled ? "włączony" : "wyłączony"}
-          </p>
+          <DigestState enabled={digest.enabled} className={styles.digestState}>
+            Codzienny e-mail o nowych zgłoszeniach: {digest.enabled ? "włączony" : "wyłączony"}
+          </DigestState>
           <button
             type="submit"
             className={`button button--outline ${styles.digestButton}`}

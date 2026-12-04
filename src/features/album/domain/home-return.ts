@@ -2,8 +2,10 @@
 // kolekcji jeszcze nie zapisał. Czyste funkcje; o tym, co jest publiczne, rozstrzyga SQL
 // repozytorium (kolekcja opublikowana, organizacja zatwierdzona), nie ten moduł.
 
+import { closedUntil } from "@/features/catalog/domain/place-availability";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
 
+import type { NextGoal } from "./next-place";
 import type { Progress } from "./progress";
 
 /** Najwyżej tyle kolekcji w sekcji „Do odkrycia w Twoich kolekcjach”. */
@@ -32,6 +34,8 @@ export type UnvisitedPlace = Readonly<{
   placeId: string;
   name: string;
   position: number;
+  /** Last day of a temporary closure ("YYYY-MM-DD"), or `null`; may be in the past. */
+  unavailableUntil: string | null;
 }>;
 
 export type RemainingCollection = Readonly<{
@@ -42,8 +46,11 @@ export type RemainingCollection = Readonly<{
   total: number;
   /** Pierwsze nieodwiedzone miejsca w kolejności listy kolekcji. */
   names: readonly string[];
-  /** Pierwsze nieodwiedzone miejsce (kolejny cel na Starcie); `null`, gdy nie odczytano żadnego. */
-  next: Readonly<{ id: string; name: string }> | null;
+  /**
+   * Pierwsze nieodwiedzone niezamknięte miejsce (kolejny cel na Starcie), a gdy zostały tylko
+   * zamknięte, pierwsze z nich z dniem końca zamknięcia; `null`, gdy nie odczytano żadnego.
+   */
+  next: NextGoal | null;
 }>;
 
 /** Kolekcje, w których coś zostało (postęp niepełny), najwyżej `HOME_REMAINING_READ`. */
@@ -64,12 +71,16 @@ export function incompleteCollections(
 export function remainingCollections(
   collections: readonly RemainingCollectionInput[],
   unvisited: readonly UnvisitedPlace[],
+  today: string,
 ): readonly RemainingCollection[] {
   return incompleteCollections(collections).map(({ id, slug, title, progress }) => {
     const places = unvisited
       .filter((place) => place.collectionId === id)
       .sort((a, b) => a.position - b.position);
-    const [next] = places;
+    // The first open place; when all are closed, the one that opens first (the list is by position).
+    const next =
+      places.find((place) => closedUntil(place.unavailableUntil, today) === null) ??
+      [...places].sort((a, b) => a.unavailableUntil!.localeCompare(b.unavailableUntil!))[0];
 
     return {
       slug,
@@ -78,7 +89,14 @@ export function remainingCollections(
       visited: progress.visited,
       total: progress.total,
       names: places.slice(0, HOME_REMAINING_NAMES).map(({ name }) => name),
-      next: next === undefined ? null : { id: next.placeId, name: next.name },
+      next:
+        next === undefined
+          ? null
+          : {
+              id: next.placeId,
+              name: next.name,
+              closedUntil: closedUntil(next.unavailableUntil, today),
+            },
     };
   });
 }

@@ -176,6 +176,11 @@
   color: var(--color-text-secondary);
 }
 
+.digestState:focus-visible {
+  outline: 3px solid var(--color-border-focus);
+  outline-offset: 3px;
+}
+
 /* Stała szerokość: napis stanu nie przesuwa się przy zmianie „Wyłącz” na „Włącz”. */
 .digestButton {
   min-width: 6.5rem;

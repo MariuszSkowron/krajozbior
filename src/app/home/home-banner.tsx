@@ -122,10 +122,10 @@ export function SavedCollectionBanner({
   title: string;
   progress: Readonly<{ visited: number; total: number }> | null;
   /** Kolejny cel kolekcji: pod banerem, poza linkiem (linki nie mogą być zagnieżdżone). */
-  nextGoal?: Readonly<{ id: string; name: string }> | null;
+  nextGoal?: Readonly<{ id: string; name: string; closedUntil?: string | null }> | null;
 }>) {
   // On the start page the explorer's position is unknown, so the goal is said without a distance.
-  const goal = nextGoalParts(null);
+  const goal = nextGoalParts(null, nextGoal?.closedUntil ?? null);
 
   return (
     <div
@@ -176,12 +176,20 @@ export function SavedCollectionBanner({
           {/* Bez kotwicy: strona miejsca otwiera się od nazwy, a przycisk potwierdzenia jest na niej
               przypięty na dole (kotwica przewijała stronę za nazwę miejsca). Miejsce otwiera się w
               kontekście kolekcji z banera i od razu sprawdza położenie (jedno dotknięcie). */}
-          <Link
-            className="button button--primary"
-            href={placeHref(nextGoal.id, collectionSlug, { check: true })}
-          >
-            Jestem na miejscu
-          </Link>
+          {nextGoal.closedUntil == null ? (
+            <Link
+              className="button button--primary"
+              href={placeHref(nextGoal.id, collectionSlug, { check: true })}
+            >
+              Jestem na miejscu
+            </Link>
+          ) : (
+            // A place closed today: no main button that checks the position, only a way to the
+            // place, where the notice and the confirmation (still possible) are.
+            <Link className="button button--outline" href={placeHref(nextGoal.id, collectionSlug)}>
+              Zobacz miejsce
+            </Link>
+          )}
         </div>
       )}
       {cover === null ? null : <BannerCredit cover={cover} className={styles.creditBelow} />}

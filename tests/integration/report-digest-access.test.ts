@@ -878,7 +878,42 @@ describe("the daily e-mail about new reports: access and logic on the database",
     });
 
     it("keeps the limit of the whole day when two runs start at the same time", async () => {
-      const [one, two] = await Promise.all([claim(2), claim(2)]);
+      // Deterministic overlap: run A takes the lock and stays open, run B must wait for it.
+      const [one, two] = await withClient(db.urls.krajozbior_auth, async (client) => {
+        await client.query("begin");
+        let pending: ReturnType<typeof claim> | null = null;
+
+        try {
+          const first = (
+            await client.query<ClaimRow>(`select * from public.auth_report_digest_claim(2)`)
+          ).rows;
+
+          pending = claim(2);
+          pending.catch(() => undefined);
+
+          let waiting = 0;
+
+          for (let attempt = 0; attempt < 100 && waiting === 0; attempt += 1) {
+            const rows = await f.admin$<{ n: string }>(
+              `select count(*)::text as n from pg_locks where locktype = 'advisory' and not granted`,
+            );
+
+            waiting = Number(rows[0]?.n ?? 0);
+
+            if (waiting === 0) {
+              await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+          }
+
+          expect(waiting, "the second run waits for the lock of the first").toBeGreaterThan(0);
+          await client.query("commit");
+
+          return [first, await pending] as const;
+        } finally {
+          await client.query("rollback").catch(() => undefined);
+          await pending?.catch(() => undefined);
+        }
+      });
       const taken = [...one, ...two].filter((row) => row.digest_id !== null);
 
       expect(taken).toHaveLength(1);
