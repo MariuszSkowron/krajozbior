@@ -121,7 +121,8 @@ export async function deleteExpiredThrottleRows(
   pool: Pool,
   limit: number = CLEANUP_BATCH,
 ): Promise<number> {
-  return deleteExpiredRows(pool, limit);
+  // With the same short lock wait as a reservation, so a stuck lock cannot hold a connection.
+  return inTransaction(pool, (client) => deleteExpiredRows(client, limit));
 }
 
 // Logged on the server for observability; never the email or the password.
