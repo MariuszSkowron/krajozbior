@@ -73,10 +73,11 @@ export function FeedbackRegion({
               {feedback.fields.map((name) => (
                 <li key={name}>
                   {fields[name] === undefined ? (
-                    (fieldHints[name] ?? name)
+                    (feedback.hints?.[name] ?? fieldHints[name] ?? name)
                   ) : (
                     <a href={`#${fields[name][0]}`}>
-                      {fields[name][1]}: {fieldHints[name] ?? "popraw wartość"}
+                      {fields[name][1]}:{" "}
+                      {feedback.hints?.[name] ?? fieldHints[name] ?? "popraw wartość"}
                     </a>
                   )}
                 </li>

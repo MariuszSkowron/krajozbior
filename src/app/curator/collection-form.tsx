@@ -15,7 +15,7 @@ import { useCollectionVersion } from "./collection-version";
 import { callApi } from "./curator-api";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
-import { fieldHint } from "./failure-message";
+import { fieldHint, withHints } from "./failure-message";
 import {
   confirmDiscard,
   differsFromSaved,
@@ -143,7 +143,7 @@ function CollectionFields({
         return;
       }
 
-      onFeedback(failed(result.failure));
+      onFeedback(failed(withHints(result.failure, values)));
       setPending(false);
 
       return;
@@ -165,7 +165,7 @@ function CollectionFields({
       onFeedback({ kind: "success", message: "Zapisano zmiany." });
       router.refresh();
     } else {
-      onFeedback(failed(result.failure));
+      onFeedback(failed(withHints(result.failure, values)));
     }
   }
 
