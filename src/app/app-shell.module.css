@@ -811,3 +811,36 @@
     clip-path: inset(50%);
   }
 }
+
+/*
+ * Najwęższe telefony (320 px): pięć elementów gościa nie mieści się w jednym rzędzie przy
+ * zwykłych odstępach, więc znika wypełnienie boczne (cele dotyku zostają 44 px wysokości;
+ * ikona motywu i znak mają min-width 44 px). Blok stoi po blokach do 48 rem, żeby je nadpisać.
+ */
+@media (max-width: 22.49rem) {
+  .shell:not(.withNav) .header {
+    column-gap: 0;
+    padding-inline: var(--space-xs);
+  }
+
+  .shell:not(.withNav) .brand {
+    min-width: 2.25rem;
+  }
+
+  .headerEnd,
+  .account {
+    column-gap: 0;
+  }
+
+  .themeButton {
+    padding-inline: 0;
+  }
+
+  .headerLink {
+    padding-inline: 2px;
+  }
+
+  .shell:not(.withNav) .accountAction {
+    padding-inline: 2px;
+  }
+}

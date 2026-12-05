@@ -100,12 +100,12 @@ test.describe("motyw", () => {
     await expect(mark).toBeHidden();
   });
 
-  test("nagłówek gościa mieści się w jednym rzędzie, bez przewijania w poziomie (430, 600, 767 px)", async ({
+  test("nagłówek gościa mieści się w jednym rzędzie, bez przewijania w poziomie (320, 430, 600, 767 px)", async ({
     page,
   }) => {
     for (const cookie of ["dark", "light"]) {
       await setThemeCookie(page, cookie);
-      for (const width of [430, 600, 767]) {
+      for (const width of [320, 430, 600, 767]) {
         await page.setViewportSize({ width, height: 800 });
         await page.goto("/");
         const header = page.getByRole("banner");
