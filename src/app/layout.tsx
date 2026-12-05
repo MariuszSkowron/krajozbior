@@ -47,7 +47,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: ReactNode;
 }>) {
-  const { role, curatorOrganizations } = await shellAccount();
+  const { role, curatorOrganizations, staff } = await shellAccount();
   const theme = await requestTheme();
   // Until the current terms are accepted a signed-in account sees only the "Zanim zaczniesz"
   // screen and the logout button; the legal pages stay readable (F-K3, E11-Q4 A). The layout
@@ -60,10 +60,6 @@ export default async function RootLayout({
   const gatePhoto = termsAccepted ? null : await loadAuthPhoto();
   // Declining deletes only an account that never accepted anything; the screen words it so.
   const acceptedBefore = termsAccepted ? true : await shellTermsEverAccepted();
-
-  // Declining never deletes a staff account (an administrator, or an account with an
-  // organization): it only logs out, and the screen says so.
-  const staff = role !== "user" || curatorOrganizations.length > 0;
 
   return (
     <html
