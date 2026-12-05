@@ -1,0 +1,345 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import axe from "axe-core";
+import { Client } from "pg";
+
+import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
+import { waitForHydration } from "../tests/support/e2e-hydration";
+
+// E6-1b: the panel "Wydarzenia z kartą specjalną" in the editor of a collection with 160 places,
+// with announcing switched off (the server of the run) and on (the second server of
+// playwright.config.ts, E2E_PORT + 400): a draft, the masowy wybór miejsc (search, "Zaznacz
+// wszystkie widoczne", "Odznacz wszystkie", the counter, a marked place that cannot be ticked), the
+// save of the whole set, the announcement and its refusal, the cancellation, the delete, axe in
+// both themes. Needs a migrated, seeded database; without one the spec is skipped.
+const password = process.env.DEMO_ACCOUNT_PASSWORD;
+const defaultPort = process.env.E2E_PORT ?? "3000";
+const disabledURL = `http://127.0.0.1:${defaultPort}`;
+const enabledURL = `http://127.0.0.1:${process.env.E2E_EVENTS_PORT ?? String(Number(defaultPort) + 400)}`;
+
+const PLACES = 160;
+const MUSEUMS = 60;
+const MARKED = "Muzeum 3";
+
+let collectionId = "";
+let placeIds: string[] = [];
+
+const admin = () =>
+  new Client({ connectionString: parseE2eAdminDatabaseUrl(process.env.DATABASE_ADMIN_URL) });
+
+async function seedCollection(): Promise<void> {
+  const client = admin();
+
+  await client.connect();
+  try {
+    const { rows: members } = await client.query<{ organization_id: string }>(
+      `select m.organization_id from public.organization_members m
+         join auth.users u on u.id = m.user_id
+        where u.email = 'curator-a@demo.krajozbior.local' limit 1`,
+    );
+    const organizationId = members[0].organization_id;
+    const slug = `e2e-wydarzenia-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+    const { rows: collections } = await client.query<{ id: string }>(
+      `insert into public.collections (slug, organization_id, title, region, status, first_published_at)
+       values ($1, $2, 'Muzea na szlaku (wydarzenia)', 'pomorskie', 'published', now()) returning id`,
+      [slug, organizationId],
+    );
+
+    collectionId = collections[0].id;
+
+    const { rows: places } = await client.query<{ id: string }>(
+      `insert into public.places (organization_id, name, address, latitude, longitude)
+       select $1,
+              case when g <= $2 then 'Muzeum ' || g else 'Park ' || g end,
+              'Gdańsk, ul. Testowa ' || g, 54.35, 18.65
+         from generate_series(1, $3::int) g
+       returning id`,
+      [organizationId, MUSEUMS, PLACES],
+    );
+
+    placeIds = places.map((row) => row.id);
+
+    await client.query(
+      `insert into public.collection_places (collection_id, place_id, organization_id, position)
+       select $1, p, $2, o from unnest($3::uuid[]) with ordinality as t(p, o)`,
+      [collectionId, organizationId, placeIds],
+    );
+    await client.query(
+      `update public.places set event_exclusion = 'memorial' where name = $1 and id = any($2::uuid[])`,
+      [MARKED, placeIds],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
+async function removeCollection(): Promise<void> {
+  if (collectionId === "") {
+    return;
+  }
+
+  const client = admin();
+
+  await client.connect();
+  try {
+    await client.query("delete from public.collection_events where collection_id = $1", [
+      collectionId,
+    ]);
+    await client.query("delete from public.collection_places where collection_id = $1", [
+      collectionId,
+    ]);
+    await client.query("delete from public.collections where id = $1", [collectionId]);
+    await client.query("delete from public.places where id = any($1::uuid[])", [placeIds]);
+  } finally {
+    await client.end();
+  }
+
+  collectionId = "";
+}
+
+async function signInAsCurator(page: Page) {
+  await page.goto("/login?haslo=1");
+  await page.getByText("Logowanie hasłem").click();
+
+  const form = page.locator("form", { has: page.getByLabel("Hasło") });
+
+  await form.getByLabel("E-mail").fill("curator-a@demo.krajozbior.local");
+  await form.getByLabel("Hasło").fill(password ?? "");
+  await form.getByRole("button", { name: "Zaloguj się" }).click();
+  await expect(page).toHaveURL(/\/curator$/);
+}
+
+async function expectNoAccessibilityViolations(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
+  await page.addScriptTag({ content: axe.source });
+
+  const violations = await page.evaluate(async () => {
+    const result = await (window as unknown as { axe: typeof axe }).axe.run();
+
+    return result.violations.map((violation) => ({
+      id: violation.id,
+      nodes: violation.nodes.map((node) => node.target.join(" ")),
+    }));
+  });
+
+  expect(violations).toEqual([]);
+}
+
+// The panel in each theme (the cookie is read on a fresh load), then the check; the state of the
+// forms is rebuilt by `prepare` after each load.
+async function inBothThemes(page: Page, url: string, prepare: () => Promise<void>) {
+  for (const theme of ["dark", "light"]) {
+    await page.context().addCookies([{ name: "krajozbior-theme", value: theme, url: page.url() }]);
+    await page.goto(url);
+    await waitForHydration(page);
+    await expect(page.locator("html")).toHaveClass(new RegExp(`theme-${theme}`));
+    await prepare();
+    await expectNoAccessibilityViolations(page);
+  }
+}
+
+const day = (offset: number, time: string) =>
+  `${new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)}T${time}`;
+
+const section = (page: Page) => page.getByRole("region", { name: "Wydarzenia z kartą specjalną" });
+const status = (scope: Locator, text: string) =>
+  scope.getByRole("status").filter({ hasText: text });
+
+async function fillNewEvent(page: Page, name: string, offset: number) {
+  const events = section(page);
+
+  await events.getByRole("button", { name: "Nowe wydarzenie" }).click();
+
+  const form = events.getByTestId("event-form");
+
+  await form.getByLabel("Nazwa wydarzenia").fill(name);
+  await form.getByLabel("Początek").fill(day(offset, "19:00"));
+  await form.getByLabel("Koniec").fill(day(offset, "23:00"));
+  await form.getByRole("radio", { name: "Wybrane miejsca" }).check();
+  await form.getByRole("radio", { name: "Dziedzictwo" }).check();
+
+  return form;
+}
+
+for (const enabled of [false, true]) {
+  test.describe(`events panel, announcing ${enabled ? "on" : "off"}`, () => {
+    test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
+    test.use({ baseURL: enabled ? enabledURL : disabledURL });
+
+    test.beforeAll(seedCollection);
+    test.afterAll(removeCollection);
+
+    test("draft, the choice of places in bulk, the announcement, the cancellation", async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await signInAsCurator(page);
+
+      const editor = `/curator/collections/${collectionId}`;
+
+      await page.goto(editor);
+      await waitForHydration(page);
+
+      const events = section(page);
+
+      await expect(events.getByText("Karta nie może być warunkiem nagrody.")).toBeVisible();
+      await expect(events.getByText("Ogłaszanie wydarzeń jest wyłączone.")).toHaveCount(
+        enabled ? 0 : 1,
+      );
+
+      // The form: the category with the preview of the card, the range with the request for contact.
+      const form = await fillNewEvent(page, "Noc Muzeów", 30);
+
+      await expect(form.locator("article").getByText("Dziedzictwo")).toBeVisible();
+      await form.getByLabel("Spodziewana liczba uczestników").selectOption("100_500");
+      await expect(form.getByText("najpóźniej 7 dni przed startem")).toBeVisible();
+      await form.getByLabel("Spodziewana liczba uczestników").selectOption("up_to_100");
+      await expect(form.getByText("najpóźniej 7 dni przed startem")).toHaveCount(0);
+      await expectNoAccessibilityViolations(page);
+
+      await form.getByRole("button", { name: "Zapisz szkic" }).click();
+      await expect(status(events, "Zapisano szkic wydarzenia")).toBeVisible();
+
+      const item = events.getByTestId("event-item").filter({ hasText: "Noc Muzeów" });
+
+      await expect(item.getByText("Szkic")).toBeVisible();
+      await expect(item.getByText("Wybrane miejsca: 0.")).toBeVisible();
+
+      // The bulk choice of places.
+      await item.getByRole("button", { name: "Miejsca" }).click();
+
+      const counter = item.getByTestId("picker-counter");
+      const list = item.getByRole("list", { name: "Miejsca kolekcji" });
+
+      await expect(counter).toHaveText(`Zaznaczono 0 z ${PLACES} miejsc`);
+      await item.getByLabel("Szukaj w nazwie i adresie").fill("muzeum");
+      await expect(list.getByRole("listitem")).toHaveCount(MUSEUMS);
+
+      const marked = list.getByRole("checkbox", { name: new RegExp(`^${MARKED}\\b`) });
+
+      await expect(marked).toBeDisabled();
+      await expect(
+        item.getByText("Miejsce kultu, pamięci lub teren wojskowy — bez kart"),
+      ).toBeVisible();
+
+      await item.getByRole("button", { name: "Zaznacz wszystkie widoczne" }).click();
+      await expect(counter).toHaveText(
+        `Zaznaczono ${MUSEUMS - 1} z ${PLACES} miejsc. Pominięto 1 miejsce bez kart`,
+      );
+      await expect(marked).not.toBeChecked();
+
+      await item.getByRole("button", { name: "Odznacz wszystkie" }).click();
+      await expect(counter).toHaveText(`Zaznaczono 0 z ${PLACES} miejsc`);
+
+      // From the keyboard: a box is ticked with the space bar.
+      await list.getByRole("checkbox", { name: /^Muzeum 1\b/ }).focus();
+      await page.keyboard.press("Space");
+      await expect(counter).toHaveText(`Zaznaczono 1 z ${PLACES} miejsc`);
+
+      await item.getByRole("button", { name: "Zaznacz wszystkie widoczne" }).click();
+      await expect(counter).toContainText(`Zaznaczono ${MUSEUMS - 1} z ${PLACES} miejsc`);
+      await expectNoAccessibilityViolations(page);
+
+      await item.getByRole("button", { name: "Zapisz miejsca" }).click();
+      await expect(status(events, `Zapisano miejsca wydarzenia: ${MUSEUMS - 1}.`)).toBeVisible();
+      await expect(item.getByText(`Wybrane miejsca: ${MUSEUMS - 1}.`)).toBeVisible();
+
+      // The filter of the state shows what was saved.
+      await item.getByLabel("Pokaż").selectOption("selected");
+      await expect(list.getByRole("listitem")).toHaveCount(MUSEUMS - 1);
+
+      // The announcement: refused while the switch is off, done while it is on.
+      await item.getByRole("button", { name: "Ogłoś" }).click();
+
+      if (enabled) {
+        await expect(status(events, "Wydarzenie ogłoszone.")).toBeVisible();
+        await expect(item.getByText("Ogłoszone")).toBeVisible();
+
+        await item.getByRole("button", { name: "Odwołaj" }).click();
+
+        const dialog = item.getByRole("dialog", { name: "Odwołać wydarzenie?" });
+
+        await expect(dialog.getByText("Odwołania nie cofniesz.")).toBeVisible();
+        await dialog.getByRole("button", { name: "Odwołaj wydarzenie" }).click();
+        await expect(status(events, "Wydarzenie odwołane.")).toBeVisible();
+        await expect(item.getByText("Odwołane")).toBeVisible();
+        await expect(item.getByRole("button", { name: "Edytuj" })).toHaveCount(0);
+      } else {
+        await expect(
+          events
+            .getByRole("alert")
+            .filter({ hasText: "Ogłaszanie wydarzeń jest wyłączone. Szkic zostaje zapisany." }),
+        ).toBeVisible();
+        await expect(item.getByText("Szkic")).toBeVisible();
+
+        // A draft is deleted after a question.
+        await item.getByRole("button", { name: "Usuń" }).click();
+        await item
+          .getByRole("dialog", { name: "Usunąć wydarzenie?" })
+          .getByRole("button", { name: "Usuń wydarzenie" })
+          .click();
+        await expect(status(events, "Wydarzenie usunięte.")).toBeVisible();
+        await expect(events.getByTestId("event-item")).toHaveCount(0);
+      }
+    });
+
+    test("accessibility of the panel with the form and the choice of places, in both themes", async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await signInAsCurator(page);
+
+      const editor = `/curator/collections/${collectionId}`;
+
+      await page.goto(editor);
+      await waitForHydration(page);
+
+      await inBothThemes(page, editor, async () => {
+        const events = section(page);
+        const form = await fillNewEvent(page, "Dostępność", 40);
+
+        await expect(form).toBeVisible();
+        await expect(events.getByRole("heading", { name: "Nowe wydarzenie" })).toBeVisible();
+      });
+    });
+  });
+}
+
+test.describe("the mark of a place for events in the form of a place", () => {
+  test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
+
+  test.beforeAll(seedCollection);
+  test.afterAll(removeCollection);
+
+  test("a curator sets the mark and sees it again", async ({ page }) => {
+    await signInAsCurator(page);
+    await page.goto(`/curator/collections/${collectionId}/places/${placeIds[MUSEUMS + 1]}`);
+    await waitForHydration(page);
+
+    const field = page.getByLabel("Bez wydarzeń z kartą specjalną");
+
+    await expect(field).toHaveValue("none");
+    await field.selectOption("worship");
+    await page.getByRole("button", { name: "Zapisz zmiany" }).click();
+    await expect(page).toHaveURL(new RegExp(`/curator/collections/${collectionId}`));
+
+    const client = admin();
+
+    await client.connect();
+    try {
+      const { rows } = await client.query<{ event_exclusion: string }>(
+        "select event_exclusion from public.places where id = $1",
+        [placeIds[MUSEUMS + 1]],
+      );
+
+      expect(rows[0].event_exclusion).toBe("worship");
+    } finally {
+      await client.end();
+    }
+
+    await page.goto(`/curator/collections/${collectionId}/places/${placeIds[MUSEUMS + 1]}`);
+    await waitForHydration(page);
+    await expect(page.getByLabel("Bez wydarzeń z kartą specjalną")).toHaveValue("worship");
+  });
+});
