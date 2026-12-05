@@ -5,7 +5,9 @@
 // is refused too (the database would store it as U+FFFD). One shared rule for news, own
 // collections and the catalog import.
 
-const FORBIDDEN_SINGLE_LINE = /[\p{Cc}\p{Cf}\p{Cs}]/u;
+// A single line also refuses the line and paragraph separators (U+2028, U+2029): they break a
+// line like a line feed does, but are not control characters.
+const FORBIDDEN_SINGLE_LINE = /[\p{Cc}\p{Cf}\p{Cs}\u{2028}\u{2029}]/u;
 const FORBIDDEN_MULTILINE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\p{Cf}\p{Cs}]/u;
 // Own collection descriptions keep their tab (a text pasted from a sheet).
 const FORBIDDEN_MULTILINE_KEEP_TAB = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\p{Cf}\p{Cs}]/u;

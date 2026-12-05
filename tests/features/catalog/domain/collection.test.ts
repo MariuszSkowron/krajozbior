@@ -48,6 +48,15 @@ describe("validateCollectionInput", () => {
     });
   });
 
+  it("refuses a line or paragraph separator in the one-line title", () => {
+    for (const separator of ["\u{2028}", "\u{2029}"]) {
+      expect(validateCollectionInput({ ...valid, title: `a${separator}b` })).toEqual({
+        ok: false,
+        errors: ["title"],
+      });
+    }
+  });
+
   it("refuses a title or a summary made only of invisible characters", () => {
     for (const hidden of ["⠀", "ㅤ", "ᅟᅠ", "⠀ㅤ͏", "ﾠ"]) {
       expect(validateCollectionInput({ ...valid, title: hidden })).toEqual({

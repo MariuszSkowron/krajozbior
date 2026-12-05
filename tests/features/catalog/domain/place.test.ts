@@ -103,6 +103,15 @@ describe("validatePlaceInput", () => {
     expect(validatePlaceInput({ ...valid, description: "a\nb" }).ok).toBe(true);
   });
 
+  it("refuses a line or paragraph separator in the one-line name", () => {
+    for (const separator of ["\u{2028}", "\u{2029}"]) {
+      expect(validatePlaceInput({ ...valid, name: `a${separator}b` })).toEqual({
+        ok: false,
+        errors: ["name"],
+      });
+    }
+  });
+
   it("refuses a name or a text made only of invisible characters", () => {
     for (const hidden of ["⠀", "ㅤ", "ᅟᅠ", "⠀ㅤ͏", "ﾠ"]) {
       expect(validatePlaceInput({ ...valid, name: hidden })).toEqual({

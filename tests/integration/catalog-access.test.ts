@@ -26,12 +26,14 @@ import {
   COLLECTION_STATUSES,
   REGIONS,
 } from "@/features/catalog/domain/collection";
+import { maxUnavailableUntil } from "@/features/catalog/domain/place-availability";
 import { postgresCatalogRepository } from "@/features/catalog/infrastructure/postgres-catalog-repository";
 import {
   DEMO_COLLECTION_TITLE,
   seedDemoCatalog,
 } from "@/features/catalog/infrastructure/seed-demo-catalog";
 import { createOrmConfig } from "@/lib/db/config";
+import { warsawToday } from "@/lib/time/warsaw-today";
 import { runInGuestContext, runInUserContext } from "@/lib/db/user-context";
 import {
   createScratchDatabase,
@@ -1463,20 +1465,34 @@ describe("collections, places and their links", () => {
         expect(
           await updatePlace(asActor(curA), added.value.placeId, { name: bad, version: 1 }, deps),
         ).toEqual({ status: "invalid", errors: ["name"] });
+      }
+
+      // The closure message: a valid day (the last allowed one), so only the message can be the
+      // reason; a lone filler among letters is not refused, so only forbidden characters here.
+      const closure = () =>
+        admin$(
+          `select unavailable_until, unavailable_reason, unavailable_message from public.places where id = $1`,
+          [added.value.placeId],
+        );
+      const closureBefore = await closure();
+
+      for (const bad of ["a​b", "‮abc", "a\ud800b"]) {
         expect(
           await updatePlace(
             asActor(curA),
             added.value.placeId,
             {
-              unavailableUntil: "2099-01-01",
+              unavailableUntil: maxUnavailableUntil(warsawToday(new Date())),
               unavailableReason: "works",
               unavailableMessage: `Remont ${bad} potrwa dłużej.`,
               version: 1,
             },
             deps,
           ),
-        ).toMatchObject({ status: "invalid" });
+        ).toEqual({ status: "invalid", errors: ["unavailableMessage"] });
       }
+
+      expect(await closure()).toEqual(closureBefore);
 
       expect(await titles()).toEqual([{ title: "Znaki niewidoczne" }]);
       expect(await names()).toEqual([{ name: "Zwykła nazwa" }]);

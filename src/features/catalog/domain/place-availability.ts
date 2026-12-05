@@ -136,8 +136,9 @@ const LINK_OR_ADDRESS = /https?:\/\/|www\.|\S@\S/i;
 
 // Control characters (tab, line feed and carriage return stay) and invisible formatting characters
 // (zero width, direction marks): they could reorder the text or hide a link from the filter above.
-// A lone surrogate is refused too, and so are fillers and the empty Braille pattern
-// (`visibleLength`), the same as in the other texts of the curator.
+// A lone surrogate is refused too. Fillers and the empty Braille pattern are not refused, but they
+// do not count towards the minimum length (`visibleLength`), the same as in the other texts of the
+// curator.
 const FORBIDDEN_CHARACTER = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\p{Cf}\p{Cs}]/u;
 
 /**

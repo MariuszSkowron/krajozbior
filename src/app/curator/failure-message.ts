@@ -22,7 +22,11 @@ import {
   UNAVAILABLE_MESSAGE_MAX_LENGTH,
   UNAVAILABLE_MESSAGE_MIN_LENGTH,
 } from "@/features/catalog/domain/place-availability";
-import { HIDDEN_CHARACTERS_MESSAGE } from "@/lib/text/forbidden-characters";
+import {
+  HIDDEN_CHARACTERS_MESSAGE,
+  hasForbiddenCharacter,
+  visibleLength,
+} from "@/lib/text/forbidden-characters";
 
 export type Subject = "collection" | "place";
 
@@ -115,21 +119,56 @@ export function describeFailure(status: number, body: Body, subject: Subject): F
 
 // Hints shown next to a refused field: how to correct it.
 export const fieldHints: Readonly<Record<string, string>> = {
-  title: `Wpisz nazwę kolekcji (do ${COLLECTION_TITLE_MAX_LENGTH} znaków). ${HIDDEN_CHARACTERS_MESSAGE}`,
-  summary: `Opis może mieć najwyżej ${COLLECTION_SUMMARY_MAX_LENGTH} znaków. ${HIDDEN_CHARACTERS_MESSAGE}`,
+  title: `Wpisz nazwę kolekcji (do ${COLLECTION_TITLE_MAX_LENGTH} znaków).`,
+  summary: `Opis może mieć najwyżej ${COLLECTION_SUMMARY_MAX_LENGTH} znaków.`,
   region: "Wybierz województwo.",
-  name: `Wpisz nazwę miejsca (do ${PLACE_NAME_MAX_LENGTH} znaków). ${HIDDEN_CHARACTERS_MESSAGE}`,
-  description: `Opis może mieć najwyżej ${PLACE_DESCRIPTION_MAX_LENGTH} znaków. ${HIDDEN_CHARACTERS_MESSAGE}`,
-  address: `Adres może mieć najwyżej ${PLACE_ADDRESS_MAX_LENGTH} znaków. ${HIDDEN_CHARACTERS_MESSAGE}`,
-  accessInfo: `Informacja o dostępie może mieć najwyżej ${PLACE_ACCESS_MAX_LENGTH} znaków. ${HIDDEN_CHARACTERS_MESSAGE}`,
+  name: `Wpisz nazwę miejsca (do ${PLACE_NAME_MAX_LENGTH} znaków).`,
+  description: `Opis może mieć najwyżej ${PLACE_DESCRIPTION_MAX_LENGTH} znaków.`,
+  address: `Adres może mieć najwyżej ${PLACE_ADDRESS_MAX_LENGTH} znaków.`,
+  accessInfo: `Informacja o dostępie może mieć najwyżej ${PLACE_ACCESS_MAX_LENGTH} znaków.`,
   accessRestriction: "Wybierz jedną z opcji z listy.",
   unavailableUntil: "Wybierz datę: dzisiejszą albo późniejszą, najwyżej za rok.",
   unavailableReason: "Wybierz powód z listy.",
-  unavailableMessage: `Komunikat musi mieć od ${UNAVAILABLE_MESSAGE_MIN_LENGTH} do ${UNAVAILABLE_MESSAGE_MAX_LENGTH} znaków, bez linków i adresów e-mail. ${HIDDEN_CHARACTERS_MESSAGE}`,
+  unavailableMessage: `Komunikat musi mieć od ${UNAVAILABLE_MESSAGE_MIN_LENGTH} do ${UNAVAILABLE_MESSAGE_MAX_LENGTH} znaków, bez linków i adresów e-mail.`,
   latitude: "Podaj szerokość geograficzną od −90 do 90, na przykład 54,0928.",
   longitude: "Podaj długość geograficzną od −180 do 180, na przykład 18,7919.",
   visitRadiusM: `Promień: liczba całkowita od ${VISIT_RADIUS_MIN_M} do ${VISIT_RADIUS_MAX_M} m.`,
 };
+
+// The text fields that refuse hidden characters; `true` where a line break is allowed.
+const TEXT_FIELDS: Readonly<Record<string, boolean>> = {
+  title: false,
+  name: false,
+  summary: true,
+  description: true,
+  address: true,
+  accessInfo: true,
+  unavailableMessage: true,
+};
+
+/**
+ * The hint of a refused field. The sentence about hidden characters is added only when the value
+ * sent last holds one (or is made only of invisible characters), not for an empty or too long text.
+ * `sent` holds what the form sent, by field name.
+ */
+export function fieldHint(
+  name: string,
+  sent: Readonly<Record<string, string>> | null,
+): string | undefined {
+  const hint = fieldHints[name];
+  const multiline = TEXT_FIELDS[name];
+  const value = sent?.[name];
+
+  if (hint === undefined || multiline === undefined || value === undefined) {
+    return hint;
+  }
+
+  const text = value.replace(/\r\n?/g, "\n").trim();
+  const hidden =
+    hasForbiddenCharacter(text, multiline, true) || (text !== "" && visibleLength(text) === 0);
+
+  return hidden ? `${hint} ${HIDDEN_CHARACTERS_MESSAGE}` : hint;
+}
 
 /** Text of a number typed with a comma or a dot; anything else stays as typed. */
 export function parseNumberField(text: string): number | string {
