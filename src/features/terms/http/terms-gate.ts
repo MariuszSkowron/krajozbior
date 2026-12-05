@@ -19,7 +19,9 @@ import { getTermsDeps } from "../infrastructure/terms-deps";
 // - `me/terms-acceptance`: sama akceptacja;
 // - `me/terms-decline`: odmowa (usuwa konto bez akceptacji albo kończy sesję);
 // - `me/account/deletion`: usunięcie konta (RODO) nie może zależeć od regulaminu;
-// - zmiana motywu (akcja serwera `setTheme`): ciasteczko wyglądu, nie dane osobowe.
+// - zmiana motywu (akcja serwera `setTheme`): motyw to ustawienie wyglądu bez danych osobowych;
+//   zapis (ciasteczko, a dla zalogowanego także jego konto) jest dozwolony przed akceptacją.
+// Akcje serwera zapisu wołają `shellTermsAccepted`; ich wyjątki wylicza ten sam test.
 // Personel (kurator, administrator) akceptuje regulamin tak samo jak odkrywca, więc bramka
 // obejmuje też trasy kuratora.
 
