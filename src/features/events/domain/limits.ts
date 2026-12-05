@@ -9,6 +9,12 @@ import { MAX_PLACES_PER_COLLECTION } from "@/features/catalog/domain/limits";
  */
 export const MAX_EVENT_PLACES = MAX_PLACES_PER_COLLECTION;
 
+/**
+ * Largest body of `PUT .../events/{id}/places` (D-E6-12): 500 identifiers are about 20 KB of JSON,
+ * more than the 16 KiB of the other curator routes. Only this route has the larger limit.
+ */
+export const EVENT_PLACES_BODY_MAX_BYTES = 32 * 1024;
+
 /** Events are given and shown in Polish time (E6-Q6). */
 export const EVENT_TIME_ZONE = "Europe/Warsaw";
 
