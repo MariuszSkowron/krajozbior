@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import { withSaveIntent } from "@/features/album/domain/save-intent";
 import type { HomeBannerPick } from "@/features/catalog/application/catalog-types";
 import {
   FIRST_SIGN_IN_FROM_LOGIN,
@@ -78,7 +79,7 @@ function TermsGateWithProblem({
 
   return (
     <TermsGate
-      path={path}
+      path={withSaveIntent(path, params)}
       acceptedBefore={acceptedBefore}
       staff={staff}
       problemCode={params.get("zgoda")}

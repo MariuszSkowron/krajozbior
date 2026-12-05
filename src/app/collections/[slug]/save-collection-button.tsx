@@ -8,14 +8,28 @@ import styles from "@/app/my/collections/collections.module.css";
 import { changeSavedCollection } from "@/app/saved-collection-request";
 import { useHydrated } from "@/app/use-hydrated";
 
-type Props = { collectionId: string; initialSaved: boolean };
+type Props = {
+  collectionId: string;
+  initialSaved: boolean;
+  /**
+   * The person came from "Tak, zakładam konto" on this page: the save is made once on arrival
+   * (the same call as the click) and `cleanPath` replaces the address, so a reload does not repeat it.
+   */
+  autoSave?: boolean;
+  cleanPath?: string;
+};
 
 // Saves or unsaves the collection through the album route (PUT / DELETE, same
 // origin). The page is rendered on the server for the signed-in explorer; this
 // button only changes the save and asks the server to render the page again.
 // After a save the state "✓ Zapisana" replaces the big button, the removal is a small button
 // beside it, and the confirmation stands above them (visible without scrolling on a phone).
-export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
+export function SaveCollectionButton({
+  collectionId,
+  initialSaved,
+  autoSave = false,
+  cleanPath,
+}: Props) {
   const router = useRouter();
   const hydrated = useHydrated();
   const [saved, setSaved] = useState(initialSaved);
@@ -53,6 +67,23 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
 
     setPending(false);
   }
+
+  const autoSaveStarted = useRef(false);
+
+  useEffect(() => {
+    if (!autoSave || autoSaveStarted.current) {
+      return;
+    }
+
+    autoSaveStarted.current = true;
+    void toggle().then(() => {
+      if (cleanPath !== undefined) {
+        router.replace(cleanPath, { scroll: false });
+      }
+    });
+    // Once, on arrival: `toggle` closes over the state of this first render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSave]);
 
   const spinner = pending ? <span className={styles.spinner} aria-hidden="true" /> : null;
 

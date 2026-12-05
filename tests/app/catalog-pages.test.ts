@@ -1145,7 +1145,7 @@ describe("public catalog pages", () => {
         expect(html).toContain(">Tak, zakładam konto</a>");
         expect(html).toContain(">Mam konto</a>");
         expect(html).toContain(
-          "Wystarczy e-mail. Wrócisz tutaj i dodasz kolekcję jednym kliknięciem.</p>",
+          "Wystarczy e-mail. Po założeniu konta wrócisz tutaj, a kolekcja będzie już zapisana.</p>",
         );
         expect(html).not.toContain("Z kontem zapiszesz tę kolekcję");
       });

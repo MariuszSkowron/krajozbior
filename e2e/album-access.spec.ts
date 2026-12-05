@@ -109,7 +109,7 @@ test.describe("saved collections", () => {
       main.getByRole("link", { name: "Tak, zakładam konto", exact: true }),
     ).toHaveAttribute(
       "href",
-      `/login/zaloz-konto?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}`,
+      `/login/zaloz-konto?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}?zapisz=1`)}`,
     );
     await main.getByRole("link", { name: "Mam konto", exact: true }).click();
 

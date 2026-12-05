@@ -16,6 +16,7 @@ import {
   getPublishedCollection,
   listRelatedCollections,
 } from "@/features/catalog/application/public-catalog";
+import { SAVE_INTENT_PARAM, SAVE_INTENT_VALUE } from "@/features/album/domain/save-intent";
 import type { Actor } from "@/features/identity/domain/actor";
 import {
   STATE_FILTERS,
@@ -89,7 +90,7 @@ async function loadAlbum(collectionId: string, slug: string) {
       return {
         kind: "guest",
         loginHref: loginHref(`/collections/${slug}`),
-        signupHref: signupHref(`/collections/${slug}`),
+        signupHref: signupHref(`/collections/${slug}?${SAVE_INTENT_PARAM}=${SAVE_INTENT_VALUE}`),
       } as const;
     }
 
@@ -315,12 +316,17 @@ export default async function CollectionPage({
               Mam konto
             </Link>
             <p className={albumStyles.feedback}>
-              Wystarczy e-mail. Wrócisz tutaj i dodasz kolekcję jednym kliknięciem.
+              Wystarczy e-mail. Po założeniu konta wrócisz tutaj, a kolekcja będzie już zapisana.
             </p>
           </div>
         ) : album.kind === "explorer" ? (
           <div className={panelStyles.introAction}>
-            <SaveCollectionButton collectionId={collection.id} initialSaved={album.saved} />
+            <SaveCollectionButton
+              collectionId={collection.id}
+              initialSaved={album.saved}
+              autoSave={!album.saved && query[SAVE_INTENT_PARAM] === SAVE_INTENT_VALUE}
+              cleanPath={`/collections/${collection.slug}`}
+            />
           </div>
         ) : album.kind === "unavailable" ? (
           <p className={`${albumStyles.feedback} ${panelStyles.introAction}`}>
