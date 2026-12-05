@@ -61,6 +61,10 @@ export default async function RootLayout({
   // Declining deletes only an account that never accepted anything; the screen words it so.
   const acceptedBefore = termsAccepted ? true : await shellTermsEverAccepted();
 
+  // Declining never deletes a staff account (an administrator, or an account with an
+  // organization): it only logs out, and the screen says so.
+  const staff = role !== "user" || curatorOrganizations.length > 0;
+
   return (
     <html
       lang="pl"
@@ -91,7 +95,7 @@ export default async function RootLayout({
           {termsAccepted ? (
             children
           ) : (
-            <TermsGuard photo={gatePhoto} acceptedBefore={acceptedBefore}>
+            <TermsGuard photo={gatePhoto} acceptedBefore={acceptedBefore} staff={staff}>
               {children}
             </TermsGuard>
           )}
