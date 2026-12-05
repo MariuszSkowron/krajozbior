@@ -22,7 +22,11 @@ import {
   UNAVAILABLE_MESSAGE_MAX_LENGTH,
   UNAVAILABLE_MESSAGE_MIN_LENGTH,
 } from "@/features/catalog/domain/place-availability";
-import { hasForbiddenCharacter, visibleLength } from "@/lib/text/forbidden-characters";
+import {
+  HIDDEN_CHARACTERS_MESSAGE,
+  hasForbiddenCharacter,
+  visibleLength,
+} from "@/lib/text/forbidden-characters";
 
 export type Subject = "collection" | "place";
 
@@ -37,8 +41,7 @@ export type Failure = Readonly<{
 }>;
 
 /** What a field refused for a hidden character says: the real cause, no word about length. */
-export const HIDDEN_FIELD_HINT =
-  "W tekście są niewidoczne znaki, zwykle z kopiowania. Usuń je albo wpisz tekst ręcznie.";
+export const HIDDEN_FIELD_HINT = HIDDEN_CHARACTERS_MESSAGE;
 
 type Body = Readonly<{ error?: unknown; reason?: unknown; fields?: unknown }>;
 

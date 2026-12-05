@@ -117,8 +117,6 @@ describe("fieldHints", () => {
 });
 
 describe("fieldHint", () => {
-  const SENTENCE = "Usuń niewidoczne znaki skopiowane razem z tekstem.";
-
   it("replaces the hint with the hidden-character cause only when the sent value holds one", () => {
     expect(fieldHint("name", { name: "Zamek​Stary" })).toBe(HIDDEN_FIELD_HINT);
     expect(fieldHint("title", { title: "Nazwa‮" })).toBe(HIDDEN_FIELD_HINT);
@@ -141,7 +139,7 @@ describe("fieldHint", () => {
 
   it("keeps the base hints short", () => {
     for (const hint of Object.values(fieldHints)) {
-      expect(hint).not.toContain(SENTENCE);
+      expect(hint).not.toContain(HIDDEN_FIELD_HINT);
     }
   });
 
