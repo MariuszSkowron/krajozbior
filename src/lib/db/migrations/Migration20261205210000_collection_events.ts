@@ -297,6 +297,17 @@ export class Migration20261205210000_collection_events extends Migration {
           end if;
         end if;
 
+        -- A cancelled event is frozen, and the cancellation itself changes nothing but the status:
+        -- every other column stays as it was, except the technical ones (version, updated_at).
+        -- Otherwise a cancelled event could be moved into the past and stay in a published
+        -- collection for good.
+        if tg_op = 'UPDATE' and (old.status = 'cancelled' or new.status = 'cancelled')
+           and (to_jsonb(new) - 'status' - 'version' - 'updated_at')
+               is distinct from (to_jsonb(old) - 'status' - 'version' - 'updated_at') then
+          raise exception 'a cancelled event is not changed, and the cancellation changes nothing else'
+            using errcode = '23514', constraint = 'collection_events_state';
+        end if;
+
         if new.status = 'announced'
            and (tg_op = 'INSERT' or old.status <> 'announced'
                 or new.starts_at is distinct from old.starts_at)

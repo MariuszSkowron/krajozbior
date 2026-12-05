@@ -936,6 +936,41 @@ describe("events with a special card", () => {
         "23514/collection_events_state",
       );
     });
+
+    it("freezes a cancelled event and cancels without any other change", async () => {
+      const { collectionId } = await seedCollection(orgA, 2);
+      const [cancelled] = await insertEvent(collectionId, "announced", "1 day", "26 hours");
+      const [moved] = await insertEvent(collectionId, "announced", "2 days", "50 hours");
+      const [plain] = await insertEvent(collectionId, "announced", "3 days", "74 hours");
+
+      await update(cancelled!.id, "status = 'cancelled'");
+
+      // A cancelled event is not edited: name, dates, nothing but the technical columns.
+      for (const set of [
+        "name = 'Inna nazwa'",
+        "starts_at = now() - interval '2 days', ends_at = now() - interval '1 day'",
+        "ends_at = ends_at + interval '1 hour'",
+        "description = 'Nowy opis'",
+      ]) {
+        expect(await state(update(cancelled!.id, set)), set).toBe("23514/collection_events_state");
+      }
+      await update(cancelled!.id, "version = version + 1, updated_at = now()");
+
+      // The cancellation itself changes nothing else.
+      expect(
+        await state(
+          update(
+            moved!.id,
+            "status = 'cancelled', starts_at = now() - interval '2 days', ends_at = now() - interval '1 day'",
+          ),
+        ),
+      ).toBe("23514/collection_events_state");
+      expect(await state(update(moved!.id, "status = 'cancelled', name = 'Inna nazwa'"))).toBe(
+        "23514/collection_events_state",
+      );
+
+      await update(plain!.id, "status = 'cancelled', version = version + 1, updated_at = now()");
+    });
   });
 
   describe("time (D-E6-4, D-E6-10)", () => {
