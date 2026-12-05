@@ -134,26 +134,33 @@ export const postgresEventsRepository: EventsRepository = {
     });
   },
 
-  async updateEvent(tx, id, version, input) {
+  async updateEvent(tx, current, input) {
+    // `coalesce(null, column)` keeps the stored instant (with its microseconds) for a time that
+    // did not change.
+    const changed = (next: Date, stored: Date) =>
+      next.getTime() === stored.getTime() ? null : next;
+
     return guarded(tx, "event_update", async () =>
       firstEvent(
         await tx.em.execute<RawEvent[]>(
           `update public.collection_events
-              set name = ?, description = ?, starts_at = ?, ends_at = ?, scope = ?,
-                  card_category = ?, expected_attendance = ?,
+              set name = ?, description = ?,
+                  starts_at = coalesce(?::timestamptz, starts_at),
+                  ends_at = coalesce(?::timestamptz, ends_at),
+                  scope = ?, card_category = ?, expected_attendance = ?,
                   version = version + 1, updated_at = now()
             where id = ? and version = ?
             returning ${eventColumns}`,
           [
             input.name,
             input.description,
-            input.startsAt,
-            input.endsAt,
+            changed(input.startsAt, current.startsAt),
+            changed(input.endsAt, current.endsAt),
             input.scope,
             input.cardCategory,
             input.expectedAttendance,
-            id,
-            version,
+            current.id,
+            current.version,
           ],
         ),
       ),

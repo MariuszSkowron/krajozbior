@@ -299,7 +299,7 @@ export async function updateEvent(
         input = form.value;
       }
 
-      const updated = await deps.events.updateEvent(tx, event.id, version, input);
+      const updated = await deps.events.updateEvent(tx, event, input);
 
       if (updated === null) {
         return conflict("version_conflict");

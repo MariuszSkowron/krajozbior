@@ -82,11 +82,14 @@ export interface EventsRepository {
     collection: Readonly<{ id: string; organizationId: string }>,
     input: EventInput,
   ): Promise<EventRow | Refused>;
-  /** `null` when no row has this id and version. */
+  /**
+   * Writes `input` over the stored event `current` (its id and version pick the row). A time that
+   * did not change is not written: the database keeps microseconds, a date only milliseconds, so
+   * writing it back would move a start the time rules freeze. `null` when the version is gone.
+   */
   updateEvent(
     tx: TransactionContext,
-    id: string,
-    version: number,
+    current: EventRow,
     input: EventInput,
   ): Promise<EventRow | Refused | null>;
   setStatus(

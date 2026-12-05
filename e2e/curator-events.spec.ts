@@ -322,7 +322,8 @@ test.describe("the mark of a place for events in the form of a place", () => {
     await expect(field).toHaveValue("none");
     await field.selectOption("worship");
     await page.getByRole("button", { name: "Zapisz zmiany" }).click();
-    await expect(page).toHaveURL(new RegExp(`/curator/collections/${collectionId}`));
+    // Back on the collection (the address of the place also starts with this path).
+    await expect(page).toHaveURL(new RegExp(`/curator/collections/${collectionId}(\\?.*)?$`));
 
     const client = admin();
 
