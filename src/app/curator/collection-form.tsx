@@ -15,7 +15,7 @@ import { useCollectionVersion } from "./collection-version";
 import { callApi } from "./curator-api";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
-import { fieldHints } from "./failure-message";
+import { fieldHint } from "./failure-message";
 import {
   confirmDiscard,
   differsFromSaved,
@@ -107,8 +107,10 @@ function CollectionFields({
   }
 
   const refused = feedback?.kind === "error" ? feedback.fields : [];
+  // What was sent last: the sentence about hidden characters only when they are the cause.
+  const [sent, setSent] = useState<Readonly<Record<string, string>> | null>(null);
   const hint = (name: keyof typeof FIELDS) =>
-    refused.includes(name) ? fieldHints[name] : undefined;
+    refused.includes(name) ? fieldHint(name, sent) : undefined;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -125,6 +127,7 @@ function CollectionFields({
     };
 
     setPending(true);
+    setSent(values);
 
     if (props.mode === "create") {
       const result = await callApi<{ id: string }>(

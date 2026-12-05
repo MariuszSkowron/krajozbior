@@ -6,6 +6,8 @@
 // before today. After that the stored columns stay (the curator sees that the state expired), but
 // nothing is shown to explorers.
 
+import { visibleLength } from "@/lib/text/forbidden-characters";
+
 export const UNAVAILABLE_REASONS = ["works", "seasonal", "hazard", "other"] as const;
 
 export type UnavailableReason = (typeof UNAVAILABLE_REASONS)[number];
@@ -134,7 +136,10 @@ const LINK_OR_ADDRESS = /https?:\/\/|www\.|\S@\S/i;
 
 // Control characters (tab, line feed and carriage return stay) and invisible formatting characters
 // (zero width, direction marks): they could reorder the text or hide a link from the filter above.
-const FORBIDDEN_CHARACTER = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\p{Cf}]/u;
+// A lone surrogate is refused too. Fillers and the empty Braille pattern are not refused, but they
+// do not count towards the minimum length (`visibleLength`), the same as in the other texts of the
+// curator.
+const FORBIDDEN_CHARACTER = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\p{Cf}\p{Cs}]/u;
 
 /**
  * The length of a message the way the database counts it: in characters (code points) of the
@@ -179,10 +184,11 @@ export function validateUnavailability(
       ? normalizeUnavailableMessage(input.message)
       : null;
   const length = message === null ? 0 : [...message].length;
+  const visible = message === null ? 0 : visibleLength(message);
 
   if (
     message === null ||
-    length < UNAVAILABLE_MESSAGE_MIN_LENGTH ||
+    visible < UNAVAILABLE_MESSAGE_MIN_LENGTH ||
     length > UNAVAILABLE_MESSAGE_MAX_LENGTH ||
     LINK_OR_ADDRESS.test(message)
   ) {

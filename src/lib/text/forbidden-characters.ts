@@ -5,7 +5,9 @@
 // is refused too (the database would store it as U+FFFD). One shared rule for news, own
 // collections and the catalog import.
 
-const FORBIDDEN_SINGLE_LINE = /[\p{Cc}\p{Cf}\p{Cs}]/u;
+// A single line also refuses the line and paragraph separators (U+2028, U+2029): they break a
+// line like a line feed does, but are not control characters.
+const FORBIDDEN_SINGLE_LINE = /[\p{Cc}\p{Cf}\p{Cs}\u{2028}\u{2029}]/u;
 const FORBIDDEN_MULTILINE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\p{Cf}\p{Cs}]/u;
 // Own collection descriptions keep their tab (a text pasted from a sheet).
 const FORBIDDEN_MULTILINE_KEEP_TAB = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\p{Cf}\p{Cs}]/u;
@@ -31,6 +33,40 @@ export function hasForbiddenCharacter(
       : FORBIDDEN_MULTILINE;
 
   return rule.test(text.replace(EMOJI_JOINER, "").replace(FLAG_TAGS, ""));
+}
+
+// Characters with no visible shape: zero-width spaces and joiners, the word joiner, the byte
+// order mark, a soft hyphen, invisible operators, fillers (Hangul, the empty Braille pattern),
+// line and paragraph separators. A title made only of them would show as an empty card.
+function isInvisible(code: number): boolean {
+  return (
+    code === 0x00ad ||
+    code === 0x034f ||
+    code === 0x115f ||
+    code === 0x1160 ||
+    code === 0x180e ||
+    (code >= 0x200b && code <= 0x200d) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    (code >= 0x2060 && code <= 0x2064) ||
+    code === 0x2800 ||
+    code === 0x3164 ||
+    code === 0xfeff ||
+    code === 0xffa0
+  );
+}
+
+/** Length in characters without the invisible ones. */
+export function visibleLength(text: string): number {
+  let length = 0;
+
+  for (const char of text) {
+    if (!isInvisible(char.codePointAt(0) as number)) {
+      length += 1;
+    }
+  }
+
+  return length;
 }
 
 export const HIDDEN_CHARACTERS_MESSAGE = "Usuń niewidoczne znaki skopiowane razem z tekstem.";
