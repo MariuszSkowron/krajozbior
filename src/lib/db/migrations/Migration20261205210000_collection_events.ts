@@ -80,7 +80,8 @@ export class Migration20261205210000_collection_events extends Migration {
         organization_id uuid not null,
         name text not null
           check (char_length(name) between 3 and 80 and position('<' in name) = 0),
-        description text null check (char_length(description) <= 280),
+        description text null
+          check (char_length(description) <= 280 and position('<' in description) = 0),
         starts_at timestamptz not null,
         ends_at timestamptz not null,
         scope text not null check (scope in ('all_places', 'selected_places')),

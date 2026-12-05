@@ -789,6 +789,38 @@ describe("events with a special card", () => {
       );
     });
 
+    it("refuses a '<' in the name and in the description, in an insert and in an update", async () => {
+      const { collectionId } = await seedCollection(orgA, 1);
+      const create = (name: string, description: string | null) =>
+        app$(
+          curA,
+          `insert into public.collection_events
+             (collection_id, organization_id, name, description, starts_at, ends_at, scope)
+           values ($1, $2, $3, $4, now() + interval '1 day', now() + interval '26 hours',
+                   'all_places')
+           returning id`,
+          [collectionId, orgA, name, description],
+        );
+
+      expect((await failure(create("Noc <b>Muzeów", null))).constraint).toBe(
+        "collection_events_name_check",
+      );
+      expect((await failure(create("Noc Muzeów", "Opis <script>"))).constraint).toBe(
+        "collection_events_description_check",
+      );
+      expect((await failure(create("Noc Muzeów", "<"))).code).toBe("23514");
+
+      const [created] = await create("Noc Muzeów", "Opis z > i & bez nawiasu otwierającego");
+
+      expect(created).toBeDefined();
+      expect(
+        (await failure(update(created!.id as string, "description = 'a < b'"))).constraint,
+      ).toBe("collection_events_description_check");
+      expect(
+        (await failure(update(created!.id as string, "name = 'Nowa <nazwa'"))).constraint,
+      ).toBe("collection_events_name_check");
+    });
+
     it("lets a draft be created at any time and a future announced event be created", async () => {
       const { collectionId } = await seedCollection(orgA, 2);
 
