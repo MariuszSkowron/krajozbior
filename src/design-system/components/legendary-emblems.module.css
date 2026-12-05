@@ -65,23 +65,18 @@
   stroke: none;
 }
 
-/* Znak marki (emblemat „krajozbior”): wypełnienie, bez kreski. */
-.markFrame {
-  fill: var(--legendary-accent);
-  stroke: none;
-}
-
-.markSoft {
-  fill: color-mix(in srgb, var(--legendary-accent) 70%, transparent);
-  stroke: none;
+/* Znak marki (emblemat „krajozbior”): sam obrys. Grupa jest skalowana 0,12, więc 11 jednostek
+   to ok. 1,3 jednostki siatki, czyli między linią detalu (1,5) a główną (3). */
+.markLine {
+  fill: none;
+  stroke: var(--legendary-accent);
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 @media (forced-colors: active) {
-  .markFrame,
-  .markSoft {
-    fill: CanvasText;
-  }
-
+  .markLine,
   .main,
   .detail,
   .ring {

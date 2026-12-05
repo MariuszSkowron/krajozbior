@@ -256,31 +256,28 @@ function TrailCommunity({ main, detail, dot }: DrawProps) {
   );
 }
 
-// Znak marki (wariant mały, bo emblemat bywa wyświetlany od 3 rem): trzy baszty w ramie i dwie
-// drogi, ścieżki z pliku marki `znak-maly-*.svg` (układ 598 × 598, proporcji nie zmieniamy).
-// Jedna barwa emblematu: rama i środkowa baszta w pełnym akcencie, boczne baszty i drogi
-// w barwie osłabionej (w znaku boczne baszty też są jaśniejsze od ramy).
-const MARK_FRAME = [
-  "M170 140H322V176H206V540H170Z",
-  "M478 140H630V540H594V176H478Z",
-  "M338 112H368V134H384V112H416V134H432V112H462V192L446 206L446 214L464 504L428 508V446A28 28 0 0 0 372 446V508L336 504L354 226L354 218L338 192Z",
-];
-const MARK_SOFT = [
-  "M217 238H241V256H252V238H276V256H287V238H311V300L299 312L312 503L216 503L229 321L217 300Z",
-  "M489 238H513V256H524V238H548V256H559V238H583V300L571 312L584 503L488 503L501 321L489 300Z",
+// Znak marki w wersji liniowej: trzy baszty w ramie i dwie drogi, kontury z pliku marki
+// `kontur-grawer.svg` (układ 800 × 800, proporcji nie zmieniamy). Sam obrys w jednej barwie
+// akcentu, jak pozostałe emblematy; grubość linii nadaje klasa `markLine`.
+const MARK_OUTLINES = [
+  "M170 140H322V162H192V540H170Z",
+  "M478 140H630V540H608V162H478Z",
+  "M217 238H239V252H253V238H275V252H289V238H311V300L299 312L229 321L217 300Z",
+  "M229 329L299 320L312 503H216Z",
+  "M489 238H511V252H525V238H547V252H561V238H583V300L571 312L501 321L489 300Z",
+  "M501 329L571 320L584 503H488Z",
+  "M338 112H366V128H386V112H414V128H434V112H462V192L446 206L354 218L338 192Z",
+  "M354 226L446 214L464 504L422 508V448A22 22 0 0 0 378 448V508L336 504Z",
   "M378 508C275 516 195 542 150 580C114 610 106 652 135 690H275C220 662 195 632 202 598C209 564 275 528 378 516Z",
   "M584 511C510 517 422 527 372 550C330 570 336 604 396 624C460 645 515 662 544 690H684C642 646 565 628 488 612C415 596 396 575 424 556C456 536 522 522 584 517Z",
 ];
 
 function Krajozbior() {
-  // Znak (598 jednostek) skalowany do ok. 72 jednostek siatki; środek znaku w środku siatki.
+  // Znak (578 jednostek) skalowany do ok. 70 jednostek siatki; środek znaku w środku siatki.
   return (
-    <g transform={`translate(${C} ${C}) scale(0.12) translate(-400.5 -401)`}>
-      {MARK_FRAME.map((d) => (
-        <path key={d} className={styles.markFrame} d={d} />
-      ))}
-      {MARK_SOFT.map((d) => (
-        <path key={d} className={styles.markSoft} d={d} />
+    <g transform={`translate(${C} ${C}) scale(0.12) translate(-395 -401)`}>
+      {MARK_OUTLINES.map((d) => (
+        <path key={d} className={styles.markLine} d={d} />
       ))}
     </g>
   );
