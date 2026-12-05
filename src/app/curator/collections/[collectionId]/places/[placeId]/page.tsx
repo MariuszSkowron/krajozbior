@@ -58,7 +58,6 @@ export default async function PlaceEditorPage({
           address: place.address,
           accessInfo: place.accessInfo,
           accessRestriction: place.accessRestriction,
-          eventExclusion: place.eventExclusion,
           unavailableUntil: place.unavailableUntil,
           unavailableReason: place.unavailableReason,
           unavailableMessage: place.unavailableMessage,

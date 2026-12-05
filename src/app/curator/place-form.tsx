@@ -3,10 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import {
-  ACCESS_RESTRICTION_LABELS,
-  EVENT_EXCLUSION_LABELS,
-} from "@/features/catalog/domain/place-access-notice";
+import { ACCESS_RESTRICTION_LABELS } from "@/features/catalog/domain/place-access-notice";
 import {
   closedUntil,
   type StoredUnavailability,
@@ -15,8 +12,6 @@ import {
 import {
   ACCESS_RESTRICTIONS,
   type AccessRestriction,
-  EVENT_EXCLUSIONS,
-  type EventExclusion,
   PLACE_ACCESS_MAX_LENGTH,
   PLACE_ADDRESS_MAX_LENGTH,
   PLACE_DESCRIPTION_MAX_LENGTH,
@@ -67,7 +62,6 @@ type PlaceValues = Readonly<{
   address: string;
   accessInfo: string;
   accessRestriction: AccessRestriction;
-  eventExclusion: EventExclusion;
   latitude: number;
   longitude: number;
   visitRadiusM: number;
@@ -97,7 +91,6 @@ const FIELDS = {
   address: ["place-address", "Adres"],
   accessInfo: ["place-access", "Dostęp"],
   accessRestriction: ["place-access-restriction", "Wejście na teren"],
-  eventExclusion: ["place-event-exclusion", "Wydarzenia z kartą specjalną"],
   unavailableUntil: ["place-unavailable-until", "Do kiedy (włącznie)"],
   unavailableReason: ["place-unavailable-reason", "Powód"],
   unavailableMessage: ["place-unavailable-message", "Komunikat dla odkrywców"],
@@ -310,7 +303,8 @@ function PlaceFields({
       address: text("address"),
       accessInfo: text("accessInfo"),
       accessRestriction: text("accessRestriction"),
-      eventExclusion: text("eventExclusion"),
+      // No `eventExclusion` here: the mark for events has no field until E6-1b, and a body without
+      // it leaves the stored value as it is (a new place gets `none` in the database).
       latitude: parseNumberField(text("latitude")),
       longitude: parseNumberField(text("longitude")),
       visitRadiusM: parseNumberField(text("visitRadiusM")),
@@ -475,22 +469,6 @@ function PlaceFields({
             {ACCESS_RESTRICTIONS.map((value) => (
               <option key={value} value={value}>
                 {ACCESS_RESTRICTION_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field
-        id={FIELDS.eventExclusion[0]}
-        label="Wydarzenia z kartą specjalną"
-        help="Miejsca kultu, pamięci i tereny wojskowe nie biorą udziału w takich wydarzeniach: nie da się ich dodać do zakresu, a wizyta w nich nie daje karty."
-        invalidHint={hint("eventExclusion")}
-      >
-        {(aria) => (
-          <select {...aria} name="eventExclusion" defaultValue={stored?.eventExclusion ?? "none"}>
-            {EVENT_EXCLUSIONS.map((value) => (
-              <option key={value} value={value}>
-                {EVENT_EXCLUSION_LABELS[value]}
               </option>
             ))}
           </select>
