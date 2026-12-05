@@ -177,7 +177,7 @@ describe("validateUnavailability", () => {
   });
 
   it("refuses invisible formatting and control characters in the message", () => {
-    for (const mark of ["​", "‮", "⁦", "﻿", "\u0007", "\u0085"]) {
+    for (const mark of ["​", "‮", "⁦", "﻿", "\u0007", "\u0085", "­", "\uD800"]) {
       expect(
         validateUnavailability(input(TODAY, "works", `Remont${mark} potrwa dłużej.`), TODAY, null),
       ).toEqual({ ok: false, errors: ["unavailableMessage"] });
@@ -187,6 +187,29 @@ describe("validateUnavailability", () => {
     expect(
       validateUnavailability(input(TODAY, "works", "Remont\r\npotrwa dłużej."), TODAY, null).ok,
     ).toBe(true);
+  });
+
+  it("does not count fillers and the empty Braille pattern as characters of the message", () => {
+    for (const hidden of ["⠀", "ㅤ", "ᅟᅠ", "ﾠ", "͏"]) {
+      // Long enough to pass the length alone, but nothing visible.
+      expect(validateUnavailability(input(TODAY, "works", hidden.repeat(20)), TODAY, null)).toEqual(
+        {
+          ok: false,
+          errors: ["unavailableMessage"],
+        },
+      );
+      expect(
+        validateUnavailability(input(TODAY, "works", `Remont${hidden.repeat(10)}`), TODAY, null).ok,
+      ).toBe(false);
+    }
+    // Masked addresses, full width letters and emoji stay allowed (plain text, no link).
+    for (const plain of [
+      "Pisz: x[.]pl lub hxxp://x",
+      "ａｂｃｄｅｆｇｈｉｊｋ",
+      "Remont 🏗️ do wiosny",
+    ]) {
+      expect(validateUnavailability(input(TODAY, "works", plain), TODAY, null).ok).toBe(true);
+    }
   });
 
   it("counts characters, not UTF-16 units, as the database does", () => {

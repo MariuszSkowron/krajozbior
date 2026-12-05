@@ -25,7 +25,7 @@ import { searchAddress } from "./address-search";
 import { callApi } from "./curator-api";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
-import { fieldHints, parseNumberField } from "./failure-message";
+import { fieldHint, parseNumberField } from "./failure-message";
 import {
   describePin,
   formatCoordinate,
@@ -130,8 +130,10 @@ function PlaceFields({
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const refused = feedback?.kind === "error" ? feedback.fields : [];
+  // What was sent last: the sentence about hidden characters only when they are the cause.
+  const [sent, setSent] = useState<Readonly<Record<string, string>> | null>(null);
   const hint = (name: keyof typeof FIELDS) =>
-    refused.includes(name) ? fieldHints[name] : undefined;
+    refused.includes(name) ? fieldHint(name, sent) : undefined;
   const stored = props.mode === "edit" ? props.place : null;
   const today = props.mode === "edit" ? props.today : null;
   const storedState: StoredUnavailability = {
@@ -307,6 +309,13 @@ function PlaceFields({
     };
 
     setPending(true);
+    setSent({
+      name: values.name,
+      description: values.description,
+      address: values.address,
+      accessInfo: values.accessInfo,
+      unavailableMessage: draft.message,
+    });
 
     if (props.mode === "create") {
       const result = await callApi<{ placeId?: string } | null>(
@@ -471,6 +480,7 @@ function PlaceFields({
           setOn={stored?.unavailableSetOn ?? null}
           today={today}
           refused={refused}
+          sent={sent}
           active={wasActive}
           busy={pending}
           onClear={() => void clearState()}

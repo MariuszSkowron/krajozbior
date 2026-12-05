@@ -2,7 +2,11 @@ import { z } from "zod";
 
 import { normalizeLineBreaks } from "@/features/catalog/domain/collection";
 import { isUuid } from "@/features/catalog/domain/uuid";
-import { HIDDEN_CHARACTERS_MESSAGE, hasForbiddenCharacter } from "@/lib/text/forbidden-characters";
+import {
+  HIDDEN_CHARACTERS_MESSAGE,
+  hasForbiddenCharacter,
+  visibleLength,
+} from "@/lib/text/forbidden-characters";
 
 import { codePointLength, parseNewsBody, type NewsBodyError } from "./news-body";
 import {
@@ -93,38 +97,9 @@ const BODY_ERROR_MESSAGES: Readonly<Record<NewsBodyError, string>> = {
 // refused by the shared rule (N2: the database would store a lone surrogate as U+FFFD).
 export { hasForbiddenCharacter };
 
-// Characters with no visible shape: zero-width spaces and joiners, the word joiner,
-// the byte order mark, a soft hyphen, invisible operators, fillers, line and
-// paragraph separators. A title made only of them would show as an empty card (S5).
-function isInvisible(code: number): boolean {
-  return (
-    code === 0x00ad ||
-    code === 0x034f ||
-    code === 0x115f ||
-    code === 0x1160 ||
-    code === 0x180e ||
-    (code >= 0x200b && code <= 0x200d) ||
-    code === 0x2028 ||
-    code === 0x2029 ||
-    (code >= 0x2060 && code <= 0x2064) ||
-    code === 0x3164 ||
-    code === 0xfeff ||
-    code === 0xffa0
-  );
-}
-
-/** Length in characters without the invisible ones. */
-export function visibleLength(text: string): number {
-  let length = 0;
-
-  for (const char of text) {
-    if (!isInvisible(char.codePointAt(0) as number)) {
-      length += 1;
-    }
-  }
-
-  return length;
-}
+// The visible length (a title made only of invisible characters would show as an empty card, S5)
+// lives in the shared rule.
+export { visibleLength };
 
 function cleanText(value: string, multiline: boolean): string {
   const text = value.normalize("NFC");
