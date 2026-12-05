@@ -14,15 +14,16 @@ const SRC_ROOT = join(process.cwd(), "src");
 const APP_ROOT = join(SRC_ROOT, "app");
 
 // Uzasadnienia: docs/data-isolation.md, sekcja o bramce regulaminu, i komentarz w terms-gate.ts.
-const EXEMPT_ROUTES = new Set([
-  "api/auth/code/request/route.ts",
-  "api/auth/code/verify/route.ts",
-  "api/auth/login/route.ts",
-  "api/auth/logout/route.ts",
-  "api/me/terms-acceptance/route.ts",
-  "api/me/terms-decline/route.ts",
-  "api/me/account/deletion/route.ts",
-]);
+// Wyjątek to plik i lista metod bez bramki: nowa metoda zapisu w takim pliku musi wołać bramkę.
+const EXEMPT_ROUTES: Readonly<Record<string, readonly string[]>> = {
+  "api/auth/code/request/route.ts": ["POST"],
+  "api/auth/code/verify/route.ts": ["POST"],
+  "api/auth/login/route.ts": ["POST"],
+  "api/auth/logout/route.ts": ["POST"],
+  "api/me/terms-acceptance/route.ts": ["POST"],
+  "api/me/terms-decline/route.ts": ["POST"],
+  "api/me/account/deletion/route.ts": ["POST"],
+};
 
 // Wyjątki akcji serwera: plik (względem `src`) i nazwy eksportów, które nie wołają bramki.
 const EXEMPT_ACTIONS: Readonly<Record<string, readonly string[]>> = {
@@ -123,6 +124,11 @@ function exportedBindings(code: string): Binding[] {
     bindings.push({ exported: "*", local: "*", reexport: true });
   }
 
+  // Eksport domyślny nie ma stałej nazwy, więc nie da się go rzetelnie sprawdzić: liczy się jako błąd.
+  if (/^export\s+default\b/m.test(code)) {
+    bindings.push({ exported: "default", local: "default", reexport: true });
+  }
+
   return bindings;
 }
 
@@ -169,12 +175,16 @@ function ungatedExports(
     .map(({ exported }) => exported);
 }
 
-/** Procedury zapisu trasy (POST, PUT, PATCH, DELETE), które nie wołają bramki regulaminu. */
-export function ungatedWriteHandlers(source: string): string[] {
+/** Procedury zapisu trasy (POST, PUT, PATCH, DELETE), które nie wołają bramki regulaminu (poza wymienionymi metodami). */
+export function ungatedWriteHandlers(
+  source: string,
+  exemptMethods: readonly string[] = [],
+): string[] {
   return ungatedExports(
     source,
     { call: ROUTE_GATE_CALL, imported: ROUTE_GATE_IMPORT },
     (name) => WRITE_METHODS.has(name) || name === "*",
+    exemptMethods,
   );
 }
 
@@ -216,20 +226,27 @@ describe("the terms gate on write routes", () => {
   });
 
   for (const { path, key } of files) {
-    if (EXEMPT_ROUTES.has(key)) {
-      continue;
-    }
-
     it(`${key} calls the gate in every write handler`, () => {
-      expect(ungatedWriteHandlers(readFileSync(path, "utf8")), key).toEqual([]);
+      expect(
+        ungatedWriteHandlers(readFileSync(path, "utf8"), EXEMPT_ROUTES[key] ?? []),
+        key,
+      ).toEqual([]);
     });
   }
 
-  it("keeps the exemptions to routes that exist", () => {
-    const keys = new Set(files.map((file) => file.key));
+  it("keeps the exemptions to routes and methods that exist", () => {
+    const sources = new Map(files.map((file) => [file.key, readFileSync(file.path, "utf8")]));
 
-    for (const exempt of EXEMPT_ROUTES) {
-      expect(keys.has(exempt), exempt).toBe(true);
+    for (const [key, methods] of Object.entries(EXEMPT_ROUTES)) {
+      const source = sources.get(key);
+
+      expect(source, key).toBeDefined();
+
+      for (const method of methods) {
+        expect(source, `${key}: ${method}`).toMatch(
+          new RegExp(`export\\s+(?:async\\s+)?function\\s+${method}\\b`),
+        );
+      }
     }
   });
 });
@@ -329,6 +346,26 @@ describe("the guard detects every way of writing a handler (in-memory sources)",
         `${IMPORT}export async function POST(r) {\n  const denied = await requireAcceptedTerms(r);\n  return denied ?? ok();\n}\n\nexport const DELETE = (r) => withAcceptedTerms(r, () => ok());\n`,
       ),
     ).toEqual([]);
+  });
+
+  it("exempts only the listed methods of an exempt route file", () => {
+    const source = "export async function POST() {}\nexport async function DELETE() {}\n";
+
+    expect(ungatedWriteHandlers(source, ["POST"])).toEqual(["DELETE"]);
+    expect(ungatedWriteHandlers(source, ["POST", "DELETE"])).toEqual([]);
+  });
+
+  it("flags a default export in a server action file", () => {
+    expect(
+      ungatedServerActions(
+        '"use server";\n\nexport default async function save() {\n  return 1;\n}\n',
+      ),
+    ).toEqual(["default"]);
+    expect(
+      ungatedServerActions(
+        `"use server";\n${'import { shellTermsAccepted } from "@/app/shell/terms-state";\n'}\nexport default async function save() {\n  await shellTermsAccepted();\n}\n`,
+      ),
+    ).toEqual(["default"]);
   });
 
   it("ignores read handlers and type exports", () => {
