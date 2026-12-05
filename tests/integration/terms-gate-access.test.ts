@@ -115,6 +115,23 @@ vi.mock("@/features/visits/infrastructure/visit-deps", async () => {
     }),
   };
 });
+vi.mock("@/features/catalog/infrastructure/catalog-deps", async () => {
+  const { runInUserContext, runInGuestContext } = await import("@/lib/db/user-context");
+  const { postgresCatalogRepository: repository } =
+    await import("@/features/catalog/infrastructure/postgres-catalog-repository");
+  const { randomInt } = await import("node:crypto");
+
+  return {
+    getCatalogDeps: () => ({
+      withUserContext: (actor: { id: string }, work: never) =>
+        runInUserContext(state.app.em, actor, work),
+      withGuestContext: (work: never) => runInGuestContext(state.app.em, work),
+      limiter: { reserve: async () => ({ allowed: true }) },
+      repository,
+      random: (max: number) => randomInt(max),
+    }),
+  };
+});
 vi.mock("@/features/reports/infrastructure/reports-deps", async () => {
   const { runInUserContext } = await import("@/lib/db/user-context");
   const { postgresReportsRepository: repository } =
@@ -170,12 +187,19 @@ const call = (
     ),
   );
 
+// Kolumna właściciela wiersza: domyślnie `user_id`.
+const ownerColumn: Record<string, string> = {
+  user_collections: "owner_user_id",
+  place_reports: "author_id",
+};
+
 const count = async (table: string, userId: string) =>
   Number(
     (
-      await admin$<{ n: string }>(`select count(*) as n from public.${table} where user_id = $1`, [
-        userId,
-      ])
+      await admin$<{ n: string }>(
+        `select count(*) as n from public.${table} where ${ownerColumn[table] ?? "user_id"} = $1`,
+        [userId],
+      )
     )[0]!.n,
   );
 
@@ -193,7 +217,7 @@ const writes: Write[] = [
   {
     name: "własna kolekcja (POST /api/me/own-collections)",
     table: "user_collections",
-    expectedStatuses: [201],
+    expectedStatuses: [200],
     send: () =>
       call(routes.own!.POST!, "POST", "/api/me/own-collections", {
         title: "Wieże ciśnień",
@@ -262,7 +286,10 @@ const writes: Write[] = [
     table: "visits",
     expectedStatuses: [200, 201],
     send: () =>
-      call(routes.past!.POST!, "POST", "/api/me/visits/past", { placeIds: [otherPlaceId] }),
+      call(routes.past!.POST!, "POST", "/api/me/visits/past", {
+        placeIds: [otherPlaceId],
+        date: { precision: "year", value: "2020" },
+      }),
   },
 ];
 
@@ -398,10 +425,10 @@ describe("the terms gate on the server", () => {
       // Po akceptacji ta sama próba zapisu przechodzi (bramka czyta bieżący stan konta).
       const write = await writes[0]!.send();
 
-      expect(write.status).toBe(201);
+      expect(write.status).toBe(200);
 
       await admin$(`delete from public.terms_acceptance where user_id = $1`, [plain.id]);
-      await admin$(`delete from public.user_collections where user_id = $1`, [plain.id]);
+      await admin$(`delete from public.user_collections where owner_user_id = $1`, [plain.id]);
     });
 
     it("can decline the terms without accepting first", async () => {
@@ -420,7 +447,11 @@ describe("the terms gate on the server", () => {
         const before = await count(write.table, accepted.id);
         const response = await write.send();
 
-        expect(write.expectedStatuses, `status ${response.status}`).toContain(response.status);
+        const text = await response.clone().text();
+
+        expect(write.expectedStatuses, `status ${response.status} ${text}`).toContain(
+          response.status,
+        );
         expect(await count(write.table, accepted.id)).toBe(before + 1);
       });
     }
@@ -432,10 +463,10 @@ describe("the terms gate on the server", () => {
         routes.curatorCollections!.POST!,
         "POST",
         "/api/curator/collections",
-        { organizationId, title: "Szkic z regulaminem", region: "pomorskie" },
+        { title: "Szkic z regulaminem", region: "pomorskie" },
       );
 
-      expect(response.status).not.toBe(403);
+      expect(response.status, await response.clone().text()).toBe(201);
     });
   });
 
