@@ -59,6 +59,67 @@ describe("proxy coverage and caching", () => {
     },
   );
 
+  describe("Server Action posts from another origin", () => {
+    const post = (headers: Record<string, string>, path = "/") =>
+      proxy(
+        new NextRequest(`http://127.0.0.1:3000${path}`, {
+          method: "POST",
+          headers: { host: "127.0.0.1:3000", ...headers },
+        }),
+      );
+    const fetchAction = { "next-action": "40abc" };
+    const formAction = { "content-type": "multipart/form-data; boundary=x" };
+
+    it.each([
+      ["a fetch action", fetchAction],
+      ["a form action", formAction],
+    ])("answers %s with a quiet 403, not Next.js's 500", (_name, kind) => {
+      for (const origin of ["http://localhost:3000", "https://evil.example", "null"]) {
+        const response = post({ ...kind, origin });
+
+        expect(response.status).toBe(403);
+        expect(response.headers.get("x-middleware-next")).toBeNull();
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
+      }
+    });
+
+    it("compares with x-forwarded-host first, like Next.js", () => {
+      const forwarded = { "x-forwarded-host": "app.example, proxy.internal" };
+
+      expect(post({ ...fetchAction, ...forwarded, origin: "https://app.example" }).status).toBe(
+        200,
+      );
+      expect(post({ ...fetchAction, ...forwarded, origin: "http://127.0.0.1:3000" }).status).toBe(
+        403,
+      );
+    });
+
+    it("lets through a same-origin action", () => {
+      const response = post({ ...fetchAction, origin: "http://127.0.0.1:3000" });
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+    });
+
+    it("lets through an action with no Origin, as before", () => {
+      expect(post(fetchAction).status).toBe(200);
+      expect(post(formAction).status).toBe(200);
+    });
+
+    it("does not touch a GET or a plain POST that is not an action", () => {
+      const get = proxy(
+        new NextRequest("http://127.0.0.1:3000/", {
+          headers: { host: "127.0.0.1:3000", origin: "https://evil.example" },
+        }),
+      );
+
+      expect(get.status).toBe(200);
+      expect(post({ origin: "https://evil.example", "content-type": "text/plain" }).status).toBe(
+        200,
+      );
+    });
+  });
+
   it("does not set the security headers, which come from next.config.ts", () => {
     const response = at("/");
 
