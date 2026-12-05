@@ -138,6 +138,7 @@ export async function updatePlace(
       address: input.address ?? current.address,
       accessInfo: input.accessInfo ?? current.accessInfo,
       accessRestriction: input.accessRestriction ?? current.accessRestriction,
+      eventExclusion: input.eventExclusion ?? current.eventExclusion,
       latitude: input.latitude ?? current.latitude,
       longitude: input.longitude ?? current.longitude,
       visitRadiusM: input.visitRadiusM ?? current.visitRadiusM,

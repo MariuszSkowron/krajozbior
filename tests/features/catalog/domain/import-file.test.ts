@@ -88,6 +88,43 @@ describe("access restriction of a place (E1-S11)", () => {
   });
 });
 
+describe("the mark of a place for events (E6, D-E6-11 pkt 6)", () => {
+  it("leaves the mark unnamed when the record has no field", () => {
+    const result = parseImportFile(fullFile);
+
+    expect(result.ok && result.places.map((item) => item.input.eventExclusion)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it.each(["none", "worship", "memorial", "military"])("accepts %s in both profiles", (value) => {
+    for (const profile of ["full", "public"] as const) {
+      const base = profile === "full" ? fullFile : publicFile;
+      const content = edited((items) => {
+        items[4]!.event_exclusion = value;
+      }, base);
+      const result = parseImportFile(content, { profile });
+
+      expect(result.ok && result.places[1]?.input.eventExclusion).toBe(value);
+    }
+  });
+
+  it("refuses an unknown value with the path of the field and no text from the file", () => {
+    const errors = errorsOf(
+      edited((items) => {
+        items[4]!.event_exclusion = "cmentarz";
+      }),
+    );
+
+    expect(
+      errors.some((error) => error.line === 5 && error.path.startsWith("event_exclusion")),
+    ).toBe(true);
+    expect(JSON.stringify(errors)).not.toContain("cmentarz");
+  });
+});
+
 describe("the fixtures", () => {
   it("full fixture passes and is normalized for the loader", () => {
     const result = parseImportFile(fullFile);

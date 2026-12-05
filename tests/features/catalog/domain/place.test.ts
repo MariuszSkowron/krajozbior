@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { validatePlaceInput } from "@/features/catalog/domain/place";
+import { isEventExclusion, validatePlaceInput } from "@/features/catalog/domain/place";
 
 const valid = { name: " Wieża ", latitude: 54.09, longitude: 18.78 };
 
@@ -45,6 +45,29 @@ describe("validatePlaceInput", () => {
       });
     },
   );
+
+  it("leaves the mark for events out when it is not named, and keeps a named one", () => {
+    expect(validatePlaceInput(valid)).not.toHaveProperty("value.eventExclusion");
+
+    for (const eventExclusion of ["none", "worship", "memorial", "military"] as const) {
+      expect(validatePlaceInput({ ...valid, eventExclusion })).toMatchObject({
+        ok: true,
+        value: { eventExclusion },
+      });
+    }
+  });
+
+  it.each(["church", "", null, 3])("rejects the mark for events %j", (eventExclusion) => {
+    expect(validatePlaceInput({ ...valid, eventExclusion })).toEqual({
+      ok: false,
+      errors: ["eventExclusion"],
+    });
+  });
+
+  it("tells a value from the list apart from any other", () => {
+    expect(isEventExclusion("military")).toBe(true);
+    expect(isEventExclusion("church")).toBe(false);
+  });
 
   it.each([
     [{ visitRadiusM: 49 }, "visitRadiusM"],
