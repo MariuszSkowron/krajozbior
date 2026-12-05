@@ -262,6 +262,53 @@ export class Migration20261205210000_collection_events extends Migration {
         for each row execute function collection_events_guard_time();
     `);
 
+    // --- collection_events: states (D-E6-4, owner's decision after review A of E6-1a) ----------
+    // A new event is a draft or announced (never cancelled), and an announced one starts in the
+    // future. Only `draft -> announced` and `announced -> cancelled` change the state; a
+    // cancellation is final (nothing leaves `cancelled`). Announcing, and moving the start of an
+    // announced event, never put the start in the past. A running event keeps its start (the time
+    // guard). Named so that it runs right after the time guard and before the locks of the rest.
+    this.addSql(`
+      create function collection_events_guard_state() returns trigger
+      language plpgsql
+      set search_path = ''
+      as $$
+      begin
+        if tg_op = 'INSERT' then
+          if new.status = 'cancelled' then
+            raise exception 'a new event is a draft or announced'
+              using errcode = '23514', constraint = 'collection_events_state';
+          end if;
+        elsif new.status is distinct from old.status then
+          if old.status = 'cancelled' then
+            raise exception 'a cancelled event stays cancelled'
+              using errcode = '23514', constraint = 'collection_events_state';
+          end if;
+
+          if new.status = 'cancelled' and old.status <> 'announced' then
+            raise exception 'only an announced event is cancelled'
+              using errcode = '23514', constraint = 'collection_events_state';
+          end if;
+        end if;
+
+        if new.status = 'announced'
+           and (tg_op = 'INSERT' or old.status <> 'announced'
+                or new.starts_at is distinct from old.starts_at)
+           and new.starts_at <= clock_timestamp() then
+          raise exception 'an announced event starts in the future'
+            using errcode = '23514', constraint = 'collection_events_starts_in_past';
+        end if;
+
+        return new;
+      end
+      $$;
+    `);
+    this.addSql(`revoke all on function collection_events_guard_state() from public;`);
+    this.addSql(`
+      create trigger collection_events_ab_state before insert or update on collection_events
+        for each row execute function collection_events_guard_state();
+    `);
+
     // --- collection_events: announcing (D-E6-11 pkt 2, N-2) --------------------------------------
     // Only three shapes are checked: an insert as `announced`, the move to `announced`, and a
     // change of `scope` of an announced event. Other changes (a later end of a running event, the
@@ -572,6 +619,7 @@ export class Migration20261205210000_collection_events extends Migration {
     this.addSql(`drop function collection_event_places_guard();`);
     this.addSql(`drop function collection_events_guard_overlap();`);
     this.addSql(`drop function collection_events_guard_announce();`);
+    this.addSql(`drop function collection_events_guard_state();`);
     this.addSql(`drop function collection_events_guard_time();`);
     this.addSql(`alter table places drop column event_exclusion;`);
   }

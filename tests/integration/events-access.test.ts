@@ -177,17 +177,17 @@ async function announcedEvent(
 async function moveWindow(eventId: string, starts: string, ends: string): Promise<void> {
   await withClient(db.adminUrl, async (client) => {
     await client.query("begin");
-    await client.query(
-      "alter table public.collection_events disable trigger collection_events_a_time",
-    );
+    for (const trigger of ["collection_events_a_time", "collection_events_ab_state"]) {
+      await client.query(`alter table public.collection_events disable trigger ${trigger}`);
+    }
     await client.query(
       `update public.collection_events
           set starts_at = now() + $2::interval, ends_at = now() + $3::interval where id = $1`,
       [eventId, starts, ends],
     );
-    await client.query(
-      "alter table public.collection_events enable trigger collection_events_a_time",
-    );
+    for (const trigger of ["collection_events_a_time", "collection_events_ab_state"]) {
+      await client.query(`alter table public.collection_events enable trigger ${trigger}`);
+    }
     await client.query("commit");
   });
 }
@@ -425,6 +425,7 @@ describe("events with a special card", () => {
           "collection_event_places_scope_check",
           "collection_events_guard_announce",
           "collection_events_guard_overlap",
+          "collection_events_guard_state",
           "collection_events_guard_time",
         ].sort(),
       );
@@ -737,6 +738,145 @@ describe("events with a special card", () => {
       );
 
       expect(grants[0]).toEqual({ auth: false, ops: false });
+    });
+  });
+
+  // Review A of E6-1a: the states are guarded in the database, on raw statements. A cancellation
+  // is final (the owner's decision): `cancelled` is reached only from `announced`, and nothing
+  // leaves it.
+  describe("states and the start of an announced event (review A)", () => {
+    const insertEvent = (
+      collectionId: string,
+      status: string,
+      starts: string,
+      ends: string,
+      actor: { id: string } | null = curA,
+    ) =>
+      app$<{ id: string }>(
+        actor,
+        `insert into public.collection_events
+           (collection_id, organization_id, name, starts_at, ends_at, scope, status,
+            expected_attendance)
+         values ($1, $2, 'Noc Muzeów', now() + $3::interval, now() + $4::interval, 'all_places',
+                 $5, case when $5 = 'draft' then null else 'up_to_100' end)
+         returning id`,
+        [collectionId, orgA, starts, ends, status],
+      );
+    const update = (eventId: string, set: string) =>
+      app$(curA, `update public.collection_events set ${set} where id = $1 returning id`, [
+        eventId,
+      ]);
+    const state = async (work: Promise<unknown>) => {
+      const error = await failure(work);
+
+      return `${error.code}/${error.constraint}`;
+    };
+
+    it("refuses a new cancelled event and a new announced event that starts in the past", async () => {
+      const { collectionId } = await seedCollection(orgA, 2);
+
+      expect(await state(insertEvent(collectionId, "cancelled", "1 day", "26 hours"))).toBe(
+        "23514/collection_events_state",
+      );
+      expect(await state(insertEvent(collectionId, "cancelled", "-2 hours", "1 hour"))).toBe(
+        "23514/collection_events_state",
+      );
+      expect(await state(insertEvent(collectionId, "announced", "-2 hours", "1 hour"))).toBe(
+        "23514/collection_events_starts_in_past",
+      );
+      expect(await state(insertEvent(collectionId, "announced", "-1 second", "2 hours"))).toBe(
+        "23514/collection_events_starts_in_past",
+      );
+    });
+
+    it("lets a draft be created at any time and a future announced event be created", async () => {
+      const { collectionId } = await seedCollection(orgA, 2);
+
+      expect(await insertEvent(collectionId, "draft", "-2 days", "-47 hours")).toHaveLength(1);
+      expect(await insertEvent(collectionId, "announced", "1 day", "26 hours")).toHaveLength(1);
+    });
+
+    it("refuses to announce a draft whose start has passed or moves into the past, and lets a future one through", async () => {
+      const { collectionId } = await seedCollection(orgA, 2);
+      const [past] = await insertEvent(collectionId, "draft", "-2 hours", "1 hour");
+      const [moving] = await insertEvent(collectionId, "draft", "2 days", "50 hours");
+      const [future] = await insertEvent(collectionId, "draft", "2 days", "50 hours");
+      const announceSet = "status = 'announced', expected_attendance = 'up_to_100'";
+
+      // A started draft is frozen by the time guard, which runs first.
+      expect(await state(update(past!.id, announceSet))).toBe("23514/collection_events_started");
+      // A not yet started draft announced together with a start in the past: the state guard.
+      expect(
+        await state(
+          update(
+            moving!.id,
+            `${announceSet}, starts_at = now() - interval '1 hour', ends_at = now() + interval '2 hours'`,
+          ),
+        ),
+      ).toBe("23514/collection_events_starts_in_past");
+      expect(await update(future!.id, announceSet)).toHaveLength(1);
+    });
+
+    it("does not let the start of an announced event move into the past", async () => {
+      const { collectionId } = await seedCollection(orgA, 2);
+      const [event] = await insertEvent(collectionId, "announced", "1 day", "26 hours");
+
+      expect(
+        await state(
+          update(
+            event!.id,
+            "starts_at = now() - interval '1 hour', ends_at = now() + interval '2 hours'",
+          ),
+        ),
+      ).toBe("23514/collection_events_starts_in_past");
+      expect(
+        await update(
+          event!.id,
+          "starts_at = now() + interval '3 days', ends_at = now() + interval '3 days 2 hours'",
+        ),
+      ).toHaveLength(1);
+      // Another field of the event, the start unchanged: still allowed.
+      expect(await update(event!.id, "name = 'Inna nazwa'")).toHaveLength(1);
+    });
+
+    it("cancels only an announced event", async () => {
+      const { collectionId } = await seedCollection(orgA, 2);
+      const [draft] = await insertEvent(collectionId, "draft", "1 day", "26 hours");
+      const [announced] = await insertEvent(collectionId, "announced", "3 days", "74 hours");
+
+      expect(await state(update(draft!.id, "status = 'cancelled'"))).toBe(
+        "23514/collection_events_state",
+      );
+      expect(
+        await update(announced!.id, "status = 'cancelled', version = version + 1"),
+      ).toHaveLength(1);
+    });
+
+    it("keeps a cancellation final, before and after the start", async () => {
+      const { collectionId } = await seedCollection(orgA, 2);
+      const [before] = await insertEvent(collectionId, "announced", "1 day", "26 hours");
+      const [running] = await insertEvent(collectionId, "announced", "5 days", "126 hours");
+
+      await update(before!.id, "status = 'cancelled'");
+      await update(running!.id, "status = 'cancelled'");
+      await makeRunning(running!.id);
+
+      for (const id of [before!.id, running!.id]) {
+        for (const to of ["announced", "draft"]) {
+          const set = `status = '${to}', expected_attendance = 'up_to_100'`;
+          const code = (await failure(update(id, set))).code;
+
+          expect(code, `${id} -> ${to}`).toBe("23514");
+        }
+      }
+
+      // The state error comes first for an event that has not started.
+      expect(await state(update(before!.id, "status = 'announced'"))).toBe(
+        "23514/collection_events_state",
+      );
+      expect(await state(update(before!.id, "status = 'draft'"))).toBe(
+        "23514/collection_events_state",
+      );
     });
   });
 
