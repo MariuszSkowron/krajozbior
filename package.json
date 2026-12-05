@@ -72,5 +72,8 @@
     "typescript": "^5",
     "vite": "^8.4.0",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1"
   }
 }
