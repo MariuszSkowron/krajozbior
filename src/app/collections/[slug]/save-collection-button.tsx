@@ -8,12 +8,16 @@ import styles from "@/app/my/collections/collections.module.css";
 import { changeSavedCollection } from "@/app/saved-collection-request";
 import { useHydrated } from "@/app/use-hydrated";
 
+import { consumeSaveIntent } from "./save-intent-marker";
+
 type Props = {
   collectionId: string;
   initialSaved: boolean;
   /**
-   * The person came from "Tak, zakładam konto" on this page: the save is made once on arrival
-   * (the same call as the click) and `cleanPath` replaces the address, so a reload does not repeat it.
+   * The address carries `?zapisz=1`: the save is made once on arrival (the same call as the click)
+   * only when this tab holds the marker left by the click on "Tak, zakładam konto" or "Mam konto"
+   * for this collection (see `save-intent-marker.ts`). Without the marker nothing is saved. In both
+   * cases `cleanPath` replaces the address, so a reload does not repeat it.
    */
   autoSave?: boolean;
   cleanPath?: string;
@@ -37,6 +41,9 @@ export function SaveCollectionButton({
   const [error, setError] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
   const [changes, setChanges] = useState(0);
+  // Changes made by a click: only these move the focus and the view. The automatic save on
+  // arrival only announces itself in the status region.
+  const [clickChanges, setClickChanges] = useState(0);
   const actionRef = useRef<HTMLDivElement>(null);
   // The button on show (removal or save): the one that had the focus is gone after a change.
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -44,13 +51,13 @@ export function SaveCollectionButton({
   // After a change the confirmation and the buttons come into view above the bottom bar, and the
   // focus goes to the button that took the place of the pressed one.
   useEffect(() => {
-    if (changes > 0) {
+    if (clickChanges > 0) {
       revealResult(actionRef.current);
       buttonRef.current?.focus({ preventScroll: true });
     }
-  }, [changes]);
+  }, [clickChanges]);
 
-  async function toggle() {
+  async function toggle(automatic = false) {
     setPending(true);
     setError(null);
 
@@ -60,6 +67,9 @@ export function SaveCollectionButton({
       setSaved(!saved);
       setRemoved(saved);
       setChanges(changes + 1);
+      if (!automatic) {
+        setClickChanges(clickChanges + 1);
+      }
       router.refresh();
     } else {
       setError(change.message);
@@ -76,11 +86,20 @@ export function SaveCollectionButton({
     }
 
     autoSaveStarted.current = true;
-    void toggle().then(() => {
+
+    // The marker is deleted by `consumeSaveIntent` before the request is sent.
+    const confirmed = consumeSaveIntent(collectionId);
+    const cleanAddress = () => {
       if (cleanPath !== undefined) {
         router.replace(cleanPath, { scroll: false });
       }
-    });
+    };
+
+    if (confirmed) {
+      void toggle(true).then(cleanAddress);
+    } else {
+      cleanAddress();
+    }
     // Once, on arrival: `toggle` closes over the state of this first render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSave]);

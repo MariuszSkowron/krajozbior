@@ -53,6 +53,7 @@ import { CollectionPlaces } from "./collection-places";
 import { PlaceTile } from "./place-tile";
 import { LandLineText, RelatedCollections, type RelatedProgress } from "./related-collections";
 import { SaveCollectionButton } from "./save-collection-button";
+import { SaveIntentLink } from "./save-intent-link";
 
 // Rendered on every request and never cached by a shared cache (src/proxy.ts
 // sets `Cache-Control: private, no-store`): later this page also shows the
@@ -309,9 +310,13 @@ export default async function CollectionPage({
             {/* Pytanie jest zwykłym akapitem, nie nagłówkiem: pod `h1` okładki następuje `h2`
                 „Miejsca w kolekcji”. */}
             <p className={panelStyles.guestQuestion}>Chcesz dodać tę kolekcję do swoich?</p>
-            <Link className="button button--primary" href={album.signupHref}>
+            <SaveIntentLink
+              className="button button--primary"
+              href={album.signupHref}
+              collectionId={collection.id}
+            >
               Tak, zakładam konto
-            </Link>
+            </SaveIntentLink>
             <Link className="button button--outline" href={album.loginHref}>
               Mam konto
             </Link>

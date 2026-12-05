@@ -85,8 +85,63 @@ async function signUpFromCollection(page: Page, email: string) {
   await expect(page).not.toHaveURL(/\/login/);
 }
 
+// A new account that accepted the terms (the screen "Zanim zaczniesz" and the welcome card are
+// passed), left on the home page.
+async function newAcceptedAccount(page: Page, email: string) {
+  const known = new Set(await outboxFiles());
+
+  await page.goto("/login/zaloz-konto");
+  await page.locator("#code-request-email").fill(email);
+  await page.getByRole("button", { name: "Wyślij kod" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toContainText("kod jest już w drodze");
+  await page.locator("#code-verify-code").fill(await codeFor(email, known));
+  await page.getByRole("button", { name: "Załóż konto", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+  await page.getByLabel(/Akceptuję regulamin/).check();
+  await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+  await skipWelcomeScene(page);
+}
+
 test.describe("saving the collection after signing up from its page", () => {
   test.skip(!password, "needs a seeded database");
+
+  test("no-marker: an address with ?zapisz=1 and no marker of this tab saves nothing", async ({
+    page,
+  }) => {
+    const email = newAddress("nomarker");
+
+    await newAcceptedAccount(page, email);
+
+    // The same entry as a link from another site would make: the address alone, no click on
+    // "Tak, zakładam konto" or "Mam konto" in this tab.
+    await page.goto(`/collections/${DEMO_SLUG}?zapisz=1`);
+    await expect(page.getByRole("button", { name: "Zapisuję kolekcję" })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/collections/${DEMO_SLUG}$`));
+    expect(await savedCount(email)).toBe(0);
+    await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toHaveCount(0);
+  });
+
+  test('the collection is saved after signing in with "Mam konto"', async ({ page }) => {
+    const email = newAddress("login");
+
+    await newAcceptedAccount(page, email);
+    await page.context().clearCookies();
+
+    const known = new Set(await outboxFiles());
+
+    await page.goto(`/collections/${DEMO_SLUG}`);
+    await page.getByRole("link", { name: "Mam konto", exact: true }).click();
+    await page.locator("#code-request-email").fill(email);
+    await page.getByRole("button", { name: "Wyślij kod" }).click();
+    await expect(page.getByRole("main").getByRole("status")).toContainText("kod jest już w drodze");
+    await page.locator("#code-verify-code").fill(await codeFor(email, known));
+    await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/collections/${DEMO_SLUG}$`));
+    await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
+    await expect(page.getByText("Zapisano w „Moich kolekcjach”.")).toBeVisible();
+    expect(await savedCount(email)).toBe(1);
+  });
 
   test("the collection is saved once the new account got through the terms and the welcome card", async ({
     page,
