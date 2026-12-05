@@ -23,8 +23,12 @@ describe("renderStaffSignInNoticeEmail", () => {
     expect(email.text).toContain(
       "Zalogowano na Twoje konto administratora: 5 grudnia 2026, 14:32.",
     );
-    expect(email.text).toContain("To nie Ty?");
-    expect(email.text).toContain("npm run auth:create-admin");
+    expect(email.text).toContain(
+      "To nie Ty? Od razu ustaw nowe hasło: na swoim komputerze uruchom skrypt wdrożenia z opcją -Admin (wdroz.ps1 -Admin).",
+    );
+    expect(email.text).toContain("Nowe hasło kończy też wszystkie otwarte sesje tego konta.");
+    expect(email.text).not.toContain("npm run auth:create-admin");
+    expect(email.text).not.toContain("na serwerze");
     expect(email.html).toContain("5 grudnia 2026, 14:32");
     expect(email.html).toContain('lang="pl"');
   });

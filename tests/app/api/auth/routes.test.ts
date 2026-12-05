@@ -746,7 +746,8 @@ describe("POST /api/auth/login: e-mail to the administrator who signed in", () =
     expect(message.to).toBe("owner@example.test");
     expect(message.tag).toBe("staff_sign_in_notice");
     expect(message.subject).toContain("administratora");
-    expect(message.text).toContain("auth:create-admin");
+    expect(message.text).toContain("wdroz.ps1 -Admin");
+    expect(message.text).toContain("Nowe hasło kończy też wszystkie otwarte sesje tego konta.");
   });
 
   it("sends nothing after a failed sign-in, a throttled one or for another role", async () => {

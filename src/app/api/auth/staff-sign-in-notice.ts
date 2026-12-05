@@ -18,6 +18,7 @@ export async function notifyStaffSignIn(email: string, at: Date = new Date()): P
       siteUrl: getAuthEnv().BETTER_AUTH_URL ?? LOCAL_SITE_URL,
     });
     const result = await getEmailSender().send({
+      // The address typed at sign-in, normalized, is the account's address: Better Auth finds the account only on an exact match after lower-casing.
       to: normalizeEmail(email),
       tag: "staff_sign_in_notice",
       ...message,

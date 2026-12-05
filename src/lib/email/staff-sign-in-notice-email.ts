@@ -32,10 +32,11 @@ export function formatWarsawMoment(at: Date): string {
   return `${WARSAW_DATE.format(at)}, ${WARSAW_CLOCK.format(at)}`;
 }
 
-// What to do when the sign-in was not the administrator's own: the command resets the password
-// and ends every open session of the account (scripts/create-admin.ts).
+// What to do when the sign-in was not the administrator's own: the deploy script with -Admin
+// sets a new password, and the new password also ends every open session of the account.
 const WHAT_TO_DO =
-  "To nie Ty? Na serwerze ustaw nowe hasło poleceniem npm run auth:create-admin — kończy ono też wszystkie otwarte sesje tego konta.";
+  "To nie Ty? Od razu ustaw nowe hasło: na swoim komputerze uruchom skrypt wdrożenia z opcją -Admin (wdroz.ps1 -Admin).";
+const SESSIONS_ENDED = "Nowe hasło kończy też wszystkie otwarte sesje tego konta.";
 
 // The message holds only the moment of the sign-in and the fixed footer: no address of the
 // device, no browser, no account details. The footer addresses are plain text, not links.
@@ -72,7 +73,7 @@ export function renderStaffSignInNoticeEmail(input: StaffSignInNoticeInput): Ren
 
   return render(
     `Zalogowano na konto administratora (${APP_NAME})`,
-    [`Zalogowano na Twoje konto administratora: ${moment}.`, WHAT_TO_DO],
+    [`Zalogowano na Twoje konto administratora: ${moment}.`, WHAT_TO_DO, SESSIONS_ENDED],
     input.siteUrl,
   );
 }
