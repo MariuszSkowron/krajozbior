@@ -107,6 +107,11 @@ export class Migration20261205210000_collection_events extends Migration {
     this.addSql(
       `create index collection_events_organization_id_idx on collection_events (organization_id);`,
     );
+    // The partial index below skips drafts and cancelled events; the cascade of a deleted
+    // collection (and its foreign key) looks every event of the collection up by this column.
+    this.addSql(
+      `create index collection_events_collection_id_idx on collection_events (collection_id);`,
+    );
     this.addSql(`
       create index collection_events_announced_idx on collection_events (collection_id, starts_at)
         where status = 'announced';

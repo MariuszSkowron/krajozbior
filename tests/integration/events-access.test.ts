@@ -435,6 +435,16 @@ describe("events with a special card", () => {
       }
     });
 
+    it("indexes the collection of every event, drafts and cancelled ones included, for the cascade", async () => {
+      const indexes = await admin$<{ indexdef: string }>(
+        `select indexdef from pg_indexes
+          where tablename = 'collection_events' and indexdef like '%(collection_id)%'`,
+      );
+
+      expect(indexes).toHaveLength(1);
+      expect(indexes[0]!.indexdef).not.toContain(" WHERE ");
+    });
+
     it("lets whoever may delete a row of the scope lock its event: the two policies are the same (M2)", async () => {
       const [{ del }] = await admin$<{ del: string }>(
         `select qual as del from pg_policies
