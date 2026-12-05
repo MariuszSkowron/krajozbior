@@ -354,6 +354,16 @@ describe("LegendaryEmblem (D-56 pkt 1)", () => {
     expect(new Set(drawings).size).toBe(legendaryCategories.length);
   });
 
+  it("emblemat „krajozbior” to znak marki: trzy baszty w ramie i dwie drogi, bez starej pieczęci", () => {
+    const html = render(createElement(LegendaryEmblem, { category: "krajozbior" }));
+
+    // Kontur znaku: 10 obrysów (2 ramy, 3 baszty z korpusem po 2, 2 drogi), bez wypełnień.
+    expect(html.match(/<path /g)).toHaveLength(10);
+    expect(html).toContain("scale(0.12)");
+    // Pierścień obwodowy zostaje jak w pozostałych emblematach; kropek starej pieczęci nie ma.
+    expect(html.match(/<circle /g)).toHaveLength(1);
+  });
+
   it.each(legendaryCategories)("zasłona %s pokazuje emblemat i nazwę kategorii tekstem", (c) => {
     const html = render(
       createElement(LegendaryCardReveal, { card: { ...sampleCard, category: c } }),
