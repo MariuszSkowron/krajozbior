@@ -940,6 +940,22 @@ describe("events with a special card", () => {
       );
     });
 
+    it("does not take an announced event back to a draft, even before the start", async () => {
+      const { collectionId } = await seedCollection(orgA, 2);
+      const [announced] = await insertEvent(collectionId, "announced", "1 day", "26 hours");
+
+      expect(await state(update(announced!.id, "status = 'draft'"))).toBe(
+        "23514/collection_events_state",
+      );
+      expect(
+        await state(update(announced!.id, "status = 'draft', expected_attendance = null")),
+      ).toBe("23514/collection_events_state");
+
+      // It can still be edited (the start stays in the future) and cancelled.
+      await update(announced!.id, "name = 'Nowa nazwa', version = version + 1");
+      await update(announced!.id, "status = 'cancelled'");
+    });
+
     it("freezes a cancelled event and cancels without any other change", async () => {
       const { collectionId } = await seedCollection(orgA, 2);
       const [cancelled] = await insertEvent(collectionId, "announced", "1 day", "26 hours");

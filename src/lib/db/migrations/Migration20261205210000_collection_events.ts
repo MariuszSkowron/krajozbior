@@ -291,6 +291,11 @@ export class Migration20261205210000_collection_events extends Migration {
               using errcode = '23514', constraint = 'collection_events_state';
           end if;
 
+          if old.status = 'announced' and new.status = 'draft' then
+            raise exception 'an announced event is edited or cancelled, not taken back to a draft'
+              using errcode = '23514', constraint = 'collection_events_state';
+          end if;
+
           if new.status = 'cancelled' and old.status <> 'announced' then
             raise exception 'only an announced event is cancelled'
               using errcode = '23514', constraint = 'collection_events_state';
