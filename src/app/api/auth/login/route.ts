@@ -83,7 +83,15 @@ export async function POST(request: Request) {
     if (result.actor.role === "admin") {
       console.warn(JSON.stringify({ event: "auth.staff_sign_in", role: result.actor.role }));
       const address = parsed.data.email;
-      after(() => notifyStaffSignIn(address));
+      try {
+        after(() => notifyStaffSignIn(address));
+      } catch {
+        // `after` throws outside a request scope; planning the mail must never turn a
+        // successful sign-in into a 503.
+        console.warn(
+          JSON.stringify({ event: "auth.staff_sign_in_notice_failed", reason: "not_scheduled" }),
+        );
+      }
     }
 
     return response;

@@ -77,11 +77,16 @@ vi.mock("@/lib/log-failure", () => ({ logFailure: failures.log }));
 const notice = vi.hoisted(() => ({
   send: vi.fn(),
   afterCallbacks: [] as Array<() => unknown>,
+  afterThrows: false,
 }));
 
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
   after: (callback: () => unknown) => {
+    if (notice.afterThrows) {
+      throw new Error("`after` was called outside a request scope");
+    }
+
     notice.afterCallbacks.push(callback);
   },
 }));
@@ -748,6 +753,27 @@ describe("POST /api/auth/login: e-mail to the administrator who signed in", () =
     expect(message.subject).toContain("administratora");
     expect(message.text).toContain("wdroz.ps1 -Admin");
     expect(message.text).toContain("Nowe hasło kończy też wszystkie otwarte sesje tego konta.");
+  });
+
+  it("still signs the administrator in when `after` throws (no request scope)", async () => {
+    notice.afterThrows = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    try {
+      provider.signIn.mockResolvedValue({ actor, setCookies: [] });
+
+      const response = await login(jsonLogin('{"email":"owner@example.test","password":"pw"}'));
+
+      expect(response.status).toBe(200);
+      expect(failures.log).not.toHaveBeenCalled();
+      const logged = warn.mock.calls.map(([line]) => String(line)).join("\n");
+
+      expect(logged).toContain("auth.staff_sign_in_notice_failed");
+      expect(logged).not.toContain("owner@example.test");
+    } finally {
+      notice.afterThrows = false;
+      warn.mockRestore();
+    }
   });
 
   it("sends nothing after a failed sign-in, a throttled one or for another role", async () => {
