@@ -90,7 +90,7 @@ async function loadAlbum(collectionId: string, slug: string) {
     if (actor === null) {
       return {
         kind: "guest",
-        loginHref: loginHref(`/collections/${slug}`),
+        loginHref: loginHref(`/collections/${slug}?${SAVE_INTENT_PARAM}=${SAVE_INTENT_VALUE}`),
         signupHref: signupHref(`/collections/${slug}?${SAVE_INTENT_PARAM}=${SAVE_INTENT_VALUE}`),
       } as const;
     }
@@ -317,11 +317,15 @@ export default async function CollectionPage({
             >
               Tak, zakładam konto
             </SaveIntentLink>
-            <Link className="button button--outline" href={album.loginHref}>
+            <SaveIntentLink
+              className="button button--outline"
+              href={album.loginHref}
+              collectionId={collection.id}
+            >
               Mam konto
-            </Link>
+            </SaveIntentLink>
             <p className={albumStyles.feedback}>
-              Wystarczy e-mail. Po założeniu konta wrócisz tutaj, a kolekcja będzie już zapisana.
+              Wystarczy e-mail. Wrócisz tutaj, a kolekcja będzie już zapisana.
             </p>
           </div>
         ) : album.kind === "explorer" ? (

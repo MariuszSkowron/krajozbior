@@ -1145,8 +1145,12 @@ describe("public catalog pages", () => {
         expect(html).toContain(">Tak, zakładam konto</a>");
         expect(html).toContain(">Mam konto</a>");
         expect(html).toContain(
-          "Wystarczy e-mail. Po założeniu konta wrócisz tutaj, a kolekcja będzie już zapisana.</p>",
+          "Wystarczy e-mail. Wrócisz tutaj, a kolekcja będzie już zapisana.</p>",
         );
+        // Both entrances carry the wish to save back to the collection.
+        expect(html).toContain("/login/zaloz-konto?returnTo=%2Fcollections%2F");
+        expect(html).toContain("zapisz%3D1");
+        expect(html).toMatch(/href="\/login\?returnTo=%2Fcollections%2F[^"]*zapisz%3D1"/);
         expect(html).not.toContain("Z kontem zapiszesz tę kolekcję");
       });
     });
