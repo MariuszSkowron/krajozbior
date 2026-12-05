@@ -4,10 +4,16 @@
 // connection string or the role's password.
 export class UnsafeDatabaseRoleError extends Error {
   constructor() {
-    super("Database role must not be privileged, own objects, belong to roles or switch roles");
+    super(
+      "Database role must not be privileged, own objects, belong to roles or switch roles, and must be the role the caller expects (the connection reaches another role name)",
+    );
     this.name = "UnsafeDatabaseRoleError";
   }
 }
+
+// The only roles a runtime connection may be. The rename script replaces the
+// project slug in these literals like in every other identifier.
+export type RuntimeDatabaseRole = "krajozbior_app" | "krajozbior_auth";
 
 export type RoleFlags = {
   name: string;
@@ -35,7 +41,7 @@ export const unsafeRoleQuery = `select r.rolname::text as name,
 // Fails closed: a missing row, another role name or any flag that is not exactly false refuses.
 export async function assertSafeDatabaseRole(
   queryOne: (sql: string) => Promise<Partial<RoleFlags> | undefined>,
-  expectedRole: string,
+  expectedRole: RuntimeDatabaseRole,
 ): Promise<void> {
   const flags = await queryOne(unsafeRoleQuery);
   const safe =

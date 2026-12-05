@@ -47,7 +47,7 @@ describe("assertSafeDatabaseRole", () => {
 
   it("names the reason only", () => {
     expect(new UnsafeDatabaseRoleError().message).toBe(
-      "Database role must not be privileged, own objects, belong to roles or switch roles",
+      "Database role must not be privileged, own objects, belong to roles or switch roles, and must be the role the caller expects (the connection reaches another role name)",
     );
   });
 });

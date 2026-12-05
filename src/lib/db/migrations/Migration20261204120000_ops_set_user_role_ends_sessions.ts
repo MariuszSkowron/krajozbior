@@ -1,7 +1,7 @@
 import { Migration } from "@mikro-orm/migrations";
 
 // `ops_set_user_role` ends the account's sessions in the same transaction as
-// the role change: a session created under one role never carries over to
+// an actual role change (the same role again leaves them): a session created under one role never carries over to
 // another. The rest of the function (security definer, empty search_path, the
 // owner, EXECUTE for krajozbior_ops only) stays as in
 // Migration20261118120000_operations_audit_ops_role; `create or replace`
@@ -21,7 +21,9 @@ export class Migration20261204120000_ops_set_user_role_ends_sessions extends Mig
           raise exception 'account not found' using errcode = 'P0002';
         end if;
         update auth.users set role = p_role, updated_at = now() where id = p_user_id;
-        delete from auth.sessions where user_id = p_user_id;
+        if v_previous is distinct from p_role then
+          delete from auth.sessions where user_id = p_user_id;
+        end if;
         return v_previous;
       end
       $$;

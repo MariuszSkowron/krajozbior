@@ -229,7 +229,7 @@ describe("database roles", () => {
 
     await expect(failure).rejects.toBeInstanceOf(UnsafeDatabaseRoleError);
     await expect(failure).rejects.toThrow(
-      /^Database role must not be privileged, own objects, belong to roles or switch roles$/,
+      /^Database role must not be privileged, own objects, belong to roles or switch roles, and must be the role the caller expects/,
     );
     await expectRefused(db.adminUrl);
   });

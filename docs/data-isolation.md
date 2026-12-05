@@ -44,7 +44,7 @@ Zasady klasyfikacji: kurator nigdy nie czyta tabel PRIV (prywatnych odwiedzin), 
 
 **Limit czasu zapytań (D-43).** Provisioning ról (`npm run db:roles`, idempotentny) ustawia `statement_timeout` jako ustawienie roli: 15 s dla `krajozbior_app`, 10 s dla `krajozbior_auth`; `krajozbior_owner` (migracje) i `krajozbior_ops` (zapis dziennika i polecenia operatora) są bez limitu (`RESET`); polecenie `ops:curator` ustawia własny limit 30 s. Wgrywanie kolekcji zapisuje rolą `krajozbior_app`, więc podlega limitowi 15 s na pojedyncze zapytanie; dziś to nie przeszkadza, bo zapisy idą pojedynczymi wierszami. Zawieszone albo złośliwie kosztowne zapytanie jest anulowane (kod 57014) i nie blokuje puli połączeń. Wartości są w `src/lib/db/roles.ts` (`statementTimeouts`); krótszy limit transakcji ustawia się lokalnie przez `SET LOCAL` (np. wyszukiwarka, 2 s).
 
-Każda tabela z danymi osobistymi: `ENABLE ROW LEVEL SECURITY` **oraz** `FORCE ROW LEVEL SECURITY` (właściciel nie omija polityk przypadkiem). Brak polityki = brak dostępu. Aplikacja odmawia startu, gdy jej rola ma zbyt szerokie uprawnienia (`src/lib/db/role-guard.ts`).
+Każda tabela z danymi osobistymi: `ENABLE ROW LEVEL SECURITY` **oraz** `FORCE ROW LEVEL SECURITY` (właściciel nie omija polityk przypadkiem). Brak polityki = brak dostępu. Aplikacja odmawia startu, gdy jej rola ma zbyt szerokie uprawnienia albo gdy nazwa roli połączenia jest inna niż oczekiwana (`src/lib/db/role-guard.ts`). Zmiana roli konta (`ops_set_user_role`) kończy w tej samej transakcji wszystkie jego sesje, a aplikacja traktuje sesję dłuższą, niż pozwala obecna rola, jak brak sesji.
 
 ## 4. Kontekst użytkownika w transakcji
 

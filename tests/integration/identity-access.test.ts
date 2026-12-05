@@ -575,6 +575,18 @@ describe("local demo login and role enforcement", () => {
     }
   });
 
+  it("keeps the sessions of an account when ops_set_user_role gets the role it already has", async () => {
+    const email = "user2@demo.krajozbior.local";
+    const cookie = cookieOf(await login(jsonLogin(email, PASSWORD)));
+
+    await orm.em.execute(
+      `select public.ops_set_user_role(id, 'user') from auth.users where email = ?`,
+      [email],
+    );
+
+    expect((await me(withCookie("/api/me", cookie))).status).toBe(200);
+  });
+
   it("treats a session that outlives the limit of the current role as no session", async () => {
     const { BetterAuthIdentityProvider } =
       await import("@/features/identity/infrastructure/better-auth");
