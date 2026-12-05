@@ -96,7 +96,10 @@ export function SaveCollectionButton({
     };
 
     if (confirmed) {
-      void toggle(true).then(cleanAddress);
+      void (async () => {
+        await toggle(true);
+        cleanAddress();
+      })();
     } else {
       cleanAddress();
     }
