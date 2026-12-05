@@ -165,7 +165,8 @@ describe("POST /api/me/account/deletion", () => {
     const cookie = await signIn("user2");
 
     await orm.em.execute(
-      `update auth.sessions set created_at = now() - interval '16 minutes'
+      `update auth.sessions set created_at = created_at - interval '16 minutes',
+              expires_at = expires_at - interval '16 minutes'
         where user_id = (select id from auth.users where email = ?)`,
       [`user2@${DOMAIN}`],
     );

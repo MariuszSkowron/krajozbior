@@ -39,7 +39,7 @@ async function createRuntime(): Promise<ReportDigestRuntime> {
 
   try {
     // The same guard as the sign-in pool: a role that could skip row policies never runs this.
-    await assertSafeDatabaseRole(async (sql) => (await pool.query(sql)).rows[0]);
+    await assertSafeDatabaseRole(async (sql) => (await pool.query(sql)).rows[0], "krajozbior_auth");
   } catch (error) {
     await pool.end();
     throw error;

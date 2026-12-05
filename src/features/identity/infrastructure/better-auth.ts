@@ -18,7 +18,7 @@ import type {
   IdentityProvider,
   SignInResult,
 } from "../domain/identity-provider";
-import { SESSION_LIMIT_MS } from "../domain/session-policy";
+import { limitSessionExpiry, SESSION_LIMIT_MS } from "../domain/session-policy";
 import { createDatabaseHooks, createSendSignInCode, signInCodeDelivery } from "./auth-hooks";
 import { authLogger } from "./auth-logger";
 import { deleteAccountRows } from "./delete-account-rows";
@@ -37,7 +37,7 @@ const snake = (...names: string[]) =>
 // able to skip row policies never serves a request.
 export function verifiedPool(pool: Pool): () => Promise<Pool> {
   return async () => {
-    await assertSafeDatabaseRole(async (sql) => (await pool.query(sql)).rows[0]);
+    await assertSafeDatabaseRole(async (sql) => (await pool.query(sql)).rows[0], "krajozbior_auth");
     return pool;
   };
 }
@@ -200,6 +200,35 @@ function toActor(user: { id: string; role?: unknown } | null | undefined): Actor
   return { id: user.id, role: user.role };
 }
 
+type SessionResult = {
+  user: { id: string; role?: unknown };
+  session: { createdAt?: unknown; expiresAt?: unknown };
+};
+
+const asDate = (value: unknown): Date | null => {
+  const date = value instanceof Date || typeof value === "string" ? new Date(value) : null;
+
+  return date !== null && !Number.isNaN(date.getTime()) ? date : null;
+};
+
+// A session that lives longer than the current role allows counts as no
+// session: the role is read on every request, so a session created under one
+// role must not outlive the limit of another (the same limit the hooks apply
+// at creation).
+function toSessionActor(result: SessionResult | null | undefined): Actor | null {
+  const actor = toActor(result?.user);
+  const createdAt = asDate(result?.session?.createdAt);
+  const expiresAt = asDate(result?.session?.expiresAt);
+
+  if (actor === null || createdAt === null || expiresAt === null) {
+    return null;
+  }
+
+  const allowed = limitSessionExpiry(actor.role, createdAt, expiresAt);
+
+  return allowed !== null && allowed.getTime() >= expiresAt.getTime() ? actor : null;
+}
+
 // 4xx means rejected credentials; anything else is a provider failure and must
 // surface as an error rather than as "wrong password".
 async function toSignInResult(response: Response): Promise<SignInResult | null> {
@@ -241,12 +270,12 @@ export class BetterAuthIdentityProvider implements IdentityProvider {
   async getActor(headers: Headers): Promise<Actor | null> {
     const session = await this.auth().api.getSession({ headers });
 
-    return toActor(session?.user);
+    return toSessionActor(session);
   }
 
   async getActorWithSession(headers: Headers): Promise<ActorSession | null> {
     const session = await this.auth().api.getSession({ headers });
-    const actor = toActor(session?.user);
+    const actor = toSessionActor(session);
 
     if (session === null || actor === null) {
       return null;
