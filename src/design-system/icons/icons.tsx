@@ -143,16 +143,6 @@ export function CompassRoseIcon(props: IconProps) {
   );
 }
 
-// Krajozbiór: sygnet, pierścień z kropką.
-export function SignetIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <circle cx="12" cy="12" r="8" />
-      <circle cx="12" cy="12" r="1.8" fill="currentColor" />
-    </Icon>
-  );
-}
-
 // Moje zgłoszenia: chorągiewka na maszcie.
 export function FlagIcon(props: IconProps) {
   return (

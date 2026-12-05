@@ -16,7 +16,6 @@ import {
   ProfileIcon,
   RosetteIcon,
   SidebarCollapseIcon,
-  SignetIcon,
   SlidersIcon,
 } from "./icons";
 
@@ -38,7 +37,6 @@ const icons = [
   ["Święto narodowe", RosetteIcon],
   ["Przyroda i niebo", LeafIcon],
   ["Szlak i wspólnota", CompassRoseIcon],
-  ["Krajozbiór", SignetIcon],
   ["Moje zgłoszenia", FlagIcon],
   ["Ustawienia", SlidersIcon],
   ["Napisz do nas", MailIcon],

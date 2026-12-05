@@ -68,6 +68,40 @@ test.describe("motyw", () => {
     }
   });
 
+  test("logo w nagłówku: przy 1280 px widać poziome, przy 390 px tylko sam znak", async ({
+    page,
+  }) => {
+    const link = page.getByRole("banner").getByRole("link", { name: "Krajozbiór", exact: true });
+    const wide = link.locator("svg").first();
+    const mark = link.locator("svg").nth(1);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await expect(wide).toBeVisible();
+    await expect(mark).toBeHidden();
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(wide).toBeHidden();
+    await expect(mark).toBeVisible();
+  });
+
+  test("logo w trybie wymuszonych kolorów zostaje widoczne (kolor tekstu systemu)", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.goto("/");
+    const link = page.getByRole("banner").getByRole("link", { name: "Krajozbiór", exact: true });
+    const fills = await link
+      .locator("svg")
+      .first()
+      .locator("path")
+      .evaluateAll((paths) => paths.map((p) => getComputedStyle(p).fill));
+    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(fills.length).toBeGreaterThan(0);
+    expect(new Set(fills).size).toBe(1);
+    expect(fills[0]).not.toBe(background);
+  });
+
   test("ciasteczko light daje motyw jasny, nieznana wartość motyw nocny", async ({ page }) => {
     await setThemeCookie(page, "light");
     await page.goto("/");
