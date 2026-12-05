@@ -22,6 +22,7 @@ import {
   UNAVAILABLE_MESSAGE_MAX_LENGTH,
   UNAVAILABLE_MESSAGE_MIN_LENGTH,
 } from "@/features/catalog/domain/place-availability";
+import { HIDDEN_CHARACTERS_MESSAGE } from "@/lib/text/forbidden-characters";
 
 export type Subject = "collection" | "place";
 
@@ -114,17 +115,17 @@ export function describeFailure(status: number, body: Body, subject: Subject): F
 
 // Hints shown next to a refused field: how to correct it.
 export const fieldHints: Readonly<Record<string, string>> = {
-  title: `Wpisz nazwę kolekcji (do ${COLLECTION_TITLE_MAX_LENGTH} znaków).`,
-  summary: `Opis może mieć najwyżej ${COLLECTION_SUMMARY_MAX_LENGTH} znaków.`,
+  title: `Wpisz nazwę kolekcji (do ${COLLECTION_TITLE_MAX_LENGTH} znaków). ${HIDDEN_CHARACTERS_MESSAGE}`,
+  summary: `Opis może mieć najwyżej ${COLLECTION_SUMMARY_MAX_LENGTH} znaków. ${HIDDEN_CHARACTERS_MESSAGE}`,
   region: "Wybierz województwo.",
-  name: `Wpisz nazwę miejsca (do ${PLACE_NAME_MAX_LENGTH} znaków).`,
-  description: `Opis może mieć najwyżej ${PLACE_DESCRIPTION_MAX_LENGTH} znaków.`,
-  address: `Adres może mieć najwyżej ${PLACE_ADDRESS_MAX_LENGTH} znaków.`,
-  accessInfo: `Informacja o dostępie może mieć najwyżej ${PLACE_ACCESS_MAX_LENGTH} znaków.`,
+  name: `Wpisz nazwę miejsca (do ${PLACE_NAME_MAX_LENGTH} znaków). ${HIDDEN_CHARACTERS_MESSAGE}`,
+  description: `Opis może mieć najwyżej ${PLACE_DESCRIPTION_MAX_LENGTH} znaków. ${HIDDEN_CHARACTERS_MESSAGE}`,
+  address: `Adres może mieć najwyżej ${PLACE_ADDRESS_MAX_LENGTH} znaków. ${HIDDEN_CHARACTERS_MESSAGE}`,
+  accessInfo: `Informacja o dostępie może mieć najwyżej ${PLACE_ACCESS_MAX_LENGTH} znaków. ${HIDDEN_CHARACTERS_MESSAGE}`,
   accessRestriction: "Wybierz jedną z opcji z listy.",
   unavailableUntil: "Wybierz datę: dzisiejszą albo późniejszą, najwyżej za rok.",
   unavailableReason: "Wybierz powód z listy.",
-  unavailableMessage: `Komunikat musi mieć od ${UNAVAILABLE_MESSAGE_MIN_LENGTH} do ${UNAVAILABLE_MESSAGE_MAX_LENGTH} znaków, bez linków i adresów e-mail.`,
+  unavailableMessage: `Komunikat musi mieć od ${UNAVAILABLE_MESSAGE_MIN_LENGTH} do ${UNAVAILABLE_MESSAGE_MAX_LENGTH} znaków, bez linków i adresów e-mail. ${HIDDEN_CHARACTERS_MESSAGE}`,
   latitude: "Podaj szerokość geograficzną od −90 do 90, na przykład 54,0928.",
   longitude: "Podaj długość geograficzną od −180 do 180, na przykład 18,7919.",
   visitRadiusM: `Promień: liczba całkowita od ${VISIT_RADIUS_MIN_M} do ${VISIT_RADIUS_MAX_M} m.`,

@@ -33,4 +33,38 @@ export function hasForbiddenCharacter(
   return rule.test(text.replace(EMOJI_JOINER, "").replace(FLAG_TAGS, ""));
 }
 
+// Characters with no visible shape: zero-width spaces and joiners, the word joiner, the byte
+// order mark, a soft hyphen, invisible operators, fillers (Hangul, the empty Braille pattern),
+// line and paragraph separators. A title made only of them would show as an empty card.
+function isInvisible(code: number): boolean {
+  return (
+    code === 0x00ad ||
+    code === 0x034f ||
+    code === 0x115f ||
+    code === 0x1160 ||
+    code === 0x180e ||
+    (code >= 0x200b && code <= 0x200d) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    (code >= 0x2060 && code <= 0x2064) ||
+    code === 0x2800 ||
+    code === 0x3164 ||
+    code === 0xfeff ||
+    code === 0xffa0
+  );
+}
+
+/** Length in characters without the invisible ones. */
+export function visibleLength(text: string): number {
+  let length = 0;
+
+  for (const char of text) {
+    if (!isInvisible(char.codePointAt(0) as number)) {
+      length += 1;
+    }
+  }
+
+  return length;
+}
+
 export const HIDDEN_CHARACTERS_MESSAGE = "Usuń niewidoczne znaki skopiowane razem z tekstem.";

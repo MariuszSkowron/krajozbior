@@ -1423,6 +1423,66 @@ describe("collections, places and their links", () => {
       ).toEqual({ status: "invalid", errors: ["name"] });
     });
 
+    it("refuses invisible and direction characters in names, titles and the closure message, and stores nothing", async () => {
+      const created = await createCollection(
+        asActor(curA),
+        { title: "Znaki niewidoczne", region: "slaskie" },
+        deps,
+      );
+
+      if (created.status !== "ok") throw new Error("setup");
+      const { id } = created.value;
+      const added = await addPlace(
+        asActor(curA),
+        id,
+        { name: "Zwykła nazwa", latitude: 50, longitude: 19 },
+        deps,
+      );
+
+      if (added.status !== "ok") throw new Error("setup");
+      const titles = () => admin$(`select title from public.collections where id = $1`, [id]);
+      const names = () =>
+        admin$(
+          `select p.name from public.places p join public.collection_places cp on cp.place_id = p.id where cp.collection_id = $1`,
+          [id],
+        );
+      const count = async () =>
+        (await admin$<{ n: number }>(`select count(*)::int as n from public.collections`))[0];
+      const rowsBefore = await count();
+
+      for (const bad of ["a​b", "‮abc", "⠀", "ㅤㅤ"]) {
+        expect(
+          await createCollection(asActor(curA), { title: bad, region: "slaskie" }, deps),
+        ).toEqual({ status: "invalid", errors: ["title"] });
+        expect(
+          await addPlace(asActor(curA), id, { name: bad, latitude: 1, longitude: 1 }, deps),
+        ).toEqual({ status: "invalid", errors: ["name"] });
+        expect(await updateCollection(asActor(curA), id, { title: bad, version: 1 }, deps)).toEqual(
+          { status: "invalid", errors: ["title"] },
+        );
+        expect(
+          await updatePlace(asActor(curA), added.value.placeId, { name: bad, version: 1 }, deps),
+        ).toEqual({ status: "invalid", errors: ["name"] });
+        expect(
+          await updatePlace(
+            asActor(curA),
+            added.value.placeId,
+            {
+              unavailableUntil: "2099-01-01",
+              unavailableReason: "works",
+              unavailableMessage: `Remont ${bad} potrwa dłużej.`,
+              version: 1,
+            },
+            deps,
+          ),
+        ).toMatchObject({ status: "invalid" });
+      }
+
+      expect(await titles()).toEqual([{ title: "Znaki niewidoczne" }]);
+      expect(await names()).toEqual([{ name: "Zwykła nazwa" }]);
+      expect(await count()).toEqual(rowsBefore);
+    });
+
     it("shows a guest the same answer for a draft and for a collection that does not exist", async () => {
       const created = await createCollection(
         asActor(curA),
