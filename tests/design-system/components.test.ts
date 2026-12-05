@@ -33,7 +33,6 @@ import {
   PinIcon,
   ProfileIcon,
   RosetteIcon,
-  SignetIcon,
 } from "@/design-system/icons/icons";
 
 const render = (element: Parameters<typeof renderToStaticMarkup>[0]) =>
@@ -845,7 +844,6 @@ describe("ikony", () => {
     RosetteIcon,
     LeafIcon,
     CompassRoseIcon,
-    SignetIcon,
   ])("%o jest ozdobą ukrytą przed czytnikiem ekranu, kontur 1,7 px", (Icon) => {
     const html = render(createElement(Icon, { size: 24, className: "x" }));
 

@@ -134,12 +134,11 @@
   touch-action: none;
 }
 
-/* Sygnet Krajozbioru na zasłonie karty powitalnej: barwa jak końcowy akcent kategorii Krajozbiór. */
+/* Znak Krajozbioru na zasłonie karty powitalnej (barwy z tokenów logo). */
 .veilBrandMark {
   display: block;
   inline-size: 100%;
   block-size: 100%;
-  color: var(--color-legendary-krajozbior-end);
 }
 
 /* Nazwa kategorii tekstem pod napisem „Odsłoń” (kategorii nie rozpoznaje się po rysunku). */

@@ -244,10 +244,16 @@ describe("app shell", () => {
   });
 
   it("links the application name to the start page", async () => {
-    // Znak (svg, aria-hidden) stoi przed napisem; nazwa linku to sam napis.
-    expect(header(await shell())).toMatch(
-      /^<a class="[^"]*brand[^"]*" href="\/"><svg [^>]*aria-hidden="true"[^>]*>.*<\/svg><span class="[^"]*brandName[^"]*">Krajozbiór<\/span><\/a>/,
-    );
+    // Nazwę linku niesie aria-label; oba rysunki logo (poziome i sam znak) są ukryte dla czytników.
+    const html = header(await shell());
+    expect(html).toMatch(/^<a class="[^"]*brand[^"]*" aria-label="Krajozbiór" href="\/">/);
+    const logos = html.match(/<svg [^>]*>/g)?.slice(0, 2) ?? [];
+    expect(logos).toHaveLength(2);
+    for (const logo of logos) {
+      expect(logo).toContain('aria-hidden="true"');
+      expect(logo).toContain('focusable="false"');
+    }
+    expect(html.match(/^<a [^>]*>.*?<\/a>/)?.[0]).not.toContain("<title");
   });
 
   it("gives a guest a login link back to the current page", async () => {

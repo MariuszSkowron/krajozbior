@@ -25,6 +25,7 @@ export const tokenNames = [
   "color.text.on-accent",
   "color.text.on-image",
   "color.brand.accent",
+  "color.logo.ink",
   "color.feedback.success",
   "color.feedback.success.bg",
   "color.feedback.warning",

@@ -49,6 +49,9 @@
   /* Akcent */
   --color-brand-accent: #ff6b2c;
 
+  /* Logo (wersja „ciemna”, na ciemne tło): znak i napis; boczne baszty to text.meta, drogi brand.accent */
+  --color-logo-ink: #eceef4;
+
   /* Stany (kolor + tło odznaki) */
   --color-feedback-success: #6fd3a4;
   --color-feedback-success-bg: rgb(111 211 164 / 12%);
@@ -115,6 +118,9 @@
 
   --color-brand-accent: #f05a1a;
 
+  /* Logo (wersja „jasna”, na jasne tło) */
+  --color-logo-ink: #0b0d12;
+
   --color-feedback-success: #17784f;
   --color-feedback-success-bg: rgb(23 120 79 / 10%);
   --color-feedback-warning: #8a5a00;
@@ -179,6 +185,8 @@
   --color-text-on-accent: #0b0d12;
 
   --color-brand-accent: #ff6b2c;
+
+  --color-logo-ink: #eceef4;
 
   --color-feedback-success: #6fd3a4;
   --color-feedback-success-bg: rgb(111 211 164 / 12%);
