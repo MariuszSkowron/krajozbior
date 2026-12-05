@@ -42,6 +42,32 @@ test.describe("motyw", () => {
     expect(styles.scheme).toBe("dark");
   });
 
+  test("logo w nagłówku: jeden odnośnik „Krajozbiór”, rysunki ukryte dla czytników, barwy z motywu", async ({
+    page,
+  }) => {
+    for (const [cookie, ink] of [
+      ["dark", "rgb(236, 238, 244)"],
+      ["light", "rgb(11, 13, 18)"],
+    ] as const) {
+      await setThemeCookie(page, cookie);
+      await page.goto("/");
+      const link = page.getByRole("banner").getByRole("link", { name: "Krajozbiór", exact: true });
+      await expect(link).toHaveCount(1);
+      await expect(link).toHaveAttribute("href", "/");
+      const logos = link.locator("svg");
+      await expect(logos).toHaveCount(2);
+      for (const logo of await logos.all()) {
+        await expect(logo).toHaveAttribute("aria-hidden", "true");
+        await expect(logo).toHaveAttribute("focusable", "false");
+      }
+      const fill = await link
+        .locator("svg path")
+        .first()
+        .evaluate((el) => getComputedStyle(el).fill);
+      expect(fill).toBe(ink);
+    }
+  });
+
   test("ciasteczko light daje motyw jasny, nieznana wartość motyw nocny", async ({ page }) => {
     await setThemeCookie(page, "light");
     await page.goto("/");

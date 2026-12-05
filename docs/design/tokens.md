@@ -43,6 +43,7 @@ Zostajemy przy gramatyce repozytorium; nazwy z PDF design systemu mapujemy 1:1. 
 | `--track` | `color.progress.track` | tor paska postępu |
 | `--text` / `--strong` / `--muted` / `--muted-2` / `--faint` | `color.text.primary` / `.strong` / `.secondary` / `.label` / `.meta` | tekst; `.meta` także obrys pól i tekst zastępczy (D-22, Q3) |
 | `--accent` / `--accent-text` / `--on-accent` | `color.brand.accent` / `color.text.accent` / `color.text.on-accent` | przyciski i wypełnienia / linki i fokus / tekst na akcencie |
+| (bez skrótu) | `color.logo.ink` | znak i napis logo (jasny `#0b0d12`, nocny `#eceef4`); boczne baszty to `color.text.meta`, drogi `color.brand.accent` (komponent `Logo`) |
 | `--ok` `--warn` `--bad` `--info` (+`-bg`) | `color.feedback.success` / `.warning` / `.danger` / `.info` (+`.bg`) | stany |
 | `--glass` | `color.surface.glass` | półprzezroczyste tło dolnego paska nawigacji (E3-2a) |
 | `--img-a` / `--img-b` | `color.image.placeholder` / `.placeholder-alt` | okładka kolekcji bez zdjęcia: gradient (E3-2a) |

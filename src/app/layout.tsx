@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import "@/design-system/tokens/tokens.css";
 import "@/design-system/theme/theme.css";
 
-import { BrandMark } from "@/design-system/icons/icons";
+import { Logo } from "@/design-system/components/logo";
 
 import styles from "./app-shell.module.css";
 import { geist, geistMono, instrumentSerif } from "./fonts";
@@ -72,9 +72,9 @@ export default async function RootLayout({
         </a>
         <div className={styles.top}>
           <header className={styles.header}>
-            <Link className={styles.brand} href="/">
-              <BrandMark className={styles.brandMark} />
-              <span className={styles.brandName}>Krajozbiór</span>
+            <Link className={styles.brand} href="/" aria-label="Krajozbiór">
+              <Logo variant="horizontal" className={styles.logoWide} />
+              <Logo variant="mark" className={styles.logoMark} />
             </Link>
             <div className={styles.headerEnd}>
               <ThemeSwitch theme={theme} />
