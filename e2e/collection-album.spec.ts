@@ -120,7 +120,9 @@ test.describe("the collection as an album", () => {
     await expect(page.getByText(/kolekcja · pomorskie/i)).toBeVisible();
     await expect(page.getByText("Kurator: Gmina A (demo)")).toBeVisible();
     // The date has no leading zeros ("4.12.2026"), so a day or month may have one digit.
-    await expect(page.getByText(/^3 miejsca · aktualizacja \d{1,2}\.\d{1,2}\.\d{4}$/)).toBeVisible();
+    await expect(
+      page.getByText(/^3 miejsca · aktualizacja \d{1,2}\.\d{1,2}\.\d{4}$/),
+    ).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Filtr miejsc" })).toHaveCount(0);
     await expect(card(page, /./)).toHaveCount(3);
   });
