@@ -314,6 +314,12 @@ describe("validateNewsInput: texts", () => {
     );
   });
 
+  it("refuses a title made only of the empty Braille pattern", () => {
+    expect(fieldMessage({ ...valid, title: "⠀⠀⠀⠀⠀" }, "title")).toBe(
+      "Tytuł musi mieć co najmniej 5 widocznych znaków.",
+    );
+  });
+
   it("allows only the three tag flags and refuses any other tag sequence (U-1)", () => {
     const tags = (text: string) =>
       [...text].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join("");

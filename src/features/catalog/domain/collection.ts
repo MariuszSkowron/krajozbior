@@ -2,6 +2,8 @@
 // in the migration CHECKs; tests/integration/catalog-access.test.ts compares
 // them with these constants.
 
+import { hasForbiddenCharacter, visibleLength } from "@/lib/text/forbidden-characters";
+
 export const REGIONS = [
   "dolnoslaskie",
   "kujawsko_pomorskie",
@@ -198,15 +200,23 @@ export function validateCollectionInput(input: {
         ? normalizeLineBreaks(input.summary).trim()
         : null;
 
-  // PostgreSQL cannot store a NUL character: reject it as invalid input.
-  if (title.length < 1 || title.length > COLLECTION_TITLE_MAX_LENGTH || title.includes("\u0000")) {
+  // The shared rule of own collections: no control, invisible or direction characters (it also
+  // covers the NUL that PostgreSQL cannot store), and a title of invisible characters only is
+  // empty.
+  if (
+    title.length < 1 ||
+    title.length > COLLECTION_TITLE_MAX_LENGTH ||
+    hasForbiddenCharacter(title, false) ||
+    visibleLength(title) === 0
+  ) {
     errors.push("title");
   }
 
   if (
     summary === null ||
     summary.length > COLLECTION_SUMMARY_MAX_LENGTH ||
-    summary.includes("\u0000")
+    hasForbiddenCharacter(summary, true, true) ||
+    (summary.length > 0 && visibleLength(summary) === 0)
   ) {
     errors.push("summary");
   }
