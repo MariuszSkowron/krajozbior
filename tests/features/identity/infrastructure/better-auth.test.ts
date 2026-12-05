@@ -36,9 +36,22 @@ function signInResponse(status: number, body: unknown, cookies: string[] = []) {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
+const sessionOf = (role: string, lifetime: { hours: number }) => {
+  const createdAt = new Date("2026-12-01T10:00:00.000Z");
+
+  return {
+    user: { id: userId, role },
+    session: {
+      token: "token",
+      createdAt,
+      expiresAt: new Date(createdAt.getTime() + lifetime.hours * 3_600_000),
+    },
+  };
+};
+
 describe("BetterAuthIdentityProvider.getActor", () => {
   it("maps the session user to an actor", async () => {
-    const getSession = vi.fn().mockResolvedValue({ user: { id: userId, role: "admin" } });
+    const getSession = vi.fn().mockResolvedValue(sessionOf("admin", { hours: 12 }));
     const headers = new Headers({ cookie: "krajozbior.session_token=x" });
 
     expect(await providerWith({ getSession }).getActor(headers)).toEqual({
@@ -46,6 +59,28 @@ describe("BetterAuthIdentityProvider.getActor", () => {
       role: "admin",
     });
     expect(getSession).toHaveBeenCalledWith({ headers });
+  });
+
+  it("treats a session that outlives the limit of the current role as no session", async () => {
+    const provider = providerWith({
+      getSession: vi.fn().mockResolvedValue(sessionOf("admin", { hours: 24 * 30 })),
+    });
+
+    expect(await provider.getActor(new Headers())).toBeNull();
+    expect(await provider.getActorWithSession(new Headers())).toBeNull();
+  });
+
+  it("keeps a 30-day session of a user and refuses one without dates", async () => {
+    const user = sessionOf("user", { hours: 24 * 30 });
+
+    expect(
+      await providerWith({ getSession: vi.fn().mockResolvedValue(user) }).getActor(new Headers()),
+    ).toEqual({ id: userId, role: "user" });
+    expect(
+      await providerWith({
+        getSession: vi.fn().mockResolvedValue({ user: user.user, session: {} }),
+      }).getActor(new Headers()),
+    ).toBeNull();
   });
 
   it("returns null without a session", async () => {

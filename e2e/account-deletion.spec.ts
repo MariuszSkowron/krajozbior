@@ -255,7 +255,8 @@ test.describe("deleting the account", () => {
     const { context, page } = await newSignedInPage(browser, email);
 
     await adminQuery(
-      `update auth.sessions set created_at = now() - interval '16 minutes'
+      `update auth.sessions set created_at = created_at - interval '16 minutes',
+              expires_at = expires_at - interval '16 minutes'
         where user_id = (select id from auth.users where email = $1)`,
       [email],
     );
