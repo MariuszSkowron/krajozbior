@@ -36,6 +36,10 @@ const state = vi.hoisted(() => ({
   app: null as unknown as import("@mikro-orm/postgresql").MikroORM,
 }));
 
+vi.mock(
+  "@/features/terms/infrastructure/terms-deps",
+  () => import("../support/accepted-terms-deps"),
+);
 vi.mock("@/features/identity/infrastructure", () => ({
   getIdentityProvider: () => ({ getActor: async () => state.session }),
   getActionRateLimiter: () => ({ reserve: async () => ({ allowed: true }) }),

@@ -3,6 +3,7 @@ import {
   listOwnCollections,
 } from "@/features/own-collections/application/own-collections";
 import { handleOwnCollections } from "@/features/own-collections/http/own-collections-http";
+import { withAcceptedTerms } from "@/features/terms/http/terms-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,11 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  return handleOwnCollections(request, {
-    write: true,
-    withBody: true,
-    run: (actor, body, deps) => createOwnCollection(actor, body, deps),
-  });
+  return withAcceptedTerms(request, () =>
+    handleOwnCollections(request, {
+      write: true,
+      withBody: true,
+      run: (actor, body, deps) => createOwnCollection(actor, body, deps),
+    }),
+  );
 }

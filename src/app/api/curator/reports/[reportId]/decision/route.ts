@@ -1,4 +1,5 @@
 import { handleDecision } from "@/features/reports/http/decision-http";
+import { withAcceptedTerms } from "@/features/terms/http/terms-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -8,5 +9,5 @@ export async function POST(
 ) {
   const { reportId } = await params;
 
-  return handleDecision(request, reportId);
+  return withAcceptedTerms(request, () => handleDecision(request, reportId));
 }
