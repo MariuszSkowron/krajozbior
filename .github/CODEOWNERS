@@ -86,6 +86,15 @@
 /src/features/catalog/             @MariuszSkowron
 /tests/features/catalog/           @MariuszSkowron
 
+# Wydarzenia z kartą specjalną (E6; dane Publiczne po ogłoszeniu, inaczej CUR; karty legendarne
+# dojdą jako dane PRIV w E6-3): moduł, testy domeny, test charakteryzujący wyzwalacze poziomu
+# polecenia i test odmowy dostępu. Migracja (/src/lib/db/) i trasy (/src/app/api/) mają już
+# właściciela, a testy dostępu przez /tests/integration/; jawnie, żeby wpis nie zniknął.
+/src/features/events/              @MariuszSkowron
+/tests/features/events/            @MariuszSkowron
+/tests/integration/events-*.test.ts @MariuszSkowron
+/tests/integration/legendary-cards-*.test.ts @MariuszSkowron
+
 # Aktualności zespołu (E7-R: dane publiczne po publikacji, zapis tylko funkcją operatora
 # z wpisem w dzienniku; migracja i trasy API mają już właściciela przez /src/lib/db/migrations/
 # i /src/app/api/)
