@@ -17,7 +17,10 @@ export async function initApplicationOrm(options: Options = createOrmConfig()): 
   const orm = await MikroORM.init(options);
 
   try {
-    await assertSafeDatabaseRole((sql) => orm.em.execute<Partial<RoleFlags>>(sql, [], "get"));
+    await assertSafeDatabaseRole(
+      (sql) => orm.em.execute<Partial<RoleFlags>>(sql, [], "get"),
+      "krajozbior_app",
+    );
   } catch (error) {
     // A failure while closing must not hide why the connection was refused.
     await orm.close(true).catch(() => undefined);

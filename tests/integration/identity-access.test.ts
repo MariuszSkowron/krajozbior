@@ -544,4 +544,54 @@ describe("local demo login and role enforcement", () => {
 
     expect((await signIn("user")).cookie).not.toBe("");
   });
+
+  // A session created under one role must not carry over to another.
+  it("ends the sessions of an account in the transaction that changes its role", async () => {
+    const email = "user2@demo.krajozbior.local";
+    const assignment = { operator: "tester", reason: "Test sesji" };
+    const sessions = async () =>
+      (
+        await orm.em.execute<{ n: number }[]>(
+          `select count(*)::int as n from auth.sessions s
+             join auth.users u on u.id = s.user_id where u.email = ?`,
+          [email],
+        )
+      )[0]!.n;
+
+    const first = await login(jsonLogin(email, PASSWORD));
+    const cookie = cookieOf(first);
+
+    expect(first.status).toBe(200);
+    expect(await sessions()).toBeGreaterThan(0);
+    expect((await me(withCookie("/api/me", cookie))).status).toBe(200);
+
+    try {
+      expect(await asOps()(email, "admin", assignment)).toMatchObject({ outcome: "applied" });
+
+      expect(await sessions()).toBe(0);
+      expect((await me(withCookie("/api/me", cookie))).status).toBe(401);
+    } finally {
+      await asOps()(email, "user", assignment);
+    }
+  });
+
+  it("treats a session that outlives the limit of the current role as no session", async () => {
+    const { BetterAuthIdentityProvider } =
+      await import("@/features/identity/infrastructure/better-auth");
+    const provider = new BetterAuthIdentityProvider();
+    const admin = await signIn("admin");
+    const headers = () => new Headers({ cookie: admin.cookie });
+
+    expect(await provider.getActor(headers())).toMatchObject({ role: "admin" });
+
+    // As if the session had been created under the role `user` (30 days).
+    await orm.em.execute(
+      `update auth.sessions s set expires_at = s.created_at + interval '30 days'
+         from auth.users u where u.id = s.user_id and u.email = 'admin@demo.krajozbior.local'`,
+    );
+
+    expect(await provider.getActor(headers())).toBeNull();
+    expect(await provider.getActorWithSession(headers())).toBeNull();
+    expect((await adminOnly(withCookie("/api/admin", admin.cookie))).status).toBe(401);
+  });
 });
