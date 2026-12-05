@@ -31,6 +31,54 @@ const ALLOWLIST: Record<string, string> = {
 // one is a security decision for the owner.
 const MATERIALIZED_VIEW_ALLOWLIST: Record<string, string> = {};
 
+// A plain view reads its tables with the privileges and policies of the view's
+// owner, which are wider than the caller's. Every view must therefore run as
+// the caller (`security_invoker = true`) unless it is listed here with a
+// reason. Adding one is a security decision for the owner.
+const VIEW_ALLOWLIST: Record<string, string> = {};
+
+async function viewsWithoutSecurityInvoker(client: Client): Promise<string[]> {
+  const { rows } = await client.query<{ name: string }>(
+    `select n.nspname || '.' || c.relname as name
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind = 'v'
+        and n.nspname not in ('pg_catalog', 'information_schema')
+        and n.nspname not like 'pg\\_%'
+        and not coalesce('security_invoker=true' = any (c.reloptions), false)
+      order by 1`,
+  );
+  return rows.map(({ name }) => name).filter((name) => !(name in VIEW_ALLOWLIST));
+}
+
+// Every `security definer` function (any schema outside the system ones) must
+// pin its search_path, must not be executable by PUBLIC and must belong to the
+// migration role.
+async function unsafeDefinerFunctions(client: Client): Promise<string[]> {
+  const { rows } = await client.query<{ name: string; reasons: string[] }>(
+    `select n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as name,
+            array_remove(array[
+              case when not coalesce(exists (
+                     select from unnest(p.proconfig) as setting where setting like 'search_path=%'
+                   ), false) then 'no search_path' end,
+              case when exists (
+                     select from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                      where a.grantee = 0 and a.privilege_type = 'EXECUTE'
+                   ) then 'executable by PUBLIC' end,
+              case when p.proowner <> 'krajozbior_owner'::regrole then 'not owned by krajozbior_owner' end
+            ], null) as reasons
+       from pg_proc p
+       join pg_namespace n on n.oid = p.pronamespace
+      where p.prosecdef
+        and n.nspname not in ('pg_catalog', 'information_schema')
+        and n.nspname not like 'pg\\_%'
+      order by 1`,
+  );
+  return rows
+    .filter(({ reasons }) => reasons.length > 0)
+    .map(({ name, reasons }) => `${name}: ${reasons.join(", ")}`);
+}
+
 type TableState = { table: string; enabled: boolean; forced: boolean; policies: number };
 
 async function materializedViews(client: Client): Promise<string[]> {
@@ -124,6 +172,38 @@ describe("row level security on every table after all migrations", () => {
         expect(await materializedViews(client)).toEqual(["public.rls_probe_mv"]);
       } finally {
         await client.query(`drop materialized view public.rls_probe_mv`);
+      }
+    });
+  });
+
+  it("has no plain view without security_invoker outside the allowlist, and would catch one", async () => {
+    expect(await withClient(db.adminUrl, viewsWithoutSecurityInvoker)).toEqual([]);
+
+    await withClient(db.adminUrl, async (client) => {
+      await client.query(`create view public.rls_probe_view as select 1 as id`);
+      try {
+        expect(await viewsWithoutSecurityInvoker(client)).toEqual(["public.rls_probe_view"]);
+        await client.query(`alter view public.rls_probe_view set (security_invoker = true)`);
+        expect(await viewsWithoutSecurityInvoker(client)).toEqual([]);
+      } finally {
+        await client.query(`drop view public.rls_probe_view`);
+      }
+    });
+  });
+
+  it("pins search_path, closes PUBLIC and keeps the owner on every security definer function, and would catch one that does not", async () => {
+    expect(await withClient(db.adminUrl, unsafeDefinerFunctions)).toEqual([]);
+
+    await withClient(db.adminUrl, async (client) => {
+      await client.query(
+        `create function public.rls_probe_definer() returns int language sql security definer as 'select 1'`,
+      );
+      try {
+        expect(await unsafeDefinerFunctions(client)).toEqual([
+          "public.rls_probe_definer(): no search_path, executable by PUBLIC, not owned by krajozbior_owner",
+        ]);
+      } finally {
+        await client.query(`drop function public.rls_probe_definer()`);
       }
     });
   });
