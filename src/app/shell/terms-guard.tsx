@@ -17,8 +17,9 @@ import { TermsGate } from "./terms-gate";
 // klienta: Next.js nie rysuje układu od nowa przy nawigacji `next/link`, ale ten komponent
 // renderuje się przy każdej zmianie adresu, więc odnośnik ze strony prawnej (np. nazwa serwisu
 // w nagłówku) nie ominie ekranu. Przy pierwszym wejściu działa tak samo na serwerze.
-// Ekran nie jest granicą dostępu (docs/data-isolation.md): strona za nim nadal się renderuje
-// i dotyczy tylko własnych danych konta; akceptacja to warunek umowny w interfejsie.
+// Ekran to układ, nie granica dostępu (docs/data-isolation.md): strona za nim nadal się renderuje
+// i dotyczy tylko własnych danych konta. Zapisy blokuje osobna bramka po stronie serwera
+// (src/features/terms/http/terms-gate.ts, akcje serwera przez `shellTermsAccepted`).
 export function TermsGuard({
   children,
   photo = null,
