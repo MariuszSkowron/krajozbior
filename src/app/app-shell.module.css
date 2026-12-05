@@ -746,12 +746,13 @@
 }
 
 /*
- * Telefon (do ok. 430 px): gość ma w nagłówku cztery elementy (logo, motyw, „Aktualności”,
- * „Zaloguj się”). Logo poziome jest za szerokie, więc zostaje sam znak; mniejsze odstępy
- * trzymają całość w jednym rzędzie od 360 px; wysokość celów zostaje 44 px, szerokość też
- * (ikona motywu ma min-width 44 px).
+ * Telefon i mały tablet (do 768 px, próg 48 rem jak reszta powłoki): gość ma w nagłówku pięć
+ * elementów (logo, motyw, „Kolekcje”, „Aktualności”, „Zaloguj się”, od 640 px też „Załóż konto”).
+ * Logo poziome jest za szerokie, więc zostaje sam znak; mniejsze odstępy trzymają całość
+ * w jednym rzędzie od 320 px; wysokość celów zostaje 44 px, szerokość też (ikona motywu ma
+ * min-width 44 px).
  */
-@media (max-width: 26.8rem) {
+@media (max-width: 47.99rem) {
   .header {
     column-gap: var(--space-xs);
     padding-inline: var(--space-sm);
@@ -781,9 +782,9 @@
 
 /*
  * Gość na telefonie ma w nagłówku pięć elementów (znak, motyw, „Kolekcje”, „Aktualności”,
- * „Zaloguj się”); sam znak z celem dotyku 44 px mieści się w jednym rzędzie od 360 px.
+ * „Zaloguj się”); sam znak z celem dotyku 44 px mieści się w jednym rzędzie od 320 px.
  */
-@media (max-width: 26.8rem) {
+@media (max-width: 47.99rem) {
   .shell:not(.withNav) .header {
     padding-inline: var(--space-sm);
   }
@@ -799,8 +800,8 @@
   }
 }
 
-/* Najwęższe nagłówki: sama ikona, napis zostaje w DOM jako nazwa dostępna (ukryty wizualnie). */
-@media (max-width: 26.8rem) {
+/* Wąskie nagłówki: sama ikona, napis zostaje w DOM jako nazwa dostępna (ukryty wizualnie). */
+@media (max-width: 47.99rem) {
   .themeText {
     position: absolute;
     width: 1px;

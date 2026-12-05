@@ -85,6 +85,48 @@ test.describe("motyw", () => {
     await expect(mark).toBeVisible();
   });
 
+  test("logo w nagłówku: sam znak do 767 px, poziome od 769 px", async ({ page }) => {
+    const link = page.getByRole("banner").getByRole("link", { name: "Krajozbiór", exact: true });
+    const wide = link.locator("svg").first();
+    const mark = link.locator("svg").nth(1);
+
+    await page.setViewportSize({ width: 767, height: 800 });
+    await page.goto("/");
+    await expect(wide).toBeHidden();
+    await expect(mark).toBeVisible();
+
+    await page.setViewportSize({ width: 769, height: 800 });
+    await expect(wide).toBeVisible();
+    await expect(mark).toBeHidden();
+  });
+
+  test("nagłówek gościa mieści się w jednym rzędzie, bez przewijania w poziomie (430, 600, 767 px)", async ({
+    page,
+  }) => {
+    for (const cookie of ["dark", "light"]) {
+      await setThemeCookie(page, cookie);
+      for (const width of [430, 600, 767]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/");
+        const header = page.getByRole("banner");
+        const box = await header.boundingBox();
+        // Jeden rząd: cel dotyku 44 px, odstępy i obramowanie; dwa rzędy dawałyby ponad 100 px.
+        expect(box?.height, `${cookie} ${width}px`).toBeLessThanOrEqual(64);
+        const scrolls = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(scrolls, `${cookie} ${width}px: przewijanie w poziomie`).toBe(false);
+        // Przełącznik motywu zostaje dostępny z nazwą, także gdy widać samą ikonę.
+        const themeButton = header.getByRole("button", {
+          name: cookie === "dark" ? "Jasny motyw" : "Nocny motyw",
+        });
+        const themeBox = await themeButton.boundingBox();
+        expect(themeBox?.width).toBeGreaterThanOrEqual(44);
+        expect(themeBox?.height).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+
   test("logo w trybie wymuszonych kolorów zostaje widoczne (kolor tekstu systemu)", async ({
     page,
   }) => {
