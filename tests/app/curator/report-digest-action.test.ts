@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   revalidatePath: vi.fn(),
   getRequestActor: vi.fn(),
   setReportDigestSetting: vi.fn(),
+  shellTermsAccepted: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
@@ -15,6 +16,7 @@ vi.mock("@/app/request-actor", () => ({
   getRequestActor: mocks.getRequestActor,
   loginHref: (path: string) => `/login?next=${path}`,
 }));
+vi.mock("@/app/shell/terms-state", () => ({ shellTermsAccepted: mocks.shellTermsAccepted }));
 vi.mock("@/features/reports/application/report-digest-optout", () => ({
   setReportDigestSetting: mocks.setReportDigestSetting,
 }));
@@ -57,6 +59,18 @@ describe("setDigestSetting", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getRequestActor.mockResolvedValue({ id: "actor" });
+    mocks.shellTermsAccepted.mockResolvedValue(true);
+  });
+
+  it("saves nothing and goes to the home page when the terms are not accepted", async () => {
+    mocks.shellTermsAccepted.mockResolvedValue(false);
+
+    const target = await redirectedTo(
+      form({ organizationId: ORGANIZATION, enabled: "false", state: "open" }),
+    );
+
+    expect(target).toBe("/");
+    expect(mocks.setReportDigestSetting).not.toHaveBeenCalled();
   });
 
   it("returns to an address with the failure notice when saving fails", async () => {

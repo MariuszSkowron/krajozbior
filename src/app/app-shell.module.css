@@ -114,19 +114,21 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--size-touch-min);
-  color: var(--color-text-strong);
-  font-family: var(--font-family-display);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-regular);
   text-decoration: none;
-  gap: var(--space-sm);
 }
 
-.brandMark {
-  flex: none;
-  width: 1.2em;
-  height: 1.2em;
-  color: var(--color-brand-accent);
+/*
+ * Logo w nagłówku (marka/logo/README): poziome z napisem od 28 px wysokości, na wąskim ekranie
+ * sam znak od 32 px. Nazwę „Krajozbiór” niesie `aria-label` odnośnika; oba rysunki są ukryte
+ * dla czytników. Próg przełączenia jest w bloku @media niżej.
+ */
+.logoWide {
+  block-size: 2rem;
+}
+
+.logoMark {
+  display: none;
+  block-size: 2.25rem;
 }
 
 /*
@@ -744,9 +746,10 @@
 }
 
 /*
- * Telefon (do ok. 430 px): gość ma w nagłówku cztery elementy (nazwa, motyw, „Aktualności”,
- * „Zaloguj się”). Mniejsze odstępy i nazwa o stopień mniejsza trzymają je w jednym rzędzie od
- * 360 px; wysokość celów zostaje 44 px, szerokość też (ikona motywu ma min-width 44 px).
+ * Telefon (do ok. 430 px): gość ma w nagłówku cztery elementy (logo, motyw, „Aktualności”,
+ * „Zaloguj się”). Logo poziome jest za szerokie, więc zostaje sam znak; mniejsze odstępy
+ * trzymają całość w jednym rzędzie od 360 px; wysokość celów zostaje 44 px, szerokość też
+ * (ikona motywu ma min-width 44 px).
  */
 @media (max-width: 26.8rem) {
   .header {
@@ -754,9 +757,12 @@
     padding-inline: var(--space-sm);
   }
 
-  .brand {
-    gap: var(--space-xs);
-    font-size: var(--font-size-md);
+  .logoWide {
+    display: none;
+  }
+
+  .logoMark {
+    display: block;
   }
 
   .headerEnd,
@@ -775,8 +781,7 @@
 
 /*
  * Gość na telefonie ma w nagłówku pięć elementów (znak, motyw, „Kolekcje”, „Aktualności”,
- * „Zaloguj się”) bez wordmarku mieszczą się w jednym rzędzie od 360 px; znak z celem dotyku
- * 44 px zostaje, a napis jest dalej nazwą dostępną odnośnika.
+ * „Zaloguj się”); sam znak z celem dotyku 44 px mieści się w jednym rzędzie od 360 px.
  */
 @media (max-width: 26.8rem) {
   .shell:not(.withNav) .header {
@@ -791,15 +796,6 @@
   .shell:not(.withNav) .accountAction {
     padding-inline: var(--space-xs);
     font-size: var(--font-size-sm);
-  }
-
-  .shell:not(.withNav) .brandName {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    white-space: nowrap;
-    clip-path: inset(50%);
   }
 }
 

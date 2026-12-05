@@ -38,7 +38,27 @@ test("security headers are sent on pages, API, 404 and static assets", async ({ 
   expectSecurityHeaders(script);
 });
 
-// RFC 9116: the contact for vulnerability reports is served as a plain static file.
+// A Server Action posted from another site is refused with a quiet 403 (Next.js
+// alone answers 500 and logs an error). The action does not run either way.
+test("a Server Action post from another origin gets 403, a same-origin one is not refused", async ({
+  request,
+  baseURL,
+}) => {
+  const action = {
+    "next-action": "40" + "0".repeat(40),
+    "content-type": "text/plain;charset=UTF-8",
+  };
+
+  for (const origin of ["https://evil.example", "http://localhost:1", "null"]) {
+    const foreign = await request.post("/", { headers: { ...action, origin }, data: "[]" });
+    expect(foreign.status(), origin).toBe(403);
+  }
+
+  const same = await request.post("/", { headers: { ...action, origin: baseURL! }, data: "[]" });
+  expect(same.status()).not.toBe(403);
+});
+
+// RFC 9116:the contact for vulnerability reports is served as a plain static file.
 test("security.txt is served from /.well-known/", async ({ request }) => {
   const response = await request.get("/.well-known/security.txt");
 

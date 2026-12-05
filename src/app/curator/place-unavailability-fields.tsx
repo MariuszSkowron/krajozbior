@@ -13,7 +13,7 @@ import {
 
 import { Field } from "./curator-ui";
 import styles from "./curator.module.css";
-import { fieldHints } from "./failure-message";
+import { fieldHint } from "./failure-message";
 import { counterAnnouncement, type UnavailabilityDraft } from "./place-unavailability-draft";
 
 const COUNT_ID = "place-unavailable-count";
@@ -28,6 +28,7 @@ export function PlaceUnavailabilityFields({
   setOn,
   today,
   refused,
+  sent,
   active,
   busy,
   onClear,
@@ -39,12 +40,14 @@ export function PlaceUnavailabilityFields({
   setOn: string | null;
   today: string;
   refused: readonly string[];
+  /** What the form sent last, by field name (for the sentence about hidden characters). */
+  sent: Readonly<Record<string, string>> | null;
   /** The state lasted when the form was opened. */
   active: boolean;
   busy: boolean;
   onClear: () => void;
 }>) {
-  const hint = (name: string) => (refused.includes(name) ? fieldHints[name] : undefined);
+  const hint = (name: string) => (refused.includes(name) ? fieldHint(name, sent) : undefined);
   const expired = !active && stored.until !== null;
   // Counted as the server and the database count: characters of the normalized text.
   const length = unavailableMessageLength(draft.message);

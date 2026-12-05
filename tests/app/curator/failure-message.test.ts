@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { describeFailure, fieldHints, parseNumberField } from "@/app/curator/failure-message";
+import {
+  describeFailure,
+  fieldHint,
+  fieldHints,
+  parseNumberField,
+} from "@/app/curator/failure-message";
 
 describe("describeFailure of the cover choice (E4-3)", () => {
   it("explains a photo that cannot be the cover and offers a reload", () => {
@@ -96,6 +101,38 @@ describe("fieldHints", () => {
       "visitRadiusM",
     ]) {
       expect(fieldHints[name]).toBeTruthy();
+    }
+  });
+});
+
+describe("fieldHint", () => {
+  const SENTENCE = "Usuń niewidoczne znaki skopiowane razem z tekstem.";
+
+  it("adds the sentence about hidden characters only when the sent value holds one", () => {
+    expect(fieldHint("name", { name: "Zamek​Stary" })).toBe(`${fieldHints.name} ${SENTENCE}`);
+    expect(fieldHint("title", { title: "Nazwa‮" })).toBe(`${fieldHints.title} ${SENTENCE}`);
+    expect(fieldHint("title", { title: "Wiersz\u{2028}drugi" })).toBe(
+      `${fieldHints.title} ${SENTENCE}`,
+    );
+    expect(fieldHint("unavailableMessage", { unavailableMessage: "Remont​ trwa" })).toBe(
+      `${fieldHints.unavailableMessage} ${SENTENCE}`,
+    );
+    expect(fieldHint("name", { name: "⠀ㅤ" })).toBe(`${fieldHints.name} ${SENTENCE}`);
+  });
+
+  it("leaves the short hint for an empty, a too long or a plain text", () => {
+    expect(fieldHint("name", { name: "" })).toBe(fieldHints.name);
+    expect(fieldHint("name", { name: "x".repeat(500) })).toBe(fieldHints.name);
+    expect(fieldHint("description", { description: "Wiersz\r\ndrugi\twiersz" })).toBe(
+      fieldHints.description,
+    );
+    expect(fieldHint("name", null)).toBe(fieldHints.name);
+    expect(fieldHint("region", { region: "a​" })).toBe(fieldHints.region);
+  });
+
+  it("keeps the base hints short", () => {
+    for (const hint of Object.values(fieldHints)) {
+      expect(hint).not.toContain(SENTENCE);
     }
   });
 });

@@ -28,6 +28,59 @@ describe("validateCollectionInput", () => {
     });
   });
 
+  it.each([
+    ["a​b", "a zero width space"],
+    ["a‍b", "a lone zero width joiner"],
+    ["‮abc", "a right-to-left override"],
+    ["a‭b", "a left-to-right override"],
+    ["a­b", "a soft hyphen"],
+    ["a﻿b", "a byte order mark"],
+    ["a\u0007b", "a control character"],
+    ["a\uD800b", "a lone surrogate"],
+  ])("rejects %j in the title and the summary (%s)", (bad) => {
+    expect(validateCollectionInput({ ...valid, title: bad })).toEqual({
+      ok: false,
+      errors: ["title"],
+    });
+    expect(validateCollectionInput({ ...valid, summary: bad })).toEqual({
+      ok: false,
+      errors: ["summary"],
+    });
+  });
+
+  it("refuses a line or paragraph separator in the one-line title", () => {
+    for (const separator of ["\u{2028}", "\u{2029}"]) {
+      expect(validateCollectionInput({ ...valid, title: `a${separator}b` })).toEqual({
+        ok: false,
+        errors: ["title"],
+      });
+    }
+  });
+
+  it("refuses a title or a summary made only of invisible characters", () => {
+    for (const hidden of ["⠀", "ㅤ", "ᅟᅠ", "⠀ㅤ͏", "ﾠ"]) {
+      expect(validateCollectionInput({ ...valid, title: hidden })).toEqual({
+        ok: false,
+        errors: ["title"],
+      });
+      expect(validateCollectionInput({ ...valid, summary: hidden })).toEqual({
+        ok: false,
+        errors: ["summary"],
+      });
+    }
+  });
+
+  it("keeps masked addresses, full width, emoji, tabs and line breaks", () => {
+    expect(
+      validateCollectionInput({
+        title: "Łódź 👨‍👩‍👧 ａｂｃ x[.]pl hxxp://x",
+        summary: "Wiersz\ndrugi\twiersz",
+        region: "pomorskie",
+      }).ok,
+    ).toBe(true);
+    expect(validateCollectionInput({ ...valid, title: "a\nb" }).ok).toBe(false);
+  });
+
   it("accepts a valid form and trims the title", () => {
     expect(validateCollectionInput(valid)).toEqual({
       ok: true,

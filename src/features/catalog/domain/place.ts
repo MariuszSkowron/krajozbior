@@ -1,5 +1,7 @@
 // Place rules that need no database (E1).
 
+import { hasForbiddenCharacter, visibleLength } from "@/lib/text/forbidden-characters";
+
 export const PLACE_NAME_MAX_LENGTH = 120;
 export const PLACE_DESCRIPTION_MAX_LENGTH = 4000;
 export const PLACE_ADDRESS_MAX_LENGTH = 200;
@@ -42,7 +44,10 @@ export type PlaceValidation =
   | Readonly<{ ok: true; value: PlaceInput }>
   | Readonly<{ ok: false; errors: readonly PlaceField[] }>;
 
-function text(value: unknown, max: number, required: boolean): string | null {
+// A text refused for a control, invisible or direction character (the shared rule of own
+// collections; it also covers the NUL that PostgreSQL cannot store). The name is one line; the
+// other texts may have line breaks and tabs. A text made only of invisible characters is refused.
+function text(value: unknown, max: number, required: boolean, multiline = true): string | null {
   if (value === undefined && !required) {
     return "";
   }
@@ -51,14 +56,18 @@ function text(value: unknown, max: number, required: boolean): string | null {
     return null;
   }
 
-  // PostgreSQL cannot store a NUL character: reject it as invalid input.
-  if (value.includes("\u0000")) {
+  const normalized = value.replace(/\r\n?/g, "\n").trim();
+
+  if (
+    normalized.length > max ||
+    (required && normalized.length < 1) ||
+    hasForbiddenCharacter(normalized, multiline, true) ||
+    (normalized.length > 0 && visibleLength(normalized) === 0)
+  ) {
     return null;
   }
 
-  const normalized = value.replace(/\r\n?/g, "\n").trim();
-
-  return normalized.length <= max && (!required || normalized.length >= 1) ? normalized : null;
+  return normalized;
 }
 
 function coordinate(value: unknown, limit: number): number | null {
@@ -71,7 +80,7 @@ function coordinate(value: unknown, limit: number): number | null {
 // and defaults to 200 m; coordinates are typed in by hand (no map yet).
 export function validatePlaceInput(input: Record<string, unknown>): PlaceValidation {
   const errors: PlaceField[] = [];
-  const name = text(input.name, PLACE_NAME_MAX_LENGTH, true);
+  const name = text(input.name, PLACE_NAME_MAX_LENGTH, true, false);
   const description = text(input.description, PLACE_DESCRIPTION_MAX_LENGTH, false);
   const address = text(input.address, PLACE_ADDRESS_MAX_LENGTH, false);
   const accessInfo = text(input.accessInfo, PLACE_ACCESS_MAX_LENGTH, false);

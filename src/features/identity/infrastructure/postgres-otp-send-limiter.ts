@@ -24,13 +24,61 @@ import {
 // (auth.otp_send_counters) one request removes, so both tables stay bounded
 // without a separate job.
 const CLEANUP_BATCH = 100;
-// Daily rows older than this many UTC days are removed.
-const DAILY_RETENTION_DAYS = 2;
+// Daily rows older than this many UTC days are removed. The limiter reads only the current UTC
+// day, so one day back is enough; a row then lives at most 2 days, as the privacy policy says.
+const DAILY_RETENTION_DAYS = 1;
 // The longest wait for a row lock of a counter (above all the shared global
 // row). A flood of requests then ends in 503 unavailable, with nothing used up
 // (the transaction rolls back), instead of holding the connections of the
 // krajozbior_auth pool that sessions and password sign-in also need.
 const COUNTER_LOCK_TIMEOUT = "2s";
+
+// The one definition of when a daily counter row is stale. `keep` lists buckets that must stay
+// (the rows being reserved right now). Used by every reservation and by the daily cleanup.
+async function deleteExpiredDailyRows(
+  client: Pick<PoolClient, "query">,
+  limit: number,
+  keep: string[] = [],
+): Promise<number> {
+  const { rowCount } = await client.query(
+    `delete from auth.otp_send_counters where (bucket, day) in (
+       select bucket, day from auth.otp_send_counters
+        where day < (now() at time zone 'utc')::date - $1::int
+          and bucket <> all($2::text[])
+        limit $3 for update skip locked)`,
+    [DAILY_RETENTION_DAYS, keep, limit],
+  );
+
+  return rowCount ?? 0;
+}
+
+/**
+ * Deletes up to `limit` stale daily counter rows (codes sent per day) as krajozbior_auth, by the
+ * same rule as the cleanup inside a reservation. Returns how many rows were removed. For the
+ * daily operator cleanup, so counters with address hashes do not outlive the privacy policy.
+ * Gives up after a short lock wait; the caller decides that it must not block anything.
+ */
+export async function deleteExpiredOtpDailyCounters(
+  pool: Pool,
+  limit: number = CLEANUP_BATCH,
+): Promise<number> {
+  const client = await pool.connect();
+
+  try {
+    await client.query("begin");
+    await client.query(`set local lock_timeout = '${COUNTER_LOCK_TIMEOUT}'`);
+    await client.query(`set local statement_timeout = '${COUNTER_LOCK_TIMEOUT}'`);
+    const removed = await deleteExpiredDailyRows(client, limit);
+    await client.query("commit");
+
+    return removed;
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 // A key of its own for the HMAC of addresses and IPs, derived from the session
 // secret; rotating the secret resets the counters.
@@ -280,14 +328,7 @@ export class PostgresOtpSendLimiter implements OtpSendLimiter {
         }
       }
 
-      await client.query(
-        `delete from auth.otp_send_counters where (bucket, day) in (
-           select bucket, day from auth.otp_send_counters
-            where day < (now() at time zone 'utc')::date - $1::int
-              and bucket <> all($2::text[])
-            limit $3 for update skip locked)`,
-        [DAILY_RETENTION_DAYS, dailyNames, CLEANUP_BATCH],
-      );
+      await deleteExpiredDailyRows(client, CLEANUP_BATCH, dailyNames);
       await client.query(
         `delete from auth.sign_in_throttle where key in (
            select key from auth.sign_in_throttle
