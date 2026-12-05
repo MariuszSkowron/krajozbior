@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readdirSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 
 import { MikroORM } from "@mikro-orm/postgresql";
@@ -29,6 +30,21 @@ import { findApplicationRoleGaps, findRowLevelSecurityGaps } from "../support/rl
 // statement) and reads the catalog. The PostgreSQL behaviour the scope trigger relies on is pinned
 // in events-scope-trigger-semantics.test.ts.
 const TABLES = ["public.collection_events", "public.collection_event_places"];
+
+// The name of the migration right before the events migration, from the migrations folder.
+function migrationBeforeEvents(): string {
+  const names = readdirSync("src/lib/db/migrations")
+    .filter((file) => /^Migration\d+_.+\.ts$/.test(file))
+    .map((file) => file.replace(/\.ts$/, ""))
+    .sort();
+  const index = names.findIndex((name) => name.endsWith("_collection_events"));
+
+  if (index < 1) {
+    throw new Error("the events migration or the one before it was not found");
+  }
+
+  return names[index - 1]!;
+}
 
 let db: ScratchDatabase;
 
@@ -1094,6 +1110,38 @@ describe("events with a special card", () => {
     });
   });
 
+  describe("who can delete the rows of a scope", () => {
+    it("lets no other organization, no outsider and no guest delete a row, of a draft or an announced event", async () => {
+      const { collectionId, placeIds } = await seedCollection(orgA, 3);
+      const draft = await newEvent(collectionId, orgA);
+      const announced = await announcedEvent(collectionId, orgA, placeIds, {
+        starts: "5 days",
+        ends: "122 hours",
+      });
+
+      await addScope(draft, orgA, placeIds);
+
+      for (const eventId of [draft, announced]) {
+        const before = await scopeCount(eventId);
+
+        expect(before).toBe(3);
+
+        for (const actor of [curB, outsider, explorer, null]) {
+          expect(
+            await app$(
+              actor,
+              `delete from public.collection_event_places where event_id = $1 returning 1`,
+              [eventId],
+            ),
+            `${actor?.id ?? "guest"} deleted a row of ${eventId}`,
+          ).toHaveLength(0);
+        }
+
+        expect(await scopeCount(eventId)).toBe(before);
+      }
+    });
+  });
+
   describe("no overlap of announced events (D-E6-5)", () => {
     it("refuses an overlapping announced event, also by a raw statement", async () => {
       const { collectionId } = await seedCollection(orgA, 1);
@@ -1832,9 +1880,9 @@ describe("events with a special card", () => {
         )[0]!.n;
 
       try {
-        await owner.migrator.down({
-          to: "Migration20261204120000_ops_set_user_role_ends_sessions",
-        });
+        // Back to the migration just before the events (not a fixed name: a newer migration
+        // lands after this one and the name below never goes stale).
+        await owner.migrator.down({ to: migrationBeforeEvents() });
         expect(await tables()).toBe(0);
         expect(await column()).toBe(0);
 
