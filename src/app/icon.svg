@@ -1,11 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <!-- Logo Krajozbioru, wariant „Pieczęć”: pierścień z kropką. Barwa jak --color-brand-accent. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="101.5 102 598 598" width="32" height="32">
+  <!-- Logo Krajozbioru, znak mały (marka/logo/znak-maly-*, 32 px i mniej). Karta przeglądarki nie zna motywu aplikacji, więc barwy wybiera prefers-color-scheme: domyślnie wersja „ciemna” (na ciemny pasek kart), w jasnym schemacie wersja „jasna”. -->
   <style>
-    .mark { color: #ff6b2c; }
-    @media (prefers-color-scheme: light) { .mark { color: #f05a1a; } }
+    .ink { fill: #eceef4; }
+    .muted { fill: #8a91a3; }
+    .road { fill: #ff6b2c; }
+    @media (prefers-color-scheme: light) {
+      .ink { fill: #0b0d12; }
+      .muted { fill: #626777; }
+      .road { fill: #f05a1a; }
+    }
   </style>
-  <g class="mark">
-    <circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="4"/>
-    <circle cx="16" cy="16" r="4.5" fill="currentColor"/>
-  </g>
+  <path class="ink" d="M 170 140 H 322 V 176 H 206 V 540 H 170 Z"/>
+  <path class="ink" d="M 478 140 H 630 V 540 H 594 V 176 H 478 Z"/>
+  <path class="muted" d="M 217 238 H 241 V 256 H 252 V 238 H 276 V 256 H 287 V 238 H 311 V 300 L 299 312 L 312 503 L 216 503 L 229 321 L 217 300 Z"/>
+  <path class="muted" d="M 489 238 H 513 V 256 H 524 V 238 H 548 V 256 H 559 V 238 H 583 V 300 L 571 312 L 584 503 L 488 503 L 501 321 L 489 300 Z"/>
+  <path class="ink" d="M 338 112 H 368 V 134 H 384 V 112 H 416 V 134 H 432 V 112 H 462 V 192 L 446 206 L 446 214 L 464 504 L 428 508 V 446 A 28 28 0 0 0 372 446 V 508 L 336 504 L 354 226 L 354 218 L 338 192 Z"/>
+  <path class="road" d="M 378 508 C 275 516, 195 542, 150 580 C 114 610, 106 652, 135 690 H 275 C 220 662, 195 632, 202 598 C 209 564, 275 528, 378 516 Z"/>
+  <path class="road" d="M 584 511 C 510 517, 422 527, 372 550 C 330 570, 336 604, 396 624 C 460 645, 515 662, 544 690 H 684 C 642 646, 565 628, 488 612 C 415 596, 396 575, 424 556 C 456 536, 522 522, 584 517 Z"/>
 </svg>

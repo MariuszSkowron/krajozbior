@@ -291,12 +291,11 @@
   aspect-ratio: 1;
 }
 
-/* Sygnet Krajozbioru (karta powitalna) w oknie bez zdjęcia: barwa akcentu kategorii. */
+/* Znak Krajozbioru (karta powitalna) w oknie bez zdjęcia (barwy z tokenów logo). */
 .brandMark {
   display: block;
   inline-size: 100%;
   block-size: 100%;
-  color: var(--legendary-accent);
 }
 
 /* Tablica nazwy pod zdjęciem: linia z gradientu kategorii i tekst na stałym tle. */

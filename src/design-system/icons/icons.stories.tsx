@@ -3,7 +3,6 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import styles from "../foundation/foundation.module.css";
 import {
   BookmarkIcon,
-  BrandMark,
   CardFanIcon,
   ColumnCapitalIcon,
   CompassRoseIcon,
@@ -17,7 +16,6 @@ import {
   ProfileIcon,
   RosetteIcon,
   SidebarCollapseIcon,
-  SignetIcon,
   SlidersIcon,
 } from "./icons";
 
@@ -39,37 +37,10 @@ const icons = [
   ["Święto narodowe", RosetteIcon],
   ["Przyroda i niebo", LeafIcon],
   ["Szlak i wspólnota", CompassRoseIcon],
-  ["Krajozbiór", SignetIcon],
   ["Moje zgłoszenia", FlagIcon],
   ["Ustawienia", SlidersIcon],
   ["Napisz do nas", MailIcon],
 ] as const;
-
-export const Logo: Story = {
-  name: "Logo (nagłówek)",
-  render: () => (
-    <main className={styles.page}>
-      <h1>Logo</h1>
-      <p className={styles.lead}>Pieczęć w barwie akcentu, obok napis „Krajozbiór”.</p>
-      <p
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "var(--space-sm)",
-          margin: 0,
-          fontFamily: "var(--font-family-display)",
-          fontSize: "var(--font-size-lg)",
-          color: "var(--color-text-strong)",
-        }}
-      >
-        <span style={{ display: "inline-flex", color: "var(--color-brand-accent)" }}>
-          <BrandMark size={24} />
-        </span>
-        Krajozbiór
-      </p>
-    </main>
-  ),
-};
 
 export const Set: Story = {
   name: "Zestaw",
