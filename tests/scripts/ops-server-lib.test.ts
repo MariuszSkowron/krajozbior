@@ -2124,59 +2124,6 @@ describe("hourly resource check: daily pool of sign-in codes (health-report.sh)"
   });
 });
 
-describe("hourly resource check: staff sign-ins and throttled attempts (health-report.sh)", () => {
-  const DF = "printf 'Use%%\\n 10%%\\n'\n";
-  const DOCKER = "printf true\n";
-  const JOURNALCTL = 'cat "$JOURNAL_SAMPLE"\n';
-
-  function runReport(journal: string): string {
-    const box = sandbox(ENV_PRODUCTION.replace("https://krajozbior.example", ""));
-    const sample = join(box.root, "journal.log");
-
-    writeFileSync(sample, journal);
-    const result = spawnSync(bash ?? "bash", ["-c", `${WITH_STUBS} bash "$KZ_REPORT"`], {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        KZ_ROOT: box.root,
-        KZ_RUN: box.run,
-        KZ_REPORT: join(SERVER_DIR, "health-report.sh").replaceAll("\\", "/"),
-        JOURNAL_SAMPLE: sample,
-        STUB_BIN: stubBin({ df: DF, docker: DOCKER, journalctl: JOURNALCTL }),
-      },
-    });
-
-    return `${result.stdout}${result.stderr}`;
-  }
-
-  bashIt("raises an alarm for every administrator sign-in, with the count only", () => {
-    const output = runReport(
-      `{"event":"auth.staff_sign_in","role":"admin"}\n{"event":"auth.staff_sign_in","role":"admin"}\n{"event":"other"}\n`,
-    );
-
-    expect(output).toContain("ALARM");
-    expect(output).toContain("Logowanie administratora: 2");
-  });
-
-  bashIt("raises an alarm when sign-in attempts were refused", () => {
-    const output = runReport(
-      `{"event":"auth.sign_in_throttled","buckets":["10.0.0.1"],"retryAfterSeconds":60}\n`,
-    );
-
-    expect(output).toContain("ALARM");
-    expect(output).toContain("Zablokowane proby logowania (za wiele prob): 1");
-    expect(output).not.toContain("10.0.0.1");
-    expect(output).not.toContain("Logowanie administratora");
-  });
-
-  bashIt("says nothing about sign-ins when the log has no such event", () => {
-    const output = runReport(`{"event":"account.deleted"}\n`);
-
-    expect(output).not.toContain("Logowanie administratora");
-    expect(output).not.toContain("Zablokowane proby");
-  });
-});
-
 describe("daily e-mail about new reports (report-digest.sh and its timer)", () => {
   const DOCKER_LOG =
     'printf \'%s\\n\' "$*" >>"$DOCKER_LOG"\ncp "$KRAJOZBIOR_OPS_ENV_FILE" "$ENV_COPY"\n';

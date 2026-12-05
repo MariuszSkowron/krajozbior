@@ -6,8 +6,7 @@
 # (`email.brevo_rejected`), the daily pool of sign-in codes reached 80% or 100%
 # (`auth.otp_global_limit_*`, `auth.otp_accounts_limit_*`, `auth.otp_new_account_limit_*`) or codes
 # were skipped because a pool was full (`auth.otp_send_skipped`), or the newest backup is older
-# than 26 hours, or an administrator signed in (`auth.staff_sign_in`) or sign-in attempts were
-# refused (`auth.sign_in_throttled`) in the last 65 minutes. Prints only counts and names. Keep this file ASCII-only.
+# than 26 hours. Prints only counts and names. Keep this file ASCII-only.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -67,14 +66,6 @@ otp_new_alarms="$(otp_count 'auth\.otp_new_account_limit_')"
 [ "${otp_new_alarms:-0}" -eq 0 ] || problems+=("pula kodow dla nowych adresow wyczerpana w co najmniej 80% (alarm $otp_new_alarms razy w ostatniej godzinie)")
 otp_skipped="$(otp_count '"event":"auth\.otp_send_skipped","pool":"(accounts|new|new_ip)"')"
 [ "${otp_skipped:-0}" -eq 0 ] || problems+=("pominieto wysylke kodu logowania $otp_skipped razy w ostatniej godzinie (pelna pula albo limit nowych adresow z jednego IP)")
-
-# Every password sign-in of a staff account (`auth.staff_sign_in`, the owner decided to be told
-# each time) and every refused sign-in attempt (`auth.sign_in_throttled`). Same 65-minute window as
-# above. The text carries only the counts: the log has no address and no IP for these events.
-staff_sign_ins="$(otp_count '"event":"auth\.staff_sign_in"')"
-[ "${staff_sign_ins:-0}" -eq 0 ] || problems+=("Logowanie administratora: $staff_sign_ins")
-throttled_sign_ins="$(otp_count '"event":"auth\.sign_in_throttled"')"
-[ "${throttled_sign_ins:-0}" -eq 0 ] || problems+=("Zablokowane proby logowania (za wiele prob): $throttled_sign_ins")
 
 if [ "${#problems[@]}" -eq 0 ]; then
   kz_step "zasoby w porzadku (dysk ${used}%, pamiec wolna ${mem}%)"

@@ -71,6 +71,30 @@ vi.mock("@/features/album/infrastructure/album-deps", () => ({
 
 vi.mock("@/lib/log-failure", () => ({ logFailure: failures.log }));
 
+// The notice to an administrator after sign-in runs through `after` (work after the response):
+// here the callbacks are collected and awaited by the test. The sender and the site address are
+// fakes, so nothing is sent.
+const notice = vi.hoisted(() => ({
+  send: vi.fn(),
+  afterCallbacks: [] as Array<() => unknown>,
+}));
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (callback: () => unknown) => {
+    notice.afterCallbacks.push(callback);
+  },
+}));
+
+vi.mock("@/lib/email/create-email-sender", () => ({
+  getEmailSender: () => ({ send: notice.send }),
+}));
+
+vi.mock("@/lib/config/env", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/config/env")>()),
+  getAuthEnv: () => ({ BETTER_AUTH_URL: "https://krajozbior.example" }),
+}));
+
 vi.mock("@/features/identity/infrastructure", () => ({
   getIdentityProvider: (): IdentityProvider => provider,
   getSignInThrottle: () => throttle,
@@ -144,6 +168,8 @@ beforeEach(() => {
       work({}),
     );
   failures.log.mockReset();
+  notice.send.mockReset().mockResolvedValue({ ok: true });
+  notice.afterCallbacks.length = 0;
   // By default the account has something in its album and accepted the terms.
   album.summary
     .mockReset()
@@ -655,7 +681,7 @@ describe("POST /api/auth/login sign-in limit (issue #39)", () => {
   });
 });
 
-describe("POST /api/auth/login: staff sign-in event for the hourly alarm", () => {
+describe("POST /api/auth/login: staff sign-in event in the log", () => {
   function loggedEvents(warn: { mock: { calls: unknown[][] } }) {
     return warn.mock.calls.map(([line]) => String(line));
   }
@@ -692,6 +718,83 @@ describe("POST /api/auth/login: staff sign-in event for the hourly alarm", () =>
       await login(jsonLogin('{"email":"jan@example.test","password":"pw"}'));
 
       expect(loggedEvents(warn).join("\n")).not.toContain("auth.staff_sign_in");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe("POST /api/auth/login: e-mail to the administrator who signed in", () => {
+  async function runAfterResponse() {
+    await Promise.all(notice.afterCallbacks.map((callback) => callback()));
+  }
+
+  it("sends the notice to the address of the account, after the response", async () => {
+    provider.signIn.mockResolvedValue({ actor, setCookies: [] });
+
+    const response = await login(jsonLogin('{"email":" Owner@Example.test ","password":"pw"}'));
+
+    expect(response.status).toBe(200);
+    // Nothing is sent before the response: the mail runs from `after`.
+    expect(notice.send).not.toHaveBeenCalled();
+
+    await runAfterResponse();
+
+    expect(notice.send).toHaveBeenCalledTimes(1);
+    const message = notice.send.mock.calls[0][0];
+
+    expect(message.to).toBe("owner@example.test");
+    expect(message.tag).toBe("staff_sign_in_notice");
+    expect(message.subject).toContain("administratora");
+    expect(message.text).toContain("auth:create-admin");
+  });
+
+  it("sends nothing after a failed sign-in, a throttled one or for another role", async () => {
+    provider.signIn.mockResolvedValueOnce(null);
+    await login(jsonLogin('{"email":"owner@example.test","password":"wrong"}'));
+
+    throttle.reserve.mockResolvedValueOnce({ allowed: false, retryAfterSeconds: 60 });
+    await login(jsonLogin('{"email":"owner@example.test","password":"pw"}'));
+
+    provider.signIn.mockResolvedValueOnce({
+      actor: { id: actor.id, role: "user" },
+      setCookies: [],
+    });
+    await login(jsonLogin('{"email":"jan@example.test","password":"pw"}'));
+
+    await runAfterResponse();
+
+    expect(notice.afterCallbacks).toHaveLength(0);
+    expect(notice.send).not.toHaveBeenCalled();
+  });
+
+  it("keeps the sign-in working when the mail fails, and logs it without the address", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    try {
+      provider.signIn.mockResolvedValue({ actor, setCookies: ["s=1; HttpOnly"] });
+      notice.send.mockResolvedValueOnce({
+        ok: false,
+        retryable: true,
+        reason: "brevo_unavailable",
+      });
+
+      const response = await login(jsonLogin('{"email":"owner@example.test","password":"pw"}'));
+      await runAfterResponse();
+
+      expect(response.status).toBe(200);
+      expect(response.headers.getSetCookie()).toContain("s=1; HttpOnly");
+
+      notice.send.mockRejectedValueOnce(new Error("owner@example.test unreachable"));
+      await login(jsonLogin('{"email":"owner@example.test","password":"pw"}'));
+      await runAfterResponse();
+
+      const lines = warn.mock.calls.map(([line]) => String(line));
+
+      expect(
+        lines.filter((line) => line.includes("auth.staff_sign_in_notice_failed")),
+      ).toHaveLength(2);
+      expect(lines.join("\n")).not.toContain("owner@example.test");
     } finally {
       warn.mockRestore();
     }
