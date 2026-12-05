@@ -22,6 +22,10 @@ const state = vi.hoisted(() => ({
   geocode: vi.fn(),
 }));
 
+vi.mock(
+  "@/features/terms/infrastructure/terms-deps",
+  () => import("../support/accepted-terms-deps"),
+);
 vi.mock("@/features/identity/infrastructure", () => ({
   getIdentityProvider: () => ({ getActor: async () => state.session }),
   getActionRateLimiter: () => ({ reserve: async () => ({ allowed: true }) }),

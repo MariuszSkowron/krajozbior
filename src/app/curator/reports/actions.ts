@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getRequestActor, loginHref } from "@/app/request-actor";
+import { shellTermsAccepted } from "@/app/shell/terms-state";
 import { isReportQueueState } from "@/features/reports/domain/report";
 import { setReportDigestSetting } from "@/features/reports/application/report-digest-optout";
 import { getDigestOptOutDeps } from "@/features/reports/infrastructure/postgres-digest-optout-repository";
@@ -25,6 +26,13 @@ export async function setDigestSetting(formData: FormData): Promise<void> {
 
   if (actor === null) {
     redirect(loginHref("/curator/reports"));
+  }
+
+  // Zapis ustawienia wymaga zaakceptowanego regulaminu tak samo jak trasy API (bramka w układzie
+  // stron nie chroni akcji wywołanej wprost): bez akceptacji nic się nie zapisuje, a strona
+  // główna pokazuje ekran „Zanim zaczniesz”.
+  if (!(await shellTermsAccepted())) {
+    redirect("/");
   }
 
   let saved = false;
