@@ -24,6 +24,50 @@ function htmlClass(page: Page) {
   return page.evaluate(() => document.documentElement.className);
 }
 
+// Cele dotyku w nagłówku: wysokość zawsze >= 44 px; szerokość >= 44 px od 360 px, a poniżej
+// (najwęższe telefony, brak miejsca) >= 24 px (WCAG 2.5.8, poziom AA). Elementy nie zachodzą na siebie.
+async function expectHeaderTargets(page: Page, width: number, label: string) {
+  const boxes = await page
+    .getByRole("banner")
+    .locator("a, button")
+    .evaluateAll((elements) =>
+      elements
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+
+          return {
+            name: (element.getAttribute("aria-label") ?? element.textContent ?? "").trim(),
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            width: rect.width,
+            height: rect.height,
+          };
+        })
+        .filter((box) => box.width > 1 && box.height > 1),
+    );
+  const minWidth = width >= 360 ? 44 : 24;
+
+  expect(boxes.length, `${label}: elementy nagłówka`).toBeGreaterThan(1);
+  for (const box of boxes) {
+    expect(box.height, `${label}: „${box.name}” wysokość`).toBeGreaterThanOrEqual(44);
+    expect(box.width, `${label}: „${box.name}” szerokość`).toBeGreaterThanOrEqual(minWidth);
+    expect(box.left, `${label}: „${box.name}” poza oknem z lewej`).toBeGreaterThanOrEqual(0);
+    expect(box.right, `${label}: „${box.name}” poza oknem z prawej`).toBeLessThanOrEqual(width);
+  }
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      const overlaps = a.left < b.right - 0.5 && b.left < a.right - 0.5;
+
+      expect(
+        overlaps && a.top < b.bottom && b.top < a.bottom,
+        `${label}: „${a.name}” i „${b.name}” zachodzą`,
+      ).toBe(false);
+    }
+  }
+}
+
 test.describe("motyw", () => {
   test("bez ciasteczka strona startuje w motywie nocnym z krojami z projektu", async ({ page }) => {
     await page.goto("/");
@@ -100,12 +144,12 @@ test.describe("motyw", () => {
     await expect(mark).toBeHidden();
   });
 
-  test("nagłówek gościa mieści się w jednym rzędzie, bez przewijania w poziomie (320, 430, 600, 767 px)", async ({
+  test("nagłówek gościa mieści się w jednym rzędzie, bez przewijania w poziomie (320, 359, 360, 430, 600, 767 px)", async ({
     page,
   }) => {
     for (const cookie of ["dark", "light"]) {
       await setThemeCookie(page, cookie);
-      for (const width of [320, 430, 600, 767]) {
+      for (const width of [320, 359, 360, 430, 600, 767]) {
         await page.setViewportSize({ width, height: 800 });
         await page.goto("/");
         const header = page.getByRole("banner");
@@ -123,6 +167,8 @@ test.describe("motyw", () => {
         const themeBox = await themeButton.boundingBox();
         expect(themeBox?.width).toBeGreaterThanOrEqual(44);
         expect(themeBox?.height).toBeGreaterThanOrEqual(44);
+        // Znak logo, linki i przyciski: cele dotyku i brak zachodzenia na siebie.
+        await expectHeaderTargets(page, width, `${cookie} ${width}px`);
       }
     }
   });
@@ -532,6 +578,36 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
         });
       }
     }
+  }
+
+  // Zalogowany odkrywca i kurator na telefonie: nagłówek w jednym rzędzie, bez przewijania
+  // w poziomie, cele dotyku i brak zachodzenia elementów na siebie (jak u gościa).
+  for (const who of ["explorer", "curator"] as const) {
+    test(`nagłówek zalogowanego (${who}) mieści się w jednym rzędzie (320, 390, 600, 767 px)`, async ({
+      browser,
+    }) => {
+      for (const width of [320, 390, 600, 767]) {
+        const { context, page } = await openScreen(
+          browser,
+          who,
+          "dark",
+          { width, height: 800 },
+          who === "curator" ? "/curator" : "/my",
+        );
+        const label = `${who} ${width}px`;
+        const box = await page.getByRole("banner").boundingBox();
+
+        expect(box?.height, label).toBeLessThanOrEqual(64);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          ),
+          `${label}: przewijanie w poziomie`,
+        ).toBe(false);
+        await expectHeaderTargets(page, width, label);
+        await context.close();
+      }
+    });
   }
 
   test("bez redukcji ruchu wejście sekcji kończy się stanem końcowym", async ({ browser }) => {
