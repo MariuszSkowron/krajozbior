@@ -21,7 +21,7 @@ export const Categories: Story = {
   parameters: {
     docs: {
       description: {
-        story: `${previewNote} Sześć rysunków w rozmiarach 7,5 rem (zasłona) i 3 rem (karta czekająca w skrytce). Nazwa kategorii jest tekstem pod rysunkiem; sam rysunek to dekoracja.`,
+        story: `${previewNote} Sześć rysunków w rozmiarach 7,5 rem (zasłona) i 3 rem (karta czekająca w skrytce); emblemat „Krajozbiór” to znak marki (wariant mały). Nazwa kategorii jest tekstem pod rysunkiem; sam rysunek to dekoracja.`,
       },
     },
   },

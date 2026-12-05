@@ -65,7 +65,23 @@
   stroke: none;
 }
 
+/* Znak marki (emblemat „krajozbior”): wypełnienie, bez kreski. */
+.markFrame {
+  fill: var(--legendary-accent);
+  stroke: none;
+}
+
+.markSoft {
+  fill: color-mix(in srgb, var(--legendary-accent) 70%, transparent);
+  stroke: none;
+}
+
 @media (forced-colors: active) {
+  .markFrame,
+  .markSoft {
+    fill: CanvasText;
+  }
+
   .main,
   .detail,
   .ring {
