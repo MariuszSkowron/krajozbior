@@ -371,7 +371,7 @@ describe("LegendaryEmblem (D-56 pkt 1)", () => {
 
     expect(html).toContain(`data-emblem="${c}"`);
     expect(html).toContain(categoryLabels[c]);
-    expect(veilButton(html).text).toBe(`Odsłoń ${categoryLabels[c]} Krajozbiór: Noc Muzeów`);
+    expect(veilButton(html).text).toBe(`Odsłoń ${categoryLabels[c]} Krajozbiór (Noc Muzeów)`);
   });
 });
 
@@ -380,7 +380,9 @@ describe("LegendaryEmblem (D-56 pkt 1)", () => {
 function veilButton(html: string) {
   const match = /<button type="button"([^>]*)>([\s\S]*?)<\/button>/.exec(html);
   expect(match).not.toBeNull();
+  // Ukryty dopisek jest position: absolute, więc przeglądarka dokłada przed nim jedną spację.
   const text = match![2]
+    .replace(/<span class="[^"]*visuallyHidden[^"]*">/, " $&")
     .replace(/<span class="[^"]*veilEmblem[^"]*"[^>]*>[\s\S]*?<\/svg><\/span>/, "")
     .replace(/<[^>]+>/g, "")
     .replace(/\s+/g, " ")
@@ -401,7 +403,7 @@ describe("LegendaryCardReveal", () => {
       // w całości, z odstępami między słowami (axe sklejał spany bez spacji).
       expect(button.attrs).not.toContain("aria-label");
       expect(html).not.toMatch(/<span[^>]*aria-hidden="true"[^>]*>(Odsłoń|Krajozbiór)</);
-      expect(button.text).toBe(`Odsłoń ${categoryLabels[c]} Krajozbiór: Noc Muzeów`);
+      expect(button.text).toBe(`Odsłoń ${categoryLabels[c]} Krajozbiór (Noc Muzeów)`);
       expect(html).toMatch(
         /<\/span> <span class="[^"]*">[^<]+<\/span> <span class="[^"]*">Krajozbiór/,
       );
@@ -411,7 +413,7 @@ describe("LegendaryCardReveal", () => {
   it("zakryta: przycisk zasłony z nazwą dostępną, pusty region aria-live, karta niedostępna", () => {
     const html = render(createElement(LegendaryCardReveal, { card: sampleCard }));
 
-    expect(veilButton(html).text).toMatch(/^Odsłoń .+ Krajozbiór: Noc Muzeów$/);
+    expect(veilButton(html).text).toMatch(/^Odsłoń .+ Krajozbiór \(Noc Muzeów\)$/);
     expect(html).toMatch(/aria-live="polite"[^>]*><\/div>/);
     expect(html).toContain("inert");
     // Twarda spacja po „w”: jednoliterowy spójnik nie zostaje na końcu wiersza.
