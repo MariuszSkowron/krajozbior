@@ -31,7 +31,7 @@ test.describe("hidden character in a curator field", () => {
 
     const summary = page.getByRole("alert").filter({ hasText: "Popraw zaznaczone pola" });
 
-    await expect(summary).toContainText(HINT);
+    await expect(summary).toContainText(`Nazwa: ${HINT.charAt(0).toLowerCase()}${HINT.slice(1)}`);
     await expect(summary).not.toContainText("Wpisz nazwę");
     await expect(page.locator("main")).toContainText(HINT);
     await expect(page.locator("main")).not.toContainText("Wpisz nazwę kolekcji");

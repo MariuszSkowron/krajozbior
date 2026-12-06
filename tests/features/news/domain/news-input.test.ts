@@ -14,7 +14,7 @@ import {
 } from "@/features/news/domain/news-input";
 
 const HIDDEN =
-  "W tekście są niewidoczne znaki, zwykle z kopiowania. Usuń je albo wpisz tekst ręcznie.";
+  "w tekście są niewidoczne znaki, zwykle z kopiowania. Usuń je albo wpisz tekst ręcznie.";
 const ID = "3f2b8c1e-5d4a-4b6f-9a7e-1c2d3e4f5a6b";
 
 const valid = {

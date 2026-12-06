@@ -249,10 +249,9 @@ for (const enabled of [false, true]) {
       await item.getByLabel("Pokaż").selectOption("selected");
       await expect(list.getByRole("listitem")).toHaveCount(MUSEUMS - 1);
 
-      // The announcement: refused while the switch is off, done while it is on.
-      await item.getByRole("button", { name: "Ogłoś" }).click();
-
+      // The announcement: not offered while the switch is off, done while it is on.
       if (enabled) {
+        await item.getByRole("button", { name: "Ogłoś" }).click();
         await expect(status(events, "Wydarzenie ogłoszone.")).toBeVisible();
         await expect(item.getByText("Ogłoszone")).toBeVisible();
 
@@ -266,11 +265,9 @@ for (const enabled of [false, true]) {
         await expect(item.getByText("Odwołane")).toBeVisible();
         await expect(item.getByRole("button", { name: "Edytuj" })).toHaveCount(0);
       } else {
-        await expect(
-          events
-            .getByRole("alert")
-            .filter({ hasText: "Ogłaszanie wydarzeń jest wyłączone. Szkic zostaje zapisany." }),
-        ).toBeVisible();
+        await expect(item.getByRole("button", { name: "Ogłoś" })).toHaveCount(0);
+        await expect(events.getByText("Ogłaszanie wydarzeń jest wyłączone.")).toBeVisible();
+        await expect(events.getByRole("alert")).toHaveCount(0);
         await expect(item.getByText("Szkic")).toBeVisible();
 
         // A draft is deleted after a question.
@@ -317,7 +314,7 @@ test.describe("the mark of a place for events in the form of a place", () => {
     await page.goto(`/curator/collections/${collectionId}/places/${placeIds[MUSEUMS + 1]}`);
     await waitForHydration(page);
 
-    const field = page.getByLabel("Bez wydarzeń z kartą specjalną");
+    const field = page.getByLabel("Udział w wydarzeniach z kartą specjalną");
 
     await expect(field).toHaveValue("none");
     await field.selectOption("worship");
@@ -341,6 +338,6 @@ test.describe("the mark of a place for events in the form of a place", () => {
 
     await page.goto(`/curator/collections/${collectionId}/places/${placeIds[MUSEUMS + 1]}`);
     await waitForHydration(page);
-    await expect(page.getByLabel("Bez wydarzeń z kartą specjalną")).toHaveValue("worship");
+    await expect(page.getByLabel("Udział w wydarzeniach z kartą specjalną")).toHaveValue("worship");
   });
 });
