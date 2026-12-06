@@ -203,6 +203,12 @@
   font-weight: var(--font-weight-strong);
 }
 
+/* Karta z tej wizyty albo powód jej braku: zwykły tekst pod potwierdzeniem, jedna linia na kartę. */
+.cardLine {
+  margin: var(--space-xs) 0 0;
+  font-weight: var(--font-weight-strong);
+}
+
 /* Znacznik potwierdzenia: tekst alternatywny pusty, więc czytnik ekranu go pomija. */
 .success::before {
   content: "✓" / "";

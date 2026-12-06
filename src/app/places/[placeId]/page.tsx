@@ -223,16 +223,21 @@ function startEventsRead(placeId: string) {
 async function loadEventNotice(
   eventsRead: ReturnType<typeof startEventsRead>,
   audience: EventAudience,
+  unavailableUntil: string | null,
 ): Promise<PlaceEventNotice> {
   const view = await eventsRead;
+  const now = new Date();
 
   return view === null
     ? { kind: "none" }
-    : placeEventNotice(view, {
-        now: new Date(),
-        announceEnabled: isEventsAnnounceEnabled(),
-        audience,
-      });
+    : placeEventNotice(
+        { ...view, closedUntil: closedUntil(unavailableUntil, warsawToday(now)) },
+        {
+          now,
+          announceEnabled: isEventsAnnounceEnabled(),
+          audience,
+        },
+      );
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
@@ -266,6 +271,7 @@ export default async function PlacePage({
   const eventNotice = await loadEventNotice(
     eventsRead,
     visit.kind === "guest" ? "guest" : visit.kind === "explorer" ? "signed_in" : "unknown",
+    place.unavailableUntil,
   );
   // The collection the explorer came from (the banner of the start page) names the place number in
   // the head: "Miejsce 1 z 13 · …"; without a known one, the first (alphabetically).
