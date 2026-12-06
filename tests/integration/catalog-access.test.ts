@@ -1282,6 +1282,41 @@ describe("collections, places and their links", () => {
       expect(
         await updatePlace(asActor(curA), one.value.placeId, { name: "Stare", version: 1 }, deps),
       ).toEqual({ status: "conflict", reason: "stale_version" });
+
+      // E6-1a: the form of a place does not send `eventExclusion`; saving it (the whole body of
+      // the form, version included) leaves a stored `memorial` as it is.
+      await admin$(`update public.places set event_exclusion = 'memorial' where id = $1`, [
+        one.value.placeId,
+      ]);
+      expect(
+        await updatePlace(
+          asActor(curA),
+          one.value.placeId,
+          {
+            name: "Pierwsze!",
+            description: "",
+            address: "",
+            accessInfo: "",
+            accessRestriction: "none",
+            latitude: 50.1,
+            longitude: 19.1,
+            visitRadiusM: 200,
+            version: 2,
+          },
+          deps,
+        ),
+      ).toMatchObject({ status: "ok", value: { version: 3, eventExclusion: "memorial" } });
+      expect(
+        (
+          await admin$<{ event_exclusion: string }>(
+            `select event_exclusion from public.places where id = $1`,
+            [one.value.placeId],
+          )
+        )[0]!.event_exclusion,
+      ).toBe("memorial");
+      await admin$(`update public.places set event_exclusion = 'none', version = 2 where id = $1`, [
+        one.value.placeId,
+      ]);
       expect(
         await updatePlace(asActor(curA), one.value.placeId, { latitude: 123, version: 2 }, deps),
       ).toEqual({ status: "invalid", errors: ["latitude"] });

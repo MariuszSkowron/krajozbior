@@ -9,7 +9,7 @@ import type {
   Region,
 } from "../domain/collection";
 import type { NearbyCandidate } from "../domain/nearby";
-import type { AccessRestriction, PlaceInput } from "../domain/place";
+import type { AccessRestriction, EventExclusion, PlaceInput } from "../domain/place";
 import type { UnavailabilityChange, UnavailableReason } from "../domain/place-availability";
 import type { SearchWord } from "../domain/search";
 
@@ -35,6 +35,8 @@ export type PlaceRow = Readonly<
     id: string;
     organizationId: string;
     version: number;
+    /** E6-P1: a stored place always has the mark (`none` by default). */
+    eventExclusion: EventExclusion;
     /** Temporary closure: the three fields are all empty or all set (see `place-availability`). */
     unavailableUntil: string | null;
     unavailableReason: UnavailableReason | null;

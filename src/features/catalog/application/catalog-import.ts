@@ -186,6 +186,7 @@ async function readPlace(
       address: row.address,
       accessInfo: row.accessInfo,
       accessRestriction: row.accessRestriction,
+      eventExclusion: row.eventExclusion,
       latitude: row.latitude,
       longitude: row.longitude,
       visitRadiusM: row.visitRadiusM,

@@ -1,5 +1,13 @@
+import { MAX_PLACES_PER_COLLECTION } from "@/features/catalog/domain/limits";
+
 // Frozen rules of an event with a legendary card (spec E6, E6-Q6, E6-Q7, D-E6-6).
 // The database repeats them in triggers (E6-1a) and in record_on_site_visit() (E6-3).
+
+/**
+ * The scope "selected places" of one event has at most as many places as a collection (D-E6-12).
+ * The trigger `collection_event_places_scope_check` holds the same number (500).
+ */
+export const MAX_EVENT_PLACES = MAX_PLACES_PER_COLLECTION;
 
 /** Events are given and shown in Polish time (E6-Q6). */
 export const EVENT_TIME_ZONE = "Europe/Warsaw";

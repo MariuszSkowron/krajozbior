@@ -116,6 +116,39 @@ describe("decidePlace", () => {
   ])("updates when a field differs (%o)", (over) => {
     expect(decidePlace(placeKey, storedPlace(over), wantedPlace)).toBe("update");
   });
+
+  // D-E6-11 pkt 6: a file without the mark never changes it; an explicit value does.
+  describe("the mark of a place for events", () => {
+    it("leaves a marked place alone when the file does not name the mark", () => {
+      expect(decidePlace(placeKey, storedPlace({ eventExclusion: "memorial" }), wantedPlace)).toBe(
+        "noop",
+      );
+    });
+
+    it("sees no change when the named mark is the stored one", () => {
+      expect(
+        decidePlace(placeKey, storedPlace({ eventExclusion: "memorial" }), {
+          ...wantedPlace,
+          eventExclusion: "memorial",
+        }),
+      ).toBe("noop");
+    });
+
+    it("updates when the file names another mark, `none` included", () => {
+      expect(
+        decidePlace(placeKey, storedPlace({ eventExclusion: "memorial" }), {
+          ...wantedPlace,
+          eventExclusion: "none",
+        }),
+      ).toBe("update");
+      expect(
+        decidePlace(placeKey, storedPlace({ eventExclusion: "none" }), {
+          ...wantedPlace,
+          eventExclusion: "military",
+        }),
+      ).toBe("update");
+    });
+  });
 });
 
 const wantedCollection = { title: "T", summary: "S", region: "pomorskie" } as const;

@@ -137,6 +137,7 @@ export const fieldHints: Readonly<Record<string, string>> = {
   address: `Adres może mieć najwyżej ${PLACE_ADDRESS_MAX_LENGTH} znaków.`,
   accessInfo: `Informacja o dostępie może mieć najwyżej ${PLACE_ACCESS_MAX_LENGTH} znaków.`,
   accessRestriction: "Wybierz jedną z opcji z listy.",
+  eventExclusion: "Wybierz jedną z opcji z listy.",
   unavailableUntil: "Wybierz datę: dzisiejszą albo późniejszą, najwyżej za rok.",
   unavailableReason: "Wybierz powód z listy.",
   unavailableMessage: `Komunikat musi mieć od ${UNAVAILABLE_MESSAGE_MIN_LENGTH} do ${UNAVAILABLE_MESSAGE_MAX_LENGTH} znaków, bez linków i adresów e-mail.`,

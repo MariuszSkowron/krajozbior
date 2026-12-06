@@ -59,6 +59,7 @@ const unavailableSetOnText = (column: string) =>
 
 const placeColumns = `id, organization_id as "organizationId", name, description, address,
   access_info as "accessInfo", access_restriction as "accessRestriction",
+  event_exclusion as "eventExclusion",
   to_char(unavailable_until, 'YYYY-MM-DD') as "unavailableUntil",
   unavailable_reason as "unavailableReason", unavailable_message as "unavailableMessage",
   ${unavailableSetOnText("unavailable_set_at")} as "unavailableSetOn",
@@ -493,6 +494,7 @@ export const postgresCatalogRepository: CatalogRepository = {
     return tx.em.execute<CuratorPlaceItem[]>(
       `select p.id, p.organization_id as "organizationId", p.name, p.description, p.address,
               p.access_info as "accessInfo", p.access_restriction as "accessRestriction",
+              p.event_exclusion as "eventExclusion",
               ${unavailableUntilText} as "unavailableUntil",
               p.unavailable_reason as "unavailableReason",
               p.unavailable_message as "unavailableMessage",
@@ -547,8 +549,8 @@ export const postgresCatalogRepository: CatalogRepository = {
     const rows = await tx.em.execute<PlaceRow[]>(
       `insert into public.places
          (organization_id, name, description, address, access_info, access_restriction,
-          latitude, longitude, visit_radius_m)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          event_exclusion, latitude, longitude, visit_radius_m)
+       values (?, ?, ?, ?, ?, ?, coalesce(?::text, 'none'), ?, ?, ?)
        returning ${placeColumns}`,
       [
         organizationId,
@@ -557,6 +559,8 @@ export const postgresCatalogRepository: CatalogRepository = {
         values.address,
         values.accessInfo,
         values.accessRestriction,
+        // Not named (a file without the field): a new place gets `none` (D-E6-11 pkt 6).
+        values.eventExclusion ?? null,
         values.latitude,
         values.longitude,
         values.visitRadiusM,
@@ -627,7 +631,8 @@ export const postgresCatalogRepository: CatalogRepository = {
         await tx.em.execute<PlaceRow[]>(
           `update public.places
               set name = ?, description = ?, address = ?, access_info = ?,
-                  access_restriction = ?, latitude = ?, longitude = ?, visit_radius_m = ?${closure.sql},
+                  access_restriction = ?, event_exclusion = coalesce(?::text, event_exclusion),
+                  latitude = ?, longitude = ?, visit_radius_m = ?${closure.sql},
                   version = version + 1, updated_at = now()
             where id = ? and version = ?
             returning ${placeColumns}`,
@@ -637,6 +642,8 @@ export const postgresCatalogRepository: CatalogRepository = {
             values.address,
             values.accessInfo,
             values.accessRestriction,
+            // Not named: the stored mark stays (D-E6-11 pkt 6).
+            values.eventExclusion ?? null,
             values.latitude,
             values.longitude,
             values.visitRadiusM,
