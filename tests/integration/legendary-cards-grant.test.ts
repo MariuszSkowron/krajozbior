@@ -278,7 +278,7 @@ describe("who gets a legendary card for a visit on site", () => {
       const other = await f.seedCollection(org, [{}]);
       const leaving = withEvent.placeIds[1]!;
 
-      await f.addPlaceToCollection(other.collectionId, leaving, org);
+      await f.addPlaceToCollection(other.collectionId, leaving, org, 2);
       await f.runningEvent(withEvent.collectionId, org, {
         scope: "selected_places",
         scopePlaceIds: [withEvent.placeIds[0]!, leaving],

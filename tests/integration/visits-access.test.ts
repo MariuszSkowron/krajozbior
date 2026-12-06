@@ -51,7 +51,9 @@ const record = (
 ) =>
   as(
     actor,
-    `select * from public.record_on_site_visit(?::uuid, ?::float8, ?::float8, ?::float8, ?::uuid)`,
+    // The columns by name, as the application reads them (the result has two more columns since
+    // E6-3a; their tests are in legendary-cards-*.test.ts).
+    `select result, distance_m from public.record_on_site_visit(?::uuid, ?::float8, ?::float8, ?::float8, ?::uuid)`,
     [
       placeId,
       options.lat ?? LAT,

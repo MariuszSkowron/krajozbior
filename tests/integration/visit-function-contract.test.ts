@@ -71,6 +71,10 @@ describe("the contract of record_on_site_visit()", () => {
     db = await createScratchDatabase("krajozbior_integration_visit_contract");
     await db.migrate();
     await f.insertUsers([explorer, curator]);
+    app = await MikroORM.init({
+      ...createOrmConfig(db.urls.krajozbior_app),
+      pool: { min: 1, max: 1 },
+    });
 
     const org = await f.newOrganization("Gmina Kontrakt", "gmina-kontrakt", [curator]);
     const collection = await f.newCollection(curator, org);
@@ -80,11 +84,6 @@ describe("the contract of record_on_site_visit()", () => {
     await f.link(curator, collection, radius300, org, 1);
     await f.link(curator, collection, radius200, org, 2);
     await f.setStatus(curator, collection, "published");
-
-    app = await MikroORM.init({
-      ...createOrmConfig(db.urls.krajozbior_app),
-      pool: { min: 1, max: 1 },
-    });
   }, 60_000);
 
   afterAll(async () => {

@@ -490,6 +490,10 @@ describe("legendary cards: PRIV data", () => {
       await admin$(`delete from public.visits where user_id = $1`, [user.id]);
       expect((await f.cardsOf(user.id))[0]).toMatchObject({ visit_id: null });
 
+      // A place that is in a collection is not deleted: it leaves the collection first.
+      await admin$(`delete from public.collection_places where place_id = $1`, [
+        seeded.placeIds[0],
+      ]);
       await admin$(`delete from public.places where id = $1`, [seeded.placeIds[0]]);
       expect(await f.cardsOf(user.id)).toMatchObject([
         {
