@@ -17,7 +17,7 @@ const EXPLORER_B = "user2@demo.krajozbior.local";
 const THEME_COOKIE = "krajozbior-theme";
 const OLD_EVENT = "Noc Muzeów E2E";
 const NEW_EVENT = "Dni Wieżyc E2E";
-// Nazwa dostępna zasłony zaczyna się od widocznego napisu „Odsłoń” (WCAG 2.5.3).
+// Nazwa dostępna zasłony wynika z jej treści i zaczyna się od widocznego napisu „Odsłoń” (WCAG 2.5.3).
 const veilName = (event: string) => new RegExp(`^Odsłoń .* Krajozbiór: ${event}`);
 
 const admin = () =>

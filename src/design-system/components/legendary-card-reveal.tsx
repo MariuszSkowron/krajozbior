@@ -149,7 +149,6 @@ export function LegendaryCardReveal({
           <button
             type="button"
             className={styles.veil}
-            aria-label={`Odsłoń ${legendaryCategoryLabel(card.category ?? "krajozbior")} Krajozbiór: ${card.eventName}`}
             aria-hidden={revealed ? "true" : undefined}
             tabIndex={revealed ? -1 : undefined}
             disabled={revealed}
@@ -169,13 +168,14 @@ export function LegendaryCardReveal({
                 <LegendaryEmblem category={card.category ?? "krajozbior"} />
               )}
             </span>
-            <span aria-hidden="true">Odsłoń</span>
-            <span className={styles.veilCategory} aria-hidden="true">
+            {/* Nazwa dostępna wynika z treści (WCAG 2.5.3): widoczne napisy po spacji, na końcu
+                ukryty wizualnie dopisek z nazwą wydarzenia. Spacje są pomijane w układzie flex. */}
+            <span>Odsłoń</span>{" "}
+            <span className={styles.veilCategory}>
               {legendaryCategoryLabel(card.category ?? "krajozbior")}
-            </span>
-            <span className={styles.veilMark} aria-hidden="true">
-              Krajozbiór
-            </span>
+            </span>{" "}
+            <span className={styles.veilMark}>Krajozbiór</span>
+            <span className={styles.visuallyHidden}>: {card.eventName}</span>
           </button>
         ) : null}
       </div>

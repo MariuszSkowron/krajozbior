@@ -141,6 +141,16 @@
   block-size: 100%;
 }
 
+/* Tekst tylko dla czytników: nazwa wydarzenia w nazwie dostępnej zasłony. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
 /* Nazwa kategorii tekstem pod napisem „Odsłoń” (kategorii nie rozpoznaje się po rysunku). */
 .veilCategory {
   margin-block-start: calc(-1 * var(--space-sm));
