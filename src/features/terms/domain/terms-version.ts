@@ -7,8 +7,7 @@
 export const CURRENT_TERMS_VERSION = "1.2";
 
 // Data wejścia w życie bieżącej wersji, pokazywana przy polu akceptacji i na stronach prawnych.
-// TYMCZASOWO: data wdrożenia 1.2 do potwierdzenia przez orkiestratora przed wdrożeniem.
-export const TERMS_EFFECTIVE_DATE = "7 grudnia 2026 r.";
+export const TERMS_EFFECTIVE_DATE = "6 grudnia 2026 r.";
 
 // Pierwsza obowiązująca wersja (1.1). Regulamin i polityka prywatności mają jej tekst pod stałym
 // adresem (regulamin rozdz. 16 ust. 1, polityka pkt 15); najważniejsze zasady, oświadczenie
