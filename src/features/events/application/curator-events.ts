@@ -505,19 +505,21 @@ export async function setEventPlaces(
 
   const { placeIds } = input;
 
-  if (
-    !Array.isArray(placeIds) ||
-    !placeIds.every(isUuid) ||
-    new Set(placeIds).size !== placeIds.length
-  ) {
+  if (!Array.isArray(placeIds) || !placeIds.every(isUuid)) {
     return { status: "invalid", errors: ["placeIds"] };
   }
 
-  if (placeIds.length > MAX_PLACES_PER_COLLECTION) {
-    return { status: "too_many_places" };
+  // Identifiers are compared in lower case: the database writes them so, and an identifier in
+  // capitals is the same place, not "outside the collection".
+  const wanted: readonly string[] = placeIds.map((id) => id.toLowerCase());
+
+  if (new Set(wanted).size !== wanted.length) {
+    return { status: "invalid", errors: ["placeIds"] };
   }
 
-  const wanted: readonly string[] = placeIds;
+  if (wanted.length > MAX_PLACES_PER_COLLECTION) {
+    return { status: "too_many_places" };
+  }
   const version = input.version;
 
   return inEvent<EventWithPlaces>(

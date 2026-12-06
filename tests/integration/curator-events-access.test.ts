@@ -431,6 +431,16 @@ describe("routes of events of a curator", () => {
       expect((await patch(made, { version: version + 2, name: "Zmiana odwołanego" })).status).toBe(
         409,
       );
+
+      // The scope of a cancelled event is frozen too: nothing is written (E6-1b, M2).
+      const rescoped = await putPlaces(made, {
+        version: version + 2,
+        placeIds: [placeIds[0], placeIds[1]],
+      });
+
+      expect(rescoped.status).toBe(409);
+      expect(await rescoped.json()).toMatchObject({ reason: "event_cancelled" });
+      expect(await scopeCount(made.eventId)).toBe(1);
     });
 
     it("does not log a small event", async () => {
@@ -648,6 +658,27 @@ describe("routes of events of a curator", () => {
 
       expect(repeated.status).toBe(400);
       expect(await scopeCount(made.eventId)).toBe(0);
+    });
+
+    it("takes identifiers written in capitals as the same places and refuses the same one in two spellings", async () => {
+      const { collectionId, placeIds } = await seedCollection(2);
+      const made = await newDraft(collectionId);
+
+      const mixed = await putPlaces(made, {
+        version: made.version,
+        placeIds: placeIds.map((id) => id.toUpperCase()),
+      });
+
+      expect(mixed.status).toBe(200);
+      expect(await scopeCount(made.eventId)).toBe(2);
+
+      const { version } = (await mixed.json()) as { version: number };
+      const twice = await putPlaces(made, {
+        version,
+        placeIds: [placeIds[0], placeIds[0].toUpperCase()],
+      });
+
+      expect(twice.status).toBe(400);
     });
 
     it("refuses a stale version, the scope all places, and an empty list for an announced event", async () => {
