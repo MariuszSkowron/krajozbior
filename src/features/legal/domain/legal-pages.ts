@@ -43,10 +43,14 @@ export function legalPage(slug: LegalSlug) {
   return LEGAL_PAGES.find((page) => page.slug === slug)!;
 }
 
+// Poprzednie wersje regulaminu i polityki prywatności (1.1), dostępne pod stałymi adresami;
+// to też strony prawne, które wolno czytać przed akceptacją nowej wersji.
+const PREVIOUS_VERSION_PATHS: readonly string[] = ["/regulamin/1.1", "/polityka-prywatnosci/1.1"];
+
 // Czy adres (ścieżka z ewentualnym zapytaniem) wskazuje stronę prawną. Ukośnik na końcu
 // nie zmienia strony; inna wielkość liter albo dopisek to już inna trasa.
 export function isLegalPath(url: string): boolean {
   const path = url.split(/[?#]/, 1)[0]!.replace(/\/+$/, "");
 
-  return LEGAL_PAGES.some((page) => page.path === path);
+  return LEGAL_PAGES.some((page) => page.path === path) || PREVIOUS_VERSION_PATHS.includes(path);
 }

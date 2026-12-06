@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
-import { LEGAL_DOCUMENTS } from "@/features/legal/content";
+import { LEGAL_DOCUMENTS, PREVIOUS_LEGAL_DOCUMENTS } from "@/features/legal/content";
 import { legalPage, type LegalSlug } from "@/features/legal/domain/legal-pages";
 import { parseMarkdown, type Block } from "@/features/legal/domain/markdown";
 
@@ -11,17 +12,33 @@ import styles from "./legal.module.css";
 type HeadingBlock = Extract<Block, { kind: "heading" }>;
 
 // Tytuł karty stron prawnych. Od wersji 1.1 (pierwszej obowiązującej) strony są indeksowane;
-// `noindex` obowiązywał tylko dla wersji roboczej (E11-Q15 A).
-export function legalMetadata(slug: LegalSlug): Metadata {
+// `noindex` obowiązywał tylko dla wersji roboczej (E11-Q15 A). Poprzednia wersja dokumentu
+// (np. `/regulamin/1.1`) jest dostępna z adresu, ale nie trafia do wyszukiwarek.
+export function legalMetadata(slug: LegalSlug, previous = false): Metadata {
+  if (previous) {
+    const { version } = PREVIOUS_LEGAL_DOCUMENTS[slug]!;
+
+    return {
+      title: `${legalPage(slug).title}, wersja ${version} — Krajozbiór`,
+      robots: { index: false },
+    };
+  }
+
   return { title: `${legalPage(slug).title} — Krajozbiór` };
 }
 
 // Strona prawna (F-K3, spec E11, sekcja 5.9): publiczna, bez logowania. U góry numer wersji
 // z datą wejścia w życie, spis treści z kotwicami (dla długich tekstów) i lista wersji
-// dokumentu (wersja 1.1 jest pierwszą obowiązującą, regulamin rozdz. 16 ust. 1).
-export function LegalPage({ slug }: Readonly<{ slug: LegalSlug }>) {
-  const document = LEGAL_DOCUMENTS[slug];
-  const { title } = legalPage(slug);
+// dokumentu (regulamin rozdz. 16 ust. 1, polityka pkt 15). Z `previous` pokazuje poprzednią
+// wersję dokumentu, jeśli ją mamy (regulamin i polityka prywatności).
+export function LegalPage({
+  slug,
+  previous = false,
+}: Readonly<{ slug: LegalSlug; previous?: boolean }>) {
+  const currentDocument = LEGAL_DOCUMENTS[slug];
+  const previousDocument = PREVIOUS_LEGAL_DOCUMENTS[slug];
+  const document = previous ? previousDocument! : currentDocument;
+  const { title, path } = legalPage(slug);
   const blocks = parseMarkdown(document.markdown);
   const sections = blocks.filter(
     (block): block is HeadingBlock => block.kind === "heading" && block.level === 2,
@@ -34,7 +51,23 @@ export function LegalPage({ slug }: Readonly<{ slug: LegalSlug }>) {
       <div className={styles.head}>
         <h1>{title}</h1>
         <p className={styles.version}>
-          Wersja {document.version} — obowiązuje od {document.date}
+          {previous ? (
+            <>
+              Wersja {document.version} — obowiązywała od {document.date} do wejścia w życie wersji{" "}
+              {currentDocument.version} ({currentDocument.date}). To nie jest bieżący tekst.{" "}
+              <Link href={path}>Przejdź do wersji {currentDocument.version}</Link>.
+            </>
+          ) : (
+            <>
+              Wersja {document.version} — obowiązuje od {document.date}
+              {previousDocument === undefined ? null : (
+                <>
+                  {" "}
+                  · <a href="#wersje-dokumentu">Poprzednie wersje</a>
+                </>
+              )}
+            </>
+          )}
         </p>
       </div>
       {sections.length >= 4 ? (
@@ -48,8 +81,33 @@ export function LegalPage({ slug }: Readonly<{ slug: LegalSlug }>) {
           <h2 id="wersje-dokumentu">Wersje tego dokumentu</h2>
           <ul>
             <li>
-              Wersja {document.version} z dnia {document.date} (obowiązująca)
+              {previous ? (
+                <Link href={path}>
+                  Wersja {currentDocument.version} z dnia {currentDocument.date}
+                </Link>
+              ) : (
+                <>
+                  Wersja {currentDocument.version} z dnia {currentDocument.date}
+                </>
+              )}{" "}
+              (obowiązująca)
             </li>
+            {previousDocument === undefined ? null : (
+              <li>
+                {previous ? (
+                  <>
+                    Wersja {previousDocument.version} z dnia {previousDocument.date} (ta strona)
+                  </>
+                ) : (
+                  <>
+                    <Link href={`${path}/${previousDocument.version}`}>
+                      Wersja {previousDocument.version} z dnia {previousDocument.date}
+                    </Link>{" "}
+                    (poprzednia)
+                  </>
+                )}
+              </li>
+            )}
           </ul>
         </section>
       </div>
