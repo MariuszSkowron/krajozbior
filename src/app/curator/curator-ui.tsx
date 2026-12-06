@@ -5,7 +5,13 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { ErrorIcon } from "@/design-system/patterns/error-icon";
 
 import styles from "./curator.module.css";
-import { fieldHints, type Failure } from "./failure-message";
+import { HIDDEN_FIELD_HINT, fieldHints, type Failure } from "./failure-message";
+import { HIDDEN_CHARACTERS_AFTER_LABEL } from "@/lib/text/forbidden-characters";
+
+// The hint of a hidden character is a whole sentence; after "Nazwa:" it starts small.
+export function afterLabel(hint: string): string {
+  return hint === HIDDEN_FIELD_HINT ? HIDDEN_CHARACTERS_AFTER_LABEL : hint;
+}
 
 // Small pieces shared by the panel forms. Native elements only: a label for
 // every control, the error tied to its field (aria-describedby), the summary
@@ -77,7 +83,7 @@ export function FeedbackRegion({
                   ) : (
                     <a href={`#${fields[name][0]}`}>
                       {fields[name][1]}:{" "}
-                      {feedback.hints?.[name] ?? fieldHints[name] ?? "popraw wartość"}
+                      {afterLabel(feedback.hints?.[name] ?? fieldHints[name] ?? "popraw wartość")}
                     </a>
                   )}
                 </li>

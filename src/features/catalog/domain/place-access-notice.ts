@@ -34,8 +34,8 @@ export const ACCESS_RESTRICTION_LABELS: Readonly<Record<AccessRestriction, strin
 
 // E6 (D-E6-11): the mark "no event with a special card" in the form of a place.
 export const EVENT_EXCLUSION_LABELS: Readonly<Record<EventExclusion, string>> = {
-  none: "Może brać udział (zwykłe miejsce)",
-  worship: "Miejsce kultu",
-  memorial: "Miejsce pamięci",
-  military: "Teren wojskowy",
+  none: "Zwykłe miejsce — może dawać kartę",
+  worship: "Miejsce kultu — bez karty",
+  memorial: "Miejsce pamięci — bez karty",
+  military: "Teren wojskowy — bez karty",
 };
