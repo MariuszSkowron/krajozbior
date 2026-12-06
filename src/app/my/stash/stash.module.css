@@ -1,0 +1,129 @@
+/*
+ * Skrytka (E6-4): scena odsłonięcia karty (zawsze nocna, własny komponent) i pod nią lista kart.
+ * Reszta ekranu idzie za motywem strony (E6-Q11 A). Telefon najpierw; cele dotyku mają co najmniej
+ * --size-touch-min. Tylko tokeny.
+ */
+.page {
+  display: grid;
+  gap: var(--space-lg);
+  padding-block: var(--space-lg) var(--space-xl);
+}
+
+.header {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.header h1,
+.header p {
+  margin: 0;
+}
+
+.scene {
+  display: grid;
+  justify-items: center;
+}
+
+.scene:focus {
+  outline: none;
+}
+
+.scene:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 4px;
+}
+
+.failed {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--size-touch-min);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-card);
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.item:hover {
+  border-color: var(--color-border-strong);
+}
+
+.item[aria-current="true"] {
+  border-color: var(--color-border-strong);
+  box-shadow: inset 0.25rem 0 0 var(--color-text-accent);
+}
+
+.itemName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.itemPlace,
+.itemStatus {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.itemSealed {
+  color: var(--color-text-accent);
+  font-weight: 600;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-sm);
+}
+
+.empty h2,
+.empty p {
+  margin: 0;
+}
+
+@media (min-width: 48rem) {
+  .page {
+    gap: var(--space-xl);
+    padding-block: var(--space-xl);
+  }
+
+  .list {
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  }
+}
+
+@media (forced-colors: active) {
+  .item {
+    border-color: ButtonText;
+    color: ButtonText;
+    background: ButtonFace;
+  }
+
+  .item[aria-current="true"] {
+    border-width: 3px;
+    box-shadow: none;
+  }
+}

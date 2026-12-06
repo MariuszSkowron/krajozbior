@@ -9,6 +9,7 @@ import { CollectionProgress } from "@/design-system/components/collection-progre
 import { VisitMark } from "@/design-system/components/visit-mark";
 import { nextGoalParts, visitRecordedText } from "@/features/album/domain/next-place";
 import { progressCounts, type Progress } from "@/features/album/domain/progress";
+import { STASH_PATH, STASH_TEXTS } from "@/features/cards/domain/stash-texts";
 import { closedBadge } from "@/features/catalog/domain/place-availability";
 import {
   geolocationProblemMessage,
@@ -72,7 +73,13 @@ type State =
   | { kind: "locating" }
   | { kind: "sending" }
   // cardLines: what is said about the cards of this visit (E6-3b), one line each; none by default.
-  | { kind: "recorded"; collections: Collection[]; cardLines?: readonly string[] }
+  // stashLink: this visit gave a new card, so the message leads to the stash (E6-4, audit W5).
+  | {
+      kind: "recorded";
+      collections: Collection[];
+      cardLines?: readonly string[];
+      stashLink?: boolean;
+    }
   | { kind: "out_of_range"; distanceM: number }
   | { kind: "inaccurate"; accuracyM: number }
   | { kind: "problem"; problem: GeolocationProblem }
@@ -341,6 +348,7 @@ export function VisitConfirmation({
               alreadyHeld: answer.cardsAlreadyHeld,
               withheld: answer.cardsWithheld,
             }),
+            stashLink: answer.cards.length > 0,
           });
           // Do końca odczytu strony lista „Kolekcje z tym miejscem” jest ukryta (stare liczniki).
           startRefresh(() => router.refresh());
@@ -436,7 +444,7 @@ export function VisitConfirmation({
     return (
       <div className={styles.box}>
         {/* Karty z tej wizyty (E6-3b) stoją w tym samym regionie `status` co potwierdzenie, więc
-            czytnik ekranu odczyta je razem z nim. Bez odnośnika do skrytki, której jeszcze nie ma. */}
+            czytnik ekranu odczyta je razem z nim. Przy nowej karcie jest odnośnik do skrytki (E6-4). */}
         {state.kind === "recorded" ? (
           <div role="status" tabIndex={-1} id={MESSAGE_ID} ref={focusOnMount}>
             <p className={styles.success}>{visitRecordedText(placeName)}</p>
@@ -447,6 +455,13 @@ export function VisitConfirmation({
                     {line}
                   </p>
                 ))}
+                {state.stashLink === true ? (
+                  <p className={styles.cardLine}>
+                    <Link href={STASH_PATH} data-testid="visit-stash-link">
+                      {STASH_TEXTS.visitLink}
+                    </Link>
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </div>

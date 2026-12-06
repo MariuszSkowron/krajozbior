@@ -7,7 +7,7 @@ import {
   assertValidLimit,
 } from "@/features/identity/domain/action-rate-limit";
 import { cardOpenLimit, MAX_CARDS_LISTED } from "@/features/cards/domain/limits";
-import { STASH_TEXTS, stashItemLabel } from "@/features/cards/domain/stash-texts";
+import { STASH_TEXTS, stashSceneLabel } from "@/features/cards/domain/stash-texts";
 import { THUMB_WIDTH } from "@/features/media/domain/limits";
 
 describe("formatCardDate", () => {
@@ -55,13 +55,8 @@ describe("limits", () => {
 });
 
 describe("stash texts", () => {
-  it("names the button of a card by the action, the event and the place", () => {
-    expect(stashItemLabel({ eventName: "Noc Muzeów", placeName: "Muzeum", opened: false })).toBe(
-      "Odsłoń: Noc Muzeów, Muzeum",
-    );
-    expect(stashItemLabel({ eventName: "Noc Muzeów", placeName: "Muzeum", opened: true })).toBe(
-      "Pokaż: Noc Muzeów, Muzeum",
-    );
+  it("names the group of the scene after the event", () => {
+    expect(stashSceneLabel("Noc Muzeów")).toBe("Karta: Noc Muzeów");
   });
 
   it("says the limit of the list as many cards as the limit", () => {

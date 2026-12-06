@@ -8,9 +8,6 @@ export const STASH_TEXTS = {
   heading: "Skrytka",
   listHeading: "Twoje karty",
   statusSealed: "Do odsłonięcia",
-  statusOpened: "Odsłonięta",
-  revealAction: "Odsłoń",
-  showAction: "Pokaż",
   nextAction: "Następna karta",
   placeAction: "Zobacz miejsce",
   emptyHeading: "Skrytka jest pusta",
@@ -22,11 +19,7 @@ export const STASH_TEXTS = {
   visitLink: "Otwórz skrytkę",
 } as const;
 
-/** „Karta, Noc Muzeów, Muzeum Miasta, do odsłonięcia”: nazwa przycisku w liście (czytnik ekranu). */
-export function stashItemLabel(
-  card: Readonly<{ eventName: string; placeName: string; opened: boolean }>,
-): string {
-  const action = card.opened ? STASH_TEXTS.showAction : STASH_TEXTS.revealAction;
-
-  return `${action}: ${card.eventName}, ${card.placeName}`;
+/** Nazwa grupy ze sceną karty, na którą trafia fokus po wyborze karty z listy. */
+export function stashSceneLabel(eventName: string): string {
+  return `Karta: ${eventName}`;
 }
