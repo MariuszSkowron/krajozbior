@@ -10,6 +10,7 @@ import {
   EVENT_DAYLIGHT_SENTENCE,
   EVENT_GUEST_SIGNUP_SENTENCE,
   EVENT_NIGHT_SENTENCE,
+  EVENT_PLACE_CLOSED_SENTENCE,
   EVENT_PLACE_EXCLUDED_SENTENCE,
   HOME_EVENTS_LIMIT,
   collectionEventBars,
@@ -288,6 +289,35 @@ describe("placeEventNotice", () => {
       kind: "excluded",
       sentence: EVENT_PLACE_EXCLUDED_SENTENCE,
     });
+  });
+
+  it("tells a place closed for a time that it gives no card while an event runs (D1a)", () => {
+    expect(
+      placeEventNotice({ exclusion: "none", closed: true, events: [running] }, context()),
+    ).toEqual({ kind: "excluded", sentence: EVENT_PLACE_CLOSED_SENTENCE });
+    expect(EVENT_PLACE_CLOSED_SENTENCE).toBe("To miejsce nie daje karty legendarnej.");
+    // A marked place keeps its own sentence, also when it is closed.
+    expect(
+      placeEventNotice({ exclusion: "worship", closed: true, events: [running] }, context()),
+    ).toEqual({ kind: "excluded", sentence: EVENT_PLACE_EXCLUDED_SENTENCE });
+  });
+
+  it("gives a closed place no bar and no sentence before the start or with the switch off", () => {
+    expect(
+      placeEventNotice({ exclusion: "none", closed: true, events: [placeEvent()] }, context()),
+    ).toEqual({ kind: "none" });
+    expect(
+      placeEventNotice(
+        { exclusion: "none", closed: true, events: [running] },
+        context({ announceEnabled: false }),
+      ),
+    ).toEqual({ kind: "none" });
+  });
+
+  it("shows the bars of an open place as before", () => {
+    expect(
+      placeEventNotice({ exclusion: "none", closed: false, events: [running] }, context()).kind,
+    ).toBe("bars");
   });
 
   it("does not tell it with the switch off, before the start or for a cancelled event", () => {

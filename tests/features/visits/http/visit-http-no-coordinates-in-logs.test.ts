@@ -32,12 +32,16 @@ const { handleVisitRequest } = await import("@/features/visits/http/visit-http")
 
 const CHANNELS = ["log", "info", "warn", "error", "debug", "trace"] as const;
 
-function makeDeps(options: {
-  row?: VisitFunctionRow;
-  failure?: unknown;
-  allowed?: boolean;
-}): VisitDeps {
-  const row = options.row ?? { result: "recorded", distance_m: 31 };
+type RowInput = Pick<VisitFunctionRow, "result" | "distance_m"> &
+  Partial<Pick<VisitFunctionRow, "cards" | "cards_withheld">>;
+
+function makeDeps(options: { row?: RowInput; failure?: unknown; allowed?: boolean }): VisitDeps {
+  const input = options.row ?? { result: "recorded", distance_m: 31 };
+  const row: VisitFunctionRow = {
+    cards: input.result === "recorded" ? { granted: [], already_held: [] } : null,
+    cards_withheld: null,
+    ...input,
+  };
 
   return {
     withUserContext: async (_actor: unknown, work: (tx: never) => Promise<unknown>) =>
@@ -122,6 +126,70 @@ describe("visit confirmation never exposes the position of the device", () => {
     expect(response.status).toBe(201);
     expectClean(text);
     expectClean(loggedText());
+  });
+
+  it("recorded visit with cards: the answer names them (the explorer's own), no position, no log", async () => {
+    state.deps = makeDeps({
+      row: {
+        result: "recorded",
+        distance_m: 31,
+        cards: {
+          granted: [{ card_id: "c1", event_name: "Noc Muzeów" }],
+          already_held: [{ event_name: "Dni Wieżyc" }],
+        },
+      },
+    });
+    const response = await post(validBody());
+    const text = await response.text();
+
+    expect(response.status).toBe(201);
+    expect(JSON.parse(text)).toMatchObject({
+      result: "recorded",
+      cards: [{ id: "c1", eventName: "Noc Muzeów" }],
+      cardsAlreadyHeld: [{ eventName: "Dni Wieżyc" }],
+      cardsWithheld: null,
+    });
+    expect(text).not.toContain("distance");
+    expectClean(text);
+    expect(loggedText()).toBe("");
+  });
+
+  it("cards withheld because of an error: the visit is saved and only the fixed message is logged", async () => {
+    state.deps = makeDeps({
+      row: {
+        result: "recorded",
+        distance_m: 31,
+        cards: { granted: [], already_held: [] },
+        cards_withheld: "error",
+      },
+    });
+    const response = await post(validBody());
+    const text = await response.text();
+
+    expect(response.status).toBe(201);
+    expect(JSON.parse(text)).toMatchObject({ cards: [], cardsWithheld: "error" });
+    expectClean(text);
+    expect(loggedText()).toContain("card_grant_failed");
+    expect(loggedText()).not.toContain(actor.id);
+    expect(loggedText()).not.toContain(PLACE);
+    expectClean(loggedText());
+  });
+
+  it("cards withheld by a limit or a travel check are not an error and log nothing", async () => {
+    for (const reason of ["daily_limit", "implausible_travel"]) {
+      state.deps = makeDeps({
+        row: {
+          result: "recorded",
+          distance_m: 31,
+          cards: { granted: [], already_held: [] },
+          cards_withheld: reason,
+        },
+      });
+      const response = await post(validBody());
+
+      expect(JSON.parse(await response.text())).toMatchObject({ cardsWithheld: reason });
+    }
+    expect(loggedText()).toBe("");
   });
 
   it("out of range: the answer holds the distance only", async () => {

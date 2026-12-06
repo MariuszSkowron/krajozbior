@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { MikroORM } from "@mikro-orm/postgresql";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { postgresAlbumRepository } from "@/features/album/infrastructure/postgres-album-repository";
 import { saveCollection } from "@/features/album/application/saved-collections";
@@ -11,6 +11,7 @@ import { postgresVisitRepository } from "@/features/visits/infrastructure/postgr
 import { createOrmConfig } from "@/lib/db/config";
 import { runInUserContext } from "@/lib/db/user-context";
 import { albumFixtures, newUser } from "../support/album-fixtures";
+import { cardFixtures } from "../support/card-fixtures";
 import { createScratchDatabase, type ScratchDatabase } from "../support/database-harness";
 
 // E2-S2, PR7: POST /api/places/[placeId]/visits through the real route, the
@@ -165,6 +166,9 @@ describe("POST /api/places/[placeId]/visits", () => {
       collections: [
         expect.objectContaining({ progress: { kind: "progress", visited: 1, total: 2 } }),
       ],
+      cards: [],
+      cardsAlreadyHeld: [],
+      cardsWithheld: null,
     });
     // Neither the position nor the accuracy of the reading comes back.
     expect(text).not.toContain(String(north(150)));
@@ -178,6 +182,84 @@ describe("POST /api/places/[placeId]/visits", () => {
     expect(seenByA).toEqual({ status: "ok", value: { visited: true } });
     expect(seenByB).toEqual({ status: "ok", value: { visited: false } });
     expect(await visitCount(explorerB.id, place)).toBe(0);
+  });
+
+  // E6-3b: the cards of a visit in the answer of the route (the real function, the real policies).
+  describe("cards of the visit", () => {
+    const cf = cardFixtures({ db: () => db });
+    const cardUser = newUser("vr-card");
+    const cardActor = { ...cardUser, role: "user" as const };
+    let eventId = "";
+
+    beforeAll(async () => {
+      await f.insertUsers([cardUser]);
+    });
+
+    beforeEach(async () => {
+      eventId = await cf.runningEvent(collectionId, organizationId, { name: "Noc testowa" });
+    });
+
+    afterEach(async () => {
+      await f.admin$(`delete from public.legendary_cards where user_id = $1`, [cardUser.id]);
+      await f.admin$(`delete from public.collection_events where id = $1`, [eventId]);
+    });
+
+    it("answers a visit in a running event with the new card, and the same event again as already held", async () => {
+      state.session = cardActor;
+
+      const first = await post(place, reading());
+      const firstBody = (await first.json()) as {
+        cards: { id: string; eventName: string }[];
+        cardsAlreadyHeld: unknown[];
+        cardsWithheld: string | null;
+      };
+      const stored = await cf.cardsOf(cardUser.id);
+
+      expect(first.status).toBe(201);
+      expect(firstBody.cards).toEqual([{ id: stored[0]!.id, eventName: "Noc testowa" }]);
+      expect(firstBody.cardsAlreadyHeld).toEqual([]);
+      expect(firstBody.cardsWithheld).toBeNull();
+
+      const second = await post(place, reading());
+
+      expect(await second.json()).toMatchObject({
+        cards: [],
+        cardsAlreadyHeld: [{ eventName: "Noc testowa" }],
+        cardsWithheld: null,
+      });
+      expect(await cf.cardsOf(cardUser.id)).toHaveLength(1);
+    });
+
+    it("never shows a card of one explorer to another", async () => {
+      state.session = cardActor;
+      await post(place, reading());
+
+      state.session = b;
+
+      const body = (await (await post(place, reading())).json()) as { cards: unknown[] };
+      const other = await cf.cardsOf(explorerB.id);
+
+      expect(body.cards).toHaveLength(1);
+      expect(JSON.stringify(body)).not.toContain((await cf.cardsOf(cardUser.id))[0]!.id);
+      expect(other).toHaveLength(1);
+      await f.admin$(`delete from public.legendary_cards where user_id = $1`, [explorerB.id]);
+    });
+
+    it("keeps the visit and says why when the daily limit is used up, with no card in the answer", async () => {
+      await cf.insertCards(cardUser.id, 10);
+      state.session = cardActor;
+
+      const response = await post(place, reading());
+
+      expect(response.status).toBe(201);
+      expect(await response.json()).toMatchObject({
+        result: "recorded",
+        cards: [],
+        cardsAlreadyHeld: [],
+        cardsWithheld: "daily_limit",
+      });
+      expect(await visitCount(cardUser.id, place)).toBe(1);
+    });
   });
 
   it("records one visit when the same attempt is sent twice (a retry after a lost answer)", async () => {

@@ -318,6 +318,52 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     ).toBe(true);
   });
 
+  it("says under the message which cards the visit gave, without a link to the stash (E6-3b)", () => {
+    store.values = [
+      {
+        kind: "recorded",
+        collections: [],
+        cardLines: [
+          "Nowa karta w skrytce: Noc Muzeów",
+          "Masz już kartę tego wydarzenia: Dni Wieżyc",
+        ],
+      },
+    ];
+
+    const root = VisitConfirmation({ placeId: "p1", initialWanted: false });
+    const lines = flatten(root).find(
+      (node) => (node.props as { id?: string })?.id === "wizyta-karty",
+    );
+    const message = flatten(root).find(
+      (node) => (node.props as { id?: string })?.id === "wizyta-zapisana",
+    );
+
+    expect(textOf(lines)).toBe(
+      "Nowa karta w skrytce: Noc MuzeówMasz już kartę tego wydarzenia: Dni Wieżyc",
+    );
+    // The lines describe the focused message, so a screen reader reads them with it.
+    expect((message?.props as { "aria-describedby"?: string })["aria-describedby"]).toBe(
+      "wizyta-karty",
+    );
+    expect(
+      flatten(lines).some((node) => (node.props as { href?: string })?.href !== undefined),
+    ).toBe(false);
+  });
+
+  it("has no card block and no description when the visit gave no card line", () => {
+    store.values = [{ kind: "recorded", collections: [], cardLines: [] }];
+
+    const root = VisitConfirmation({ placeId: "p1", initialWanted: false });
+    const message = flatten(root).find(
+      (node) => (node.props as { id?: string })?.id === "wizyta-zapisana",
+    );
+
+    expect(
+      flatten(root).some((node) => (node.props as { id?: string })?.id === "wizyta-karty"),
+    ).toBe(false);
+    expect((message?.props as { "aria-describedby"?: string })["aria-describedby"]).toBeUndefined();
+  });
+
   it("falls back to the progress of the answer before the page is read again", () => {
     store.values = [
       {

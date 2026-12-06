@@ -311,6 +311,58 @@ test.describe("confirming a visit on site", () => {
     await page.context().close();
   });
 
+  // E6-3b. No event runs in the seed, so the visit is real and only the card fields of the answer
+  // are set by the test (the function and the route are covered by the integration tests).
+  async function visitWithCardAnswer(page: Page, cards: Record<string, unknown>): Promise<void> {
+    await page.route("**/api/places/*/visits", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as Record<string, unknown>;
+
+      await route.fulfill({ response, json: { ...body, ...cards } });
+    });
+    await openBridge(page);
+    await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
+  }
+
+  test("E6-3b: the message names the new card and the held one, without a link to the stash", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, EXPLORER_A);
+
+    await visitWithCardAnswer(page, {
+      cards: [{ id: "c1", eventName: "Noc Muzeów" }],
+      cardsAlreadyHeld: [{ eventName: "Dni Wieżyc" }],
+      cardsWithheld: null,
+    });
+
+    const lines = page.getByTestId("visit-card-lines");
+
+    await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
+    await expect(lines).toContainText("Nowa karta w skrytce: Noc Muzeów");
+    await expect(lines).toContainText("Masz już kartę tego wydarzenia: Dni Wieżyc");
+    await expect(lines.getByRole("link")).toHaveCount(0);
+    await expectNoAccessibilityViolations(page);
+    await page.context().close();
+  });
+
+  test("E6-3b: the message gives the reason when the card is withheld, and the visit is saved", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, EXPLORER_A);
+
+    await visitWithCardAnswer(page, {
+      cards: [],
+      cardsAlreadyHeld: [],
+      cardsWithheld: "daily_limit",
+    });
+
+    await expect(page.getByTestId("visit-card-lines")).toContainText(
+      "Dzisiejszy limit kart legendarnych się wyczerpał. Kolejne możesz dostać jutro.",
+    );
+    expect(await visitCount(EXPLORER_A)).toBe(1);
+    await page.context().close();
+  });
+
   test("a long name of the next place fits a 320 px screen", async ({ browser }) => {
     const longName =
       "Zespół zamkowy Zakonu Krzyżackiego w Malborku wraz z Przedzamczem, Fosą i Murami Obronnymi";
