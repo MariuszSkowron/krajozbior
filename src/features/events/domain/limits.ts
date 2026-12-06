@@ -30,3 +30,10 @@ export const EVENT_NIGHT_END_HOUR = 6;
 
 /** D-E6-6: 250 km/h expressed in metres per second. The database holds the same constant. */
 export const MAX_TRAVEL_SPEED_MPS = 69.44;
+
+/**
+ * E6-Q2 A, D-E6-6: the most legendary cards one person gets in a Polish day. The visit gives all
+ * the cards of the visit or none of them. `grant_event_cards()` holds a frozen copy of this value;
+ * an integration test compares the two.
+ */
+export const MAX_CARDS_PER_DAY = 10;

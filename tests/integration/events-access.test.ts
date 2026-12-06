@@ -360,16 +360,52 @@ describe("events with a special card", () => {
       }
     });
 
-    it("has no write policy for the table owner and no grant for the operator and the sign-in role", async () => {
-      const policies = await admin$<{ tablename: string; policyname: string; roles: string[] }>(
-        `select tablename, policyname, roles::text[] as roles from pg_policies
+    it("has no write policy for the table owner, exactly the read policies of E6-3a for it, and no grant for the operator and the sign-in role", async () => {
+      const policies = await admin$<{
+        tablename: string;
+        policyname: string;
+        cmd: string;
+        roles: string[];
+      }>(
+        `select tablename, policyname, cmd, roles::text[] as roles from pg_policies
           where tablename in ('collection_events', 'collection_event_places')`,
       );
 
       expect(policies.length).toBeGreaterThan(0);
-      for (const policy of policies) {
+
+      // E6-3a (D-E6-7, audit W1): the owner of the tables reads an announced event of a public
+      // collection and its scope for `grant_event_cards()`, and nothing else. Every other policy
+      // belongs to `krajozbior_app`. The list is exact: a policy of the owner that writes, or an
+      // extra one, fails here. (E6-3c adds `collection_events_ops_select` to the list.)
+      const ownerPolicies = policies
+        .filter((policy) => policy.roles.includes("krajozbior_owner"))
+        .map(({ tablename, policyname, cmd, roles }) => ({ tablename, policyname, cmd, roles }))
+        .sort((a, b) => a.policyname.localeCompare(b.policyname));
+
+      expect(ownerPolicies).toEqual([
+        {
+          tablename: "collection_event_places",
+          policyname: "collection_event_places_function_select",
+          cmd: "SELECT",
+          roles: ["krajozbior_owner"],
+        },
+        {
+          tablename: "collection_events",
+          policyname: "collection_events_function_select",
+          cmd: "SELECT",
+          roles: ["krajozbior_owner"],
+        },
+      ]);
+      for (const policy of policies.filter((p) => !p.roles.includes("krajozbior_owner"))) {
         expect(policy.roles).toEqual(["krajozbior_app"]);
       }
+      expect(
+        policies.filter(
+          (policy) =>
+            ["INSERT", "UPDATE", "DELETE", "ALL"].includes(policy.cmd) &&
+            policy.roles.includes("krajozbior_owner"),
+        ),
+      ).toEqual([]);
 
       // The owner under FORCE writes no row of the scope (no policy), whatever the context.
       const { collectionId, placeIds } = await seedCollection(orgA, 1);
