@@ -28,6 +28,7 @@ import { isNewExplorerAccount } from "@/features/identity/domain/role-home";
 import { CONTACT_ADDRESSES } from "@/features/legal/domain/legal-pages";
 import { listMyUpcomingEvents } from "@/features/events/application/public-events";
 import { homeEventItems } from "@/features/events/domain/event-notice";
+import { isEventsAnnounceEnabled } from "@/lib/config/env";
 import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
 import { listLatestNews } from "@/features/news/application/public-news";
 import { getNewsReadDeps } from "@/features/news/infrastructure/news-read-deps";
@@ -190,7 +191,9 @@ async function loadUpcomingEvents(actor: Actor) {
     const now = new Date();
     const result = await listMyUpcomingEvents(actor, getEventsReadDeps(), now);
 
-    return result.status === "ok" ? homeEventItems(result.value, now) : null;
+    return result.status === "ok"
+      ? homeEventItems(result.value, now, isEventsAnnounceEnabled())
+      : null;
   } catch (error) {
     logReadFailure("Home events read", error);
 

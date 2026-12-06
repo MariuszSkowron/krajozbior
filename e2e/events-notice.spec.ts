@@ -447,6 +447,7 @@ test.describe("events with a special card: bar, announcement, place", () => {
     const page = await signedInPage(browser, { width: 390, height: 844 });
 
     await expect(page.getByRole("region", { name: HOME_HEADING })).toBeVisible();
+    await expect(page.getByText(SIGNED_IN_SENTENCE)).toHaveCount(0);
     await page.context().close();
   });
 });

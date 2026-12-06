@@ -156,6 +156,7 @@ const album = {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 beforeEach(() => {
@@ -195,6 +196,7 @@ describe("announcement of events with a special card (E6-2)", () => {
   };
 
   it("shows a signed-in explorer the event of a saved collection, with the label above the name", async () => {
+    vi.stubEnv("EVENTS_ANNOUNCE_ENABLED", "true");
     signedIn();
     mocks.listMyEvents.mockResolvedValue({ status: "ok", value: [tomorrow] });
 
@@ -213,6 +215,38 @@ describe("announcement of events with a special card (E6-2)", () => {
     );
     // Facts only: no countdown and no pressure.
     expect(section).not.toMatch(/ostatnia szansa|zostało|pozostało/i);
+  });
+
+  it("does not invite to sign in again while the event is already running", async () => {
+    signedIn();
+    mocks.listMyEvents.mockResolvedValue({
+      status: "ok",
+      value: [
+        {
+          ...tomorrow,
+          startsAt: new Date("2026-11-22T09:00:00Z"),
+          endsAt: new Date("2026-11-22T17:00:00Z"),
+        },
+      ],
+    });
+
+    const html = await render();
+
+    expect(html).toContain("Noc Muzeów");
+    expect(html).not.toContain("Zaloguj się ponownie w tygodniu");
+  });
+
+  it("names the event without a card while the announcement switch is off", async () => {
+    vi.stubEnv("EVENTS_ANNOUNCE_ENABLED", "false");
+    signedIn();
+    mocks.listMyEvents.mockResolvedValue({ status: "ok", value: [tomorrow] });
+
+    const html = await render();
+    const section =
+      html.match(/<section[^>]*aria-labelledby="wydarzenia-title"[\s\S]*?<\/section>/)?.[0] ?? "";
+
+    expect(section).toContain("Noc Muzeów");
+    expect(section).not.toContain("z kartą specjalną");
   });
 
   it("does not read events for a guest and shows no section", async () => {

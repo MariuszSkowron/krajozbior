@@ -317,10 +317,11 @@ describe("homeEventItems", () => {
   });
 
   it("lists announced events within the horizon with the collection", () => {
-    expect(homeEventItems([home()], NOW)).toEqual([
+    expect(homeEventItems([home()], NOW, true)).toEqual([
       {
         id: "e1",
         label: EVENT_BAR_LABEL,
+        upcoming: true,
         name: "Noc Muzeów",
         when: "wtorek, 8 grudnia, 10:00–18:00",
         collectionSlug: "gdansk",
@@ -346,6 +347,7 @@ describe("homeEventItems", () => {
           }),
         ],
         NOW,
+        true,
       ),
     ).toEqual([]);
   });
@@ -355,6 +357,29 @@ describe("homeEventItems", () => {
       home({ id: `e${index}` }),
     );
 
-    expect(homeEventItems(many, NOW)).toHaveLength(HOME_EVENTS_LIMIT);
+    expect(homeEventItems(many, NOW, true)).toHaveLength(HOME_EVENTS_LIMIT);
+  });
+
+  it("does not let cancelled events take places in the limit", () => {
+    const cancelled = Array.from({ length: HOME_EVENTS_LIMIT }, (_, index) =>
+      home({ id: `c${index}`, status: "cancelled" }),
+    );
+
+    expect(homeEventItems([...cancelled, home({ id: "ok" })], NOW, true).map((i) => i.id)).toEqual([
+      "ok",
+    ]);
+  });
+
+  it("names the event without a card while the announcement switch is off", () => {
+    expect(homeEventItems([home()], NOW, false)[0]?.label).toBe(EVENT_BAR_LABEL_NO_CARD);
+  });
+
+  it("marks a running event as not upcoming", () => {
+    const running = home({
+      startsAt: at("2026-12-06T10:00:00Z"),
+      endsAt: at("2026-12-06T14:00:00Z"),
+    });
+
+    expect(homeEventItems([running], NOW, true)[0]?.upcoming).toBe(false);
   });
 });

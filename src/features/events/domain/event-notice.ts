@@ -228,18 +228,25 @@ export type HomeEventItem = Readonly<{
   when: string;
   collectionSlug: string;
   collectionTitle: string;
+  /** The event has not started yet: only then the home page invites to sign in again. */
+  upcoming: boolean;
 }>;
 
 export type HomeEvent = PublicEvent & Readonly<{ collectionSlug: string; collectionTitle: string }>;
 
 /** The announcement on the home page: announced events that run or start within seven days. */
-export function homeEventItems(events: readonly HomeEvent[], now: Date): readonly HomeEventItem[] {
+export function homeEventItems(
+  events: readonly HomeEvent[],
+  now: Date,
+  announceEnabled: boolean,
+): readonly HomeEventItem[] {
   return events
     .filter((event) => event.status === "announced" && isInAnnounceHorizon(event, now))
     .slice(0, HOME_EVENTS_LIMIT)
     .map((event) => ({
       id: event.id,
-      label: EVENT_BAR_LABEL,
+      label: announceEnabled ? EVENT_BAR_LABEL : EVENT_BAR_LABEL_NO_CARD,
+      upcoming: eventPhase(event, now) === "upcoming",
       name: event.name,
       when: formatEventWhen(event, now),
       collectionSlug: event.collectionSlug,

@@ -35,7 +35,7 @@ export function UpcomingEvents({ items }: Readonly<{ items: readonly HomeEventIt
           </li>
         ))}
       </ul>
-      <p>{EVENT_STAY_SIGNED_IN_SENTENCE}</p>
+      {items.some((item) => item.upcoming) ? <p>{EVENT_STAY_SIGNED_IN_SENTENCE}</p> : null}
     </section>
   );
 }
