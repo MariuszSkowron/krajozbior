@@ -1,6 +1,7 @@
 import { AuthTwoColumns } from "@/app/auth-photo";
 import type { HomeBannerPick } from "@/features/catalog/application/catalog-types";
 import { safeReturnTo } from "@/features/identity/domain/return-to";
+import { termsChangesFor } from "@/features/legal/content/zmiany-1-2";
 import { legalPage } from "@/features/legal/domain/legal-pages";
 import { CURRENT_TERMS_VERSION, TERMS_EFFECTIVE_DATE } from "@/features/terms/domain/terms-version";
 
@@ -84,6 +85,7 @@ function TermsGateBody({
   staff: boolean;
 }>) {
   const keepsAccount = acceptedBefore || staff;
+  const changes = termsChangesFor(acceptedBefore);
 
   return (
     <>
@@ -94,6 +96,19 @@ function TermsGateBody({
           Założyliśmy nowe konto dla tego adresu. Masz konto na innym adresie? Wyloguj się i zaloguj
           tamtym adresem.
         </p>
+      ) : null}
+      {changes.length > 0 ? (
+        <>
+          <p>
+            Co się zmienia w regulaminie (wersja {CURRENT_TERMS_VERSION},{" "}
+            <a href="/regulamin">pełny tekst</a>):
+          </p>
+          <ul className={styles.summary}>
+            {changes.map((change) => (
+              <li key={change}>{change}</li>
+            ))}
+          </ul>
+        </>
       ) : null}
       <p>Zaakceptuj regulamin. Najważniejsze zasady:</p>
       <ul className={styles.summary}>

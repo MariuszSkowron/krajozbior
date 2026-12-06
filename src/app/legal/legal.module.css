@@ -53,6 +53,10 @@
   font-size: var(--font-size-sm);
 }
 
+.version a {
+  color: var(--color-text-accent);
+}
+
 .body {
   display: grid;
   gap: var(--space-md);
