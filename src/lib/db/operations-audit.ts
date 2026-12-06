@@ -25,6 +25,9 @@ export const AUDIT_OPERATIONS = [
   // The command `news:import` (E7-R, Migration20261122020000_news_posts); the caller
   // writes the entry in the transaction of `ops_put_news`, without `details`.
   "news_import",
+  // The command `ops:revoke-cards` (E6-3c, Migration20261206180000); the caller writes the entry in
+  // the transaction of `revoke_event_cards`, without a subject and without `details`.
+  "revoke_event_cards",
 ] as const;
 
 export type AuditOperation = (typeof AUDIT_OPERATIONS)[number];
@@ -51,6 +54,8 @@ export const AUDIT_ERROR_CODES = [
   "too_many_news",
   // Written by the import itself when the address of a new item is taken (not by the function).
   "slug_taken",
+  // Refusal of `ops:revoke-cards` for an unknown event (Migration20261206180000).
+  "event_not_found",
 ] as const;
 
 export type AuditErrorCode = (typeof AUDIT_ERROR_CODES)[number];

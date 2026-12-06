@@ -148,6 +148,14 @@ describe("legendary cards: PRIV data", () => {
           cmd: "SELECT",
           roles: ["krajozbior_owner"],
         },
+        // E6-3c (D-E6-9 point 2): the two narrow policies of the owner for the revoke functions
+        // of the operator; their text is pinned in legendary-cards-revoke.test.ts.
+        {
+          table: "collection_events",
+          name: "collection_events_ops_select",
+          cmd: "SELECT",
+          roles: ["krajozbior_owner"],
+        },
         {
           table: "legendary_cards",
           name: "legendary_cards_function_insert",
@@ -157,6 +165,18 @@ describe("legendary cards: PRIV data", () => {
         {
           table: "legendary_cards",
           name: "legendary_cards_function_select",
+          cmd: "SELECT",
+          roles: ["krajozbior_owner"],
+        },
+        {
+          table: "legendary_cards",
+          name: "legendary_cards_ops_delete",
+          cmd: "DELETE",
+          roles: ["krajozbior_owner"],
+        },
+        {
+          table: "legendary_cards",
+          name: "legendary_cards_ops_select",
           cmd: "SELECT",
           roles: ["krajozbior_owner"],
         },
