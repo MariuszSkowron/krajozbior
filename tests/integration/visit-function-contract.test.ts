@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readdirSync } from "node:fs";
 
 import { MikroORM } from "@mikro-orm/postgresql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,6 +17,21 @@ import { createScratchDatabase, type ScratchDatabase } from "../support/database
 //     (a fixed 150 m) would break (2); it must hold after the migration and after revert + apply.
 const FUNCTION =
   "public.record_on_site_visit(uuid, double precision, double precision, double precision, uuid)";
+
+// The name of the migration right before the cards migration, from the migrations folder.
+function migrationBeforeCards(): string {
+  const names = readdirSync("src/lib/db/migrations")
+    .filter((file) => /^Migration\d+_.+\.ts$/.test(file))
+    .map((file) => file.replace(/\.ts$/, ""))
+    .sort();
+  const index = names.findIndex((name) => name.endsWith("_legendary_cards"));
+
+  if (index < 1) {
+    throw new Error("the cards migration or the one before it was not found");
+  }
+
+  return names[index - 1]!;
+}
 
 let db: ScratchDatabase;
 let app: MikroORM;
@@ -83,8 +99,11 @@ describe("the contract of record_on_site_visit()", () => {
       { name: "result", type: "text" },
       { name: "distance_m", type: "integer" },
     ]);
-    // Today the result has no more columns (E6-3a adds `cards` and `cards_withheld` after them).
-    expect(columns.slice(2)).toEqual([]);
+    // E6-3a adds `cards` (jsonb) and `cards_withheld` (text) after them, and nothing else (D-E6-2).
+    expect(columns.slice(2)).toEqual([
+      { name: "cards", type: "jsonb" },
+      { name: "cards_withheld", type: "text" },
+    ]);
   });
 
   it("accepts an accuracy of 200 m at a radius of 300 m (D-64) and refuses 301 m", async () => {
@@ -99,5 +118,45 @@ describe("the contract of record_on_site_visit()", () => {
     // radius 200 m: 200 m passes, 201 m does not (the radius is larger than 150 m);
     expect((await record(radius200, 200))[0]).toMatchObject({ result: "recorded" });
     expect((await record(radius200, 201))[0]).toMatchObject({ result: "inaccurate" });
+  });
+
+  // The last test: it takes the cards away and brings them back.
+  it("keeps the same contract after a revert and an apply: the D-64 version comes back, not the one of the album (audit K2)", async () => {
+    const owner = await MikroORM.init(createOrmConfig(db.urls.krajozbior_owner));
+    const holdsContract = async () => {
+      expect((await record(radius300, 200))[0]).toMatchObject({ result: "recorded" });
+      expect((await record(radius300, 301))[0]).toMatchObject({ result: "inaccurate" });
+      expect((await record(radius200, 200))[0]).toMatchObject({ result: "recorded" });
+    };
+
+    try {
+      await owner.migrator.down({ to: migrationBeforeCards() });
+      expect((await resultColumns()).map((column) => column.name)).toEqual([
+        "result",
+        "distance_m",
+      ]);
+      await holdsContract();
+
+      await owner.migrator.up();
+      expect((await resultColumns()).map((column) => column.name)).toEqual([
+        "result",
+        "distance_m",
+        "cards",
+        "cards_withheld",
+      ]);
+      await holdsContract();
+
+      // The function still carries the grants of D-E6-2: `execute` for krajozbior_app only.
+      const executors = await admin$<{ grantee: string }>(
+        `select a.grantee::regrole::text as grantee
+           from pg_proc p, aclexplode(p.proacl) a
+          where p.oid = '${FUNCTION}'::regprocedure and a.privilege_type = 'EXECUTE'
+          order by 1`,
+      );
+
+      expect(executors).toEqual([{ grantee: "krajozbior_app" }, { grantee: "krajozbior_owner" }]);
+    } finally {
+      await owner.close(true);
+    }
   });
 });
