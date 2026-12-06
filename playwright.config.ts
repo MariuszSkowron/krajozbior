@@ -66,6 +66,9 @@ export default defineConfig({
       DEMO_ACCOUNTS_TEST_ONLY: "1",
       // Reports of a problem with a place (P4b) are off by default; the specs need them on.
       FEATURE_PLACE_REPORTS: "true",
+      // Announcing events with a special card (E6-Q15) is off by default; the pages say "daje
+      // kartę legendarną" only with it on (e2e/events-notice.spec.ts).
+      EVENTS_ANNOUNCE_ENABLED: "true",
       // No memory of "Miejsce dnia": specs delete the places they seed.
       PLACE_OF_DAY_CACHE_TTL_MS: "0",
     },

@@ -310,6 +310,9 @@ try {
     DEMO_ACCOUNTS_TEST_ONLY = '1'
     # Reports of a problem with a place (P4b) are off by default; the E2E specs need them on.
     FEATURE_PLACE_REPORTS   = 'true'
+    # Announcing events with a special card (E6-Q15) is off by default; the pages say "daje karte
+    # legendarna" only with it on, and the E2E spec of the event bar checks that sentence.
+    EVENTS_ANNOUNCE_ENABLED = 'true'
     # No memory of "Miejsce dnia": specs delete the places they seed.
     PLACE_OF_DAY_CACHE_TTL_MS = '0'
     # Sign-in codes to a local outbox, like playwright.config.ts.
