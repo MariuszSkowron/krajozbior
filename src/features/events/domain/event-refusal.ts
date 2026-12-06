@@ -23,6 +23,7 @@ const BY_CONSTRAINT: Readonly<Record<string, EventRefusal>> = {
   collection_events_overlap: "overlapping_event",
   collection_events_started: "event_started",
   collection_event_places_started: "event_started",
+  collection_event_places_cancelled: "event_cancelled",
   collection_events_ended: "event_ended",
   collection_events_state: "event_cancelled",
   collection_events_starts_in_past: "starts_in_past",
