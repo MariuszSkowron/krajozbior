@@ -53,8 +53,9 @@ export function LegalPage({
         <p className={styles.version}>
           {previous ? (
             <>
-              Wersja {document.version} — obowiązywała od {document.date}. To nie jest bieżący
-              tekst: <Link href={path}>przejdź do wersji {currentDocument.version}</Link>
+              Wersja {document.version} — obowiązywała od {document.date} do wejścia w życie wersji{" "}
+              {currentDocument.version} ({currentDocument.date}). To nie jest bieżący tekst.{" "}
+              <Link href={path}>Przejdź do wersji {currentDocument.version}</Link>.
             </>
           ) : (
             <>

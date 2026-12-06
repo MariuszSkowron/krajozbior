@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { TermsGate, termsGateProblem } from "@/app/shell/terms-gate";
 import { termsChangesFor } from "@/features/legal/content/zmiany-1-2";
+import { CURRENT_TERMS_VERSION, TERMS_EFFECTIVE_DATE } from "@/features/terms/domain/terms-version";
 
 const html = (url: string) => {
   const [path = "/", query = ""] = url.split("?");
@@ -36,7 +37,7 @@ describe("the screen „Zanim zaczniesz” (E11-Q4 A)", () => {
       /<form [^>]*noValidate=""[^>]*action="\/api\/me\/terms-acceptance" method="post">.*<input type="checkbox" required="" name="accepted"\/>/,
     );
     expect(markup).toContain(
-      "Mam ukończone 16 lat. Akceptuję regulamin (wersja 1.2 z dnia 7 grudnia 2026 r.) i potwierdzam zapoznanie się z polityką prywatności.",
+      `Mam ukończone 16 lat. Akceptuję regulamin (wersja ${CURRENT_TERMS_VERSION} z dnia ${TERMS_EFFECTIVE_DATE}) i potwierdzam zapoznanie się z polityką prywatności.`,
     );
     expect(markup).toContain(">Akceptuję</button>");
   });
@@ -74,7 +75,9 @@ describe("the screen „Zanim zaczniesz” (E11-Q4 A)", () => {
       createElement(TermsGate, { path: "/my", problemCode: null, acceptedBefore: true }),
     );
 
-    expect(markup).toContain('Regulamin w wersji 1.2 (<a href="/regulamin">pełny tekst</a>) wnosi');
+    expect(markup).toContain(
+      `Co się zmienia w regulaminie (wersja ${CURRENT_TERMS_VERSION}, <a href="/regulamin">pełny tekst</a>):`,
+    );
     for (const change of termsChangesFor(true)) {
       expect(markup).toContain(`<li>${change}</li>`);
     }
@@ -83,7 +86,7 @@ describe("the screen „Zanim zaczniesz” (E11-Q4 A)", () => {
   it("shows no list of changes to a new account: the screen is as it was", () => {
     const markup = html("/my");
 
-    expect(markup).not.toContain("wnosi");
+    expect(markup).not.toContain("Co się zmienia w regulaminie");
     expect(markup).not.toContain("Karta legendarna to pamiątka");
     expect(markup.match(/<ul/g)).toHaveLength(1);
   });

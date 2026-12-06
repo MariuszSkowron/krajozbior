@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { PREVIOUS_LEGAL_DOCUMENTS } from "@/features/legal/content";
 import {
   CONTACT_ADDRESSES,
   CONTACT_EMAIL,
   LEGAL_PAGES,
+  type LegalSlug,
   isLegalPath,
   legalPage,
 } from "@/features/legal/domain/legal-pages";
@@ -54,6 +56,12 @@ describe("isLegalPath", () => {
     "/polityka-prywatnosci/1.1/",
   ])("recognises %s", (url) => {
     expect(isLegalPath(url)).toBe(true);
+  });
+
+  it("recognises the address of every previous version that has its own text", () => {
+    for (const [slug, document] of Object.entries(PREVIOUS_LEGAL_DOCUMENTS)) {
+      expect(isLegalPath(`${legalPage(slug as LegalSlug).path}/${document.version}`)).toBe(true);
+    }
   });
 
   it.each([

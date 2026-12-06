@@ -100,8 +100,8 @@ function TermsGateBody({
       {changes.length > 0 ? (
         <>
           <p>
-            Regulamin w wersji {CURRENT_TERMS_VERSION} (<a href="/regulamin">pełny tekst</a>) wnosi
-            zmiany:
+            Co się zmienia w regulaminie (wersja {CURRENT_TERMS_VERSION},{" "}
+            <a href="/regulamin">pełny tekst</a>):
           </p>
           <ul className={styles.summary}>
             {changes.map((change) => (

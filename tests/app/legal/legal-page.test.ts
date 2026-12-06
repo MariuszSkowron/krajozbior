@@ -4,6 +4,16 @@ import { describe, expect, it } from "vitest";
 
 import { LegalPage, legalMetadata } from "@/app/legal/legal-page";
 import { LEGAL_PAGES } from "@/features/legal/domain/legal-pages";
+import {
+  CURRENT_TERMS_VERSION,
+  FIRST_TERMS_EFFECTIVE_DATE,
+  FIRST_TERMS_VERSION,
+  TERMS_EFFECTIVE_DATE,
+} from "@/features/terms/domain/terms-version";
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const CURRENT = escapeRegExp(CURRENT_TERMS_VERSION);
+const FIRST = escapeRegExp(FIRST_TERMS_VERSION);
 
 const html = (slug: Parameters<typeof LegalPage>[0]["slug"]) =>
   renderToStaticMarkup(createElement(LegalPage, { slug }));
@@ -17,7 +27,9 @@ describe("a legal page", () => {
       expect(markup.match(/<h1>/g)).toHaveLength(1);
       expect(markup).toContain(`<h1>${page.title}</h1>`);
       expect(markup).toMatch(
-        /Wersja 1\.[12] — obowiązuje od (?:28 listopada|7 grudnia) 2026 r\.(?: · <a href="#wersje-dokumentu">Poprzednie wersje<\/a>)?<\/p>/,
+        new RegExp(
+          `Wersja (?:${CURRENT}|${FIRST}) — obowiązuje od (?:${escapeRegExp(FIRST_TERMS_EFFECTIVE_DATE)}|${escapeRegExp(TERMS_EFFECTIVE_DATE)})(?: · <a href="#wersje-dokumentu">Poprzednie wersje</a>)?</p>`,
+        ),
       );
       expect(markup).not.toMatch(/wersj\w+ robocz|sprawdzenie przez prawnika/i);
     },
@@ -26,11 +38,13 @@ describe("a legal page", () => {
   it("shows version 1.2 of the terms and the policy and 1.1 of the documents that did not change", () => {
     for (const slug of ["regulamin", "polityka-prywatnosci"] as const) {
       expect(html(slug)).toContain(
-        'Wersja 1.2 — obowiązuje od 7 grudnia 2026 r. · <a href="#wersje-dokumentu">Poprzednie wersje</a></p>',
+        `Wersja ${CURRENT_TERMS_VERSION} — obowiązuje od ${TERMS_EFFECTIVE_DATE} · <a href="#wersje-dokumentu">Poprzednie wersje</a></p>`,
       );
     }
     for (const slug of ["zasady", "oswiadczenie-o-zdjeciach", "umowa-powierzenia"] as const) {
-      expect(html(slug)).toContain("Wersja 1.1 — obowiązuje od 28 listopada 2026 r.</p>");
+      expect(html(slug)).toContain(
+        `Wersja ${FIRST_TERMS_VERSION} — obowiązuje od ${FIRST_TERMS_EFFECTIVE_DATE}</p>`,
+      );
     }
   });
 
@@ -38,7 +52,9 @@ describe("a legal page", () => {
     const markup = html("regulamin");
 
     expect(markup).toMatch(
-      /<section[^>]*aria-labelledby="wersje-dokumentu"[^>]*><h2 id="wersje-dokumentu">Wersje tego dokumentu<\/h2><ul><li>Wersja 1\.2 z dnia 7 grudnia 2026 r\. \(obowiązująca\)<\/li><li><a href="\/regulamin\/1\.1">Wersja 1\.1 z dnia 28 listopada 2026 r\.<\/a> \(poprzednia\)<\/li><\/ul>/,
+      new RegExp(
+        `<section[^>]*aria-labelledby="wersje-dokumentu"[^>]*><h2 id="wersje-dokumentu">Wersje tego dokumentu</h2><ul><li>Wersja ${CURRENT} z dnia ${escapeRegExp(TERMS_EFFECTIVE_DATE)} \\(obowiązująca\\)</li><li><a href="/regulamin/${FIRST}">Wersja ${FIRST} z dnia ${escapeRegExp(FIRST_TERMS_EFFECTIVE_DATE)}</a> \\(poprzednia\\)</li></ul>`,
+      ),
     );
   });
 
@@ -46,7 +62,9 @@ describe("a legal page", () => {
     const markup = html("zasady");
 
     expect(markup).toMatch(
-      /<h2 id="wersje-dokumentu">Wersje tego dokumentu<\/h2><ul><li>Wersja 1\.1 z dnia 28 listopada 2026 r\. \(obowiązująca\)<\/li><\/ul>/,
+      new RegExp(
+        `<h2 id="wersje-dokumentu">Wersje tego dokumentu</h2><ul><li>Wersja ${FIRST} z dnia ${escapeRegExp(FIRST_TERMS_EFFECTIVE_DATE)} \\(obowiązująca\\)</li></ul>`,
+      ),
     );
     expect(markup).not.toContain("Poprzednie wersje");
   });
@@ -59,12 +77,16 @@ describe("a legal page", () => {
     (slug, path) => {
       const markup = renderToStaticMarkup(createElement(LegalPage, { slug, previous: true }));
 
-      expect(markup).toContain("Wersja 1.1 — obowiązywała od 28 listopada 2026 r.");
-      expect(markup).toContain(`<a href="${path}">przejdź do wersji 1.2</a>`);
       expect(markup).toContain(
-        `<a href="${path}">Wersja 1.2 z dnia 7 grudnia 2026 r.</a> (obowiązująca)`,
+        `Wersja ${FIRST_TERMS_VERSION} — obowiązywała od ${FIRST_TERMS_EFFECTIVE_DATE} do wejścia w życie wersji ${CURRENT_TERMS_VERSION} (${TERMS_EFFECTIVE_DATE}). To nie jest bieżący tekst.`,
       );
-      expect(markup).toContain("Wersja 1.1 z dnia 28 listopada 2026 r. (ta strona)");
+      expect(markup).toContain(`<a href="${path}">Przejdź do wersji ${CURRENT_TERMS_VERSION}</a>.`);
+      expect(markup).toContain(
+        `<a href="${path}">Wersja ${CURRENT_TERMS_VERSION} z dnia ${TERMS_EFFECTIVE_DATE}</a> (obowiązująca)`,
+      );
+      expect(markup).toContain(
+        `Wersja ${FIRST_TERMS_VERSION} z dnia ${FIRST_TERMS_EFFECTIVE_DATE} (ta strona)`,
+      );
       expect(markup.match(/<h1>/g)).toHaveLength(1);
     },
   );
