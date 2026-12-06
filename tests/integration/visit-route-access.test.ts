@@ -263,6 +263,8 @@ describe("POST /api/places/[placeId]/visits", () => {
     it("keeps the visit and says why when the daily limit is used up, with no card in the answer", async () => {
       await cf.insertCards(cardUser.id, 10);
       state.session = cardActor;
+      // The earlier tests of this block leave their visits: count the increase, not the total.
+      const before = await visitCount(cardUser.id, place);
 
       const response = await post(place, reading());
 
@@ -273,7 +275,7 @@ describe("POST /api/places/[placeId]/visits", () => {
         cardsAlreadyHeld: [],
         cardsWithheld: "daily_limit",
       });
-      expect(await visitCount(cardUser.id, place)).toBe(1);
+      expect(await visitCount(cardUser.id, place)).toBe(before + 1);
     });
   });
 
