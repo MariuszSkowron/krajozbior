@@ -98,6 +98,12 @@
 /tests/integration/legendary-cards-*.test.ts @MariuszSkowron
 /tests/integration/visit-function-contract.test.ts @MariuszSkowron
 /tests/support/card-fixtures.ts    @MariuszSkowron
+# E6-3c: cofanie kart legendarnych przez operatora (polecenie `ops:revoke-cards`, funkcje bazy
+# w migracji pod /src/lib/db/, instrukcja w /docs/deployment.md; jawnie, żeby wpisy nie zniknęły).
+/scripts/ops-revoke-cards.ts       @MariuszSkowron
+/src/features/events/application/ops-revoke-cards-command.ts @MariuszSkowron
+/src/features/events/infrastructure/postgres-ops-revoke-cards.ts @MariuszSkowron
+/src/features/events/domain/revoke-window.ts @MariuszSkowron
 # E6-2: pasek wydarzenia na stronie kolekcji i miejsca (odczyt publiczny), zapowiedź na stronie
 # głównej (odczyt zapisanych kolekcji konta, dane PRIV), ich testy i spec E2E.
 /src/app/event-notice/             @MariuszSkowron
