@@ -7,7 +7,12 @@ import {
   assertValidLimit,
 } from "@/features/identity/domain/action-rate-limit";
 import { cardOpenLimit, MAX_CARDS_LISTED } from "@/features/cards/domain/limits";
-import { STASH_TEXTS, stashSceneLabel } from "@/features/cards/domain/stash-texts";
+import {
+  CARDS_IN_COLLECTION_TEXTS,
+  STASH_TEXTS,
+  sealedCardsNote,
+  stashSceneLabel,
+} from "@/features/cards/domain/stash-texts";
 import { THUMB_WIDTH } from "@/features/media/domain/limits";
 
 describe("formatCardDate", () => {
@@ -57,6 +62,12 @@ describe("limits", () => {
 describe("stash texts", () => {
   it("names the group of the scene after the event", () => {
     expect(stashSceneLabel("Noc Muzeów")).toBe("Karta: Noc Muzeów");
+  });
+
+  it("counts the sealed cards in one short line and sends to the stash for the reveal", () => {
+    expect(sealedCardsNote(2)).toBe("Do odsłonięcia: 2");
+    expect(STASH_TEXTS.revealInStash).toBe("Odsłoń w skrytce");
+    expect(CARDS_IN_COLLECTION_TEXTS.collectionHeading).toBe("Twoje karty z tej kolekcji");
   });
 
   it("says the limit of the list as many cards as the limit", () => {

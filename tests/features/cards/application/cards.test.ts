@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { listMyCards, openMyCard } from "@/features/cards/application/cards";
+import {
+  countMyCards,
+  listMyCards,
+  listMyCardsOfCollection,
+  openMyCard,
+} from "@/features/cards/application/cards";
 import type {
   CardsDeps,
   CardsRepository,
@@ -53,6 +58,8 @@ function makeDeps(over: Partial<CardsRepository> = {}, allowed = true) {
   );
   const repository: CardsRepository = {
     listCards: vi.fn(async () => [] as readonly StashCardRow[]),
+    listCardsOfCollection: vi.fn(async () => [] as readonly StashCardRow[]),
+    countCards: vi.fn(async () => 0),
     findPublicPlaces: vi.fn(async () => new Map()),
     markOpened: vi.fn(async () => true),
     ...over,
@@ -168,6 +175,93 @@ describe("listMyCards", () => {
     });
 
     await expect(listMyCards(actor, deps)).rejects.toThrow("database down");
+  });
+});
+
+const COLLECTION = "66666666-6666-4666-8666-666666666661";
+
+describe("listMyCardsOfCollection (D-E6-13)", () => {
+  it("answers unauthenticated for a guest before the database", async () => {
+    const { deps, withUserContext, withGuestContext } = makeDeps();
+
+    expect(await listMyCardsOfCollection(null, COLLECTION, deps)).toEqual({
+      status: "unauthenticated",
+    });
+    expect(withUserContext).not.toHaveBeenCalled();
+    expect(withGuestContext).not.toHaveBeenCalled();
+  });
+
+  it("answers not_found for a malformed collection id without reading", async () => {
+    const { deps, withUserContext } = makeDeps();
+
+    expect(await listMyCardsOfCollection(actor, "not-a-uuid", deps)).toEqual({
+      status: "not_found",
+    });
+    expect(withUserContext).not.toHaveBeenCalled();
+  });
+
+  it("reads in the context of the actor, asks for the given collection and never counts a read", async () => {
+    const listCardsOfCollection = vi.fn(async () => [row({ placeId: null })]);
+    const { deps, withUserContext, reserve } = makeDeps({ listCardsOfCollection });
+    const result = await listMyCardsOfCollection(actor, COLLECTION, deps);
+
+    expect(withUserContext).toHaveBeenCalledWith(actor, expect.any(Function));
+    expect(listCardsOfCollection).toHaveBeenCalledWith(
+      expect.anything(),
+      COLLECTION,
+      MAX_CARDS_LISTED,
+    );
+    expect(reserve).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      status: "ok",
+      value: [{ id: CARD, placeId: null, cover: null }],
+    });
+  });
+
+  it("joins the public place and its photo, and drops the link to a place that is not public", async () => {
+    const { deps } = makeDeps({
+      listCardsOfCollection: async () => [
+        row({ id: "c1", placeId: PLACE_A }),
+        row({ id: "c2", placeId: PLACE_B }),
+      ],
+      findPublicPlaces: async () => new Map([[PLACE_A, { cover }]]),
+    });
+
+    expect(await listMyCardsOfCollection(actor, COLLECTION, deps)).toMatchObject({
+      value: [
+        { id: "c1", placeId: PLACE_A, cover },
+        { id: "c2", placeId: null, cover: null },
+      ],
+    });
+  });
+
+  it("rethrows an error of the database, so that the page can leave the section out", async () => {
+    const { deps } = makeDeps({
+      listCardsOfCollection: async () => {
+        throw new Error("database down");
+      },
+    });
+
+    await expect(listMyCardsOfCollection(actor, COLLECTION, deps)).rejects.toThrow("database down");
+  });
+});
+
+describe("countMyCards (E6-Q17)", () => {
+  it("answers unauthenticated for a guest before the database", async () => {
+    const { deps, withUserContext } = makeDeps();
+
+    expect(await countMyCards(null, deps)).toEqual({ status: "unauthenticated" });
+    expect(withUserContext).not.toHaveBeenCalled();
+  });
+
+  it("gives only the number, read in the context of the actor, also zero", async () => {
+    const zero = makeDeps();
+    const some = makeDeps({ countCards: async () => 4 });
+
+    expect(await countMyCards(actor, zero.deps)).toEqual({ status: "ok", value: 0 });
+    expect(await countMyCards(actor, some.deps)).toEqual({ status: "ok", value: 4 });
+    expect(some.withUserContext).toHaveBeenCalledWith(actor, expect.any(Function));
+    expect(some.reserve).not.toHaveBeenCalled();
   });
 });
 

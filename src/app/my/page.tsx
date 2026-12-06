@@ -28,6 +28,8 @@ import { isPlaceReportsEnabled } from "@/lib/config/env";
 import { logFailure } from "@/lib/log-failure";
 import { getRequestProfile } from "@/app/request-profile";
 import { avatarLetter, formatDisplayName } from "@/features/profile/domain/display-name";
+import { countMyCards } from "@/features/cards/application/cards";
+import { getCardsDeps } from "@/features/cards/infrastructure/cards-deps";
 import { getMyStats } from "@/features/profile/application/stats";
 import { formatKm } from "@/features/profile/domain/stats";
 import { getProfileStatsDeps } from "@/features/profile/infrastructure/profile-deps";
@@ -74,6 +76,18 @@ export default async function MyPage({
   } catch (error) {
     logFailure("Profile statistics", error);
     stats = null;
+  }
+
+  // The number of legendary cards (E6-5, E6-Q17) is read on its own: a failed read leaves only
+  // this tile out, not the other numbers.
+  let legendaryCards: number | null = null;
+
+  try {
+    const counted = await countMyCards(actor, getCardsDeps());
+
+    legendaryCards = counted.status === "ok" ? counted.value : null;
+  } catch (error) {
+    logFailure("Profile legendary cards", error);
   }
 
   // The approved organizations make the account a curator. A failed lookup only leaves the
@@ -175,6 +189,12 @@ export default async function MyPage({
                     <dt>Km w trasie</dt>
                     <dd data-testid="stat-km">{formatKm(statsValue.kmInTransit)}</dd>
                   </div>
+                  {legendaryCards === null ? null : (
+                    <div className={styles.stat}>
+                      <dt>Karty legendarne</dt>
+                      <dd data-testid="stat-cards">{legendaryCards}</dd>
+                    </div>
+                  )}
                 </dl>
                 {statsValue.kmInTransit === 0 ? (
                   <p className={styles.statsNote} data-testid="stat-km-note">
