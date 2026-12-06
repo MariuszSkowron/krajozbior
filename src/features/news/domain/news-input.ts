@@ -139,7 +139,7 @@ function checkText(raw: string, rule: TextRule): Readonly<{ text: string; error:
   if (hasForbiddenCharacter(text, multiline)) {
     return {
       text,
-      error: `${label} zawiera niedozwolone znaki. ${HIDDEN_CHARACTERS_MESSAGE}`,
+      error: `${label}: ${HIDDEN_CHARACTERS_MESSAGE}`,
     };
   }
 
@@ -321,7 +321,7 @@ export function validateNewsInput(
   } else if (hasForbiddenCharacter(body, true)) {
     errors.push({
       field: "body",
-      message: `Treść zawiera niedozwolone znaki. ${HIDDEN_CHARACTERS_MESSAGE}`,
+      message: `Treść: ${HIDDEN_CHARACTERS_MESSAGE}`,
     });
   } else {
     const parsed = parseNewsBody(body);

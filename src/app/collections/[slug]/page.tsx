@@ -16,6 +16,7 @@ import {
   getPublishedCollection,
   listRelatedCollections,
 } from "@/features/catalog/application/public-catalog";
+import { SAVE_INTENT_PARAM, SAVE_INTENT_VALUE } from "@/features/album/domain/save-intent";
 import type { Actor } from "@/features/identity/domain/actor";
 import {
   STATE_FILTERS,
@@ -57,6 +58,7 @@ import { CollectionPlaces } from "./collection-places";
 import { PlaceTile } from "./place-tile";
 import { LandLineText, RelatedCollections, type RelatedProgress } from "./related-collections";
 import { SaveCollectionButton } from "./save-collection-button";
+import { SaveIntentLink } from "./save-intent-link";
 
 // Rendered on every request and never cached by a shared cache (src/proxy.ts
 // sets `Cache-Control: private, no-store`): later this page also shows the
@@ -93,8 +95,8 @@ async function loadAlbum(collectionId: string, slug: string) {
     if (actor === null) {
       return {
         kind: "guest",
-        loginHref: loginHref(`/collections/${slug}`),
-        signupHref: signupHref(`/collections/${slug}`),
+        loginHref: loginHref(`/collections/${slug}?${SAVE_INTENT_PARAM}=${SAVE_INTENT_VALUE}`),
+        signupHref: signupHref(`/collections/${slug}?${SAVE_INTENT_PARAM}=${SAVE_INTENT_VALUE}`),
       } as const;
     }
 
@@ -345,19 +347,32 @@ export default async function CollectionPage({
             {/* Pytanie jest zwykłym akapitem, nie nagłówkiem: pod `h1` okładki następuje `h2`
                 „Miejsca w kolekcji”. */}
             <p className={panelStyles.guestQuestion}>Chcesz dodać tę kolekcję do swoich?</p>
-            <Link className="button button--primary" href={album.signupHref}>
+            <SaveIntentLink
+              className="button button--primary"
+              href={album.signupHref}
+              collectionId={collection.id}
+            >
               Tak, zakładam konto
-            </Link>
-            <Link className="button button--outline" href={album.loginHref}>
+            </SaveIntentLink>
+            <SaveIntentLink
+              className="button button--outline"
+              href={album.loginHref}
+              collectionId={collection.id}
+            >
               Mam konto
-            </Link>
+            </SaveIntentLink>
             <p className={albumStyles.feedback}>
-              Wystarczy e-mail. Wrócisz tutaj i dodasz kolekcję jednym kliknięciem.
+              Wystarczy e-mail. Wrócisz tutaj, a kolekcja będzie już zapisana.
             </p>
           </div>
         ) : album.kind === "explorer" ? (
           <div className={panelStyles.introAction}>
-            <SaveCollectionButton collectionId={collection.id} initialSaved={album.saved} />
+            <SaveCollectionButton
+              collectionId={collection.id}
+              initialSaved={album.saved}
+              autoSave={!album.saved && query[SAVE_INTENT_PARAM] === SAVE_INTENT_VALUE}
+              cleanPath={`/collections/${collection.slug}`}
+            />
           </div>
         ) : album.kind === "unavailable" ? (
           <p className={`${albumStyles.feedback} ${panelStyles.introAction}`}>

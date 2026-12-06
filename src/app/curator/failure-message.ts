@@ -45,9 +45,17 @@ export type Failure = Readonly<{
   fields: readonly string[];
   /** The row changed under the curator: the screen offers to reload it. */
   stale: boolean;
+  /** Hints chosen for the value sent (a hidden character gets its own sentence), by field name. */
+  hints?: Readonly<Record<string, string>>;
 }>;
 
+/** What a field refused for a hidden character says: the real cause, no word about length. */
+export const HIDDEN_FIELD_HINT = HIDDEN_CHARACTERS_MESSAGE;
+
 type Body = Readonly<{ error?: unknown; reason?: unknown; fields?: unknown }>;
+
+const TERMS_REQUIRED_MESSAGE =
+  "Najpierw zaakceptuj regulamin. Odśwież stronę, a zobaczysz ekran „Zanim zaczniesz”.";
 
 const FALLBACK = "Nie udało się zapisać. Spróbuj ponownie za chwilę.";
 
@@ -70,7 +78,9 @@ export function describeFailure(status: number, body: Body, subject: Subject): F
     case 401:
       return failure("Zaloguj się ponownie.");
     case 403:
-      return failure("Nie masz uprawnień do tej zmiany.");
+      return body.error === "terms_required"
+        ? failure(TERMS_REQUIRED_MESSAGE)
+        : failure("Nie masz uprawnień do tej zmiany.");
     case 404:
       return failure("Nie znaleziono. Mogło zostać usunięte. Odśwież stronę.");
     case 413:
@@ -184,7 +194,25 @@ export function fieldHint(
   const hidden =
     hasForbiddenCharacter(text, multiline, true) || (text !== "" && visibleLength(text) === 0);
 
-  return hidden ? `${hint} ${HIDDEN_CHARACTERS_MESSAGE}` : hint;
+  return hidden ? HIDDEN_FIELD_HINT : hint;
+}
+
+/** The failure with the hints of its refused fields worked out for the values that were sent. */
+export function withHints(
+  failure: Failure,
+  sent: Readonly<Record<string, string>> | null,
+): Failure {
+  const hints: Record<string, string> = {};
+
+  for (const name of failure.fields) {
+    const hint = fieldHint(name, sent);
+
+    if (hint !== undefined) {
+      hints[name] = hint;
+    }
+  }
+
+  return { ...failure, hints };
 }
 
 /** Text of a number typed with a comma or a dot; anything else stays as typed. */

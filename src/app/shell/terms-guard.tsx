@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import { withSaveIntent } from "@/features/album/domain/save-intent";
 import type { HomeBannerPick } from "@/features/catalog/application/catalog-types";
 import {
   FIRST_SIGN_IN_FROM_LOGIN,
@@ -24,9 +25,12 @@ export function TermsGuard({
   children,
   photo = null,
   acceptedBefore = false,
+  staff = false,
 }: Readonly<{
   children: ReactNode;
   photo?: HomeBannerPick | null;
+  /** Konto personelu: odmowa go nie usuwa, tylko wylogowuje. */
+  staff?: boolean;
   /** Konto przyjęło wcześniej jakąś wersję regulaminu: odmowa go nie usuwa. */
   acceptedBefore?: boolean;
 }>) {
@@ -46,10 +50,16 @@ export function TermsGuard({
           problemCode={null}
           photo={photo}
           acceptedBefore={acceptedBefore}
+          staff={staff}
         />
       }
     >
-      <TermsGateWithProblem path={pathname} photo={photo} acceptedBefore={acceptedBefore} />
+      <TermsGateWithProblem
+        path={pathname}
+        photo={photo}
+        acceptedBefore={acceptedBefore}
+        staff={staff}
+      />
     </Suspense>
   );
 }
@@ -58,13 +68,20 @@ function TermsGateWithProblem({
   path,
   photo,
   acceptedBefore,
-}: Readonly<{ path: string; photo: HomeBannerPick | null; acceptedBefore: boolean }>) {
+  staff,
+}: Readonly<{
+  path: string;
+  photo: HomeBannerPick | null;
+  acceptedBefore: boolean;
+  staff: boolean;
+}>) {
   const params = useSearchParams();
 
   return (
     <TermsGate
-      path={path}
+      path={withSaveIntent(path, params)}
       acceptedBefore={acceptedBefore}
+      staff={staff}
       problemCode={params.get("zgoda")}
       photo={photo}
       firstSignIn={params.get(FIRST_SIGN_IN_PARAM) === FIRST_SIGN_IN_FROM_LOGIN}
