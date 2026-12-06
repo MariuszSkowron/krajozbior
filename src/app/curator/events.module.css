@@ -1,0 +1,165 @@
+/*
+ * Sekcja „Wydarzenia z kartą specjalną” w edytorze kolekcji (E6-1b). Tylko tokeny z
+ * src/design-system/tokens/tokens.css; układ, pola i przyciski bierze z curator.module.css i
+ * z klas motywu. Panel jest na komputer (product.md).
+ */
+
+.intro {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  background: var(--color-surface-canvas);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.itemHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.itemHead h3 {
+  margin: 0;
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.facts p {
+  margin: 0;
+}
+
+.radios {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--size-touch-min);
+}
+
+.radio input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+/* Kategorie obok podglądu karty: lista wyboru po lewej, karta po prawej (od szerokości panelu). */
+.categoryLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 18rem);
+  align-items: start;
+  gap: var(--space-lg);
+}
+
+.preview {
+  display: grid;
+  gap: var(--space-xs);
+  justify-items: start;
+}
+
+.preview p {
+  margin: 0;
+}
+
+/* Wybór miejsc: pasek narzędzi, licznik i przewijana lista z polami wyboru. */
+.picker {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.pickerTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-md);
+}
+
+.pickerTools .search {
+  flex: 1 1 16rem;
+}
+
+.counter {
+  margin: 0;
+  font-weight: var(--font-weight-strong);
+}
+
+.pickerList {
+  display: grid;
+  gap: 0;
+  max-block-size: 24rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+}
+
+.pickerRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-block-end: 1px solid var(--color-border-subtle);
+}
+
+.pickerRow:last-child {
+  border-block-end: 0;
+}
+
+.pickerRow input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-block-start: var(--space-xs);
+}
+
+.pickerRow label {
+  display: grid;
+  gap: var(--space-xs);
+  cursor: pointer;
+}
+
+.pickerRow input:disabled + label {
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+.pickerNote {
+  grid-column: 2;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.placeName {
+  font-weight: var(--font-weight-strong);
+}
+
+@media (max-width: 60rem) {
+  .categoryLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

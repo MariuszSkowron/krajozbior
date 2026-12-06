@@ -6,6 +6,10 @@ import { getCuratorCollection } from "@/features/catalog/application/curator-que
 import { COLLECTION_STATUS_LABELS, REGION_LABELS } from "@/features/catalog/domain/collection";
 import { closedUntil } from "@/features/catalog/domain/place-availability";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
+import { listCuratorEvents } from "@/features/events/application/curator-events";
+import { getEventDeps } from "@/features/events/infrastructure/events-deps";
+import { isEventsAnnounceEnabled } from "@/lib/config/env";
+import { logFailure } from "@/lib/log-failure";
 import { warsawToday } from "@/lib/time/warsaw-today";
 
 import { CollectionForm } from "../../collection-form";
@@ -13,6 +17,8 @@ import { CollectionVersionProvider } from "../../collection-version";
 import { CoverPicker } from "../../cover-picker";
 import styles from "../../curator.module.css";
 import { pageValue, requireCurator } from "../../curator-session";
+import type { PanelEvent } from "../../events-form";
+import { EventsSection } from "../../events-section";
 import { placeNotice } from "../../place-notice";
 import { PlaceList } from "../../place-list";
 import { PublicationControls } from "../../publication-controls";
@@ -20,6 +26,35 @@ import { PublicationControls } from "../../publication-controls";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Edycja kolekcji — Krajozbiór" };
+
+async function readEvents(
+  actor: Parameters<typeof listCuratorEvents>[0],
+  collectionId: string,
+): Promise<readonly PanelEvent[] | null> {
+  try {
+    const outcome = await listCuratorEvents(actor, collectionId, getEventDeps());
+
+    return outcome.status === "ok"
+      ? outcome.value.map((event) => ({
+          id: event.id,
+          name: event.name,
+          description: event.description,
+          startsAt: event.startsAt.toISOString(),
+          endsAt: event.endsAt.toISOString(),
+          scope: event.scope,
+          status: event.status,
+          cardCategory: event.cardCategory,
+          expectedAttendance: event.expectedAttendance,
+          version: event.version,
+          placeIds: event.placeIds,
+        }))
+      : null;
+  } catch (error) {
+    logFailure("Events of a collection", error);
+
+    return null;
+  }
+}
 
 // The editor of one collection. A collection of another organization, a draft
 // of someone else and a missing id all end in the same "Nie znaleziono": the
@@ -38,6 +73,9 @@ export default async function CollectionEditorPage({
   const { actor } = await requireCurator(path);
   const { collection, places, otherPlaces, coverPlacePhotoId, coverCandidates, autoCoverPhotoId } =
     pageValue(await getCuratorCollection(actor, collectionId, getCatalogDeps()), path);
+
+  // The events of the collection: a failure of this read hides only the section, never the editor.
+  const panelEvents = await readEvents(actor, collectionId);
 
   return (
     <CollectionVersionProvider version={collection.version}>
@@ -110,6 +148,21 @@ export default async function CollectionEditorPage({
             query,
             places.map((place) => place.id),
           )}
+        />
+
+        <EventsSection
+          collectionId={collection.id}
+          collectionTitle={collection.title}
+          events={panelEvents}
+          places={places.map(({ id, name, address, unavailableUntil, eventExclusion }) => ({
+            id,
+            name,
+            address,
+            closed: closedUntil(unavailableUntil, warsawToday(new Date())) !== null,
+            eventExclusion,
+          }))}
+          announceEnabled={isEventsAnnounceEnabled()}
+          nowIso={new Date().toISOString()}
         />
 
         <CoverPicker

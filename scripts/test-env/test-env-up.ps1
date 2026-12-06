@@ -288,6 +288,11 @@ try {
 
   $appPort = Select-Port $AppPreferredPort
   $baseUrl = "http://127.0.0.1:$appPort"
+  # Second E2E server (announcing events switched on, playwright.config.ts): a free port of its
+  # own, preferably app port + 400, never above 65535 and never the app port.
+  $eventsPort = $appPort + 400
+  if ($eventsPort -gt 65535 -or -not (Test-PortFree $eventsPort)) { $eventsPort = Get-FreePort }
+  if ($eventsPort -eq $appPort) { $eventsPort = Get-FreePort }
   $pgE2e = "127.0.0.1:$e2ePort/$E2eDatabase"
   # Set explicitly: Next.js and tsx --env-file never override existing variables,
   # so the developer's .env cannot redirect this environment.
@@ -320,6 +325,7 @@ try {
     # Photo files of the E2E specs (e2e/commons-photos.spec.ts writes them here), like playwright.config.ts.
     MEDIA_ROOT              = '.data/e2e-media'
     E2E_PORT                = "$appPort"
+    E2E_EVENTS_PORT         = "$eventsPort"
     TEST_DATABASE_URL       = "postgres://${IntAdminUser}:$($s.IntAdmin)@127.0.0.1:$intPort/$IntDatabase"
   }
   foreach ($role in $DemoAccounts) { $vars["TEST_$($role.ToUpper())_PASSWORD"] = $s.Demo }

@@ -3,6 +3,12 @@
 // this turns both into Polish text. No rule of who may do what lives here.
 
 import {
+  EVENT_DESCRIPTION_MAX_LENGTH,
+  EVENT_NAME_MAX_LENGTH,
+  EVENT_NAME_MIN_LENGTH,
+} from "@/features/events/domain/event-input";
+import { EVENT_MAX_DURATION_MS, EVENT_MIN_DURATION_MS } from "@/features/events/domain/limits";
+import {
   COLLECTION_SUMMARY_MAX_LENGTH,
   COLLECTION_TITLE_MAX_LENGTH,
 } from "@/features/catalog/domain/collection";
@@ -27,6 +33,9 @@ import {
   hasForbiddenCharacter,
   visibleLength,
 } from "@/lib/text/forbidden-characters";
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 export type Subject = "collection" | "place";
 
@@ -138,6 +147,13 @@ export const fieldHints: Readonly<Record<string, string>> = {
   accessInfo: `Informacja o dostępie może mieć najwyżej ${PLACE_ACCESS_MAX_LENGTH} znaków.`,
   accessRestriction: "Wybierz jedną z opcji z listy.",
   eventExclusion: "Wybierz jedną z opcji z listy.",
+  eventName: `Wpisz nazwę wydarzenia (od ${EVENT_NAME_MIN_LENGTH} do ${EVENT_NAME_MAX_LENGTH} znaków, bez znaku „<”).`,
+  eventDescription: `Opis może mieć najwyżej ${EVENT_DESCRIPTION_MAX_LENGTH} znaków, bez znaku „<”.`,
+  startsAt: "Początek: w przyszłości, najpóźniej za rok.",
+  endsAt: `Koniec: od ${EVENT_MIN_DURATION_MS / HOUR_MS} godziny do ${EVENT_MAX_DURATION_MS / DAY_MS} dni po początku.`,
+  scope: "Wybierz zakres.",
+  cardCategory: "Wybierz kategorię karty.",
+  expectedAttendance: "Wybierz przedział z listy.",
   unavailableUntil: "Wybierz datę: dzisiejszą albo późniejszą, najwyżej za rok.",
   unavailableReason: "Wybierz powód z listy.",
   unavailableMessage: `Komunikat musi mieć od ${UNAVAILABLE_MESSAGE_MIN_LENGTH} do ${UNAVAILABLE_MESSAGE_MAX_LENGTH} znaków, bez linków i adresów e-mail.`,
