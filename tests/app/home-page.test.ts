@@ -236,6 +236,30 @@ describe("announcement of events with a special card (E6-2)", () => {
     expect(html).not.toContain("Zaloguj się ponownie w tygodniu");
   });
 
+  it("invites to sign in again once when one event runs and another is still to come", async () => {
+    signedIn();
+    mocks.listMyEvents.mockResolvedValue({
+      status: "ok",
+      value: [
+        {
+          ...tomorrow,
+          id: "running",
+          name: "Dni Wieżyc",
+          startsAt: new Date("2026-11-22T09:00:00Z"),
+          endsAt: new Date("2026-11-22T17:00:00Z"),
+        },
+        tomorrow,
+      ],
+    });
+
+    const html = await render();
+    const sentence = "Zaloguj się ponownie w tygodniu przed wydarzeniem";
+
+    expect(html).toContain("Dni Wieżyc");
+    expect(html).toContain("Noc Muzeów");
+    expect(html.split(sentence)).toHaveLength(2);
+  });
+
   it("names the event without a card while the announcement switch is off", async () => {
     vi.stubEnv("EVENTS_ANNOUNCE_ENABLED", "false");
     signedIn();

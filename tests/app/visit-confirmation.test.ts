@@ -318,6 +318,67 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     ).toBe(true);
   });
 
+  it("says under the message which cards the visit gave, without a link to the stash (E6-3b)", () => {
+    store.values = [
+      {
+        kind: "recorded",
+        collections: [],
+        cardLines: ["Masz nową kartę: Noc Muzeów", "Masz już kartę tego wydarzenia: Dni Wieżyc"],
+      },
+    ];
+
+    const root = VisitConfirmation({ placeId: "p1", initialWanted: false });
+    const lines = flatten(root).find(
+      (node) => (node.props as { id?: string })?.id === "wizyta-karty",
+    );
+    const message = flatten(root).find(
+      (node) => (node.props as { id?: string })?.id === "wizyta-zapisana",
+    );
+
+    expect(textOf(lines)).toBe(
+      "Masz nową kartę: Noc MuzeówMasz już kartę tego wydarzenia: Dni Wieżyc",
+    );
+    // The lines stand inside the focused `status` region, so a screen reader reads them with it.
+    expect((message?.props as { role?: string }).role).toBe("status");
+    expect(flatten(message).includes(lines as never)).toBe(true);
+    expect(
+      flatten(lines).some((node) => (node.props as { href?: string })?.href !== undefined),
+    ).toBe(false);
+  });
+
+  it("keeps two cards of events with the same name as two lines (unique keys)", () => {
+    store.values = [
+      {
+        kind: "recorded",
+        collections: [],
+        cardLines: ["Masz nową kartę: Noc Muzeów", "Masz nową kartę: Noc Muzeów"],
+      },
+    ];
+
+    const root = VisitConfirmation({ placeId: "p1", initialWanted: false });
+    const keys = flatten(root)
+      .filter((node) => (node as { key?: unknown }).key !== null)
+      .map((node) => String((node as { key?: unknown }).key))
+      .filter((key) => key.includes("Noc Muzeów"));
+
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("has no card block when the visit gave no card line", () => {
+    store.values = [{ kind: "recorded", collections: [], cardLines: [] }];
+
+    const root = VisitConfirmation({ placeId: "p1", initialWanted: false });
+    const message = flatten(root).find(
+      (node) => (node.props as { id?: string })?.id === "wizyta-zapisana",
+    );
+
+    expect(
+      flatten(root).some((node) => (node.props as { id?: string })?.id === "wizyta-karty"),
+    ).toBe(false);
+    expect((message?.props as { role?: string }).role).toBe("status");
+  });
+
   it("falls back to the progress of the answer before the page is read again", () => {
     store.values = [
       {

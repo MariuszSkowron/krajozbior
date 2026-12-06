@@ -12,7 +12,9 @@ import { progressCounts, type Progress } from "@/features/album/domain/progress"
 import { closedBadge } from "@/features/catalog/domain/place-availability";
 import {
   geolocationProblemMessage,
+  visitCardLines,
   visitOutcomeMessage,
+  type CardWithheldReason,
   type GeolocationProblem,
 } from "@/features/visits/domain/visit-outcome";
 
@@ -69,7 +71,8 @@ type State =
   | { kind: "idle" }
   | { kind: "locating" }
   | { kind: "sending" }
-  | { kind: "recorded"; collections: Collection[] }
+  // cardLines: what is said about the cards of this visit (E6-3b), one line each; none by default.
+  | { kind: "recorded"; collections: Collection[]; cardLines?: readonly string[] }
   | { kind: "out_of_range"; distanceM: number }
   | { kind: "inaccurate"; accuracyM: number }
   | { kind: "problem"; problem: GeolocationProblem }
@@ -136,6 +139,7 @@ function feedbackText(state: State, radiusM: number | undefined): string {
 // przy komplecie zdanie o ukończeniu (to samo po wizycie na miejscu i z przeszłości).
 const WHAT_NEXT_ID = "co-dalej";
 const MESSAGE_ID = "wizyta-zapisana";
+const CARD_LINES_ID = "wizyta-karty";
 
 // Stały ref (funkcja modułu): komunikat bierze fokus raz, gdy się pojawia. Nowa funkcja w każdym
 // renderze kazałaby Reactowi odpiąć i podpiąć ref, więc fokus wracałby na komunikat po każdym
@@ -313,7 +317,13 @@ export function VisitConfirmation({
 
       if (response.status === 200 || response.status === 201) {
         const answer = (await response.json()) as
-          | { result: "recorded"; collections: Collection[] }
+          | {
+              result: "recorded";
+              collections: Collection[];
+              cards: { id: string; eventName: string }[];
+              cardsAlreadyHeld: { eventName: string }[];
+              cardsWithheld: CardWithheldReason | null;
+            }
           | { result: "out_of_range"; distanceM: number }
           | { result: "inaccurate"; accuracyM: number };
 
@@ -323,7 +333,15 @@ export function VisitConfirmation({
           // The page is read again (state of the photo, counters of the collection cards, the
           // progress and the next place below); this component stays mounted, so the message
           // and its focus stay too.
-          setState({ kind: "recorded", collections: answer.collections });
+          setState({
+            kind: "recorded",
+            collections: answer.collections,
+            cardLines: visitCardLines({
+              granted: answer.cards,
+              alreadyHeld: answer.cardsAlreadyHeld,
+              withheld: answer.cardsWithheld,
+            }),
+          });
           // Do końca odczytu strony lista „Kolekcje z tym miejscem” jest ukryta (stare liczniki).
           startRefresh(() => router.refresh());
         } else {
@@ -413,18 +431,25 @@ export function VisitConfirmation({
             }))
           : [];
 
+    const cardLines = state.kind === "recorded" ? (state.cardLines ?? []) : [];
+
     return (
       <div className={styles.box}>
+        {/* Karty z tej wizyty (E6-3b) stoją w tym samym regionie `status` co potwierdzenie, więc
+            czytnik ekranu odczyta je razem z nim. Bez odnośnika do skrytki, której jeszcze nie ma. */}
         {state.kind === "recorded" ? (
-          <p
-            className={styles.success}
-            role="status"
-            tabIndex={-1}
-            id={MESSAGE_ID}
-            ref={focusOnMount}
-          >
-            {visitRecordedText(placeName)}
-          </p>
+          <div role="status" tabIndex={-1} id={MESSAGE_ID} ref={focusOnMount}>
+            <p className={styles.success}>{visitRecordedText(placeName)}</p>
+            {cardLines.length > 0 ? (
+              <div id={CARD_LINES_ID} data-testid="visit-card-lines">
+                {cardLines.map((line, index) => (
+                  <p key={`${index}-${line}`} className={styles.cardLine}>
+                    {line}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </div>
         ) : null}
         {whatNext(items)}
         {/* Przypięty stan „Odwiedzone” (telefon); na komputerze `order` stawia go na górze karty. */}

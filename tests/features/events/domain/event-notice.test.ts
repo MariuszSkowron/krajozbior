@@ -10,6 +10,7 @@ import {
   EVENT_DAYLIGHT_SENTENCE,
   EVENT_GUEST_SIGNUP_SENTENCE,
   EVENT_NIGHT_SENTENCE,
+  EVENT_PLACE_CLOSED_SENTENCE,
   EVENT_PLACE_EXCLUDED_SENTENCE,
   HOME_EVENTS_LIMIT,
   collectionEventBars,
@@ -288,6 +289,71 @@ describe("placeEventNotice", () => {
       kind: "excluded",
       sentence: EVENT_PLACE_EXCLUDED_SENTENCE,
     });
+  });
+
+  it("tells a place closed for a time that it gives no card while an event runs (D1a)", () => {
+    expect(
+      placeEventNotice(
+        { exclusion: "none", closedUntil: "2026-12-20", events: [running] },
+        context(),
+      ),
+    ).toEqual({ kind: "excluded", sentence: EVENT_PLACE_CLOSED_SENTENCE });
+    expect(EVENT_PLACE_CLOSED_SENTENCE).toBe("To miejsce nie daje karty legendarnej.");
+    // A marked place keeps its own sentence, also when it is closed.
+    expect(
+      placeEventNotice(
+        { exclusion: "worship", closedUntil: "2026-12-20", events: [running] },
+        context(),
+      ),
+    ).toEqual({ kind: "excluded", sentence: EVENT_PLACE_EXCLUDED_SENTENCE });
+  });
+
+  it("gives a place closed through the start of an event the same sentence, not a bar with a card", () => {
+    // The event starts on 12 December; the closure lasts to the 12th (the start day included).
+    expect(
+      placeEventNotice(
+        { exclusion: "none", closedUntil: "2026-12-12", events: [placeEvent()] },
+        context(),
+      ),
+    ).toEqual({ kind: "excluded", sentence: EVENT_PLACE_CLOSED_SENTENCE });
+    // A cancelled event is not an event to promise a card for.
+    expect(
+      placeEventNotice(
+        {
+          exclusion: "none",
+          closedUntil: "2026-12-12",
+          events: [placeEvent({ status: "cancelled" })],
+        },
+        context(),
+      ).kind,
+    ).toBe("bars");
+  });
+
+  it("keeps the bar of a place that reopens before the event starts", () => {
+    expect(
+      placeEventNotice(
+        { exclusion: "none", closedUntil: "2026-12-11", events: [placeEvent()] },
+        context(),
+      ).kind,
+    ).toBe("bars");
+  });
+
+  it("gives a closed place no sentence while an event runs with the switch off, a marked one none before the start", () => {
+    expect(
+      placeEventNotice(
+        { exclusion: "none", closedUntil: "2026-12-20", events: [running] },
+        context({ announceEnabled: false }),
+      ),
+    ).toEqual({ kind: "none" });
+    expect(placeEventNotice({ exclusion: "worship", events: [placeEvent()] }, context())).toEqual({
+      kind: "none",
+    });
+  });
+
+  it("shows the bars of an open place as before", () => {
+    expect(
+      placeEventNotice({ exclusion: "none", closedUntil: null, events: [running] }, context()).kind,
+    ).toBe("bars");
   });
 
   it("does not tell it with the switch off, before the start or for a cancelled event", () => {

@@ -24,7 +24,7 @@ const publicPlace = (place: string) => `
 export const postgresVisitRepository: VisitRepository = {
   async recordOnSiteVisit(tx, placeId, request) {
     const rows = await tx.em.execute<VisitFunctionRow[]>(
-      `select result, distance_m
+      `select result, distance_m, cards, cards_withheld
          from public.record_on_site_visit(?::uuid, ?::float8, ?::float8, ?::float8, ?::uuid)`,
       [placeId, request.latitude, request.longitude, request.accuracyM, request.clientVisitId],
     );
