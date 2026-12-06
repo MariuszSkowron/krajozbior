@@ -12,18 +12,24 @@ const baseURL = `http://127.0.0.1:${port}`;
 // A second copy of the application with announcing events switched on (EVENTS_ANNOUNCE_ENABLED,
 // spec E6, D-E6-8): the switch is read from the environment of the server, so the two states of
 // e2e/curator-events.spec.ts need two servers. The same database and build; its own port
-// (E2E_PORT + 400 unless E2E_EVENTS_PORT is set; the spec computes the same address).
+// (E2E_PORT + 400 unless E2E_EVENTS_PORT is set, which scripts/test-env/ does with a free port of
+// the station; the spec computes the same address). Playwright never reuses a server on it.
 const eventsPort = process.env.E2E_EVENTS_PORT ?? String(Number(port) + 400);
 if (!/^\d{1,5}$/.test(eventsPort) || Number(eventsPort) > 65535) {
   throw new Error("E2E_EVENTS_PORT must be a port number");
 }
 const eventsEnabledBaseURL = `http://127.0.0.1:${eventsPort}`;
 
-function appServer(serverPort: string, url: string, extraEnv: Record<string, string> = {}) {
+function appServer(
+  serverPort: string,
+  url: string,
+  extraEnv: Record<string, string> = {},
+  reuseExistingServer = !process.env.CI,
+) {
   return {
     command: `npm run start -- --hostname 127.0.0.1 --port ${serverPort}`,
     url,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer,
     timeout: 120_000,
     env: {
       NODE_ENV: "production",
@@ -86,6 +92,8 @@ export default defineConfig({
   ],
   webServer: [
     appServer(port, baseURL),
-    appServer(eventsPort, eventsEnabledBaseURL, { EVENTS_ANNOUNCE_ENABLED: "true" }),
+    // Never reused: a foreign server on this port would have the switch off (or be somebody
+    // else's application), and the spec would test the wrong state.
+    appServer(eventsPort, eventsEnabledBaseURL, { EVENTS_ANNOUNCE_ENABLED: "true" }, false),
   ],
 });
