@@ -1,7 +1,9 @@
-// Regulamin serwisu: tekst publiczny, wersja 1.1 (obowiązuje od 28 listopada 2026 r.), pierwsza
-// obowiązująca wersja. Adresy kontaktowe biorą się z CONTACT_ADDRESSES. Test w
-// tests/features/legal/legal-content.test.ts pilnuje, żeby żaden znacznik roboczy nie trafił
-// do ruchu publicznego.
+// Regulamin serwisu: tekst publiczny, wersja 1.2 (data wejścia w życie: TERMS_EFFECTIVE_DATE).
+// Poprzednia wersja 1.1 leży w regulamin-1-1.ts i jest dostępna pod /regulamin/1.1. Adresy
+// kontaktowe biorą się z CONTACT_ADDRESSES. Test w tests/features/legal/legal-content.test.ts
+// pilnuje, żeby żaden znacznik roboczy nie trafił do ruchu publicznego.
+import { TERMS_EFFECTIVE_DATE } from "@/features/terms/domain/terms-version";
+
 import { CONTACT_ADDRESSES as ADDRESS } from "../domain/legal-pages";
 
 export const REGULAMIN = `
@@ -25,6 +27,8 @@ export const REGULAMIN = `
    - **kurator** — organizacja kuratorska i członkowie jej zespołu;
    - **wydarzenie** — wyznaczony przez kuratora okres, w którym wizyta na miejscu w wybranych miejscach kolekcji daje kartę legendarną;
    - **karta legendarna** — pamiątkowe wyróżnienie w albumie za wizytę na miejscu podczas wydarzenia;
+   - **skrytka** — miejsce w serwisie, w którym odkrywca ogląda swoje karty legendarne;
+   - **odsłonięcie karty** — pierwsze obejrzenie karty legendarnej w skrytce. Treść karty (wydarzenie, kolekcja, miejsce, data) jest ustalona w chwili jej przyznania i nie zależy od przypadku;
    - **administrator serwisu** — my albo osoba, którą upoważniliśmy do zarządzania serwisem;
    - **treści użytkownika** — zdjęcia, opisy, nazwy kolekcji, zgłoszenia i inne materiały, które użytkownik dodaje do serwisu.
 
@@ -34,9 +38,10 @@ export const REGULAMIN = `
    1. przeglądać kolekcje, miejsca, mapę i aktualności — także bez konta;
    2. po założeniu konta: zapisywać kolekcje, potwierdzać wizyty, prowadzić album, oglądać postęp i statystyki, tworzyć własne kolekcje, dodawać zdjęcia miejsc i zgłaszać poprawki lub problemy z miejscami;
    3. jako kurator: prowadzić kolekcje, opisywać miejsca, organizować wydarzenia oraz decydować o zdjęciach i zgłoszeniach odkrywców.
-2. Wizyty, postęp, statystyki i karty legendarne mają charakter wyłącznie osobisty i pamiątkowy. Nie dają prawa do nagród, chyba że osobny regulamin wydarzenia stanowi inaczej (rozdział 10 ust. 8).
+2. Wizyty, postęp, statystyki i karty legendarne mają charakter wyłącznie osobisty i pamiątkowy i nie dają prawa do nagród. Karta legendarna nie jest dowodem obecności w miejscu ani udziału w wydarzeniu i nie może być warunkiem otrzymania nagrody (rozdział 10 ust. 8). Kartę przyznaną przez błąd możemy cofnąć (rozdział 10 ust. 10).
 3. Możemy dodawać, zmieniać i wycofywać funkcje. O wycofaniu funkcji, z której korzystasz, uprzedzimy w serwisie co najmniej 14 dni wcześniej, chyba że bezpieczeństwo serwisu albo przepis prawa wymaga wycofania funkcji wcześniej.
 4. Niektóre funkcje opisane w regulaminie uruchomimy później: dodawanie zdjęć przez odkrywców i decyzje kuratora o tych zdjęciach, wydarzenia i karty legendarne, publiczne kolekcje odkrywców oraz profil widoczny dla innych. Do czasu ich uruchomienia postanowienia o nich nie mają zastosowania. O uruchomieniu poinformujemy w serwisie. Dopóki w serwisie publikowane są wyłącznie kolekcje redakcji serwisu (bez publicznych treści odkrywców i bez zewnętrznych organizacji kuratorskich), serwis nie stanowi platformy internetowej w rozumieniu art. 3 lit. i rozporządzenia (UE) 2022/2065 (aktu o usługach cyfrowych).
+5. Kartę legendarną przyznaje serwis automatycznie za wizytę na miejscu potwierdzoną w czasie wydarzenia, w miejscu objętym wydarzeniem. Liczy się czas zapisu wizyty na serwerze, a nie czas w Twoim urządzeniu. Wizyta z przeszłości nie daje karty. Za jedno wydarzenie dostajesz najwyżej jedną kartę. Serwis nie przyzna karty, gdy w ciągu doby przekroczysz dzienny limit kart albo gdy z czasu i odległości między Twoimi kolejnymi wizytami na miejscu wynika, że taka podróż nie była możliwa. Wizyta zostaje wtedy zapisana w albumie bez karty, a serwis mówi, dlaczego karty nie ma.
 
 ## Rozdział 3. Wymagania techniczne
 
@@ -138,8 +143,9 @@ export const REGULAMIN = `
    6. w aktualnościach nie publikują reklamy politycznej w rozumieniu rozporządzenia (UE) 2024/900, agitacji wyborczej ani treści sponsorowanych przez osoby trzecie; informację o własnym wydarzeniu płatnym kurator oznacza wyraźnie jako informację handlową, podając organizatora i cenę.
 6. Organizacja kuratorska udziela nam niewyłącznej, nieodpłatnej licencji na wyświetlanie w serwisie tekstów i zdjęć, które dodaje do kolekcji, bez ograniczeń terytorialnych i na czas nieokreślony. Licencja obejmuje utrwalanie i zwielokrotnianie tych materiałów techniką cyfrową, ich publiczne udostępnianie w serwisie, w podglądach linków do serwisu i w wynikach wyszukiwarek oraz dostosowanie do wymagań technicznych (zmiana rozmiaru, formatu i kadru — bez zniekształcania treści; w tym zakresie organizacja kuratorska zobowiązuje się nie wykonywać nadzoru autorskiego w rozumieniu art. 60 ustawy o prawie autorskim i prawach pokrewnych oraz zapewnia, że nie będą go wykonywać twórcy tych materiałów). Przy materiałach podajemy organizację kuratorską jako autora albo źródło. Organizacja kuratorska może wypowiedzieć licencję z zachowaniem 2-letniego okresu wypowiedzenia ze skutkiem na koniec roku kalendarzowego.
 7. Organizacja kuratorska może w każdej chwili zrezygnować ze statusu. Możemy go odebrać, jeśli organizacja kuratorska narusza regulamin; wcześniej wezwiemy ją do usunięcia naruszenia, chyba że naruszenie jest rażące. Po utracie statusu kolekcje organizacji kuratorskiej przestają być widoczne w serwisie. Możemy je ponownie udostępnić na podstawie licencji z ust. 6, z informacją, że ich autorem jest ta organizacja, ale bez wskazywania jej jako opiekuna kolekcji. Organizacja kuratorska może poprosić o usunięcie swojego logo i nazwy z opisu kolekcji.
-8. Wydarzenie organizuje kurator. Jeśli z wydarzeniem wiążą się nagrody, kurator ogłasza osobny regulamin wydarzenia i odpowiada za jego zgodność z prawem. Nagrody nie mogą zależeć od przypadku (zakaz organizowania loterii i konkursów losowych). Ten ustęp nie ma zastosowania do czasu uruchomienia w serwisie wydarzeń.
+8. Wydarzenie organizuje kurator. Kurator nie uzależnia nagrody od karty legendarnej, od wizyty potwierdzonej w serwisie ani od żadnej innej informacji z serwisu i nie wspomina o nagrodach w opisie wydarzenia ani w innych treściach, które publikuje w serwisie. Jeśli z wydarzeniem wiążą się nagrody, kurator organizuje je poza serwisem, sam sprawdza udział uczestników (np. na stoisku, po bilecie albo pieczątce), ogłasza osobny regulamin wydarzenia i odpowiada za jego zgodność z prawem. Nagrody nie mogą zależeć od przypadku (zakaz organizowania loterii i konkursów losowych). Kurator nie obejmuje wydarzeniem miejsc kultu religijnego, miejsc pamięci ani terenów wojskowych i oznacza takie miejsca w swojej kolekcji. Jeśli kurator naruszy ten ustęp, możemy odwołać wydarzenie, a w razie powtórnego albo rażącego naruszenia — odebrać uprawnienia członkom zespołu albo status organizacji kuratorskiej (ust. 7). Ten ustęp nie ma zastosowania do czasu uruchomienia w serwisie wydarzeń.
 9. Zasady powierzenia przetwarzania danych osobowych organizacji kuratorskiej określa [umowa powierzenia](/umowa-powierzenia) stanowiąca załącznik nr 2 do regulaminu.
+10. Karta legendarna przyznana zgodnie z zasadami wydarzenia zostaje w skrytce także wtedy, gdy kurator później odwoła wydarzenie, wycofa kolekcję albo usunie z niej miejsce. Jeśli karty zostały przyznane przez błąd — np. kurator ustawił złą datę albo godzinę wydarzenia, miejsce miało błędne położenie albo serwis źle przeliczył czas — możemy cofnąć karty tego wydarzenia: wszystkie albo przyznane w określonym przedziale czasu. Cofnięta karta znika ze skrytki. Każde cofnięcie zapisujemy w dzienniku operacji z powodem, bez danych osób, które dostały karty. Kurator zgłasza nam taki błąd na adres ${ADDRESS.partners}.
 
 ## Rozdział 11. Nasze prawa do serwisu, dane z otwartych źródeł i zastrzeżenie TDM
 
@@ -166,7 +172,7 @@ Zasady przetwarzania danych osobowych opisuje [polityka prywatności](/polityka-
    3. potrzeba zapobiegania nadużyciom albo zapewnienia bezpieczeństwa użytkowników i serwisu;
    4. zmiana danych kontaktowych albo usługodawcy;
    5. poprawienie oczywistych błędów, niejasności albo literówek.
-2. O zmianie poinformujemy e-mailem i w serwisie co najmniej 14 dni przed jej wejściem w życie. Przekażemy nowy regulamin i wskażemy, co się zmienia.
+2. O zmianie poinformujemy w serwisie co najmniej 14 dni przed jej wejściem w życie. Przekażemy nowy regulamin i wskażemy, co się zmienia. Po wejściu zmian w życie przy pierwszym logowaniu pokażemy wykaz zmian i poprosimy o akceptację nowego regulaminu.
 3. Jeśli nie akceptujesz zmian, możesz przed ich wejściem w życie wypowiedzieć umowę, usuwając konto albo pisząc do nas.
 
 ## Rozdział 15. Zakończenie działania serwisu
@@ -179,7 +185,7 @@ Zasady przetwarzania danych osobowych opisuje [polityka prywatności](/polityka-
 
 1. Regulamin jest dostępny bezpłatnie w serwisie w formie, którą można pobrać, zapisać i wydrukować. Poprzednie wersje regulaminu udostępniamy w serwisie.
 2. W sprawach nieuregulowanych w regulaminie stosuje się prawo polskie. Wybór prawa nie pozbawia konsumenta ochrony, jaką zapewniają mu bezwzględnie obowiązujące przepisy państwa, w którym ma miejsce zwykłego pobytu.
-3. Regulamin obowiązuje od 28 listopada 2026 r.
+3. Regulamin obowiązuje od ${TERMS_EFFECTIVE_DATE}
 
 ## Załącznik nr 1
 

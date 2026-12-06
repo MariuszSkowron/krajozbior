@@ -50,6 +50,8 @@ describe("isLegalPath", () => {
     "/polityka-prywatnosci",
     "/zasady",
     "/oswiadczenie-o-zdjeciach?a=b",
+    "/regulamin/1.1",
+    "/polityka-prywatnosci/1.1/",
   ])("recognises %s", (url) => {
     expect(isLegalPath(url)).toBe(true);
   });
@@ -59,6 +61,8 @@ describe("isLegalPath", () => {
     "/my",
     "/regulamin-2",
     "/regulamin/x",
+    "/regulamin/1.2",
+    "/zasady/1.1",
     "/Regulamin",
     "/my/regulamin",
     "/?next=/regulamin",

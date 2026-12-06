@@ -144,6 +144,24 @@ async function acceptances(email: string): Promise<{ terms_version: string }[]> 
   }
 }
 
+// Konto, które przyjęło wcześniejszą wersję regulaminu (1.1): ekran pokazuje wykaz zmian.
+async function acceptEarlierVersion(email: string): Promise<void> {
+  const client = new Client({
+    connectionString: parseE2eAdminDatabaseUrl(process.env.DATABASE_ADMIN_URL),
+  });
+
+  await client.connect();
+  try {
+    await client.query(
+      `insert into public.terms_acceptance (user_id, terms_version)
+         select id, '1.1' from auth.users where email = $1`,
+      [email],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
 const gateHeading = (page: Page) =>
   page.getByRole("heading", { level: 1, name: "Zanim zaczniesz" });
 
@@ -222,7 +240,7 @@ test.describe("strony prawne, stopka i pasek", () => {
         await page.goto(legal.path);
         await expect(page.getByRole("heading", { level: 1, name: legal.title })).toBeVisible();
         await expect(
-          page.getByText("Wersja 1.1 — obowiązuje od 28 listopada 2026 r."),
+          page.getByText(/Wersja 1\.[12] — obowiązuje od (28 listopada|7 grudnia) 2026 r\./),
         ).toBeVisible();
         await expectNoAccessibilityViolations(page);
       }
@@ -274,6 +292,33 @@ test.describe("ekran „Zanim zaczniesz”", () => {
 
     // The next visit does not ask again.
     await page.goto("/my/settings");
+    await expect(gateHeading(page)).toHaveCount(0);
+  });
+
+  test("konto z wcześniejszą akceptacją widzi wykaz zmian w 1.2, nowe konto nie", async ({
+    page,
+  }) => {
+    const changes = page.getByText("Regulamin w wersji 1.2");
+    const email = newAddress("changes");
+
+    await signInWithCode(page, email);
+    await expect(gateHeading(page)).toBeVisible();
+    await expect(changes).toHaveCount(0);
+
+    await acceptEarlierVersion(email);
+    await page.goto("/my");
+    await expect(gateHeading(page)).toBeVisible();
+    await expect(changes).toBeVisible();
+    await expect(page.getByText("Karta legendarna to pamiątka")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Nie akceptuję — wyloguj" })).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+
+    await page.getByRole("link", { name: "pełny tekst" }).click();
+    await expect(page).toHaveURL(/\/regulamin$/);
+    await page.getByRole("link", { name: "Poprzednie wersje" }).click();
+    await page.getByRole("link", { name: /Wersja 1\.1 z dnia/ }).click();
+    await expect(page).toHaveURL(/\/regulamin\/1\.1$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Regulamin" })).toBeVisible();
     await expect(gateHeading(page)).toHaveCount(0);
   });
 

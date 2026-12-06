@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { TermsGate, termsGateProblem } from "@/app/shell/terms-gate";
+import { termsChangesFor } from "@/features/legal/content/zmiany-1-2";
 
 const html = (url: string) => {
   const [path = "/", query = ""] = url.split("?");
@@ -35,7 +36,7 @@ describe("the screen „Zanim zaczniesz” (E11-Q4 A)", () => {
       /<form [^>]*noValidate=""[^>]*action="\/api\/me\/terms-acceptance" method="post">.*<input type="checkbox" required="" name="accepted"\/>/,
     );
     expect(markup).toContain(
-      "Mam ukończone 16 lat. Akceptuję regulamin (wersja 1.1 z dnia 28 listopada 2026 r.) i potwierdzam zapoznanie się z polityką prywatności.",
+      "Mam ukończone 16 lat. Akceptuję regulamin (wersja 1.2 z dnia 7 grudnia 2026 r.) i potwierdzam zapoznanie się z polityką prywatności.",
     );
     expect(markup).toContain(">Akceptuję</button>");
   });
@@ -66,6 +67,25 @@ describe("the screen „Zanim zaczniesz” (E11-Q4 A)", () => {
     expect(markup).toContain("Nie akceptuję — wyloguj</button>");
     expect(markup).not.toContain("usuń konto");
     expect(markup).not.toContain("od razu usuniemy konto");
+  });
+
+  it("lists the changes of version 1.2 with a link to the full terms for an account that accepted an earlier version", () => {
+    const markup = renderToStaticMarkup(
+      createElement(TermsGate, { path: "/my", problemCode: null, acceptedBefore: true }),
+    );
+
+    expect(markup).toContain('Regulamin w wersji 1.2 (<a href="/regulamin">pełny tekst</a>) wnosi');
+    for (const change of termsChangesFor(true)) {
+      expect(markup).toContain(`<li>${change}</li>`);
+    }
+  });
+
+  it("shows no list of changes to a new account: the screen is as it was", () => {
+    const markup = html("/my");
+
+    expect(markup).not.toContain("wnosi");
+    expect(markup).not.toContain("Karta legendarna to pamiątka");
+    expect(markup.match(/<ul/g)).toHaveLength(1);
   });
 
   it("for a staff account says the truth: logout only, no promise of deleting the account", () => {

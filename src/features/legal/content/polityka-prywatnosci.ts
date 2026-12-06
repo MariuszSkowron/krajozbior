@@ -1,7 +1,8 @@
-// Polityka prywatności: tekst publiczny, wersja 1.1 (obowiązuje od 28 listopada 2026 r.), pierwsza
-// obowiązująca wersja. Wyłączone śledzenie wiadomości w Brevo potwierdził właściciel 22.11.2026
-// (D-49 pkt 8). Test w tests/features/legal/legal-content.test.ts pilnuje, żeby żaden znacznik
-// roboczy nie trafił do ruchu publicznego.
+// Polityka prywatności: tekst publiczny, wersja 1.2 (data wejścia w życie: TERMS_EFFECTIVE_DATE).
+// Poprzednia wersja 1.1 leży w polityka-prywatnosci-1-1.ts i jest dostępna pod
+// /polityka-prywatnosci/1.1. Wyłączone śledzenie wiadomości w Brevo potwierdził właściciel
+// 22.11.2026 (D-49 pkt 8). Test w tests/features/legal/legal-content.test.ts pilnuje, żeby
+// żaden znacznik roboczy nie trafił do ruchu publicznego.
 import { CONTACT_ADDRESSES as ADDRESS } from "../domain/legal-pages";
 
 export const POLITYKA_PRYWATNOSCI = `
@@ -38,13 +39,13 @@ Część opisanych niżej danych zaczniemy przetwarzać dopiero po uruchomieniu 
 | wersja zaakceptowanego regulaminu i czas akceptacji | potwierdzenie akceptacji regulaminu | wykonanie umowy (art. 6 ust. 1 lit. b); w razie sporu lub blokady konta — nasz prawnie uzasadniony interes (art. 6 ust. 1 lit. f) |
 | imię, inicjał nazwiska, województwo, ustawienie widoczności profilu | prowadzenie profilu i — po uruchomieniu funkcji — pokazywanie go innym odkrywcom, jeśli tak ustawisz | wykonanie umowy (art. 6 ust. 1 lit. b) |
 | wizyty: miejsce, data i godzina, rodzaj wizyty, a przy wizycie z przeszłości podana przez Ciebie data | prowadzenie albumu, liczenie postępu w kolekcjach i statystyk (np. „km w trasie”), a po uruchomieniu funkcji także kart legendarnych | wykonanie umowy (art. 6 ust. 1 lit. b) |
+| karty legendarne: wydarzenie, kolekcja, miejsce, kategoria karty, czas przyznania i odsłonięcia — po uruchomieniu funkcji | prowadzenie skrytki, pokazywanie kart Tobie i ich liczby w widocznym profilu, sprawdzenia przed przyznaniem karty (punkt 11) | wykonanie umowy (art. 6 ust. 1 lit. b) |
 | pozycja urządzenia i jej dokładność (tylko na chwilę, punkt 4) | sprawdzenie, czy jesteś w pobliżu miejsca | wykonanie umowy (art. 6 ust. 1 lit. b) |
 | zdjęcia, które dodajesz, Twój wybór podpisu i oświadczenie o prawach do zdjęcia (z wersją i datą) — po uruchomieniu funkcji | moderacja i pokazywanie zdjęć w serwisie, dowód udzielenia licencji | wykonanie umowy (art. 6 ust. 1 lit. b); przechowywanie oświadczenia — nasz prawnie uzasadniony interes w obronie przed roszczeniami (art. 6 ust. 1 lit. f) |
 | zdjęcie i ewentualny podpis w materiałach promujących serwis (tylko jeśli się na to zgodzisz) — po uruchomieniu funkcji | promocja serwisu, np. w mediach społecznościowych i prezentacjach | Twoja zgoda (art. 6 ust. 1 lit. a); przechowywanie dowodu zgody — nasz prawnie uzasadniony interes (art. 6 ust. 1 lit. f) |
 | zapisane kolekcje, własne kolekcje (widoczne tylko dla Ciebie), lista „Chcę zobaczyć” | prowadzenie Twoich kolekcji i list | wykonanie umowy (art. 6 ust. 1 lit. b) |
 | zgłoszenia problemów z miejscem: którego miejsca dotyczy zgłoszenie, rodzaj problemu, Twój opis, czas wysłania oraz decyzja kuratora z uzasadnieniem | przekazanie zgłoszenia kuratorowi kolekcji, poprawienie danych o miejscu, pokazanie Ci wyniku w „Moich zgłoszeniach” | wykonanie umowy (art. 6 ust. 1 lit. b) |
 | powiadomienia w serwisie — po uruchomieniu funkcji | informowanie o sprawach konta i kolekcji | wykonanie umowy (art. 6 ust. 1 lit. b) |
-| adres e-mail oraz wybrane kolekcje w celu wysyłki zapowiedzi wydarzeń kuratorów — po uruchomieniu funkcji | informowanie o wydarzeniach | Twoja zgoda (art. 6 ust. 1 lit. a RODO oraz art. 398 Prawa komunikacji elektronicznej) |
 | dane kuratora oraz — po uruchomieniu funkcji — osoby, która składa wniosek „Zostań kuratorem”: imię, e-mail, nazwa i rodzaj organizacji, funkcja w organizacji, podany we wniosku kontakt i adres strony internetowej, decyzja o wniosku, rola i uprawnienia w organizacji | rozpatrzenie wniosku, nadanie uprawnień członkom zespołu, zarządzanie kolekcjami | wykonanie umowy (art. 6 ust. 1 lit. b); wobec członków zespołu zgłoszonych przez organizację (dane otrzymane od organizacji, art. 14 RODO) — nasz prawnie uzasadniony interes w obsłudze organizacji kuratorskiej (art. 6 ust. 1 lit. f) |
 | liczniki prób logowania, wysyłki kodów i potwierdzania wizyt: adres IP, identyfikator konta oraz nieodwracalny skrót adresu e-mail (HMAC-SHA256) | ochrona przed przejmowaniem kont i nadużyciami (w tym zapobieganie ponownej rejestracji kont zablokowanych za naruszenia) | nasz prawnie uzasadniony interes (art. 6 ust. 1 lit. f) |
 | dziennik operacji: kto i kiedy wykonał ważną czynność (np. nadał uprawnienia, zmienił kolekcję, usunął konto) i czego dotyczyła | bezpieczeństwo serwisu, wykrywanie nadużyć, dochodzenie roszczeń i obrona przed nimi | nasz prawnie uzasadniony interes (art. 6 ust. 1 lit. f) |
@@ -82,7 +83,7 @@ Dodawanie zdjęć przez odkrywców uruchomimy później; do tego czasu pierwsze 
 
 - **Inni zalogowani odkrywcy** — po uruchomieniu widocznego profilu — zobaczą Twoje imię, inicjał nazwiska, województwo i liczby w profilu (np. liczbę odkrytych miejsc, kart legendarnych, „km w trasie”) tylko wtedy, gdy ustawisz profil jako widoczny. Dziś profilu nie widzi nikt poza Tobą. Goście nie widzą profili.
 - **Twoich wizyt (miejsc i dat) nie pokazujemy innym.** Wyjątki, które wynikają z Twoich wyborów: podpisane zdjęcie (punkt 5) oraz liczby w widocznym profilu — oba po uruchomieniu tych funkcji.
-- **Kuratorzy** nie widzą, kto odwiedził które miejsce ani kto zapisał ich kolekcję; widzą tylko łączną liczbę zapisów kolekcji, a przy bardzo małych liczbach samą informację „mniej niż 3”. Gdy wyślesz zgłoszenie problemu z miejscem, kurator kolekcji zobaczy przy nim Twoje imię i inicjał nazwiska (np. „Anna K.”), bez adresu e-mail; mówimy o tym w formularzu przed wysłaniem. Po uruchomieniu zdjęć odkrywców kurator zobaczy też zdjęcia wysłane do jego kolekcji. Ty przy decyzji widzisz nazwę organizacji, nie nazwisko kuratora. Kuratorami są organizacje (np. gminy, oddziały PTTK, organizacje turystyczne) i osoby zatwierdzone przez nas oraz członkowie ich zespołów.
+- **Kuratorzy** nie widzą, kto odwiedził które miejsce ani kto zapisał ich kolekcję ani kto dostał kartę legendarną w ich wydarzeniu i ile takich kart przyznano; widzą tylko łączną liczbę zapisów kolekcji, a przy bardzo małych liczbach samą informację „mniej niż 3”. Gdy wyślesz zgłoszenie problemu z miejscem, kurator kolekcji zobaczy przy nim Twoje imię i inicjał nazwiska (np. „Anna K.”), bez adresu e-mail; mówimy o tym w formularzu przed wysłaniem. Po uruchomieniu zdjęć odkrywców kurator zobaczy też zdjęcia wysłane do jego kolekcji. Ty przy decyzji widzisz nazwę organizacji, nie nazwisko kuratora. Kuratorami są organizacje (np. gminy, oddziały PTTK, organizacje turystyczne) i osoby zatwierdzone przez nas oraz członkowie ich zespołów.
 - **Administrator serwisu** ma dostęp do danych w zakresie potrzebnym do utrzymania serwisu, moderacji i rozpatrywania zgłoszeń.
 - **Firmy przetwarzające dane na nasze zlecenie** (podmioty przetwarzające) na podstawie umowy powierzenia:
   - netcup GmbH, Emmy-Noether-Straße 10, 76131 Karlsruhe, Niemcy — serwer: baza danych, zdjęcia i kopie zapasowe w centrum danych w Norymberdze;
@@ -117,7 +118,8 @@ Nasz serwer i kopie zapasowe znajdują się w Niemczech. Poza Europejski Obszar 
 
 | Dane | Okres |
 | --- | --- |
-| konto, profil, wizyty, zapisane i własne kolekcje, lista „Chcę zobaczyć”, zdjęcia | do usunięcia konta (usunięcie następuje od razu, z zastrzeżeniem spornych treści objętych toczącym się postępowaniem w sprawie zgłoszenia naruszenia lub obroną przed roszczeniami na podstawie art. 17 ust. 3 lit. b i e RODO) |
+| konto, profil, wizyty, karty legendarne (po uruchomieniu funkcji), zapisane i własne kolekcje, lista „Chcę zobaczyć”, zdjęcia | do usunięcia konta (usunięcie następuje od razu, z zastrzeżeniem spornych treści objętych toczącym się postępowaniem w sprawie zgłoszenia naruszenia lub obroną przed roszczeniami na podstawie art. 17 ust. 3 lit. b i e RODO) |
+| karta legendarna cofnięta, bo została przyznana przez błąd (regulamin, rozdział 10 ust. 10) — po uruchomieniu funkcji | usuwamy ją od razu; w dzienniku operacji zostaje tylko wydarzenie, przedział czasu, powód i liczba cofniętych kart, bez danych osób |
 | adres e-mail podany przy rozpoczęciu zakładania konta bez akceptacji regulaminu | do akceptacji regulaminu; jeśli klikniesz odmowę akceptacji — usuwamy od razu; jeśli nie dokończysz rejestracji — usuwamy automatycznie po 7 dniach |
 | sesja logowania (identyfikator, czas, rodzaj przeglądarki) | do wylogowania albo wygaśnięcia, najdłużej 30 dni |
 | konto zablokowane za naruszenie regulaminu | 14 dni od doręczenia zawiadomienia albo do rozpatrzenia odwołania (w razie prawnego zakazu zawiadomienia użytkownika bieg 14-dniowego terminu rozpoczyna się od dnia doręczenia zawiadomienia po ustaniu tego zakazu), potem usuwamy je jak wyżej |
@@ -149,7 +151,9 @@ Masz prawo:
 - ograniczyć przetwarzanie (art. 18 RODO);
 - otrzymać swoje dane w formacie nadającym się do odczytu maszynowego (np. JSON albo CSV) i przenieść je do innego administratora (art. 20 RODO);
 - nie podlegać decyzji, która opiera się wyłącznie na zautomatyzowanym przetwarzaniu i wywołuje wobec Ciebie skutki prawne lub w podobny sposób istotnie na Ciebie wpływa (art. 22 RODO — szczegóły w punkcie 11);
-- w każdej chwili cofnąć zgodę na użycie zdjęcia w promocji serwisu lub na otrzymywanie zapowiedzi wydarzeń (art. 7 ust. 3 RODO); cofnięcie zgody nie wpływa na zgodność z prawem przetwarzania przed jej cofnięciem.
+- w każdej chwili cofnąć zgodę na użycie zdjęcia w promocji serwisu (art. 7 ust. 3 RODO); cofnięcie zgody nie wpływa na zgodność z prawem przetwarzania przed jej cofnięciem.
+
+Kopia Twoich danych, o którą poprosisz (art. 15 i 20 RODO), obejmuje także Twoje karty legendarne: nazwę wydarzenia, kolekcję, miejsce, datę przyznania i datę odsłonięcia.
 
 **Prawo sprzeciwu.** Z przyczyn związanych z Twoją szczególną sytuacją możesz w każdej chwili wnieść sprzeciw wobec przetwarzania, które opieramy na naszym prawnie uzasadnionym interesie (art. 21 RODO).
 
@@ -161,6 +165,7 @@ Masz też prawo złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych (u
 
 - Z Twoich wizyt liczymy statystyki, np. „km w trasie” (suma odległości w linii prostej między kolejnymi wizytami na miejscu, dzień po dniu). Pokazujemy je Tobie, a po uruchomieniu widocznego profilu także innym zalogowanym odkrywcom, jeśli ustawisz profil jako widoczny. Nie wykorzystujemy ich do reklamy ani do podejmowania decyzji wobec Ciebie.
 - Serwis automatycznie sprawdza, czy jesteś w pobliżu miejsca, i na tej podstawie zalicza wizytę na miejscu. Nie wywołuje to wobec Ciebie skutków prawnych ani podobnie istotnych skutków w rozumieniu art. 22 RODO.
+- Po uruchomieniu kart legendarnych serwis przed przyznaniem karty automatycznie sprawdza dwie rzeczy: czy nie przekroczono dziennego limitu kart na konto i czy z czasu i odległości między Twoją poprzednią a obecną wizytą na miejscu wynika, że taka podróż była możliwa. Do sprawdzenia używamy tylko położenia miejsc i czasu zapisu wizyt na serwerze, a nie pozycji Twojego urządzenia, i niczego nowego nie zapisujemy. Gdy sprawdzenie wypadnie negatywnie, karta nie powstaje, a wizyta zostaje zapisana. Karta jest pamiątką bez wartości, więc takie sprawdzenie nie wywołuje wobec Ciebie skutków prawnych ani podobnie istotnych skutków w rozumieniu art. 22 RODO.
 
 ## 12. Pliki cookies i podobne technologie
 
