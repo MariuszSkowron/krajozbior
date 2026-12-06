@@ -376,7 +376,9 @@ describe("events with a special card", () => {
       // E6-3a (D-E6-7, audit W1): the owner of the tables reads an announced event of a public
       // collection and its scope for `grant_event_cards()`, and nothing else. Every other policy
       // belongs to `krajozbior_app`. The list is exact: a policy of the owner that writes, or an
-      // extra one, fails here. (E6-3c adds `collection_events_ops_select` to the list.)
+      // extra one, fails here. E6-3c (D-E6-9 point 2) adds `collection_events_ops_select`, a read of
+      // an announced or cancelled event that holds only for `session_user = 'krajozbior_ops'` with
+      // the switch of the revoke functions on (the text is pinned in legendary-cards-revoke).
       const ownerPolicies = policies
         .filter((policy) => policy.roles.includes("krajozbior_owner"))
         .map(({ tablename, policyname, cmd, roles }) => ({ tablename, policyname, cmd, roles }))
@@ -392,6 +394,12 @@ describe("events with a special card", () => {
         {
           tablename: "collection_events",
           policyname: "collection_events_function_select",
+          cmd: "SELECT",
+          roles: ["krajozbior_owner"],
+        },
+        {
+          tablename: "collection_events",
+          policyname: "collection_events_ops_select",
           cmd: "SELECT",
           roles: ["krajozbior_owner"],
         },
