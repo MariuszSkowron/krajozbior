@@ -39,6 +39,7 @@ export type EventConflictReason =
   | "events_disabled"
   | "scope_not_selected"
   | "already_announced"
+  | "draft_started"
   | "not_announced";
 
 export type EventOutcome<T> =

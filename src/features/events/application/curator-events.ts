@@ -264,6 +264,14 @@ export async function updateEvent(
         return conflict("version_conflict");
       }
 
+      const phase = eventPhase(event, deps.now());
+
+      // A draft after its start is neither "running" nor "ended" for the curator: it was never
+      // announced, so it can only be deleted (E6-1b, M4).
+      if (event.status === "draft" && phase !== "upcoming") {
+        return conflict("draft_started");
+      }
+
       const refused = frozen(event, deps);
 
       if (refused !== null) {
@@ -355,7 +363,7 @@ export async function announceEvent(
       }
 
       if (!canChangeStatus("draft", "announced", eventPhase(event, deps.now()))) {
-        return conflict("event_started");
+        return conflict("draft_started");
       }
 
       if (event.expectedAttendance === null) {
@@ -541,7 +549,7 @@ export async function setEventPlaces(
       }
 
       if (eventPhase(event, deps.now()) !== "upcoming") {
-        return conflict("event_started");
+        return conflict(event.status === "draft" ? "draft_started" : "event_started");
       }
 
       if (wanted.length === 0 && event.status === "announced") {

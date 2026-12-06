@@ -23,6 +23,29 @@ describe("eventRefusalOf", () => {
     expect(EVENT_REFUSALS).toContain(reason);
   });
 
+  it("tells an announced event taken back to a draft from a cancelled one (M4)", () => {
+    const state = "collection_events_state";
+
+    expect(
+      eventRefusalOf({
+        constraint: state,
+        message: "an announced event is edited or cancelled, not taken back to a draft",
+      }),
+    ).toBe("event_state_changed");
+    expect(
+      eventRefusalOf({
+        cause: {
+          constraint: state,
+          message: "update - an announced event is edited or cancelled, not taken back to a draft",
+        },
+      }),
+    ).toBe("event_state_changed");
+    expect(
+      eventRefusalOf({ constraint: state, message: "a cancelled event stays cancelled" }),
+    ).toBe("event_cancelled");
+    expect(eventRefusalOf({ constraint: state })).toBe("event_cancelled");
+  });
+
   it("follows the chain of causes", () => {
     expect(eventRefusalOf({ cause: { cause: { constraint: "collection_events_overlap" } } })).toBe(
       "overlapping_event",

@@ -29,6 +29,7 @@ const REASONS: Readonly<Record<string, string>> = {
   events_disabled: "Ogłaszanie wydarzeń jest wyłączone. Szkic zostaje zapisany.",
   overlapping_event: "W tym czasie kolekcja ma już ogłoszone wydarzenie.",
   event_started: "Wydarzenie już trwa. Możesz tylko przedłużyć jego koniec albo je odwołać.",
+  draft_started: "Początek szkicu już minął. Szkic możesz tylko usunąć.",
   event_ended: "Wydarzenie już się skończyło.",
   event_cancelled: "Wydarzenie jest odwołane. Odwołania nie cofniesz.",
   starts_in_past: "Początek musi być w przyszłości.",
@@ -66,6 +67,8 @@ export function describeEventFailure(status: number, body: Body): Failure {
   switch (body.reason) {
     case "version_conflict":
       return failure("Ktoś zmienił to wydarzenie. Odśwież stronę.", [], true);
+    case "event_state_changed":
+      return failure("Stan wydarzenia się zmienił. Odśwież stronę.", [], true);
     case "already_announced":
       return failure("To wydarzenie jest już ogłoszone. Odśwież stronę.", [], true);
     case "place_not_in_collection":

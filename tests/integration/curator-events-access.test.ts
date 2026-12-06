@@ -716,7 +716,13 @@ describe("routes of events of a curator", () => {
       const response = await putPlaces(made, { version: made.version, placeIds: [placeIds[0]] });
 
       expect(response.status).toBe(409);
-      expect(await response.json()).toMatchObject({ reason: "event_started" });
+      expect(await response.json()).toMatchObject({ reason: "draft_started" });
+
+      // The same draft cannot be changed or announced either, and the reason is its own (M4).
+      const renamed = await patch(made, { version: made.version, name: "Inna nazwa" });
+
+      expect(renamed.status).toBe(409);
+      expect(await renamed.json()).toMatchObject({ reason: "draft_started" });
     });
 
     it("lets a draft have an empty set of places", async () => {

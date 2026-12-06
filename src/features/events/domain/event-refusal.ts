@@ -8,6 +8,7 @@ export const EVENT_REFUSALS = [
   "event_started",
   "event_ended",
   "event_cancelled",
+  "event_state_changed",
   "starts_in_past",
   "collection_not_published",
   "scope_empty",
@@ -36,7 +37,17 @@ const BY_CONSTRAINT: Readonly<Record<string, EventRefusal>> = {
   collection_event_places_scope_hidden: "forbidden",
 };
 
-type DatabaseErrorLike = Readonly<{ code?: unknown; constraint?: unknown; cause?: unknown }>;
+type DatabaseErrorLike = Readonly<{
+  code?: unknown;
+  constraint?: unknown;
+  message?: unknown;
+  cause?: unknown;
+}>;
+
+// The state guard answers with one constraint for every refused change of the state. An announced
+// event taken back to a draft is not a cancelled event: it means the panel shows an old state
+// (the guard says so in this sentence, Migration20261205210000_collection_events).
+const BACK_TO_DRAFT = "not taken back to a draft";
 
 /**
  * The reason behind a database error of an event, or `null` for an error that is not a refusal
@@ -44,7 +55,15 @@ type DatabaseErrorLike = Readonly<{ code?: unknown; constraint?: unknown; cause?
  * refusal by the row policy (`42501`) means the writer may not touch the row.
  */
 export function eventRefusalOf(error: unknown): EventRefusal | null {
-  const { code, constraint, cause } = (error ?? {}) as DatabaseErrorLike;
+  const { code, constraint, message, cause } = (error ?? {}) as DatabaseErrorLike;
+
+  if (
+    constraint === "collection_events_state" &&
+    typeof message === "string" &&
+    message.includes(BACK_TO_DRAFT)
+  ) {
+    return "event_state_changed";
+  }
 
   if (typeof constraint === "string" && Object.hasOwn(BY_CONSTRAINT, constraint)) {
     return BY_CONSTRAINT[constraint];
