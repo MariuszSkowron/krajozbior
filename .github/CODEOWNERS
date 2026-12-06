@@ -86,14 +86,18 @@
 /src/features/catalog/             @MariuszSkowron
 /tests/features/catalog/           @MariuszSkowron
 
-# Wydarzenia z kartą specjalną (E6; dane Publiczne po ogłoszeniu, inaczej CUR; karty legendarne
-# dojdą jako dane PRIV w E6-3): moduł, testy domeny, test charakteryzujący wyzwalacze poziomu
-# polecenia i test odmowy dostępu. Migracja (/src/lib/db/) i trasy (/src/app/api/) mają już
-# właściciela, a testy dostępu przez /tests/integration/; jawnie, żeby wpis nie zniknął.
+# Wydarzenia z kartą specjalną (E6; dane Publiczne po ogłoszeniu, inaczej CUR) i karty legendarne
+# (dane PRIV, tabela `legendary_cards` od E6-3a): moduł, testy domeny, test charakteryzujący
+# wyzwalacze poziomu polecenia, testy odmowy dostępu do wydarzeń i kart oraz test kontraktu
+# funkcji wizyty (kształt wyniku i próg D-64). Migracje (/src/lib/db/) i trasy (/src/app/api/)
+# mają już właściciela, a testy dostępu przez /tests/integration/; jawnie, żeby wpis nie zniknął.
+# Moduł kart (/src/features/cards/) dojdzie z E6-4 i dopisze tu swoją ścieżkę.
 /src/features/events/              @MariuszSkowron
 /tests/features/events/            @MariuszSkowron
 /tests/integration/events-*.test.ts @MariuszSkowron
 /tests/integration/legendary-cards-*.test.ts @MariuszSkowron
+/tests/integration/visit-function-contract.test.ts @MariuszSkowron
+/tests/support/card-fixtures.ts    @MariuszSkowron
 # E6-2: pasek wydarzenia na stronie kolekcji i miejsca (odczyt publiczny), zapowiedź na stronie
 # głównej (odczyt zapisanych kolekcji konta, dane PRIV), ich testy i spec E2E.
 /src/app/event-notice/             @MariuszSkowron
