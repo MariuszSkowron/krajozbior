@@ -388,7 +388,7 @@ export function EventForm({
             <p className={styles.notice} role="note">
               {expected === "100_500" ? CONTACT_REASON["100_500"] : CONTACT_REASON.over_500} napisz
               do nas na adres <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> najpóźniej 7
-              dni przed startem. Przygotujemy logowanie na ten dzień.
+              dni przed startem.
             </p>
           ) : null}
         </>

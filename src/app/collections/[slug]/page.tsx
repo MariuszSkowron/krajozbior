@@ -37,12 +37,17 @@ import {
   ogImageUrl,
 } from "@/features/catalog/domain/collection-cover";
 import { closedUntil } from "@/features/catalog/domain/place-availability";
+import { listCollectionEvents } from "@/features/events/application/public-events";
+import { collectionEventBars, type EventAudience } from "@/features/events/domain/event-notice";
+import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
+import { isEventsAnnounceEnabled } from "@/lib/config/env";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
 import { warsawToday } from "@/lib/time/warsaw-today";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import { listMyVisitKindsOfCollection } from "@/features/visits/application/mark-past-visits";
 import { getVisitDeps } from "@/features/visits/infrastructure/visit-deps";
 
+import { EventBars } from "../../event-notice/event-bar";
 import albumStyles from "../../my/collections/collections.module.css";
 import styles from "../../catalog.module.css";
 import panelStyles from "./album.module.css";
@@ -128,6 +133,33 @@ async function loadAlbum(collectionId: string, slug: string) {
 
     return { kind: "unavailable" } as const;
   }
+}
+
+// The bar of an event with a special card (E6-2): a public read, the same for a guest and a
+// signed-in explorer. Its own `try/catch`: a failed read leaves the page without the bar. The read
+// is started before the album is read (the two do not depend on each other); only the choice of
+// the sentences needs the audience, which comes from the album. The promise never rejects.
+function startEventsRead(collectionId: string) {
+  return listCollectionEvents(collectionId, getEventsReadDeps()).catch((error: unknown) => {
+    logReadFailure("Collection events read", error);
+
+    return null;
+  });
+}
+
+async function loadEventBars(
+  eventsRead: ReturnType<typeof startEventsRead>,
+  audience: EventAudience,
+) {
+  const events = await eventsRead;
+
+  return events === null
+    ? []
+    : collectionEventBars(events, {
+        now: new Date(),
+        announceEnabled: isEventsAnnounceEnabled(),
+        audience,
+      });
 }
 
 // The second layer: collections of the other kind that share places with this one (a land and
@@ -232,8 +264,13 @@ export default async function CollectionPage({
 
   const collection = result.value;
   const query = (await searchParams) ?? {};
+  const eventsRead = startEventsRead(collection.id);
   const album = await loadAlbum(collection.id, collection.slug);
   const related = await loadRelated(collection);
+  const eventBars = await loadEventBars(
+    eventsRead,
+    album.kind === "guest" ? "guest" : album.kind === "explorer" ? "signed_in" : "unknown",
+  );
   const relatedProgress: RelatedProgress =
     collection.kind === "land" && album.kind === "explorer"
       ? await loadRelatedProgress(album.actor, related)
@@ -343,6 +380,7 @@ export default async function CollectionPage({
           </p>
         ) : null}
       </div>
+      <EventBars bars={eventBars} />
       {collection.kind === "land" && related.length > 0 ? (
         <RelatedCollections collections={related} progress={relatedProgress} />
       ) : null}
