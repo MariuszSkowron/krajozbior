@@ -68,6 +68,10 @@ const foreignKeys: Record<string, { behaviour: Behaviour; why: string }> = {
   },
   "public.saved_collections.user_id": { behaviour: "cascade", why: "private list of the explorer" },
   "public.visits.user_id": { behaviour: "cascade", why: "private visits of the explorer" },
+  "public.legendary_cards.user_id": {
+    behaviour: "cascade",
+    why: "private legendary cards of the explorer: a card says the person was at a place at a time (E6-3a)",
+  },
   "public.want_to_see_places.user_id": {
     behaviour: "cascade",
     why: "private list of the explorer",
