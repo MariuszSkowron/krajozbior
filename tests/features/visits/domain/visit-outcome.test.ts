@@ -135,24 +135,24 @@ describe("visitCardLines", () => {
   it("names every new card, without a link to the stash (W5)", () => {
     expect(
       visitCardLines({ ...NO_CARDS, granted: [card, { id: "c2", eventName: "Dni Wieżyc" }] }),
-    ).toEqual(["Nowa karta w skrytce: Noc Muzeów", "Nowa karta w skrytce: Dni Wieżyc"]);
+    ).toEqual(["Masz nową kartę: Noc Muzeów", "Masz nową kartę: Dni Wieżyc"]);
   });
 
   it("says a card of the event is already held (D2) and keeps the new ones", () => {
     expect(
       visitCardLines({ ...NO_CARDS, granted: [card], alreadyHeld: [{ eventName: "Dni Wieżyc" }] }),
-    ).toEqual(["Nowa karta w skrytce: Noc Muzeów", "Masz już kartę tego wydarzenia: Dni Wieżyc"]);
+    ).toEqual(["Masz nową kartę: Noc Muzeów", "Masz już kartę tego wydarzenia: Dni Wieżyc"]);
   });
 
   it("gives a clear reason for each way the card is withheld", () => {
     expect(visitCardLines({ ...NO_CARDS, withheld: "implausible_travel" })).toEqual([
-      "Karty tym razem nie ma: ta wizyta jest za daleko od poprzedniej jak na tak krótki czas.",
+      "Tym razem bez karty: poprzednie miejsce jest za daleko jak na tak krótki czas.",
     ]);
     expect(visitCardLines({ ...NO_CARDS, withheld: "daily_limit" })).toEqual([
-      "Dzisiejszy limit kart legendarnych się wyczerpał. Kolejne możesz dostać jutro.",
+      "Dziś nie dostaniesz już więcej kart legendarnych.",
     ]);
     expect(visitCardLines({ ...NO_CARDS, withheld: "error" })).toEqual([
-      "Karty nie udało się teraz przyznać.",
+      "Wizyta jest zapisana, ale karty nie udało się dodać.",
     ]);
   });
 });

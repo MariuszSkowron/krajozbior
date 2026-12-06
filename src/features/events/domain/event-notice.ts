@@ -187,31 +187,50 @@ export type PlaceEventNotice =
  * What the place page says about events (E6-S5, E6-P1 A). A marked place never has a bar with a
  * card; while an announced event of its collection runs, it says so (only with the card switch
  * on, since the sentence is about the card). A place closed today (`closed`) is the same while an
- * event runs, with its own sentence (owner D1a: the function gives no card for it). An unmarked,
- * open place shows the events whose scope includes it.
+ * event runs, with its own sentence (owner D1a: the function gives no card for it). The same
+ * sentence stands on a bar-less place whose closure reaches the start of an announced event, so
+ * the promise of a card is never made for it. An unmarked place that is open (or reopens before
+ * the start) shows the events whose scope includes it.
  */
 export function placeEventNotice(
   place: Readonly<{
     exclusion: EventExclusion;
-    /** The place is closed for a time today (Polish day, the last day included). */
-    closed?: boolean;
+    /** The last day of the closure ("YYYY-MM-DD", Polish day) when the place is closed today. */
+    closedUntil?: string | null;
     events: readonly PlaceEvent[];
   }>,
   context: EventNoticeContext,
 ): PlaceEventNotice {
   const marked = place.exclusion !== "none";
+  const closedUntil = place.closedUntil ?? null;
 
-  if (marked || place.closed === true) {
-    const running = place.events.some(
-      (event) => event.status === "announced" && eventPhase(event, context.now) === "running",
-    );
+  if (marked || closedUntil !== null) {
+    const announced = place.events.filter((event) => event.status === "announced");
+    const running = announced.some((event) => eventPhase(event, context.now) === "running");
+    const closedAtStart = announced.some((event) => {
+      if (eventPhase(event, context.now) !== "upcoming") {
+        return false;
+      }
 
-    return running && context.announceEnabled
-      ? {
-          kind: "excluded",
-          sentence: marked ? EVENT_PLACE_EXCLUDED_SENTENCE : EVENT_PLACE_CLOSED_SENTENCE,
-        }
-      : { kind: "none" };
+      const start = toWarsawWallTime(event.startsAt);
+      const startDay = `${start.year}-${String(start.month).padStart(2, "0")}-${String(start.day).padStart(2, "0")}`;
+
+      return closedUntil !== null && closedUntil >= startDay;
+    });
+
+    if (marked) {
+      return running && context.announceEnabled
+        ? { kind: "excluded", sentence: EVENT_PLACE_EXCLUDED_SENTENCE }
+        : { kind: "none" };
+    }
+
+    if ((running || closedAtStart) && context.announceEnabled) {
+      return { kind: "excluded", sentence: EVENT_PLACE_CLOSED_SENTENCE };
+    }
+
+    if (running) {
+      return { kind: "none" };
+    }
   }
 
   const bars = place.events

@@ -21,7 +21,7 @@ function respond(outcome: VisitUseCaseOutcome<VisitResponse>): Response {
       // A fixed message, no person, place or database text (spec D-E6-7, N3): the function
       // swallows the class of the error, so there is nothing more to log.
       if (outcome.value.result === "recorded" && outcome.value.cardsWithheld === "error") {
-        logFailure("card_grant_failed", null);
+        console.error("card_grant_failed: the card function reported an error, the visit is saved");
       }
 
       return json(outcome.value.result === "recorded" ? 201 : 200, outcome.value);

@@ -189,10 +189,13 @@ describe("POST /api/places/[placeId]/visits", () => {
     const cf = cardFixtures({ db: () => db });
     const cardUser = newUser("vr-card");
     const cardActor = { ...cardUser, role: "user" as const };
+    // A second explorer of its own, so the visit of this one does not touch the counts of `b`.
+    const otherUser = newUser("vr-card-other");
+    const otherActor = { ...otherUser, role: "user" as const };
     let eventId = "";
 
     beforeAll(async () => {
-      await f.insertUsers([cardUser]);
+      await f.insertUsers([cardUser, otherUser]);
     });
 
     beforeEach(async () => {
@@ -200,8 +203,21 @@ describe("POST /api/places/[placeId]/visits", () => {
     });
 
     afterEach(async () => {
-      await f.admin$(`delete from public.legendary_cards where user_id = $1`, [cardUser.id]);
-      await f.admin$(`delete from public.collection_events where id = $1`, [eventId]);
+      await f.admin$(`delete from public.legendary_cards where user_id = any($1::uuid[])`, [
+        [cardUser.id, otherUser.id],
+      ]);
+      // The time trigger stops deleting a started event, also for the owner of the data: it is
+      // switched off for this one delete (the same as in legendary-cards-access).
+      await f.admin$(
+        `alter table public.collection_events disable trigger collection_events_a_time`,
+      );
+      try {
+        await f.admin$(`delete from public.collection_events where id = $1`, [eventId]);
+      } finally {
+        await f.admin$(
+          `alter table public.collection_events enable trigger collection_events_a_time`,
+        );
+      }
     });
 
     it("answers a visit in a running event with the new card, and the same event again as already held", async () => {
@@ -234,15 +250,14 @@ describe("POST /api/places/[placeId]/visits", () => {
       state.session = cardActor;
       await post(place, reading());
 
-      state.session = b;
+      state.session = otherActor;
 
       const body = (await (await post(place, reading())).json()) as { cards: unknown[] };
-      const other = await cf.cardsOf(explorerB.id);
+      const other = await cf.cardsOf(otherUser.id);
 
       expect(body.cards).toHaveLength(1);
       expect(JSON.stringify(body)).not.toContain((await cf.cardsOf(cardUser.id))[0]!.id);
       expect(other).toHaveLength(1);
-      await f.admin$(`delete from public.legendary_cards where user_id = $1`, [explorerB.id]);
     });
 
     it("keeps the visit and says why when the daily limit is used up, with no card in the answer", async () => {

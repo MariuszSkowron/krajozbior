@@ -138,7 +138,7 @@ export const NO_CARDS: VisitCards = { granted: [], alreadyHeld: [], withheld: nu
  */
 export function visitCardLines(cards: VisitCards): readonly string[] {
   const lines = [
-    ...cards.granted.map((card) => `Nowa karta w skrytce: ${card.eventName}`),
+    ...cards.granted.map((card) => `Masz nową kartę: ${card.eventName}`),
     ...cards.alreadyHeld.map((card) => `Masz już kartę tego wydarzenia: ${card.eventName}`),
   ];
 
@@ -146,15 +146,13 @@ export function visitCardLines(cards: VisitCards): readonly string[] {
     case "implausible_travel":
       return [
         ...lines,
-        "Karty tym razem nie ma: ta wizyta jest za daleko od poprzedniej jak na tak krótki czas.",
+        "Tym razem bez karty: poprzednie miejsce jest za daleko jak na tak krótki czas.",
       ];
     case "daily_limit":
-      return [
-        ...lines,
-        "Dzisiejszy limit kart legendarnych się wyczerpał. Kolejne możesz dostać jutro.",
-      ];
+      return [...lines, "Dziś nie dostaniesz już więcej kart legendarnych."];
     case "error":
-      return [...lines, "Karty nie udało się teraz przyznać."];
+      // The visit is saved and a new request with the same id never grants a card, so no promise.
+      return [...lines, "Wizyta jest zapisana, ale karty nie udało się dodać."];
     case null:
       return lines;
   }

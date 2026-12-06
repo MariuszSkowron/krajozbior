@@ -435,27 +435,20 @@ export function VisitConfirmation({
 
     return (
       <div className={styles.box}>
+        {/* Karty z tej wizyty (E6-3b) stoją w tym samym regionie `status` co potwierdzenie, więc
+            czytnik ekranu odczyta je razem z nim. Bez odnośnika do skrytki, której jeszcze nie ma. */}
         {state.kind === "recorded" ? (
-          <p
-            className={styles.success}
-            role="status"
-            tabIndex={-1}
-            id={MESSAGE_ID}
-            ref={focusOnMount}
-            aria-describedby={cardLines.length > 0 ? CARD_LINES_ID : undefined}
-          >
-            {visitRecordedText(placeName)}
-          </p>
-        ) : null}
-        {/* Karty z tej wizyty (E6-3b): bez odnośnika do skrytki, której jeszcze nie ma. Opis
-            komunikatu o wizycie, więc czytnik ekranu czyta je razem z nim. */}
-        {cardLines.length > 0 ? (
-          <div id={CARD_LINES_ID} data-testid="visit-card-lines">
-            {cardLines.map((line) => (
-              <p key={line} className={styles.cardLine}>
-                {line}
-              </p>
-            ))}
+          <div role="status" tabIndex={-1} id={MESSAGE_ID} ref={focusOnMount}>
+            <p className={styles.success}>{visitRecordedText(placeName)}</p>
+            {cardLines.length > 0 ? (
+              <div id={CARD_LINES_ID} data-testid="visit-card-lines">
+                {cardLines.map((line, index) => (
+                  <p key={`${index}-${line}`} className={styles.cardLine}>
+                    {line}
+                  </p>
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
         {whatNext(items)}

@@ -323,10 +323,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
       {
         kind: "recorded",
         collections: [],
-        cardLines: [
-          "Nowa karta w skrytce: Noc Muzeów",
-          "Masz już kartę tego wydarzenia: Dni Wieżyc",
-        ],
+        cardLines: ["Masz nową kartę: Noc Muzeów", "Masz już kartę tego wydarzenia: Dni Wieżyc"],
       },
     ];
 
@@ -339,18 +336,36 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     );
 
     expect(textOf(lines)).toBe(
-      "Nowa karta w skrytce: Noc MuzeówMasz już kartę tego wydarzenia: Dni Wieżyc",
+      "Masz nową kartę: Noc MuzeówMasz już kartę tego wydarzenia: Dni Wieżyc",
     );
-    // The lines describe the focused message, so a screen reader reads them with it.
-    expect((message?.props as { "aria-describedby"?: string })["aria-describedby"]).toBe(
-      "wizyta-karty",
-    );
+    // The lines stand inside the focused `status` region, so a screen reader reads them with it.
+    expect((message?.props as { role?: string }).role).toBe("status");
+    expect(flatten(message).includes(lines as never)).toBe(true);
     expect(
       flatten(lines).some((node) => (node.props as { href?: string })?.href !== undefined),
     ).toBe(false);
   });
 
-  it("has no card block and no description when the visit gave no card line", () => {
+  it("keeps two cards of events with the same name as two lines (unique keys)", () => {
+    store.values = [
+      {
+        kind: "recorded",
+        collections: [],
+        cardLines: ["Masz nową kartę: Noc Muzeów", "Masz nową kartę: Noc Muzeów"],
+      },
+    ];
+
+    const root = VisitConfirmation({ placeId: "p1", initialWanted: false });
+    const keys = flatten(root)
+      .filter((node) => (node as { key?: unknown }).key !== null)
+      .map((node) => String((node as { key?: unknown }).key))
+      .filter((key) => key.includes("Noc Muzeów"));
+
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("has no card block when the visit gave no card line", () => {
     store.values = [{ kind: "recorded", collections: [], cardLines: [] }];
 
     const root = VisitConfirmation({ placeId: "p1", initialWanted: false });
@@ -361,7 +376,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     expect(
       flatten(root).some((node) => (node.props as { id?: string })?.id === "wizyta-karty"),
     ).toBe(false);
-    expect((message?.props as { "aria-describedby"?: string })["aria-describedby"]).toBeUndefined();
+    expect((message?.props as { role?: string }).role).toBe("status");
   });
 
   it("falls back to the progress of the answer before the page is read again", () => {

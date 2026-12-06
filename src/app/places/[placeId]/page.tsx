@@ -231,7 +231,7 @@ async function loadEventNotice(
   return view === null
     ? { kind: "none" }
     : placeEventNotice(
-        { ...view, closed: closedUntil(unavailableUntil, warsawToday(now)) !== null },
+        { ...view, closedUntil: closedUntil(unavailableUntil, warsawToday(now)) },
         {
           now,
           announceEnabled: isEventsAnnounceEnabled(),

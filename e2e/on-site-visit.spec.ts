@@ -338,7 +338,7 @@ test.describe("confirming a visit on site", () => {
     const lines = page.getByTestId("visit-card-lines");
 
     await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
-    await expect(lines).toContainText("Nowa karta w skrytce: Noc Muzeów");
+    await expect(lines).toContainText("Masz nową kartę: Noc Muzeów");
     await expect(lines).toContainText("Masz już kartę tego wydarzenia: Dni Wieżyc");
     await expect(lines.getByRole("link")).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
@@ -357,7 +357,7 @@ test.describe("confirming a visit on site", () => {
     });
 
     await expect(page.getByTestId("visit-card-lines")).toContainText(
-      "Dzisiejszy limit kart legendarnych się wyczerpał. Kolejne możesz dostać jutro.",
+      "Dziś nie dostaniesz już więcej kart legendarnych.",
     );
     expect(await visitCount(EXPLORER_A)).toBe(1);
     await page.context().close();
