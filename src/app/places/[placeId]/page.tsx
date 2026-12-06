@@ -209,26 +209,30 @@ async function loadVisit(place: PublishedPlace) {
 }
 
 // What the page says about events with a special card (E6-2): a public read in the guest context.
-// A marked place has no bar; its own `try/catch` leaves the page without the part on a failed read.
-async function loadEventNotice(
-  placeId: string,
-  audience: EventAudience,
-): Promise<PlaceEventNotice> {
-  try {
-    const view = await getPlaceEvents(placeId, getEventsReadDeps());
-
-    return view === null
-      ? { kind: "none" }
-      : placeEventNotice(view, {
-          now: new Date(),
-          announceEnabled: isEventsAnnounceEnabled(),
-          audience,
-        });
-  } catch (error) {
+// A marked place has no bar; a failed read leaves the page without the part. The read is started
+// before the visit is read (the two do not depend on each other); only the choice of the sentences
+// needs the audience, which comes from the visit. The promise never rejects.
+function startEventsRead(placeId: string) {
+  return getPlaceEvents(placeId, getEventsReadDeps()).catch((error: unknown) => {
     logReadFailure("Place events read", error);
 
-    return { kind: "none" };
-  }
+    return null;
+  });
+}
+
+async function loadEventNotice(
+  eventsRead: ReturnType<typeof startEventsRead>,
+  audience: EventAudience,
+): Promise<PlaceEventNotice> {
+  const view = await eventsRead;
+
+  return view === null
+    ? { kind: "none" }
+    : placeEventNotice(view, {
+        now: new Date(),
+        announceEnabled: isEventsAnnounceEnabled(),
+        audience,
+      });
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
@@ -257,9 +261,10 @@ export default async function PlacePage({
   }
 
   const place = result.value;
+  const eventsRead = startEventsRead(place.id);
   const visit = await loadVisit(place);
   const eventNotice = await loadEventNotice(
-    place.id,
+    eventsRead,
     visit.kind === "guest" ? "guest" : visit.kind === "explorer" ? "signed_in" : "unknown",
   );
   // The collection the explorer came from (the banner of the start page) names the place number in
