@@ -136,8 +136,12 @@ test.describe("saved collections", () => {
     // "Mam konto" carries the intent to save (the address and a marker of this tab).
     const returnTo = `/collections/${DEMO_SLUG}?zapisz=1`;
 
-    await expect(page).toHaveURL(
-      new RegExp(`/login\\?returnTo=${encodeURIComponent(returnTo).replace(/\./g, "\\.")}$`),
+    // Compare the parsed address, not a regular expression built from the slug.
+    await page.waitForURL(
+      (url) =>
+        url.pathname === "/login" &&
+        url.searchParams.get("returnTo") === returnTo &&
+        [...url.searchParams.keys()].length === 1,
     );
     // The password form is for the team and sits under its own address (the same tab keeps the marker).
     await page.goto(`/login?returnTo=${encodeURIComponent(returnTo)}&haslo=1`);
