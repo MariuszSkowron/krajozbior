@@ -74,6 +74,26 @@ async function removeSaves() {
   }
 }
 
+async function savedCountFor(email: string): Promise<number> {
+  const client = new Client({
+    connectionString: parseE2eAdminDatabaseUrl(process.env.DATABASE_ADMIN_URL),
+  });
+
+  await client.connect();
+  try {
+    const rows = await client.query(
+      `select count(*)::int as n from public.saved_collections s
+        join auth.users u on u.id = s.user_id
+        where u.email = $1`,
+      [email],
+    );
+
+    return Number(rows.rows[0].n);
+  } finally {
+    await client.end();
+  }
+}
+
 async function demoId(): Promise<string> {
   const client = new Client({
     connectionString: parseE2eAdminDatabaseUrl(process.env.DATABASE_ADMIN_URL),
@@ -113,18 +133,24 @@ test.describe("saved collections", () => {
     );
     await main.getByRole("link", { name: "Mam konto", exact: true }).click();
 
+    // "Mam konto" carries the intent to save (the address and a marker of this tab).
+    const returnTo = `/collections/${DEMO_SLUG}?zapisz=1`;
+
     await expect(page).toHaveURL(
-      new RegExp(`/login\\?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}$`),
+      new RegExp(`/login\\?returnTo=${encodeURIComponent(returnTo).replace(/\./g, "\\.")}$`),
     );
-    // The password form is for the team and sits under its own address.
-    await page.goto(`/login?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}&haslo=1`);
+    // The password form is for the team and sits under its own address (the same tab keeps the marker).
+    await page.goto(`/login?returnTo=${encodeURIComponent(returnTo)}&haslo=1`);
     await logIn(page, EXPLORER_A);
     await expect(page).toHaveURL(new RegExp(`/collections/${DEMO_SLUG}$`));
     await expect(page.getByRole("heading", { level: 1, name: DEMO_TITLE })).toBeVisible();
 
-    await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
+    // The collection saves itself: no click on "Zapisuję kolekcję".
     await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
-    await expect(page.getByText("Zapisano w „Moich kolekcjach”.")).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Zapisano w „Moich kolekcjach”." }),
+    ).toHaveCount(1);
+    expect(await savedCountFor(EXPLORER_A)).toBe(1);
     await expectNoAccessibilityViolations(page);
 
     await page.getByRole("button", { name: "Usuń z zapisanych" }).click();
