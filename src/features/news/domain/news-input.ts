@@ -3,7 +3,7 @@ import { z } from "zod";
 import { normalizeLineBreaks } from "@/features/catalog/domain/collection";
 import { isUuid } from "@/features/catalog/domain/uuid";
 import {
-  HIDDEN_CHARACTERS_MESSAGE,
+  HIDDEN_CHARACTERS_AFTER_LABEL,
   hasForbiddenCharacter,
   visibleLength,
 } from "@/lib/text/forbidden-characters";
@@ -139,7 +139,7 @@ function checkText(raw: string, rule: TextRule): Readonly<{ text: string; error:
   if (hasForbiddenCharacter(text, multiline)) {
     return {
       text,
-      error: `${label}: ${HIDDEN_CHARACTERS_MESSAGE}`,
+      error: `${label}: ${HIDDEN_CHARACTERS_AFTER_LABEL}`,
     };
   }
 
@@ -321,7 +321,7 @@ export function validateNewsInput(
   } else if (hasForbiddenCharacter(body, true)) {
     errors.push({
       field: "body",
-      message: `Treść: ${HIDDEN_CHARACTERS_MESSAGE}`,
+      message: `Treść: ${HIDDEN_CHARACTERS_AFTER_LABEL}`,
     });
   } else {
     const parsed = parseNewsBody(body);

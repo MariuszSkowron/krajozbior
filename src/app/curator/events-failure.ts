@@ -3,6 +3,7 @@
 // (src/features/events/http/events-http.ts); this turns both into Polish text. The statuses that
 // mean the same as for a collection (sign-in, rights, limits) come from `describeFailure`.
 
+import { polishPlural } from "@/features/catalog/domain/place-count";
 import { MAX_EVENT_PLACES } from "@/features/events/domain/limits";
 
 import { describeFailure, type Failure } from "./failure-message";
@@ -22,7 +23,11 @@ function names(body: Body): string {
     : [];
   const shown = all.slice(0, NAMES_SHOWN).join(", ");
 
-  return all.length > NAMES_SHOWN ? `${shown} i ${all.length - NAMES_SHOWN} innych` : shown;
+  const rest = all.length - NAMES_SHOWN;
+
+  return rest > 0
+    ? `${shown} i jeszcze ${rest} ${polishPlural(rest, "miejsce", "miejsca", "miejsc")}`
+    : shown;
 }
 
 const REASONS: Readonly<Record<string, string>> = {
