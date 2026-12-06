@@ -10,19 +10,25 @@ import { toWarsawWallTime } from "./polish-time";
 
 /** The label of the bar, in its own line above the name (E6-S1, owner 2026-12-05). */
 export const EVENT_BAR_LABEL = "Wydarzenie z kartą specjalną";
+/** The label while `EVENTS_ANNOUNCE_ENABLED` is off: it promises no card (review E6-2). */
+export const EVENT_BAR_LABEL_NO_CARD = "Wydarzenie";
 export const EVENT_CANCELLED_LABEL = "Wydarzenie odwołane";
 /** Said only while `EVENTS_ANNOUNCE_ENABLED` is on (E6-Q15). */
 export const EVENT_CARD_SENTENCE = "Wizyta na miejscu w tym czasie daje kartę legendarną.";
-export const EVENT_DAYLIGHT_SENTENCE = "Kartę dostaniesz także za wizytę przed zmrokiem.";
+/** For a window that covers both night and day hours; follows the sentence about the card. */
+export const EVENT_DAYLIGHT_SENTENCE = "Kartę dostaniesz za wizytę o dowolnej porze w tym czasie.";
 /** The constant safety sentence of an event whose window touches 22:00-06:00 (E6-Q16). */
 export const EVENT_NIGHT_SENTENCE =
-  "Wydarzenie trwa nocą. Odwiedzaj tylko miejsca otwarte dla zwiedzających i nie wchodź na teren zamknięty.";
+  "Wydarzenie obejmuje godziny nocne. Odwiedzaj tylko miejsca otwarte dla zwiedzających i nie wchodź na teren zamknięty.";
 /** A place of worship, memory or a military area, while an event of the collection runs (E6-P1 A). */
-export const EVENT_PLACE_EXCLUDED_SENTENCE = "To miejsce nie daje karty legendarnej.";
+export const EVENT_PLACE_EXCLUDED_SENTENCE =
+  "To miejsce nie bierze udziału w wydarzeniu z kartą specjalną.";
 /** To a guest, from seven days before the start (E6-Q12). */
-export const EVENT_GUEST_SIGNUP_SENTENCE = "Załóż konto i zaloguj się przed wydarzeniem.";
-/** To a signed-in explorer on the home page (E6-Q12). */
-export const EVENT_STAY_SIGNED_IN_SENTENCE = "Zostań zalogowany, a wizytę potwierdzisz od razu.";
+export const EVENT_GUEST_SIGNUP_SENTENCE =
+  "Załóż konto przed wydarzeniem, żeby od razu potwierdzić wizytę.";
+/** To a signed-in explorer on the home page (E6-Q12); no word that assumes the gender. */
+export const EVENT_STAY_SIGNED_IN_SENTENCE =
+  "Zaloguj się ponownie w tygodniu przed wydarzeniem, a wizytę potwierdzisz bez czekania na kod.";
 
 export const HOME_EVENTS_HEADING = "Wydarzenia w Twoich kolekcjach";
 
@@ -142,14 +148,14 @@ export function eventBarModel(
 
   if (context.announceEnabled) {
     lines.push(EVENT_CARD_SENTENCE);
+
+    if (night && coversDaytime(event)) {
+      lines.push(EVENT_DAYLIGHT_SENTENCE);
+    }
   }
 
   if (night) {
     lines.push(EVENT_NIGHT_SENTENCE);
-
-    if (context.announceEnabled && coversDaytime(event)) {
-      lines.push(EVENT_DAYLIGHT_SENTENCE);
-    }
   }
 
   if (
@@ -160,7 +166,12 @@ export function eventBarModel(
     lines.push(EVENT_GUEST_SIGNUP_SENTENCE);
   }
 
-  return { ...base, label: EVENT_BAR_LABEL, lines, cancelled: false };
+  return {
+    ...base,
+    label: context.announceEnabled ? EVENT_BAR_LABEL : EVENT_BAR_LABEL_NO_CARD,
+    lines,
+    cancelled: false,
+  };
 }
 
 export type PlaceEvent = PublicEvent & Readonly<{ includesPlace: boolean }>;

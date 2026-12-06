@@ -469,7 +469,7 @@ describe("public catalog pages", () => {
       expect(html.indexOf("Wydarzenie z kartą specjalną")).toBeLessThan(html.indexOf("Noc Muzeów"));
       expect(html).toContain("12 grudnia, 22:00 – 13 grudnia, 06:00");
       expect(html).toContain("Wizyta na miejscu w tym czasie daje kartę legendarną.");
-      expect(html).toContain("Wydarzenie trwa nocą.");
+      expect(html).toContain("Wydarzenie obejmuje godziny nocne.");
     });
 
     it("keeps the sentence about the card out while the switch is off, and the safety sentence in", async () => {
@@ -479,14 +479,16 @@ describe("public catalog pages", () => {
       const html = await renderCollection();
 
       expect(html).not.toContain("daje kartę legendarną");
-      expect(html).toContain("Wydarzenie trwa nocą.");
+      expect(html).toContain("Wydarzenie obejmuje godziny nocne.");
+      // The label promises no card either (review E6-2).
+      expect(html).not.toContain("Wydarzenie z kartą specjalną");
     });
 
     it("invites a guest, and only a guest, to sign up before the event", async () => {
       mocks.collectionEvents.mockResolvedValue([night]);
       mocks.actor.mockResolvedValue(null);
 
-      expect(await renderCollection()).toContain("Załóż konto i zaloguj się przed wydarzeniem.");
+      expect(await renderCollection()).toContain("Załóż konto przed wydarzeniem");
 
       mocks.actor.mockResolvedValue({ id: "u1", role: "user" });
       mocks.progress.mockResolvedValue({
@@ -495,9 +497,7 @@ describe("public catalog pages", () => {
       });
       mocks.kinds.mockResolvedValue({ status: "ok", value: [] });
 
-      expect(await renderCollection()).not.toContain(
-        "Załóż konto i zaloguj się przed wydarzeniem.",
-      );
+      expect(await renderCollection()).not.toContain("Załóż konto przed wydarzeniem");
     });
 
     it("shows no bar without an event and leaves the page whole when the read fails", async () => {
@@ -523,7 +523,7 @@ describe("public catalog pages", () => {
 
       expect(html).toContain("Noc Muzeów");
       expect(html).not.toContain("Inne wydarzenie");
-      expect(html).toContain("Wydarzenie trwa nocą.");
+      expect(html).toContain("Wydarzenie obejmuje godziny nocne.");
     });
 
     it("gives a marked place no bar and says it gives no card while an event runs", async () => {
@@ -542,7 +542,7 @@ describe("public catalog pages", () => {
       const html = await renderPlace();
 
       expect(html).not.toContain("event-bar");
-      expect(html).toContain("To miejsce nie daje karty legendarnej.");
+      expect(html).toContain("To miejsce nie bierze udziału w wydarzeniu z kartą specjalną.");
     });
 
     it("leaves the place page whole when the events read fails or the place is not public", async () => {

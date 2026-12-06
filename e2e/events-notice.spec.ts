@@ -19,10 +19,13 @@ const password = process.env.DEMO_ACCOUNT_PASSWORD;
 const EXPLORER = "user@demo.krajozbior.local";
 const THEME_COOKIE = "krajozbior-theme";
 const LABEL = "Wydarzenie z kartą specjalną";
+const NO_CARD_LABEL = "Wydarzenie";
 const CARD_SENTENCE = "Wizyta na miejscu w tym czasie daje kartę legendarną.";
-const NIGHT_SENTENCE = "Wydarzenie trwa nocą.";
-const SIGNUP_SENTENCE = "Załóż konto i zaloguj się przed wydarzeniem.";
-const EXCLUDED_SENTENCE = "To miejsce nie daje karty legendarnej.";
+const NIGHT_SENTENCE = "Wydarzenie obejmuje godziny nocne.";
+const SIGNUP_SENTENCE = "Załóż konto przed wydarzeniem, żeby od razu potwierdzić wizytę.";
+const EXCLUDED_SENTENCE = "To miejsce nie bierze udziału w wydarzeniu z kartą specjalną.";
+const SIGNED_IN_SENTENCE =
+  "Zaloguj się ponownie w tygodniu przed wydarzeniem, a wizytę potwierdzisz bez czekania na kod.";
 const HOME_HEADING = "Wydarzenia w Twoich kolekcjach";
 // The sentence about the card is said only with EVENTS_ANNOUNCE_ENABLED on, and the switch is read
 // from the environment of the server. The main server of the run has it off (the default, as in
@@ -360,6 +363,8 @@ test.describe("events with a special card: bar, announcement, place", () => {
     await waitForHydration(page);
     await expect(bars(page).first()).toBeVisible();
     await expect(bars(page).first().getByText("Noc Muzeów testowa")).toBeVisible();
+    await expect(bars(page).first().getByText(NO_CARD_LABEL, { exact: true })).toBeVisible();
+    await expect(page.getByText(LABEL)).toHaveCount(0);
     await expect(page.getByText(CARD_SENTENCE)).toHaveCount(0);
 
     await page.goto(`/places/${seeded!.markedPlaceId}`);
@@ -397,9 +402,7 @@ test.describe("events with a special card: bar, announcement, place", () => {
         "href",
         `/collections/${seeded!.slug}`,
       );
-      await expect(
-        section.getByText("Zostań zalogowany, a wizytę potwierdzisz od razu."),
-      ).toBeVisible();
+      await expect(section.getByText(SIGNED_IN_SENTENCE)).toBeVisible();
       // Facts only, no pressure.
       await expect(section).not.toContainText(/ostatnia szansa|pozostało|zostało/i);
       expect(await overflowOf(page)).toBeLessThanOrEqual(0);

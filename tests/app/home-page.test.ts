@@ -208,7 +208,7 @@ describe("announcement of events with a special card (E6-2)", () => {
     );
     expect(section).toContain("poniedziałek, 23 listopada, 10:00–18:00");
     expect(section).toContain('href="/collections/wiezyce"');
-    expect(section).toContain("Zostań zalogowany, a wizytę potwierdzisz od razu.");
+    expect(section).toContain("Zaloguj się ponownie w tygodniu przed wydarzeniem, a wizytę potwierdzisz bez czekania na kod.");
     // Facts only: no countdown and no pressure.
     expect(section).not.toMatch(/ostatnia szansa|zostało|pozostało/i);
   });

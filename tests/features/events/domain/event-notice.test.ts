@@ -4,6 +4,7 @@ import {
   EVENT_ANNOUNCE_HORIZON_MS,
   EVENT_BARS_LIMIT,
   EVENT_BAR_LABEL,
+  EVENT_BAR_LABEL_NO_CARD,
   EVENT_CANCELLED_LABEL,
   EVENT_CARD_SENTENCE,
   EVENT_DAYLIGHT_SENTENCE,
@@ -151,11 +152,19 @@ describe("eventBarModel", () => {
   });
 
   it("adds the daylight sentence when the night event also covers the day", () => {
+    // Right after the card sentence it refers to; the safety sentence closes the list.
     expect(eventBarModel(MIXED_EVENT, context())?.lines).toEqual([
       EVENT_CARD_SENTENCE,
-      EVENT_NIGHT_SENTENCE,
       EVENT_DAYLIGHT_SENTENCE,
+      EVENT_NIGHT_SENTENCE,
     ]);
+  });
+
+  it("promises no card in the label while the switch is off", () => {
+    expect(eventBarModel(DAY_EVENT, context({ announceEnabled: false }))?.label).toBe(
+      EVENT_BAR_LABEL_NO_CARD,
+    );
+    expect(eventBarModel(DAY_EVENT, context())?.label).toBe(EVENT_BAR_LABEL);
   });
 
   it("says the safety sentence on the exact edge of the night", () => {
