@@ -483,7 +483,7 @@ function PlaceFields({
       <Field
         id={FIELDS.eventExclusion[0]}
         label={FIELDS.eventExclusion[1]}
-        help="Miejsce kultu, pamięci i teren wojskowy nie biorą udziału w wydarzeniach z kartą specjalną i nie dają karty."
+        help="Takie miejsca (kultu, pamięci, teren wojskowy) nie biorą udziału w wydarzeniach z kartą specjalną i nie dają karty."
         invalidHint={hint("eventExclusion")}
       >
         {(aria) => (

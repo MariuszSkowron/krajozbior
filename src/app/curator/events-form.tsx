@@ -12,6 +12,7 @@ import { DEFAULT_CARD_CATEGORY, type CardCategory } from "@/features/events/doma
 import {
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
+  EVENT_NAME_MIN_LENGTH,
   EXPECTED_ATTENDANCES,
   EXPECTED_ATTENDANCE_LABELS,
   attendanceNeedsContact,
@@ -27,6 +28,7 @@ import {
 import { CONTACT_EMAIL } from "@/features/legal/domain/legal-pages";
 
 import { callApi } from "./curator-api";
+import { fieldHints } from "./failure-message";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
 import { describeEventFailure } from "./events-failure";
@@ -68,8 +70,13 @@ const FIELDS = {
   expectedAttendance: ["event-attendance", "Spodziewana liczba uczestników"],
 } as const;
 
-const AMBIGUOUS_NOTE =
-  "Ta godzina powtarza się przy zmianie czasu. Przyjęto pierwszą (czas letni).";
+const AMBIGUOUS_NOTE = "Ta godzina powtarza się przy zmianie czasu. Liczymy pierwszą (czas letni).";
+
+// The two ranges that ask for contact (attendanceNeedsContact), with the beginning of the sentence.
+const CONTACT_REASON: Readonly<Record<"100_500" | "over_500", string>> = {
+  "100_500": "Przy 100–500 osobach",
+  over_500: "Przy ponad 500 osobach",
+};
 
 // The form of one event (spec E6, E6-S1, 5.4): name, times in Polish time, scope, the look of the
 // card with a preview, the expected number of participants. Rules live on the server; this only
@@ -116,10 +123,10 @@ export function EventForm({
     }
 
     return field === "startsAt"
-      ? timeHint(start, HINTS.startsAt)
+      ? timeHint(start, hintOf(field))
       : field === "endsAt"
-        ? timeHint(end, HINTS.endsAt)
-        : HINTS[field];
+        ? timeHint(end, hintOf(field))
+        : hintOf(field);
   };
 
   async function submit(submitEvent: FormEvent<HTMLFormElement>) {
@@ -227,7 +234,7 @@ export function EventForm({
           <Field
             id={`${uid}-${FIELDS.eventName[0]}`}
             label={FIELDS.eventName[1]}
-            help={`Od 3 do ${EVENT_NAME_MAX_LENGTH} znaków.`}
+            help={`Od ${EVENT_NAME_MIN_LENGTH} do ${EVENT_NAME_MAX_LENGTH} znaków.`}
             invalidHint={hint("eventName")}
           >
             {(aria) => (
@@ -265,7 +272,7 @@ export function EventForm({
           <Field
             id={`${uid}-${FIELDS.startsAt[0]}`}
             label={FIELDS.startsAt[1]}
-            help={start.ok && start.ambiguous ? AMBIGUOUS_NOTE : "Czas polski."}
+            help={start.ok && start.ambiguous ? AMBIGUOUS_NOTE : "Czas w Polsce."}
             invalidHint={hint("startsAt")}
           >
             {(aria) => (
@@ -282,7 +289,7 @@ export function EventForm({
         <Field
           id={`${uid}-${FIELDS.endsAt[0]}`}
           label={FIELDS.endsAt[1]}
-          help={end.ok && end.ambiguous ? AMBIGUOUS_NOTE : "Czas polski."}
+          help={end.ok && end.ambiguous ? AMBIGUOUS_NOTE : "Czas w Polsce."}
           invalidHint={hint("endsAt")}
         >
           {(aria) => (
@@ -358,7 +365,7 @@ export function EventForm({
           <Field
             id={`${uid}-${FIELDS.expectedAttendance[0]}`}
             label={FIELDS.expectedAttendance[1]}
-            help="Do ogłoszenia wydarzenia potrzebny jest przedział."
+            help="Wymagane do ogłoszenia wydarzenia."
             invalidHint={hint("expectedAttendance")}
           >
             {(aria) => (
@@ -379,11 +386,11 @@ export function EventForm({
           </Field>
           {attendanceNeedsContact(expected) ? (
             <p className={styles.notice} role="note">
-              Napisz do nas na adres <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{" "}
-              najpóźniej 7 dni przed startem.
+              {expected === "100_500" ? CONTACT_REASON["100_500"] : CONTACT_REASON.over_500} napisz
+              do nas na adres <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> najpóźniej 7
+              dni przed startem. Przygotujemy logowanie na ten dzień.
             </p>
           ) : null}
-          <p>Karta nie może być warunkiem nagrody.</p>
         </>
       )}
       <div className={styles.actions}>
@@ -411,12 +418,6 @@ function timeHint(time: ReturnType<typeof inputToInstant>, rule: string) {
   return !time.ok && time.reason === "empty" ? "Wpisz datę i godzinę." : rule;
 }
 
-const HINTS: Readonly<Record<keyof typeof FIELDS, string>> = {
-  eventName: "Wpisz nazwę wydarzenia (od 3 do 80 znaków, bez znaku „<”).",
-  eventDescription: `Opis może mieć najwyżej ${EVENT_DESCRIPTION_MAX_LENGTH} znaków, bez znaku „<”.`,
-  startsAt: "Początek ma być w przyszłości, najpóźniej za rok.",
-  endsAt: "Koniec: od 1 godziny do 14 dni po początku.",
-  scope: "Wybierz zakres.",
-  cardCategory: "Wybierz kategorię karty.",
-  expectedAttendance: "Wybierz przedział z listy.",
-};
+// The hints of the fields have one source, `fieldHints` (the same text whether the refusal comes
+// from this form or from the answer of the server), and the limits in them come from the domain.
+const hintOf = (field: keyof typeof FIELDS) => fieldHints[field] ?? "";
