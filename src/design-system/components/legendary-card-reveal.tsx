@@ -169,13 +169,15 @@ export function LegendaryCardReveal({
               )}
             </span>
             {/* Nazwa dostępna wynika z treści (WCAG 2.5.3): widoczne napisy po spacji, na końcu
-                ukryty wizualnie dopisek z nazwą wydarzenia. Spacje są pomijane w układzie flex. */}
+                ukryty wizualnie dopisek z nazwą wydarzenia w nawiasie. Spacje są pomijane w układzie
+                flex. Dopisek jest position: absolute, więc przeglądarka dokłada przed nim spację:
+                nazwa to „Odsłoń {kategoria} Krajozbiór ({wydarzenie})”. */}
             <span>Odsłoń</span>{" "}
             <span className={styles.veilCategory}>
               {legendaryCategoryLabel(card.category ?? "krajozbior")}
             </span>{" "}
             <span className={styles.veilMark}>Krajozbiór</span>
-            <span className={styles.visuallyHidden}>: {card.eventName}</span>
+            <span className={styles.visuallyHidden}>{`(${card.eventName})`}</span>
           </button>
         ) : null}
       </div>
