@@ -13,7 +13,8 @@ const baseURL = `http://127.0.0.1:${port}`;
 // spec E6, D-E6-8): the switch is read from the environment of the server, so the two states of
 // e2e/curator-events.spec.ts need two servers. The same database and build; its own port
 // (E2E_PORT + 400 unless E2E_EVENTS_PORT is set, which scripts/test-env/ does with a free port of
-// the station; the spec computes the same address). Playwright never reuses a server on it.
+// the station; the specs compute the same address). Playwright never reuses a server on it.
+// The main server has the switch off, on purpose: e2e/events-notice.spec.ts checks both states.
 const eventsPort = process.env.E2E_EVENTS_PORT ?? String(Number(port) + 400);
 if (!/^\d{1,5}$/.test(eventsPort) || Number(eventsPort) > 65535) {
   throw new Error("E2E_EVENTS_PORT must be a port number");

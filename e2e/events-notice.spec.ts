@@ -24,6 +24,13 @@ const NIGHT_SENTENCE = "Wydarzenie trwa nocą.";
 const SIGNUP_SENTENCE = "Załóż konto i zaloguj się przed wydarzeniem.";
 const EXCLUDED_SENTENCE = "To miejsce nie daje karty legendarnej.";
 const HOME_HEADING = "Wydarzenia w Twoich kolekcjach";
+// The sentence about the card is said only with EVENTS_ANNOUNCE_ENABLED on, and the switch is read
+// from the environment of the server. The main server of the run has it off (the default, as in
+// production before the owner's decision); the second server of playwright.config.ts has it on
+// (E2E_EVENTS_PORT, as in e2e/curator-events.spec.ts). The tests below run on the second one.
+const defaultPort = process.env.E2E_PORT ?? "3000";
+const disabledURL = `http://127.0.0.1:${defaultPort}`;
+const enabledURL = `http://127.0.0.1:${process.env.E2E_EVENTS_PORT ?? String(Number(defaultPort) + 400)}`;
 
 const adminClient = () =>
   new Client({ connectionString: parseE2eAdminDatabaseUrl(process.env.DATABASE_ADMIN_URL) });
@@ -212,6 +219,7 @@ const bars = (page: Page) => page.getByTestId("event-bar");
 
 test.describe("events with a special card: bar, announcement, place", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
+  test.use({ baseURL: enabledURL });
 
   test.beforeAll(async () => {
     const client = adminClient();
@@ -338,6 +346,27 @@ test.describe("events with a special card: bar, announcement, place", () => {
     await expect(bars(page).first().getByText(CARD_SENTENCE)).toBeVisible();
     await expect(page.getByText(SIGNUP_SENTENCE)).toHaveCount(0);
     await expect(page.getByText(EXCLUDED_SENTENCE)).toHaveCount(0);
+  });
+
+  test("with announcing switched off (the main server) the bar says nothing of a card", async ({
+    browser,
+  }) => {
+    await setEvent("running");
+
+    const context = await browser.newContext({ baseURL: disabledURL });
+    const page = await context.newPage();
+
+    await page.goto(`/collections/${seeded!.slug}`);
+    await waitForHydration(page);
+    await expect(bars(page).first()).toBeVisible();
+    await expect(bars(page).first().getByText("Noc Muzeów testowa")).toBeVisible();
+    await expect(page.getByText(CARD_SENTENCE)).toHaveCount(0);
+
+    await page.goto(`/places/${seeded!.markedPlaceId}`);
+    await waitForHydration(page);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText(EXCLUDED_SENTENCE)).toHaveCount(0);
+    await context.close();
   });
 
   test("no event, no bar", async ({ page }) => {
