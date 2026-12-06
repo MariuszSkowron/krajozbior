@@ -26,6 +26,9 @@ function samePlaceContent(a: PlaceInput, b: PlaceInput): boolean {
     a.address === b.address &&
     a.accessInfo === b.accessInfo &&
     a.accessRestriction === b.accessRestriction &&
+    // A file that does not name the mark never changes it (D-E6-11 pkt 6); `none` named
+    // explicitly is a change like any other field.
+    (b.eventExclusion === undefined || a.eventExclusion === b.eventExclusion) &&
     Number(a.latitude) === Number(b.latitude) &&
     Number(a.longitude) === Number(b.longitude) &&
     Number(a.visitRadiusM) === Number(b.visitRadiusM)

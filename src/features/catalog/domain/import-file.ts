@@ -18,6 +18,7 @@ import {
 import type { CollectionKind, Region } from "@/features/catalog/domain/collection";
 import {
   ACCESS_RESTRICTIONS,
+  EVENT_EXCLUSIONS,
   PLACE_ACCESS_MAX_LENGTH,
   validatePlaceInput,
 } from "@/features/catalog/domain/place";
@@ -205,6 +206,9 @@ function placeSchema(profile: ImportProfile) {
       // E1-S11: optional; no field means `none`.
       restriction: z.enum(ACCESS_RESTRICTIONS).optional(),
     }),
+    // E6 (D-E6-11 pkt 6): optional. No field: a new place gets `none`, an existing one keeps its
+    // mark; taking the mark off needs an explicit `none`. An unknown value rejects the file.
+    event_exclusion: z.enum(EVENT_EXCLUSIONS).optional(),
     attribution: z.array(sourceKey).max(20),
     retrieved_at: isoDateTime,
     review: full
@@ -399,6 +403,7 @@ const PLACE_FIELD_PATHS: Readonly<Record<PlaceField, string>> = {
   address: "address",
   accessInfo: "access",
   accessRestriction: "access.restriction",
+  eventExclusion: "event_exclusion",
   latitude: "location.lat",
   longitude: "location.lon",
   visitRadiusM: "location.visit_radius_m",
@@ -639,6 +644,7 @@ export function parseImportFile(
       address: record.address,
       accessInfo,
       accessRestriction: record.access.restriction,
+      eventExclusion: record.event_exclusion,
       latitude: record.location.lat,
       longitude: record.location.lon,
       visitRadiusM: record.location.visit_radius_m,

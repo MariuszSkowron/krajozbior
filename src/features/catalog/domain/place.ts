@@ -19,12 +19,24 @@ export function isAccessRestriction(value: unknown): value is AccessRestriction 
   return ACCESS_RESTRICTIONS.some((item) => item === value);
 }
 
+// E6 (D-E6-11, [P] E6-P1 A): a place of worship, memory or a military area never takes part in an
+// event with a special card. `none` is the default. Unlike `access_restriction` it is independent
+// of whether the grounds may be entered.
+export const EVENT_EXCLUSIONS = ["none", "worship", "memorial", "military"] as const;
+
+export type EventExclusion = (typeof EVENT_EXCLUSIONS)[number];
+
+export function isEventExclusion(value: unknown): value is EventExclusion {
+  return EVENT_EXCLUSIONS.some((item) => item === value);
+}
+
 export type PlaceField =
   | "name"
   | "description"
   | "address"
   | "accessInfo"
   | "accessRestriction"
+  | "eventExclusion"
   | "latitude"
   | "longitude"
   | "visitRadiusM";
@@ -35,6 +47,11 @@ export type PlaceInput = Readonly<{
   address: string;
   accessInfo: string;
   accessRestriction: AccessRestriction;
+  /**
+   * `undefined` means "the form or the file did not name it": a new place gets `none`, an
+   * existing one keeps its value (D-E6-11 pkt 6). A stored place always has a value.
+   */
+  eventExclusion?: EventExclusion;
   latitude: number;
   longitude: number;
   visitRadiusM: number;
@@ -94,6 +111,9 @@ export function validatePlaceInput(input: Record<string, unknown>): PlaceValidat
   if (address === null) errors.push("address");
   if (accessInfo === null) errors.push("accessInfo");
   if (!isAccessRestriction(restriction)) errors.push("accessRestriction");
+  if (input.eventExclusion !== undefined && !isEventExclusion(input.eventExclusion)) {
+    errors.push("eventExclusion");
+  }
   if (latitude === null) errors.push("latitude");
   if (longitude === null) errors.push("longitude");
 
@@ -117,6 +137,9 @@ export function validatePlaceInput(input: Record<string, unknown>): PlaceValidat
       address: address as string,
       accessInfo: accessInfo as string,
       accessRestriction: restriction as AccessRestriction,
+      ...(input.eventExclusion === undefined
+        ? {}
+        : { eventExclusion: input.eventExclusion as EventExclusion }),
       latitude: latitude as number,
       longitude: longitude as number,
       visitRadiusM: radius as number,

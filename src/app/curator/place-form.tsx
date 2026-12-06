@@ -303,6 +303,8 @@ function PlaceFields({
       address: text("address"),
       accessInfo: text("accessInfo"),
       accessRestriction: text("accessRestriction"),
+      // No `eventExclusion` here: the mark for events has no field until E6-1b, and a body without
+      // it leaves the stored value as it is (a new place gets `none` in the database).
       latitude: parseNumberField(text("latitude")),
       longitude: parseNumberField(text("longitude")),
       visitRadiusM: parseNumberField(text("visitRadiusM")),
