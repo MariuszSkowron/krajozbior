@@ -104,15 +104,6 @@ export function isPlaceReportsEnabled(
   }
 }
 
-// The switch of announcing events with a special card (E6-Q15, D-E6-8): off unless it says "true".
-// Read on its own, so a missing or wrong value only means "off". The pages say "daje kartę
-// legendarną" only while it is on.
-export function isEventsAnnounceEnabled(
-  source: Record<string, string | undefined> = process.env,
-): boolean {
-  return source.EVENTS_ANNOUNCE_ENABLED?.trim() === "true";
-}
-
 // The switch of the daily e-mail about new reports (command `reports:digest`): off unless it says
 // "true" (set in deploy/compose.yaml for the `ops` service). Read on its own, so a missing or wrong
 // value only means "off" and never breaks the rest of the configuration.
@@ -120,6 +111,16 @@ export function isReportDigestEnabled(
   source: Record<string, string | undefined> = process.env,
 ): boolean {
   return source.FEATURE_REPORT_DIGEST?.trim() === "true";
+}
+
+// The switch of announcing events with a special card (spec E6, D-E6-8, E6-Q15): off unless it says
+// "true". While it is off a curator may write drafts, but announcing one is refused
+// (`events_disabled`) and the page of a collection says nothing of a card. Read on its own, so a
+// missing or wrong value only means "off".
+export function isEventsAnnounceEnabled(
+  source: Record<string, string | undefined> = process.env,
+): boolean {
+  return source.EVENTS_ANNOUNCE_ENABLED?.trim() === "true";
 }
 
 // The settings of `reports:digest`: the connection of the sign-in role (it reads the addresses of

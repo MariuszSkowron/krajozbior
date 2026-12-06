@@ -990,6 +990,28 @@ describe("events with a special card", () => {
 
       await update(plain!.id, "status = 'cancelled', version = version + 1, updated_at = now()");
     });
+
+    it("refuses a new scope row of a cancelled event that has not started, and lets a row go (E6-1b, V4)", async () => {
+      const { collectionId, placeIds } = await seedCollection(orgA, 3);
+      const eventId = await announcedEvent(collectionId, orgA, placeIds.slice(0, 2));
+
+      await update(eventId, "status = 'cancelled'");
+
+      // The same insert that worked for an announced event is refused by the database itself.
+      expect(await failure(addScope(eventId, orgA, placeIds.slice(2)))).toMatchObject({
+        code: "23514",
+        constraint: "collection_event_places_cancelled",
+      });
+      expect(await scopeCount(eventId)).toBe(2);
+
+      // A delete is not locked: the scope of a cancelled event goes with a cascade.
+      await app$(
+        curA,
+        `delete from public.collection_event_places where event_id = $1 and place_id = $2`,
+        [eventId, placeIds[0]],
+      );
+      expect(await scopeCount(eventId)).toBe(1);
+    });
   });
 
   describe("time (D-E6-4, D-E6-10)", () => {

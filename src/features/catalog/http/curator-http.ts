@@ -18,7 +18,7 @@ const HEADERS = { "Cache-Control": "private, no-store" };
 
 export { isUuid };
 
-function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
+export function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
   return Response.json(body, { status, headers: { ...HEADERS, ...extra } });
 }
 
@@ -26,11 +26,15 @@ export const notFound = (): Response => json(404, { error: "not_found" });
 
 type Body = { ok: true; value: Record<string, unknown> } | { ok: false; response: Response };
 
-// Reads at most CURATOR_BODY_MAX_BYTES; a bigger body is cut off, not buffered.
-async function readBody(request: Request): Promise<Body> {
+// Reads at most `maxBytes` (CURATOR_BODY_MAX_BYTES unless a route has its own limit); a bigger
+// body is cut off, not buffered.
+export async function readBody(
+  request: Request,
+  maxBytes: number = CURATOR_BODY_MAX_BYTES,
+): Promise<Body> {
   const declared = Number(request.headers.get("content-length") ?? "0");
 
-  if (declared > CURATOR_BODY_MAX_BYTES) {
+  if (declared > maxBytes) {
     return { ok: false, response: json(413, { error: "payload_too_large" }) };
   }
 
@@ -47,7 +51,7 @@ async function readBody(request: Request): Promise<Body> {
 
     size += value.byteLength;
 
-    if (size > CURATOR_BODY_MAX_BYTES) {
+    if (size > maxBytes) {
       await reader.cancel();
 
       return { ok: false, response: json(413, { error: "payload_too_large" }) };

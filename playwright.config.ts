@@ -9,6 +9,65 @@ if (!/^\d{1,5}$/.test(port)) {
 }
 const baseURL = `http://127.0.0.1:${port}`;
 
+// A second copy of the application with announcing events switched on (EVENTS_ANNOUNCE_ENABLED,
+// spec E6, D-E6-8): the switch is read from the environment of the server, so the two states of
+// e2e/curator-events.spec.ts need two servers. The same database and build; its own port
+// (E2E_PORT + 400 unless E2E_EVENTS_PORT is set, which scripts/test-env/ does with a free port of
+// the station; the spec computes the same address). Playwright never reuses a server on it.
+const eventsPort = process.env.E2E_EVENTS_PORT ?? String(Number(port) + 400);
+if (!/^\d{1,5}$/.test(eventsPort) || Number(eventsPort) > 65535) {
+  throw new Error("E2E_EVENTS_PORT must be a port number");
+}
+const eventsEnabledBaseURL = `http://127.0.0.1:${eventsPort}`;
+
+function appServer(
+  serverPort: string,
+  url: string,
+  extraEnv: Record<string, string> = {},
+  reuseExistingServer = !process.env.CI,
+) {
+  return {
+    command: `npm run start -- --hostname 127.0.0.1 --port ${serverPort}`,
+    url,
+    reuseExistingServer,
+    timeout: 120_000,
+    env: {
+      NODE_ENV: "production",
+      PORT: serverPort,
+      HOSTNAME: "127.0.0.1",
+      // Test-only fallbacks: a throwaway session secret, not a credential. The
+      // login specs also need a migrated, seeded database reached as krajozbior_app
+      // and krajozbior_auth (see e2e/login.spec.ts); without one they are skipped.
+      DATABASE_URL:
+        process.env.DATABASE_URL ?? "postgres://krajozbior:krajozbior@127.0.0.1:5432/krajozbior",
+      DATABASE_AUTH_URL:
+        process.env.DATABASE_AUTH_URL ??
+        "postgres://krajozbior:krajozbior@127.0.0.1:5432/krajozbior",
+      BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "e2e-only-secret-0123456789abcdef-xyz",
+      // A production build requires the public address; plain http is accepted
+      // only for this loopback host.
+      BETTER_AUTH_URL: url,
+      // Sign-in codes go to a local outbox; a production build accepts it only
+      // with the test flag and a loopback BETTER_AUTH_URL.
+      EMAIL_TRANSPORT: "outbox",
+      EMAIL_OUTBOX_DIR: ".data/e2e-email-outbox",
+      EMAIL_OUTBOX_TEST_ONLY: "1",
+      // A production build has no default sender address (parseEmailEnv).
+      EMAIL_FROM: "noreply@krajozbior.local",
+      // Photo files of the E2E specs: e2e/commons-photos.spec.ts writes them here (E4-2b).
+      MEDIA_ROOT: ".data/e2e-media",
+      // The seeded demo accounts sign in to a production build only with this
+      // test flag and a loopback BETTER_AUTH_URL (isDemoSignInAllowed).
+      DEMO_ACCOUNTS_TEST_ONLY: "1",
+      // Reports of a problem with a place (P4b) are off by default; the specs need them on.
+      FEATURE_PLACE_REPORTS: "true",
+      // No memory of "Miejsce dnia": specs delete the places they seed.
+      PLACE_OF_DAY_CACHE_TTL_MS: "0",
+      ...extraEnv,
+    },
+  };
+}
+
 export default defineConfig({
   testDir: "./e2e",
   // The seeded demo accounts accept the terms before the run (F-K3).
@@ -31,46 +90,10 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
-  webServer: {
-    command: `npm run start -- --hostname 127.0.0.1 --port ${port}`,
-    url: baseURL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-    env: {
-      NODE_ENV: "production",
-      PORT: port,
-      HOSTNAME: "127.0.0.1",
-      // Test-only fallbacks: a throwaway session secret, not a credential. The
-      // login specs also need a migrated, seeded database reached as krajozbior_app
-      // and krajozbior_auth (see e2e/login.spec.ts); without one they are skipped.
-      DATABASE_URL:
-        process.env.DATABASE_URL ?? "postgres://krajozbior:krajozbior@127.0.0.1:5432/krajozbior",
-      DATABASE_AUTH_URL:
-        process.env.DATABASE_AUTH_URL ??
-        "postgres://krajozbior:krajozbior@127.0.0.1:5432/krajozbior",
-      BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "e2e-only-secret-0123456789abcdef-xyz",
-      // A production build requires the public address; plain http is accepted
-      // only for this loopback host.
-      BETTER_AUTH_URL: baseURL,
-      // Sign-in codes go to a local outbox; a production build accepts it only
-      // with the test flag and a loopback BETTER_AUTH_URL.
-      EMAIL_TRANSPORT: "outbox",
-      EMAIL_OUTBOX_DIR: ".data/e2e-email-outbox",
-      EMAIL_OUTBOX_TEST_ONLY: "1",
-      // A production build has no default sender address (parseEmailEnv).
-      EMAIL_FROM: "noreply@krajozbior.local",
-      // Photo files of the E2E specs: e2e/commons-photos.spec.ts writes them here (E4-2b).
-      MEDIA_ROOT: ".data/e2e-media",
-      // The seeded demo accounts sign in to a production build only with this
-      // test flag and a loopback BETTER_AUTH_URL (isDemoSignInAllowed).
-      DEMO_ACCOUNTS_TEST_ONLY: "1",
-      // Reports of a problem with a place (P4b) are off by default; the specs need them on.
-      FEATURE_PLACE_REPORTS: "true",
-      // Announcing events with a special card (E6-Q15) is off by default; the pages say "daje
-      // kartę legendarną" only with it on (e2e/events-notice.spec.ts).
-      EVENTS_ANNOUNCE_ENABLED: "true",
-      // No memory of "Miejsce dnia": specs delete the places they seed.
-      PLACE_OF_DAY_CACHE_TTL_MS: "0",
-    },
-  },
+  webServer: [
+    appServer(port, baseURL),
+    // Never reused: a foreign server on this port would have the switch off (or be somebody
+    // else's application), and the spec would test the wrong state.
+    appServer(eventsPort, eventsEnabledBaseURL, { EVENTS_ANNOUNCE_ENABLED: "true" }, false),
+  ],
 });

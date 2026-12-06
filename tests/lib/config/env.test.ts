@@ -268,10 +268,11 @@ describe("MEDIA_ROOT (E4 5.11.1)", () => {
   });
 });
 
-describe("the switch of announcing events (E6-Q15)", () => {
+describe("the switch of announcing events (EVENTS_ANNOUNCE_ENABLED)", () => {
   it("is off unless the value is exactly true", () => {
     expect(isEventsAnnounceEnabled({})).toBe(false);
     expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "false" })).toBe(false);
     expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "1" })).toBe(false);
     expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "TRUE" })).toBe(false);
     expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "true" })).toBe(true);

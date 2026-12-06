@@ -100,6 +100,15 @@
 /src/app/home/upcoming-events.tsx  @MariuszSkowron
 /tests/app/event-bar.test.ts       @MariuszSkowron
 /e2e/events-*.spec.ts              @MariuszSkowron
+# E6-1b: trasy kuratora (tworzenie, zmiana, ogłoszenie, odwołanie, usunięcie wydarzenia i zapis
+# zbiorczy miejsc), sekcja w edytorze kolekcji i testy przeglądarki (/src/app/api/ i
+# /src/app/curator/ mają już właściciela; jawnie, żeby wpis nie zniknął).
+/src/app/api/curator/collections/*/events/ @MariuszSkowron
+/src/app/curator/events-*.tsx      @MariuszSkowron
+/src/app/curator/events-*.ts       @MariuszSkowron
+/src/app/curator/events.module.css @MariuszSkowron
+/e2e/curator-events.spec.ts        @MariuszSkowron
+/tests/integration/curator-events-*.test.ts @MariuszSkowron
 
 # Aktualności zespołu (E7-R: dane publiczne po publikacji, zapis tylko funkcją operatora
 # z wpisem w dzienniku; migracja i trasy API mają już właściciela przez /src/lib/db/migrations/

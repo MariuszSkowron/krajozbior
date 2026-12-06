@@ -6,8 +6,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 
 const { PlaceForm } = await import("@/app/curator/place-form");
 
-// E6-1a: the field for the mark of a place for events waits for the events panel (E6-1b). The
-// form neither shows it nor sends it, so saving a place never changes the stored mark.
+// E6-1b: the field for the mark of a place for events is back in the form of a place (it was hidden
+// in E6-1a, until the panel of events existed). The stored value is shown, so saving a place sends
+// what the curator sees and never changes the mark by accident.
 const stored = {
   id: "p1",
   version: 3,
@@ -16,6 +17,7 @@ const stored = {
   address: "",
   accessInfo: "",
   accessRestriction: "none" as const,
+  eventExclusion: "memorial" as const,
   unavailableUntil: null,
   unavailableReason: null,
   unavailableMessage: null,
@@ -25,30 +27,41 @@ const stored = {
   visitRadiusM: 200,
 };
 
+const options = (html: string) =>
+  [...html.matchAll(/<option[^>]*value="([a-z]+)"[^>]*>([^<]*)<\/option>/g)].map(
+    (match) => `${match[1]}:${match[2]}`,
+  );
+
 describe("PlaceForm and the mark of a place for events", () => {
-  it("has no field for the mark when a place is edited", () => {
+  it("shows the field with the stored mark when a place is edited", () => {
     const html = renderToStaticMarkup(
       createElement(PlaceForm, {
         mode: "edit",
         collectionId: "c1",
         today: "2026-12-10",
-        // A place the database knows as a memorial: the form does not get to see it.
-        place: { ...stored, eventExclusion: "memorial" } as typeof stored,
+        place: stored,
       }),
     );
 
-    expect(html).not.toContain("eventExclusion");
-    expect(html).not.toContain("place-event-exclusion");
-    expect(html).not.toContain("Wydarzenia z kartą specjalną");
-    expect(html).not.toContain("memorial");
+    expect(html).toContain("Bez wydarzeń z kartą specjalną");
+    expect(html).toContain('name="eventExclusion"');
+    expect(html).toMatch(/<option[^>]*value="memorial"[^>]*selected/);
+    expect(options(html)).toEqual(
+      expect.arrayContaining([
+        "none:Może brać udział (zwykłe miejsce)",
+        "worship:Miejsce kultu",
+        "memorial:Miejsce pamięci",
+        "military:Teren wojskowy",
+      ]),
+    );
   });
 
-  it("has no field for the mark when a place is added", () => {
+  it("offers the neutral mark when a place is added", () => {
     const html = renderToStaticMarkup(
       createElement(PlaceForm, { mode: "create", collectionId: "c1", collectionPoints: [] }),
     );
 
-    expect(html).not.toContain("eventExclusion");
-    expect(html).not.toContain("Wydarzenia z kartą specjalną");
+    expect(html).toContain('name="eventExclusion"');
+    expect(html).toMatch(/<option[^>]*value="none"[^>]*selected/);
   });
 });
