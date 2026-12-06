@@ -26,6 +26,8 @@ export const STASH_TEXTS = {
 export const CARDS_IN_COLLECTION_TEXTS = {
   collectionHeading: "Twoje karty z tej kolekcji",
   myCollectionsHeading: "Karty legendarne",
+  /** Znak na kafelku miejsca, w którym karta powstała (tekst, nie sam kolor: WCAG 1.4.1). */
+  placeMark: "Karta legendarna",
 } as const;
 
 /** „Moje kolekcje”: zasłonięte karty nie wchodzą do rzędu, więc jedno zdanie liczy je i prowadzi do skrytki. */

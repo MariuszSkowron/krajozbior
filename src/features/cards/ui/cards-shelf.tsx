@@ -31,9 +31,12 @@ export function CardsShelf({
               </span>
               <div className={styles.sealedText}>
                 <Heading className={styles.sealedName}>{card.eventName}</Heading>
-                <p className={styles.sealedStatus}>{STASH_TEXTS.statusSealed}</p>
               </div>
-              <Link className={`button button--outline ${styles.sealedLink}`} href={STASH_PATH}>
+              <Link
+                className={`button button--outline ${styles.sealedLink}`}
+                href={STASH_PATH}
+                aria-label={`${STASH_TEXTS.revealInStash}: ${card.eventName}`}
+              >
                 {STASH_TEXTS.revealInStash}
               </Link>
             </div>

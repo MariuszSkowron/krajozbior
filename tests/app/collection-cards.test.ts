@@ -95,8 +95,13 @@ const card = (id: string, over: Record<string, unknown> = {}) => ({
 let counter = 0;
 const next = () => `adres-${(counter += 1)}`;
 
-const render = async () =>
-  renderToStaticMarkup(await collectionPage.default({ params: Promise.resolve({ slug: next() }) }));
+const render = async (stan?: string) =>
+  renderToStaticMarkup(
+    await collectionPage.default({
+      params: Promise.resolve({ slug: next() }),
+      searchParams: Promise.resolve(stan === undefined ? {} : { stan }),
+    }),
+  );
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -208,5 +213,80 @@ describe("the cards of the explorer on the page of a collection", () => {
 
   it("is rendered on every request (the proxy adds private, no-store)", () => {
     expect(collectionPage.dynamic).toBe("force-dynamic");
+  });
+
+  it("does not repeat the sealed status on the veil: the link names the event", async () => {
+    mocks.cardsOfCollection.mockResolvedValue({
+      status: "ok",
+      value: [card("b", { openedAt: null })],
+    });
+
+    const html = await render();
+
+    expect(html).not.toContain("Do odsłonięcia");
+    expect(html).toContain(`aria-label="Odsłoń w skrytce: ${SECRET_EVENT} b"`);
+  });
+});
+
+// The mark "Karta legendarna" on the tile of the place where the card was made (E6-S4, owner
+// decision 2026-12-06): the same visibility as the section, a text and not only a colour.
+describe("the mark on the tile of the place of a card", () => {
+  const MARK = 'data-testid="place-legendary-mark"';
+
+  it("marks the place of the card for its owner, with the words 'Karta legendarna'", async () => {
+    mocks.cardsOfCollection.mockResolvedValue({ status: "ok", value: [card("a")] });
+
+    const html = await render();
+    const mark = /<span[^>]*data-testid="place-legendary-mark"[^>]*>([^<]*)<\/span>/.exec(html);
+
+    expect(mark?.[1]).toBe("Karta legendarna");
+    expect(html.match(/place-legendary-mark/g)).toHaveLength(1);
+    // The mark is inside the tile of that place.
+    const tile = html.slice(html.indexOf(MARK) - 600, html.indexOf(MARK) + 100);
+
+    expect(tile).toContain("Most");
+  });
+
+  it("keeps the mark after the filter 'Odwiedzone'", async () => {
+    mocks.kinds.mockResolvedValue({ status: "ok", value: [{ placeId, kind: "on_site" }] });
+    mocks.cardsOfCollection.mockResolvedValue({ status: "ok", value: [card("a")] });
+
+    expect(await render("odwiedzone")).toContain(MARK);
+  });
+
+  it("has no mark for a place without a card", async () => {
+    mocks.cardsOfCollection.mockResolvedValue({
+      status: "ok",
+      value: [card("a", { placeId: "99999999-9999-4999-8999-999999999999" })],
+    });
+
+    expect(await render()).not.toContain(MARK);
+  });
+
+  it("has no mark when the card has no public place (placeId null)", async () => {
+    mocks.cardsOfCollection.mockResolvedValue({
+      status: "ok",
+      value: [card("a", { placeId: null })],
+    });
+
+    expect(await render()).not.toContain(MARK);
+  });
+
+  it("has no mark when the read of the cards fails, or the explorer has no card", async () => {
+    mocks.cardsOfCollection.mockRejectedValue(new Error("db down"));
+    expect(await render()).not.toContain(MARK);
+
+    mocks.cardsOfCollection.mockResolvedValue({ status: "ok", value: [] });
+    expect(await render()).not.toContain(MARK);
+  });
+
+  it("has no mark for a guest", async () => {
+    mocks.actor.mockResolvedValue(null);
+    mocks.cardsOfCollection.mockResolvedValue({ status: "ok", value: [card("a")] });
+
+    const html = await render();
+
+    expect(html).not.toContain(MARK);
+    expect(html).not.toContain("Karta legendarna");
   });
 });

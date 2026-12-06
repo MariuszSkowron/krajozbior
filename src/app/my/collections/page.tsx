@@ -76,11 +76,15 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
 
   // The legendary cards (E6-5) are an addition: a failed read leaves the page without the section.
   let cards: CardView[] = [];
+  // The list stops at MAX_CARDS_LISTED: then it is not the whole count, so the page shows no number
+  // taken from it (the profile has the full one).
+  let cardsTruncated = false;
 
   try {
     const answer = await listMyCards(actor, getCardsDeps());
 
     cards = answer.status === "ok" ? answer.value.cards.map(toCardView) : [];
+    cardsTruncated = answer.status === "ok" && answer.value.truncated;
   } catch (error) {
     logReadFailure("My collections cards read", error);
   }
@@ -196,12 +200,14 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
           data-testid="my-legendary-cards"
         >
           <h2 id="karty-legendarne">
-            {`${CARDS_IN_COLLECTION_TEXTS.myCollectionsHeading} (${cards.length})`}
+            {cardsTruncated
+              ? CARDS_IN_COLLECTION_TEXTS.myCollectionsHeading
+              : `${CARDS_IN_COLLECTION_TEXTS.myCollectionsHeading} (${cards.length})`}
           </h2>
           {openedCards.length === 0 ? null : <CardsShelf cards={openedCards} headingLevel={3} />}
           {sealedCount === 0 ? null : (
             <p className={styles.noMatch}>
-              {sealedCardsNote(sealedCount)}{" "}
+              {cardsTruncated ? null : <>{sealedCardsNote(sealedCount)} </>}
               <Link href={STASH_PATH}>{STASH_TEXTS.revealInStash}</Link>
             </p>
           )}

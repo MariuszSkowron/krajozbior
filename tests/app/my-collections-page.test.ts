@@ -202,6 +202,20 @@ describe("Moje kolekcje", () => {
       expect(markup).toContain("Do odsłonięcia: 1");
     });
 
+    it("shows no number taken from a truncated list (the profile has the full count)", async () => {
+      mocks.cards.mockResolvedValue({
+        status: "ok",
+        value: { cards: [card("a"), card("b", { openedAt: null })], truncated: true },
+      });
+
+      const markup = await render();
+
+      expect(markup).toMatch(/<h2 id="karty-legendarne">Karty legendarne<\/h2>/);
+      expect(markup).not.toContain("Karty legendarne (");
+      expect(markup).not.toContain("Do odsłonięcia: ");
+      expect(markup).toMatch(/href="\/my\/stash">Odsłoń w skrytce<\/a>/);
+    });
+
     it("leaves the section out when the read fails or says unauthenticated, the page stays", async () => {
       mocks.cards.mockRejectedValue(new Error("db down"));
 

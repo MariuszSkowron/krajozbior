@@ -305,6 +305,13 @@ export default async function CollectionPage({
   const stan = kinds === null ? "wszystkie" : parseStateFilter(query.stan);
   const widok = parseView(query.widok);
   const shown = kinds === null ? collection.places : filterByState(collection.places, stan, kinds);
+  // Miejsca z kartą odkrywcy dostają znak na kafelku (także po filtrze „Odwiedzone”). Zbiór jest
+  // pusty dla gościa, innego odkrywcy i przy błędzie odczytu kart (`cards: null`).
+  const legendaryPlaceIds = new Set<string>(
+    album.kind === "explorer" && album.cards !== null
+      ? album.cards.flatMap((card) => (card.placeId === null ? [] : [card.placeId]))
+      : [],
+  );
   const today = warsawToday(new Date());
   const counts =
     kinds === null
@@ -401,8 +408,8 @@ export default async function CollectionPage({
       </div>
       <EventBars bars={eventBars} />
       {/* Karty widzi wyłącznie ich właściciel (PRIV): sekcja jest tylko w widoku odkrywcy i tylko
-          gdy ma tu co najmniej jedną kartę. Znak „Karta legendarna” na kafelku miejsca czeka na
-          decyzję właściciela (E6-S4 [P]); dane do niego są w `album.cards` (`placeId`). */}
+          gdy ma tu co najmniej jedną kartę. Ten sam warunek ma znak „Karta legendarna” na
+          kafelku miejsca (`legendaryPlaceIds`, E6-S4). */}
       {album.kind === "explorer" && album.cards !== null && album.cards.length > 0 ? (
         <section
           className={styles.section}
@@ -512,6 +519,7 @@ export default async function CollectionPage({
                       thumb: place.thumb,
                       closedUntil: closedUntil(place.unavailableUntil, today),
                       kind: kinds.get(place.id) ?? null,
+                      legendaryCard: legendaryPlaceIds.has(place.id),
                     }))}
                   />
                 ) : (
@@ -522,6 +530,7 @@ export default async function CollectionPage({
                         place={{
                           ...place,
                           closedUntil: closedUntil(place.unavailableUntil, today),
+                          legendaryCard: legendaryPlaceIds.has(place.id),
                         }}
                         state={null}
                       />

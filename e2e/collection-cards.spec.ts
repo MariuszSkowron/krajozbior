@@ -230,6 +230,33 @@ test.describe("legendary cards of the explorer in collections and on the profile
     await page.context().close();
   });
 
+  test("the owner sees the mark 'Karta legendarna' only on the tile of the place of the card", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, EXPLORER_A);
+
+    await openCollection(page);
+
+    const marks = page.getByTestId("place-legendary-mark");
+
+    await expect(marks).toHaveCount(1);
+    await expect(marks).toHaveText("Karta legendarna");
+    // The first place has the cards, the second does not.
+    await expect(
+      page
+        .getByRole("listitem")
+        .filter({ hasText: `Miejsce kart 1 ${SUFFIX}` })
+        .getByTestId("place-legendary-mark"),
+    ).toHaveCount(1);
+    await expect(
+      page
+        .getByRole("listitem")
+        .filter({ hasText: `Miejsce kart 2 ${SUFFIX}` })
+        .getByTestId("place-legendary-mark"),
+    ).toHaveCount(0);
+    await page.context().close();
+  });
+
   test("the title of the page does not name the event of a card", async ({ browser }) => {
     const page = await signedInPage(browser, EXPLORER_A);
 
@@ -252,11 +279,18 @@ test.describe("legendary cards of the explorer in collections and on the profile
     expect(response.headers()["cache-control"]).toBe("private, no-store");
     await expect(page.getByRole("heading", { level: 1 })).toContainText(`Kolekcja kart ${SUFFIX}`);
     await expect(page.getByTestId("collection-cards")).toHaveCount(0);
+    await expect(page.getByTestId("place-legendary-mark")).toHaveCount(0);
     await expect(page.getByText("Twoje karty z tej kolekcji")).toHaveCount(0);
 
     const html = await response.text();
 
-    for (const marker of [OPENED_EVENT, SEALED_EVENT, "collection-cards", "shelf-card"]) {
+    for (const marker of [
+      OPENED_EVENT,
+      SEALED_EVENT,
+      "collection-cards",
+      "shelf-card",
+      "place-legendary-mark",
+    ]) {
       expect(html).not.toContain(marker);
     }
     await page.context().close();
@@ -274,7 +308,14 @@ test.describe("legendary cards of the explorer in collections and on the profile
     const html = await response.text();
 
     expect(response.headers()["cache-control"]).toBe("private, no-store");
-    for (const marker of [OPENED_EVENT, SEALED_EVENT, "collection-cards", "shelf-card"]) {
+    await expect(page.getByTestId("place-legendary-mark")).toHaveCount(0);
+    for (const marker of [
+      OPENED_EVENT,
+      SEALED_EVENT,
+      "collection-cards",
+      "shelf-card",
+      "place-legendary-mark",
+    ]) {
       expect(html).not.toContain(marker);
     }
   });
@@ -309,6 +350,7 @@ test.describe("legendary cards of the explorer in collections and on the profile
 
     await expect(
       section.getByRole("heading", { level: 2, name: "Karty legendarne (2)" }),
+      // Dwie karty to mniej niż limit listy, więc liczba jest pełna.
     ).toBeVisible();
     await expect(section.getByRole("article").filter({ hasText: OPENED_EVENT })).toBeVisible();
     await expect(section.getByText("Do odsłonięcia: 1")).toBeVisible();
