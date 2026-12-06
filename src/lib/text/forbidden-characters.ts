@@ -69,4 +69,6 @@ export function visibleLength(text: string): number {
   return length;
 }
 
-export const HIDDEN_CHARACTERS_MESSAGE = "Usuń niewidoczne znaki skopiowane razem z tekstem.";
+/** The one sentence every form and message uses for a text holding hidden characters. */
+export const HIDDEN_CHARACTERS_MESSAGE =
+  "W tekście są niewidoczne znaki, zwykle z kopiowania. Usuń je albo wpisz tekst ręcznie.";

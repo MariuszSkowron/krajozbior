@@ -47,7 +47,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: ReactNode;
 }>) {
-  const { role, curatorOrganizations } = await shellAccount();
+  const { role, curatorOrganizations, staff } = await shellAccount();
   const theme = await requestTheme();
   // Until the current terms are accepted a signed-in account sees only the "Zanim zaczniesz"
   // screen and the logout button; the legal pages stay readable (F-K3, E11-Q4 A). The layout
@@ -91,7 +91,7 @@ export default async function RootLayout({
           {termsAccepted ? (
             children
           ) : (
-            <TermsGuard photo={gatePhoto} acceptedBefore={acceptedBefore}>
+            <TermsGuard photo={gatePhoto} acceptedBefore={acceptedBefore} staff={staff}>
               {children}
             </TermsGuard>
           )}

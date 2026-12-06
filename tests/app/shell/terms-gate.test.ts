@@ -68,6 +68,18 @@ describe("the screen „Zanim zaczniesz” (E11-Q4 A)", () => {
     expect(markup).not.toContain("od razu usuniemy konto");
   });
 
+  it("for a staff account says the truth: logout only, no promise of deleting the account", () => {
+    const markup = renderToStaticMarkup(
+      createElement(TermsGate, { path: "/curator", problemCode: null, staff: true }),
+    );
+
+    expect(markup).toContain("Nie akceptuję — wyloguj</button>");
+    expect(markup).toContain("wylogujemy Cię. Konta nie usuwamy.");
+    expect(markup).not.toContain("usuń konto");
+    expect(markup).not.toContain("od razu usuniemy konto");
+    expect(markup).not.toContain("Twoja historia");
+  });
+
   it("explains the new account only after a sign-in through „Zaloguj się”", () => {
     const explanation = "Założyliśmy nowe konto dla tego adresu.";
 

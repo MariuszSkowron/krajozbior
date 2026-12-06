@@ -8,14 +8,32 @@ import styles from "@/app/my/collections/collections.module.css";
 import { changeSavedCollection } from "@/app/saved-collection-request";
 import { useHydrated } from "@/app/use-hydrated";
 
-type Props = { collectionId: string; initialSaved: boolean };
+import { consumeSaveIntent } from "./save-intent-marker";
+
+type Props = {
+  collectionId: string;
+  initialSaved: boolean;
+  /**
+   * The address carries `?zapisz=1`: the save is made once on arrival (the same call as the click)
+   * only when this tab holds the marker left by the click on "Tak, zakładam konto" or "Mam konto"
+   * for this collection (see `save-intent-marker.ts`). Without the marker nothing is saved. In both
+   * cases `cleanPath` replaces the address, so a reload does not repeat it.
+   */
+  autoSave?: boolean;
+  cleanPath?: string;
+};
 
 // Saves or unsaves the collection through the album route (PUT / DELETE, same
 // origin). The page is rendered on the server for the signed-in explorer; this
 // button only changes the save and asks the server to render the page again.
 // After a save the state "✓ Zapisana" replaces the big button, the removal is a small button
 // beside it, and the confirmation stands above them (visible without scrolling on a phone).
-export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
+export function SaveCollectionButton({
+  collectionId,
+  initialSaved,
+  autoSave = false,
+  cleanPath,
+}: Props) {
   const router = useRouter();
   const hydrated = useHydrated();
   const [saved, setSaved] = useState(initialSaved);
@@ -23,6 +41,9 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
   const [changes, setChanges] = useState(0);
+  // Changes made by a click: only these move the focus and the view. The automatic save on
+  // arrival only announces itself in the status region.
+  const [clickChanges, setClickChanges] = useState(0);
   const actionRef = useRef<HTMLDivElement>(null);
   // The button on show (removal or save): the one that had the focus is gone after a change.
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -30,13 +51,13 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
   // After a change the confirmation and the buttons come into view above the bottom bar, and the
   // focus goes to the button that took the place of the pressed one.
   useEffect(() => {
-    if (changes > 0) {
+    if (clickChanges > 0) {
       revealResult(actionRef.current);
       buttonRef.current?.focus({ preventScroll: true });
     }
-  }, [changes]);
+  }, [clickChanges]);
 
-  async function toggle() {
+  async function toggle(automatic = false) {
     setPending(true);
     setError(null);
 
@@ -46,6 +67,9 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
       setSaved(!saved);
       setRemoved(saved);
       setChanges(changes + 1);
+      if (!automatic) {
+        setClickChanges(clickChanges + 1);
+      }
       router.refresh();
     } else {
       setError(change.message);
@@ -53,6 +77,35 @@ export function SaveCollectionButton({ collectionId, initialSaved }: Props) {
 
     setPending(false);
   }
+
+  const autoSaveStarted = useRef(false);
+
+  useEffect(() => {
+    if (!autoSave || autoSaveStarted.current) {
+      return;
+    }
+
+    autoSaveStarted.current = true;
+
+    // The marker is deleted by `consumeSaveIntent` before the request is sent.
+    const confirmed = consumeSaveIntent(collectionId);
+    const cleanAddress = () => {
+      if (cleanPath !== undefined) {
+        router.replace(cleanPath, { scroll: false });
+      }
+    };
+
+    if (confirmed) {
+      void (async () => {
+        await toggle(true);
+        cleanAddress();
+      })();
+    } else {
+      cleanAddress();
+    }
+    // Once, on arrival: `toggle` closes over the state of this first render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSave]);
 
   const spinner = pending ? <span className={styles.spinner} aria-hidden="true" /> : null;
 

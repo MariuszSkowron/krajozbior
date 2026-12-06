@@ -30,7 +30,7 @@ import { searchAddress } from "./address-search";
 import { callApi } from "./curator-api";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
-import { fieldHint, parseNumberField } from "./failure-message";
+import { fieldHint, parseNumberField, withHints } from "./failure-message";
 import {
   describePin,
   formatCoordinate,
@@ -317,13 +317,15 @@ function PlaceFields({
     };
 
     setPending(true);
-    setSent({
+    const sentValues = {
       name: values.name,
       description: values.description,
       address: values.address,
       accessInfo: values.accessInfo,
       unavailableMessage: draft.message,
-    });
+    };
+
+    setSent(sentValues);
 
     if (props.mode === "create") {
       const result = await callApi<{ placeId?: string } | null>(
@@ -347,7 +349,7 @@ function PlaceFields({
         return;
       }
 
-      onFeedback(failed(result.failure));
+      onFeedback(failed(withHints(result.failure, sentValues)));
       setPending(false);
 
       return;
@@ -365,7 +367,7 @@ function PlaceFields({
       router.push(`/curator/collections/${props.collectionId}?saved=${props.place.id}`);
     } else {
       setPending(false);
-      onFeedback(failed(result.failure));
+      onFeedback(failed(withHints(result.failure, sentValues)));
     }
   }
 

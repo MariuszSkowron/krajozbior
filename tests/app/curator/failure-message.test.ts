@@ -4,7 +4,9 @@ import {
   describeFailure,
   fieldHint,
   fieldHints,
+  HIDDEN_FIELD_HINT,
   parseNumberField,
+  withHints,
 } from "@/app/curator/failure-message";
 
 describe("describeFailure of the cover choice (E4-3)", () => {
@@ -61,6 +63,15 @@ describe("describeFailure", () => {
     );
   });
 
+  it("tells a refused terms gate apart from a missing permission", () => {
+    expect(describeFailure(403, { error: "terms_required" }, "collection").message).toBe(
+      "Najpierw zaakceptuj regulamin. Odśwież stronę, a zobaczysz ekran „Zanim zaczniesz”.",
+    );
+    expect(describeFailure(403, { error: "forbidden" }, "collection").message).toBe(
+      "Nie masz uprawnień do tej zmiany.",
+    );
+  });
+
   it("tells why a publication was refused", () => {
     expect(describeFailure(422, { reason: "no_places" }, "collection").message).toContain(
       "co najmniej jedno miejsce",
@@ -106,18 +117,14 @@ describe("fieldHints", () => {
 });
 
 describe("fieldHint", () => {
-  const SENTENCE = "Usuń niewidoczne znaki skopiowane razem z tekstem.";
-
-  it("adds the sentence about hidden characters only when the sent value holds one", () => {
-    expect(fieldHint("name", { name: "Zamek​Stary" })).toBe(`${fieldHints.name} ${SENTENCE}`);
-    expect(fieldHint("title", { title: "Nazwa‮" })).toBe(`${fieldHints.title} ${SENTENCE}`);
-    expect(fieldHint("title", { title: "Wiersz\u{2028}drugi" })).toBe(
-      `${fieldHints.title} ${SENTENCE}`,
-    );
+  it("replaces the hint with the hidden-character cause only when the sent value holds one", () => {
+    expect(fieldHint("name", { name: "Zamek​Stary" })).toBe(HIDDEN_FIELD_HINT);
+    expect(fieldHint("title", { title: "Nazwa‮" })).toBe(HIDDEN_FIELD_HINT);
+    expect(fieldHint("title", { title: "Wiersz\u{2028}drugi" })).toBe(HIDDEN_FIELD_HINT);
     expect(fieldHint("unavailableMessage", { unavailableMessage: "Remont​ trwa" })).toBe(
-      `${fieldHints.unavailableMessage} ${SENTENCE}`,
+      HIDDEN_FIELD_HINT,
     );
-    expect(fieldHint("name", { name: "⠀ㅤ" })).toBe(`${fieldHints.name} ${SENTENCE}`);
+    expect(fieldHint("name", { name: "⠀ㅤ" })).toBe(HIDDEN_FIELD_HINT);
   });
 
   it("leaves the short hint for an empty, a too long or a plain text", () => {
@@ -132,8 +139,30 @@ describe("fieldHint", () => {
 
   it("keeps the base hints short", () => {
     for (const hint of Object.values(fieldHints)) {
-      expect(hint).not.toContain(SENTENCE);
+      expect(hint).not.toContain(HIDDEN_FIELD_HINT);
     }
+  });
+
+  it("names a hidden character as the cause, in the hint and in the summary", () => {
+    const failure = withHints(describeFailure(400, { fields: ["title"] }, "collection"), {
+      title: "Zamek​",
+    });
+
+    expect(failure.hints?.title).toBe(HIDDEN_FIELD_HINT);
+    expect(HIDDEN_FIELD_HINT).toBe(
+      "W tekście są niewidoczne znaki, zwykle z kopiowania. Usuń je albo wpisz tekst ręcznie.",
+    );
+    expect(failure.hints?.title).not.toContain("Wpisz nazwę");
+    expect(failure.hints?.title).not.toContain("znaków)");
+  });
+
+  it("keeps the plain hint in the summary when nothing hidden was sent", () => {
+    const failure = withHints(describeFailure(400, { fields: ["title", "region"] }, "collection"), {
+      title: "",
+      region: "",
+    });
+
+    expect(failure.hints).toEqual({ title: fieldHints.title, region: fieldHints.region });
   });
 });
 

@@ -29,11 +29,14 @@ export function TermsGate({
   photo = null,
   firstSignIn = false,
   acceptedBefore = false,
+  staff = false,
 }: Readonly<{
   path: string;
   problemCode: string | null;
   /** Konto przyjęło już wcześniejszą wersję regulaminu: odmowa tylko wylogowuje, nie usuwa. */
   acceptedBefore?: boolean;
+  /** Konto personelu (kurator, administrator): odmowa tylko wylogowuje, konto organizacji zostaje. */
+  staff?: boolean;
   /** Zdjęcie z puli banera do drugiej kolumny (komputer); bez niego tło zastępcze. */
   photo?: HomeBannerPick | null;
   /** Ktoś wybrał „Zaloguj się”, a konta z tym adresem nie było: wyjaśniamy, że je założyliśmy. */
@@ -46,7 +49,11 @@ export function TermsGate({
     <div className="content-width-wide">
       <AuthTwoColumns
         photo={photo}
-        sentence="Czas na pierwszy krok. Wybierz kolekcję, od której zacznie się Twoja historia."
+        sentence={
+          staff
+            ? "Zaakceptuj regulamin i wróć do pracy w serwisie."
+            : "Czas na pierwszy krok. Wybierz kolekcję, od której zacznie się Twoja historia."
+        }
       >
         <TermsGateBody
           path={path}
@@ -54,6 +61,7 @@ export function TermsGate({
           links={links}
           firstSignIn={firstSignIn}
           acceptedBefore={acceptedBefore}
+          staff={staff}
         />
       </AuthTwoColumns>
     </div>
@@ -66,13 +74,17 @@ function TermsGateBody({
   links,
   firstSignIn,
   acceptedBefore,
+  staff,
 }: Readonly<{
   path: string;
   problem: string | undefined;
   links: readonly ReturnType<typeof legalPage>[];
   firstSignIn: boolean;
   acceptedBefore: boolean;
+  staff: boolean;
 }>) {
+  const keepsAccount = acceptedBefore || staff;
+
   return (
     <>
       <meta name="robots" content="noindex" />
@@ -92,7 +104,9 @@ function TermsGateBody({
           Konto możesz w każdej chwili usunąć w ustawieniach; dane znikają od razu, a z kopii
           zapasowych po 30 dniach.
         </li>
-        {acceptedBefore ? null : (
+        {staff ? (
+          <li>Jeśli nie zaakceptujesz regulaminu, wylogujemy Cię. Konta nie usuwamy.</li>
+        ) : acceptedBefore ? null : (
           <li>
             Jeśli nie zaakceptujesz regulaminu, od razu usuniemy konto razem z adresem e-mail.
           </li>
@@ -117,7 +131,7 @@ function TermsGateBody({
       />
       <form method="post" action="/api/me/terms-decline">
         <button className={`button button--outline ${styles.submit}`} type="submit">
-          {acceptedBefore ? "Nie akceptuję — wyloguj" : "Nie akceptuję — usuń konto"}
+          {keepsAccount ? "Nie akceptuję — wyloguj" : "Nie akceptuję — usuń konto"}
         </button>
       </form>
     </>
