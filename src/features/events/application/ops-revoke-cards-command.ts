@@ -161,6 +161,17 @@ export function revokeErrorOutput(error: unknown): RevokeCardsCliOutput {
     };
   }
 
+  if (sqlState === "22023") {
+    return {
+      exitCode: 1,
+      stdout: [],
+      stderr: [
+        "Baza odrzuciła przedział: koniec jest w przyszłości według zegara bazy albo dane są niepoprawne; nic nie zapisano. Podaj wcześniejszy koniec.",
+        "SQLSTATE: klasa 22",
+      ],
+    };
+  }
+
   const detail =
     sqlState === undefined ? "brak (błąd połączenia lub roli)" : `klasa ${sqlState.slice(0, 2)}`;
 

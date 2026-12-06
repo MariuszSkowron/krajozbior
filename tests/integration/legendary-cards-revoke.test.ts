@@ -44,6 +44,8 @@ const { admin$ } = f;
 
 const people = ["a", "b", "c", "d", "e"].map((name) => f.newUser(`revoke-${name}`));
 const curator = f.newUser("revoke-curator");
+// Has no card of the event or of the cancelled one in `seedCards`, so the tests can add one.
+const outsider = f.newUser("revoke-outsider");
 
 let orgId = "";
 let eventId = "";
@@ -175,7 +177,7 @@ describe("taking legendary cards back", () => {
   beforeAll(async () => {
     db = await createScratchDatabase("krajozbior_integration_legendary_revoke");
     await db.migrate();
-    await f.insertUsers([...people, curator]);
+    await f.insertUsers([...people, curator, outsider]);
     orgId = await f.newOrganization("Gmina Cofania", [curator]);
 
     const { collectionId } = await f.seedCollection(orgId, [{}]);
@@ -554,7 +556,7 @@ describe("taking legendary cards back", () => {
             expect(summary.rows[0]!.card_count).toBe(3);
             await entry(client, eventId, FROM, TO, 3);
             // Another person gets a card in the window while the operator is working.
-            await card(people[3]!, eventId, at(100));
+            await card(outsider, eventId, at(100));
 
             return client.query(revokeSql, [eventId, FROM, TO]);
           }, true),
@@ -603,7 +605,7 @@ describe("taking legendary cards back", () => {
       }
     });
 
-    it("lets no role but the owner touch the table directly: select and delete give 42501 to ops and app, even with the switch on", async () => {
+    it("lets no role but the owner touch the table directly: delete gives 42501 to all three; select gives 42501 to ops and auth and no row to app (own cards only), even with the switch on", async () => {
       const direct = (url: string, sql: string, withSwitch: boolean) =>
         withClient(url, async (client) => {
           await client.query("begin");
@@ -622,9 +624,31 @@ describe("taking legendary cards back", () => {
           expect(
             await sqlState(direct(url, `delete from public.legendary_cards`, withSwitch)),
           ).toBe("42501");
-          expect(
-            await sqlState(direct(url, `select count(*) from public.legendary_cards`, withSwitch)),
-          ).toBe("42501");
+          if (url === db.urls.krajozbior_app) {
+            // `krajozbior_app` may select (E6-3a), but the policy shows it only its own cards:
+            // without a user in the session it gets no row, and the switch changes nothing.
+            const rows = await withClient(url, async (client) => {
+              await client.query("begin");
+              try {
+                if (withSwitch) {
+                  await client.query(`select set_config('krajozbior.cards_revoke', 'on', true)`);
+                }
+
+                return (await client.query(`select count(*)::int as n from public.legendary_cards`))
+                  .rows;
+              } finally {
+                await client.query("rollback");
+              }
+            });
+
+            expect(rows).toEqual([{ n: 0 }]);
+          } else {
+            expect(
+              await sqlState(
+                direct(url, `select count(*) from public.legendary_cards`, withSwitch),
+              ),
+            ).toBe("42501");
+          }
         }
       }
       expect(await countCards()).toBe(6);
@@ -655,7 +679,7 @@ describe("taking legendary cards back", () => {
       expect(await countCards()).toBe(6);
     });
 
-    it("does not let the visit function of the application delete or see the card of somebody else", async () => {
+    it("shows the application only the cards of the person in the session, not those of somebody else", async () => {
       // The visit function runs as the owner in the session of `krajozbior_app`: the policy for
       // `ops` needs another session user, so the cards of others stay out of reach.
       const rows = await inAppTransaction(db.urls.krajozbior_app, people[0]!.id, (tx) =>
@@ -774,7 +798,7 @@ describe("taking legendary cards back", () => {
       await seedCards();
 
       // One card exactly at `from`, one a millisecond before it, one exactly at `to`.
-      await card(people[0]!, eventId, new Date(FROM.getTime() - 1));
+      await card(outsider, eventId, new Date(FROM.getTime() - 1));
 
       const before = (await revokeEntries()).length;
       const exact = await run(args(eventId, FROM, TO));
@@ -809,7 +833,7 @@ describe("taking legendary cards back", () => {
 
     it("keeps the cards of the same window for another event", async () => {
       await seedCards();
-      await card(people[0]!, cancelledEventId, at(30));
+      await card(people[2]!, cancelledEventId, at(30));
 
       await run(args(eventId, FROM, TO));
       expect(await countCards(cancelledEventId)).toBe(2);

@@ -201,6 +201,15 @@ describe("ops:revoke-cards results and exit codes", () => {
     expect(output.stderr[0]).toContain("jeszcze raz");
   });
 
+  it("reports a window the database refuses with 22023 as wrong input, not as an infrastructure failure", () => {
+    const output = revokeErrorOutput(Object.assign(new Error("x"), { code: "22023" }));
+
+    expect(output.exitCode).toBe(1);
+    expect(output.stderr[0]).toContain("Podaj wcześniejszy koniec");
+    expect(output.stderr[0]).not.toContain("awarią infrastruktury");
+    expect(output.stderr[1]).toBe("SQLSTATE: klasa 22");
+  });
+
   it("maps a missing configuration, a connection error and a non-error to exit 1", async () => {
     const config = Object.assign(new Error("Brakuje DATABASE_OPS_URL"), {
       name: "ServerConfigError",
