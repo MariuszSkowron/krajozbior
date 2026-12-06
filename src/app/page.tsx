@@ -26,6 +26,9 @@ import {
 } from "@/features/identity/domain/login-entry";
 import { isNewExplorerAccount } from "@/features/identity/domain/role-home";
 import { CONTACT_ADDRESSES } from "@/features/legal/domain/legal-pages";
+import { listMyUpcomingEvents } from "@/features/events/application/public-events";
+import { homeEventItems } from "@/features/events/domain/event-notice";
+import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
 import { listLatestNews } from "@/features/news/application/public-news";
 import { getNewsReadDeps } from "@/features/news/infrastructure/news-read-deps";
 import {
@@ -46,6 +49,7 @@ import { discoverLists } from "./home/discover-lists";
 import { HomeBanner } from "./home/home-banner";
 import bannerStyles from "./home/home-banner.module.css";
 import { RecentVisits } from "./home/recent-visits";
+import { UpcomingEvents } from "./home/upcoming-events";
 import {
   NewCollectionsSection,
   NewsHighlights,
@@ -178,6 +182,22 @@ async function loadNextGoal(
   }
 }
 
+// The announcement of events with a special card (E6-2, E6-Q8 A): only for a signed-in explorer,
+// from the collections that account saved, in a read of its own. A failed read leaves the page
+// without the section (`null`), like the other personal parts.
+async function loadUpcomingEvents(actor: Actor) {
+  try {
+    const now = new Date();
+    const result = await listMyUpcomingEvents(actor, getEventsReadDeps(), now);
+
+    return result.status === "ok" ? homeEventItems(result.value, now) : null;
+  } catch (error) {
+    logReadFailure("Home events read", error);
+
+    return null;
+  }
+}
+
 async function loadNews() {
   try {
     return await listLatestNews(NEWS_ON_HOME, getNewsReadDeps());
@@ -254,19 +274,29 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const existingAccount =
     actor !== null && first(params[FIRST_SIGN_IN_PARAM]) === FIRST_SIGN_IN_EXISTING_ACCOUNT;
   const savedRead = actor === null ? Promise.resolve(null) : loadSavedSlugs(actor);
-  const [allDiscover, album, ownCollections, firstName, saved, guestDrawn, publicReads, news] =
-    await Promise.all([
-      loadDiscover(),
-      actor === null ? Promise.resolve(null) : loadAlbum(actor),
-      actor === null ? Promise.resolve([]) : loadOwnCollections(actor),
-      actor === null ? Promise.resolve(null) : loadFirstName(actor),
-      savedRead,
-      // A guest always gets the draw, so its read starts with the others, not after them.
-      actor === null ? loadDrawnBanner() : Promise.resolve(null),
-      // The saved ones are left out of "Nowe kolekcje" (they have their place in "Moje kolekcje").
-      savedRead.then((slugs) => loadPublicReads(slugs ?? new Set())),
-      loadNews(),
-    ]);
+  const [
+    allDiscover,
+    album,
+    ownCollections,
+    firstName,
+    saved,
+    guestDrawn,
+    publicReads,
+    news,
+    upcomingEvents,
+  ] = await Promise.all([
+    loadDiscover(),
+    actor === null ? Promise.resolve(null) : loadAlbum(actor),
+    actor === null ? Promise.resolve([]) : loadOwnCollections(actor),
+    actor === null ? Promise.resolve(null) : loadFirstName(actor),
+    savedRead,
+    // A guest always gets the draw, so its read starts with the others, not after them.
+    actor === null ? loadDrawnBanner() : Promise.resolve(null),
+    // The saved ones are left out of "Nowe kolekcje" (they have their place in "Moje kolekcje").
+    savedRead.then((slugs) => loadPublicReads(slugs ?? new Set())),
+    loadNews(),
+    actor === null ? Promise.resolve(null) : loadUpcomingEvents(actor),
+  ]);
   // A saved collection is not "to discover": it has its place in "Moje kolekcje". The list is
   // trimmed to twelve only after the filter, so it does not shrink with every save.
   const unsaved =
@@ -437,6 +467,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           <SearchForm id="home-search" outlineButton />
         </section>
       )}
+      <UpcomingEvents items={upcomingEvents} />
       {album === null || newExplorer ? null : (
         <>
           <FavoriteCollections

@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   collection: vi.fn(),
@@ -11,8 +11,17 @@ const mocks = vi.hoisted(() => ({
   kinds: vi.fn(),
   progress: vi.fn(),
   wanted: vi.fn(),
+  collectionEvents: vi.fn(),
+  placeEvents: vi.fn(),
 }));
 
+vi.mock("@/features/events/infrastructure/events-read-deps", () => ({
+  getEventsReadDeps: () => ({}),
+}));
+vi.mock("@/features/events/application/public-events", () => ({
+  listCollectionEvents: mocks.collectionEvents,
+  getPlaceEvents: mocks.placeEvents,
+}));
 vi.mock("@/features/catalog/application/public-catalog", () => ({
   getPublishedCollection: mocks.collection,
   listRelatedCollections: mocks.related,
@@ -122,6 +131,8 @@ beforeEach(() => {
   mocks.kinds.mockReset();
   mocks.progress.mockReset();
   mocks.wanted.mockReset();
+  mocks.collectionEvents.mockReset().mockResolvedValue([]);
+  mocks.placeEvents.mockReset().mockResolvedValue({ exclusion: "none", events: [] });
   // Default: the session lookup fails, so the page shows only the public part.
   mocks.actor.mockReset().mockRejectedValue(new Error("no session"));
 });
@@ -412,6 +423,140 @@ describe("public catalog pages", () => {
     expect(
       await placePage.generateMetadata({ params: Promise.resolve({ placeId: next() }) }),
     ).toEqual({ title: "Most Tczewski — Krajozbiór" });
+  });
+
+  describe("events with a special card (E6-2)", () => {
+    // Saturday 12 December 2026, 22:00-06:00 Polish time: a night event, over midnight.
+    const night = {
+      id: "ev-night",
+      name: "Noc Muzeów",
+      startsAt: new Date("2026-12-12T21:00:00Z"),
+      endsAt: new Date("2026-12-13T05:00:00Z"),
+      status: "announced" as const,
+    };
+    const renderCollection = async () => {
+      mocks.collection.mockResolvedValue({ status: "ok", value: collection });
+
+      return renderToStaticMarkup(
+        await collectionPage.default({ params: Promise.resolve({ slug: next() }) }),
+      );
+    };
+    const renderPlace = async () => {
+      mocks.place.mockResolvedValue({ status: "ok", value: place });
+
+      return renderToStaticMarkup(
+        await placePage.default({ params: Promise.resolve({ placeId: next() }) }),
+      );
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-06T11:00:00Z"));
+      vi.stubEnv("EVENTS_ANNOUNCE_ENABLED", "true");
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    });
+
+    it("shows the bar on a collection page, the label above the name, with the card and night sentences", async () => {
+      mocks.collectionEvents.mockResolvedValue([night]);
+
+      const html = await renderCollection();
+
+      expect(html).toContain('data-testid="event-bar"');
+      expect(html.indexOf("Wydarzenie z kartą specjalną")).toBeLessThan(html.indexOf("Noc Muzeów"));
+      expect(html).toContain("12 grudnia, 22:00 – 13 grudnia, 06:00");
+      expect(html).toContain("Wizyta na miejscu w tym czasie daje kartę legendarną.");
+      expect(html).toContain("Wydarzenie trwa nocą.");
+    });
+
+    it("keeps the sentence about the card out while the switch is off, and the safety sentence in", async () => {
+      vi.stubEnv("EVENTS_ANNOUNCE_ENABLED", "");
+      mocks.collectionEvents.mockResolvedValue([night]);
+
+      const html = await renderCollection();
+
+      expect(html).not.toContain("daje kartę legendarną");
+      expect(html).toContain("Wydarzenie trwa nocą.");
+    });
+
+    it("invites a guest, and only a guest, to sign up before the event", async () => {
+      mocks.collectionEvents.mockResolvedValue([night]);
+      mocks.actor.mockResolvedValue(null);
+
+      expect(await renderCollection()).toContain("Załóż konto i zaloguj się przed wydarzeniem.");
+
+      mocks.actor.mockResolvedValue({ id: "u1", role: "user" });
+      mocks.progress.mockResolvedValue({
+        status: "ok",
+        value: { saved: false, progress: { kind: "empty" } },
+      });
+      mocks.kinds.mockResolvedValue({ status: "ok", value: [] });
+
+      expect(await renderCollection()).not.toContain(
+        "Załóż konto i zaloguj się przed wydarzeniem.",
+      );
+    });
+
+    it("shows no bar without an event and leaves the page whole when the read fails", async () => {
+      expect(await renderCollection()).not.toContain("event-bar");
+
+      mocks.collectionEvents.mockRejectedValue(new Error("db down"));
+      const html = await renderCollection();
+
+      expect(html).not.toContain("event-bar");
+      expect(html).toContain(">Miejsca w kolekcji</h2>");
+    });
+
+    it("shows the bar on a place page when the scope includes the place", async () => {
+      mocks.placeEvents.mockResolvedValue({
+        exclusion: "none",
+        events: [
+          { ...night, includesPlace: true },
+          { ...night, id: "other", name: "Inne wydarzenie", includesPlace: false },
+        ],
+      });
+
+      const html = await renderPlace();
+
+      expect(html).toContain("Noc Muzeów");
+      expect(html).not.toContain("Inne wydarzenie");
+      expect(html).toContain("Wydarzenie trwa nocą.");
+    });
+
+    it("gives a marked place no bar and says it gives no card while an event runs", async () => {
+      mocks.placeEvents.mockResolvedValue({
+        exclusion: "memorial",
+        events: [
+          {
+            ...night,
+            startsAt: new Date("2026-12-06T10:00:00Z"),
+            endsAt: new Date("2026-12-06T14:00:00Z"),
+            includesPlace: true,
+          },
+        ],
+      });
+
+      const html = await renderPlace();
+
+      expect(html).not.toContain("event-bar");
+      expect(html).toContain("To miejsce nie daje karty legendarnej.");
+    });
+
+    it("leaves the place page whole when the events read fails or the place is not public", async () => {
+      mocks.placeEvents.mockRejectedValue(new Error("db down"));
+
+      expect(await renderPlace()).toContain("Most Tczewski");
+
+      mocks.placeEvents.mockResolvedValue(null);
+
+      const html = await renderPlace();
+
+      expect(html).toContain("Most Tczewski");
+      expect(html).not.toContain("event-bar");
+    });
   });
 
   describe("the access notice of a place page (E1-S11)", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  isEventsAnnounceEnabled,
   isPlaceReportsEnabled,
   isReportDigestEnabled,
   parseReportDigestEnv,
@@ -264,6 +265,17 @@ describe("MEDIA_ROOT (E4 5.11.1)", () => {
     const warning = mediaRootWarning({ MEDIA_ROOT: "media" }, () => "ok");
 
     expect(warning).toContain("not an absolute path");
+  });
+});
+
+describe("the switch of announcing events (E6-Q15)", () => {
+  it("is off unless the value is exactly true", () => {
+    expect(isEventsAnnounceEnabled({})).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "1" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "TRUE" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "true" })).toBe(true);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: " true " })).toBe(true);
   });
 });
 

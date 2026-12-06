@@ -94,6 +94,12 @@
 /tests/features/events/            @MariuszSkowron
 /tests/integration/events-*.test.ts @MariuszSkowron
 /tests/integration/legendary-cards-*.test.ts @MariuszSkowron
+# E6-2: pasek wydarzenia na stronie kolekcji i miejsca (odczyt publiczny), zapowiedź na stronie
+# głównej (odczyt zapisanych kolekcji konta, dane PRIV), ich testy i spec E2E.
+/src/app/event-notice/             @MariuszSkowron
+/src/app/home/upcoming-events.tsx  @MariuszSkowron
+/tests/app/event-bar.test.ts       @MariuszSkowron
+/e2e/events-*.spec.ts              @MariuszSkowron
 
 # Aktualności zespołu (E7-R: dane publiczne po publikacji, zapis tylko funkcją operatora
 # z wpisem w dzienniku; migracja i trasy API mają już właściciela przez /src/lib/db/migrations/

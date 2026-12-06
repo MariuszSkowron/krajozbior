@@ -1,0 +1,52 @@
+/*
+ * Pasek wydarzenia z kartą specjalną (E6-2). Spokojna ramka w barwie informacji; etykieta w osobnej
+ * linii nad nazwą i może zawinąć się do dwóch linii (320 px). Tylko tokeny z tokens.css.
+ */
+.list {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border-default);
+  border-left: 4px solid var(--color-feedback-info);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-card);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.bar p {
+  margin: 0;
+}
+
+.label {
+  color: var(--color-feedback-info);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--font-tracking-label);
+  text-transform: uppercase;
+}
+
+.title {
+  font-size: var(--font-size-md);
+}
+
+.line {
+  max-width: 40rem;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.excluded {
+  margin: 0;
+  max-width: 40rem;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
