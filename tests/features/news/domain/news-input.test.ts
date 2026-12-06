@@ -13,7 +13,8 @@ import {
   validateNewsInput,
 } from "@/features/news/domain/news-input";
 
-const HIDDEN = "Usuń niewidoczne znaki skopiowane razem z tekstem.";
+const HIDDEN =
+  "w tekście są niewidoczne znaki, zwykle z kopiowania. Usuń je albo wpisz tekst ręcznie.";
 const ID = "3f2b8c1e-5d4a-4b6f-9a7e-1c2d3e4f5a6b";
 
 const valid = {
@@ -241,16 +242,12 @@ describe("validateNewsInput: texts", () => {
 
   it("refuses control characters in a title, but allows a line feed in a lead and a body", () => {
     expect(fieldMessage({ ...valid, title: "Tytuł\nz łamaniem" }, "title")).toBe(
-      `Tytuł zawiera niedozwolone znaki. ${HIDDEN}`,
+      `Tytuł: ${HIDDEN}`,
     );
     expect(fieldMessage({ ...valid, title: "Tytuł\u0000x" }, "title")).toBeDefined();
-    expect(fieldMessage({ ...valid, lead: "Lead\ttab" }, "lead")).toBe(
-      `Krótki tekst zawiera niedozwolone znaki. ${HIDDEN}`,
-    );
+    expect(fieldMessage({ ...valid, lead: "Lead\ttab" }, "lead")).toBe(`Krótki tekst: ${HIDDEN}`);
     expect(validateNewsInput({ ...valid, lead: "a\nb", body: "c\nd" }).ok).toBe(true);
-    expect(fieldMessage({ ...valid, body: "a\u0007b" }, "body")).toBe(
-      `Treść zawiera niedozwolone znaki. ${HIDDEN}`,
-    );
+    expect(fieldMessage({ ...valid, body: "a\u0007b" }, "body")).toBe(`Treść: ${HIDDEN}`);
     expect(fieldMessage({ ...valid, body: "a\tb" }, "body")).toBeDefined();
   });
 
@@ -262,12 +259,8 @@ describe("validateNewsInput: texts", () => {
 
   it("refuses zero-width, direction and byte order characters (U-1)", () => {
     for (const mark of ["​", "‌", "⁠", "﻿", "­", "‎", "‏"]) {
-      expect(fieldMessage({ ...valid, title: `abcd${mark}e` }, "title")).toBe(
-        `Tytuł zawiera niedozwolone znaki. ${HIDDEN}`,
-      );
-      expect(fieldMessage({ ...valid, body: `abc${mark}d` }, "body")).toBe(
-        `Treść zawiera niedozwolone znaki. ${HIDDEN}`,
-      );
+      expect(fieldMessage({ ...valid, title: `abcd${mark}e` }, "title")).toBe(`Tytuł: ${HIDDEN}`);
+      expect(fieldMessage({ ...valid, body: `abc${mark}d` }, "body")).toBe(`Treść: ${HIDDEN}`);
     }
   });
 
@@ -275,18 +268,10 @@ describe("validateNewsInput: texts", () => {
     // Six characters, so only the visible count rejects it (trim drops the ﻿).
     const zeroWidth = "​‌‍⁠​‌﻿";
 
-    expect(fieldMessage({ ...valid, title: zeroWidth }, "title")).toBe(
-      `Tytuł zawiera niedozwolone znaki. ${HIDDEN}`,
-    );
-    expect(fieldMessage({ ...valid, title: `ab${zeroWidth}` }, "title")).toBe(
-      `Tytuł zawiera niedozwolone znaki. ${HIDDEN}`,
-    );
-    expect(fieldMessage({ ...valid, title: "a­ㅤ  bc" }, "title")).toBe(
-      `Tytuł zawiera niedozwolone znaki. ${HIDDEN}`,
-    );
-    expect(fieldMessage({ ...valid, lead: "​​" }, "lead")).toBe(
-      `Krótki tekst zawiera niedozwolone znaki. ${HIDDEN}`,
-    );
+    expect(fieldMessage({ ...valid, title: zeroWidth }, "title")).toBe(`Tytuł: ${HIDDEN}`);
+    expect(fieldMessage({ ...valid, title: `ab${zeroWidth}` }, "title")).toBe(`Tytuł: ${HIDDEN}`);
+    expect(fieldMessage({ ...valid, title: "a­ㅤ  bc" }, "title")).toBe(`Tytuł: ${HIDDEN}`);
+    expect(fieldMessage({ ...valid, lead: "​​" }, "lead")).toBe(`Krótki tekst: ${HIDDEN}`);
     expect(validateNewsInput({ ...valid, title: "abcd​e" }).ok).toBe(false);
     // A joiner inside an emoji sequence is allowed, also after a skin tone.
     expect(validateNewsInput({ ...valid, title: "Rodzina 👨‍👩‍👧" }).ok).toBe(true);
@@ -314,6 +299,12 @@ describe("validateNewsInput: texts", () => {
     );
   });
 
+  it("refuses a title made only of the empty Braille pattern", () => {
+    expect(fieldMessage({ ...valid, title: "⠀⠀⠀⠀⠀" }, "title")).toBe(
+      "Tytuł musi mieć co najmniej 5 widocznych znaków.",
+    );
+  });
+
   it("allows only the three tag flags and refuses any other tag sequence (U-1)", () => {
     const tags = (text: string) =>
       [...text].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join("");
@@ -338,13 +329,9 @@ describe("validateNewsInput: texts", () => {
   });
 
   it("refuses a lone surrogate in every text (N2)", () => {
-    expect(fieldMessage({ ...valid, title: "Tytuł\ud800x" }, "title")).toBe(
-      `Tytuł zawiera niedozwolone znaki. ${HIDDEN}`,
-    );
+    expect(fieldMessage({ ...valid, title: "Tytuł\ud800x" }, "title")).toBe(`Tytuł: ${HIDDEN}`);
     expect(fieldMessage({ ...valid, lead: "a\udc00" }, "lead")).toBeDefined();
-    expect(fieldMessage({ ...valid, body: "a\ud83d" }, "body")).toBe(
-      `Treść zawiera niedozwolone znaki. ${HIDDEN}`,
-    );
+    expect(fieldMessage({ ...valid, body: "a\ud83d" }, "body")).toBe(`Treść: ${HIDDEN}`);
     expect(parseHiddenReason("powód z \ud800 surogatem")).toBeNull();
     expect(hasForbiddenCharacter("pełna para \u{1F5FA}", false)).toBe(false);
   });

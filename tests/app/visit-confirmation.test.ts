@@ -178,6 +178,25 @@ describe("VisitConfirmation texts (D-49)", () => {
     expect(button.props?.className).toContain("button--primary");
   });
 
+  it("says beside the button, in the pinned bar, that the place is closed (and only then)", () => {
+    store.values = [{ kind: "idle" }];
+
+    const closed = VisitConfirmation({
+      placeId: "p1",
+      initialWanted: false,
+      closedUntil: "2027-03-15",
+    });
+
+    expect(textOf(closed)).toContain("Zamknięte do 15 marca 2027");
+
+    store.cursor = 0;
+    store.refCursor = 0;
+
+    expect(textOf(VisitConfirmation({ placeId: "p1", initialWanted: false }))).not.toContain(
+      "Zamknięte do",
+    );
+  });
+
   it("after a visit from the past: state on top and a secondary button 'na miejscu'", () => {
     store.values = [{ kind: "idle" }];
 
@@ -262,7 +281,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
       title: "Mosty i zamki",
       visited: 1,
       total: 3,
-      next: { id: "p2", name: "Zamek w Gniewie", km: 9.4 },
+      next: { id: "p2", name: "Zamek w Gniewie", km: 9.4, closedUntil: null },
     },
   ];
 
@@ -297,6 +316,67 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     expect(
       flatten(root).some((node) => (node.props as { href?: string })?.href === "/places/p2"),
     ).toBe(true);
+  });
+
+  it("says under the message which cards the visit gave, without a link to the stash (E6-3b)", () => {
+    store.values = [
+      {
+        kind: "recorded",
+        collections: [],
+        cardLines: ["Masz nową kartę: Noc Muzeów", "Masz już kartę tego wydarzenia: Dni Wieżyc"],
+      },
+    ];
+
+    const root = VisitConfirmation({ placeId: "p1", initialWanted: false });
+    const lines = flatten(root).find(
+      (node) => (node.props as { id?: string })?.id === "wizyta-karty",
+    );
+    const message = flatten(root).find(
+      (node) => (node.props as { id?: string })?.id === "wizyta-zapisana",
+    );
+
+    expect(textOf(lines)).toBe(
+      "Masz nową kartę: Noc MuzeówMasz już kartę tego wydarzenia: Dni Wieżyc",
+    );
+    // The lines stand inside the focused `status` region, so a screen reader reads them with it.
+    expect((message?.props as { role?: string }).role).toBe("status");
+    expect(flatten(message).includes(lines as never)).toBe(true);
+    expect(
+      flatten(lines).some((node) => (node.props as { href?: string })?.href !== undefined),
+    ).toBe(false);
+  });
+
+  it("keeps two cards of events with the same name as two lines (unique keys)", () => {
+    store.values = [
+      {
+        kind: "recorded",
+        collections: [],
+        cardLines: ["Masz nową kartę: Noc Muzeów", "Masz nową kartę: Noc Muzeów"],
+      },
+    ];
+
+    const root = VisitConfirmation({ placeId: "p1", initialWanted: false });
+    const keys = flatten(root)
+      .filter((node) => (node as { key?: unknown }).key !== null)
+      .map((node) => String((node as { key?: unknown }).key))
+      .filter((key) => key.includes("Noc Muzeów"));
+
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("has no card block when the visit gave no card line", () => {
+    store.values = [{ kind: "recorded", collections: [], cardLines: [] }];
+
+    const root = VisitConfirmation({ placeId: "p1", initialWanted: false });
+    const message = flatten(root).find(
+      (node) => (node.props as { id?: string })?.id === "wizyta-zapisana",
+    );
+
+    expect(
+      flatten(root).some((node) => (node.props as { id?: string })?.id === "wizyta-karty"),
+    ).toBe(false);
+    expect((message?.props as { role?: string }).role).toBe("status");
   });
 
   it("falls back to the progress of the answer before the page is read again", () => {

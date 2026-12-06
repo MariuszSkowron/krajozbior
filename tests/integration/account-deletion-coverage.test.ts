@@ -68,6 +68,10 @@ const foreignKeys: Record<string, { behaviour: Behaviour; why: string }> = {
   },
   "public.saved_collections.user_id": { behaviour: "cascade", why: "private list of the explorer" },
   "public.visits.user_id": { behaviour: "cascade", why: "private visits of the explorer" },
+  "public.legendary_cards.user_id": {
+    behaviour: "cascade",
+    why: "private legendary cards of the explorer: a card says the person was at a place at a time (E6-3a)",
+  },
   "public.want_to_see_places.user_id": {
     behaviour: "cascade",
     why: "private list of the explorer",
@@ -77,6 +81,8 @@ const foreignKeys: Record<string, { behaviour: Behaviour; why: string }> = {
 const columnsWithoutForeignKey: Record<string, string> = {
   "public.operations_audit.subject_user_id":
     "the audit is append-only and keeps the bare account id, never an address or a name (Q9, D-20, D-21)",
+  "public.report_digest_optouts.user_id":
+    "the switch of the daily e-mail about reports: the row is tied to the membership (composite foreign key on delete cascade), so it goes with the membership, and the membership goes with the account (D-77)",
 };
 
 const NAME_PATTERN = "(^user_id$|_user_id$|author|actor|owner|member|_by$)";

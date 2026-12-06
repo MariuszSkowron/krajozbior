@@ -172,6 +172,7 @@ describe("public read of collections and places (guest context)", () => {
             latitude: 54.0928,
             longitude: 18.7919,
             thumb: null,
+            unavailableUntil: null,
           },
           {
             id: second,
@@ -181,6 +182,7 @@ describe("public read of collections and places (guest context)", () => {
             latitude: 54.0928,
             longitude: 18.7919,
             thumb: null,
+            unavailableUntil: null,
           },
         ],
         placeCount: 2,
@@ -200,6 +202,9 @@ describe("public read of collections and places (guest context)", () => {
         address: "Tczew",
         accessInfo: "Wejście od rynku",
         accessRestriction: "none",
+        unavailableUntil: null,
+        unavailableReason: null,
+        unavailableMessage: null,
         latitude: 54.0928,
         longitude: 18.7919,
         visitRadiusM: 200,
@@ -220,6 +225,42 @@ describe("public read of collections and places (guest context)", () => {
         source: null,
         cover: null,
       },
+    });
+  });
+
+  it("gives a guest the temporary closure of a place, but not the moment it was set", async () => {
+    const collection = await newCollection(curA, orgA, "Z zamkniętym miejscem");
+    const place = await newPlace(curA, orgA, "Zamknięte");
+
+    await link(curA, collection.id, place, orgA, 1);
+    await publish(curA, collection.id);
+    await admin$(
+      `update public.places
+          set unavailable_until = public.app_warsaw_date(now()) + 10,
+              unavailable_reason = 'works', unavailable_message = 'Trwa remont dachu wieży.'
+        where id = $1`,
+      [place],
+    );
+
+    const [{ until }] = await admin$<{ until: string }>(
+      `select to_char(unavailable_until, 'YYYY-MM-DD') as until from public.places where id = $1`,
+      [place],
+    );
+    const read = await getPublishedPlace(place, deps);
+    const summary = await getPublishedCollection(collection.slug, deps);
+
+    expect(read).toMatchObject({
+      status: "ok",
+      value: {
+        unavailableUntil: until,
+        unavailableReason: "works",
+        unavailableMessage: "Trwa remont dachu wieży.",
+      },
+    });
+    expect(read.status === "ok" && "unavailableSetOn" in read.value).toBe(false);
+    expect(summary).toMatchObject({
+      status: "ok",
+      value: { places: [{ id: place, unavailableUntil: until }] },
     });
   });
 

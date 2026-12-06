@@ -4,12 +4,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 
+import { formatUnavailableDay } from "@/features/catalog/domain/place-availability";
+
 import { callApi } from "./curator-api";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
 import type { PlaceNotice } from "./place-notice";
 
-type ListedPlace = Readonly<{ id: string; name: string; address: string }>;
+type ListedPlace = Readonly<{
+  id: string;
+  name: string;
+  address: string;
+  /** Last day of a closure that lasts today, or `null`. */
+  closedUntil?: string | null;
+}>;
 
 type PlaceListProps = Readonly<{
   collectionId: string;
@@ -215,6 +223,11 @@ export function PlaceList({ collectionId, places, otherPlaces, notice }: PlaceLi
                   <span className={styles.muted}>
                     {place.address === "" ? "Bez adresu" : place.address}
                   </span>
+                  {place.closedUntil == null ? null : (
+                    <span className={styles.muted}>
+                      Zamknięte do {formatUnavailableDay(place.closedUntil)}
+                    </span>
+                  )}
                   {rowNotice?.placeId === place.id ? (
                     <p className={styles.rowNotice} role="status">
                       <span aria-hidden="true">✓</span>

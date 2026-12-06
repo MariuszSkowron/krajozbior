@@ -15,6 +15,7 @@ import {
   getPublishedPlace,
 } from "@/features/catalog/application/public-catalog";
 import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
+import { closedUntil } from "@/features/catalog/domain/place-availability";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import {
   LINK_REPORT_PROBLEM,
@@ -30,11 +31,21 @@ import { formatPastVisitDate } from "@/features/visits/domain/past-visit-request
 import { getVisitDeps } from "@/features/visits/infrastructure/visit-deps";
 import { isWantedPlace } from "@/features/want-to-see/application/want-to-see";
 import { getWantToSeeDeps } from "@/features/want-to-see/infrastructure/want-to-see-deps";
-import { isPlaceReportsEnabled } from "@/lib/config/env";
+import { getPlaceEvents } from "@/features/events/application/public-events";
+import {
+  placeEventNotice,
+  type EventAudience,
+  type PlaceEventNotice,
+} from "@/features/events/domain/event-notice";
+import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
+import { isEventsAnnounceEnabled, isPlaceReportsEnabled } from "@/lib/config/env";
+import { warsawToday } from "@/lib/time/warsaw-today";
 
+import { EventBars, EventPlaceExcluded } from "../../event-notice/event-bar";
 import albumStyles from "../../my/collections/collections.module.css";
 import { ReportContentLink } from "../../report-content-link";
 import { PlaceAccessNotice } from "./place-access-notice";
+import { PlaceUnavailableNotice } from "./place-unavailable-notice";
 import { splitPlaceCollections } from "./collection-groups";
 import { PlaceCollections, type CollectionVisitProgress } from "./place-collections";
 import {
@@ -153,7 +164,12 @@ async function loadVisit(place: PublishedPlace) {
             if (published.status === "ok" && kinds.status === "ok") {
               const visitedIds = new Set(kinds.value.map((kind) => kind.placeId));
 
-              next = nextPlaceToVisit(published.value.places, visitedIds, place);
+              next = nextPlaceToVisit(
+                published.value.places,
+                visitedIds,
+                place,
+                warsawToday(new Date()),
+              );
               counts ??= {
                 visited: published.value.places.filter((p) => visitedIds.has(p.id)).length,
                 total: published.value.places.length,
@@ -192,6 +208,38 @@ async function loadVisit(place: PublishedPlace) {
   }
 }
 
+// What the page says about events with a special card (E6-2): a public read in the guest context.
+// A marked place has no bar; a failed read leaves the page without the part. The read is started
+// before the visit is read (the two do not depend on each other); only the choice of the sentences
+// needs the audience, which comes from the visit. The promise never rejects.
+function startEventsRead(placeId: string) {
+  return getPlaceEvents(placeId, getEventsReadDeps()).catch((error: unknown) => {
+    logReadFailure("Place events read", error);
+
+    return null;
+  });
+}
+
+async function loadEventNotice(
+  eventsRead: ReturnType<typeof startEventsRead>,
+  audience: EventAudience,
+  unavailableUntil: string | null,
+): Promise<PlaceEventNotice> {
+  const view = await eventsRead;
+  const now = new Date();
+
+  return view === null
+    ? { kind: "none" }
+    : placeEventNotice(
+        { ...view, closedUntil: closedUntil(unavailableUntil, warsawToday(now)) },
+        {
+          now,
+          announceEnabled: isEventsAnnounceEnabled(),
+          audience,
+        },
+      );
+}
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const result = await load((await params).placeId);
 
@@ -218,7 +266,13 @@ export default async function PlacePage({
   }
 
   const place = result.value;
+  const eventsRead = startEventsRead(place.id);
   const visit = await loadVisit(place);
+  const eventNotice = await loadEventNotice(
+    eventsRead,
+    visit.kind === "guest" ? "guest" : visit.kind === "explorer" ? "signed_in" : "unknown",
+    place.unavailableUntil,
+  );
   // The collection the explorer came from (the banner of the start page) names the place number in
   // the head: "Miejsce 1 z 13 · …"; without a known one, the first (alphabetically).
   const first = pickContextCollection(place.collections, query[PLACE_COLLECTION_PARAM]);
@@ -289,7 +343,17 @@ export default async function PlacePage({
           </div>
         )}
         <div className={styles.rest}>
+          <PlaceUnavailableNotice
+            until={place.unavailableUntil}
+            reason={place.unavailableReason}
+            message={place.unavailableMessage}
+            today={warsawToday(new Date())}
+          />
           <PlaceAccessNotice restriction={place.accessRestriction} />
+          {eventNotice.kind === "bars" ? <EventBars bars={eventNotice.bars} /> : null}
+          {eventNotice.kind === "excluded" ? (
+            <EventPlaceExcluded sentence={eventNotice.sentence} />
+          ) : null}
           <VisitSection
             place={place}
             visit={visit}
@@ -400,6 +464,7 @@ function VisitSection({
           showPastMark={place.cover === null}
           radiusM={place.visitRadiusM}
           checkNow={checkNow}
+          closedUntil={closedUntil(place.unavailableUntil, warsawToday(new Date()))}
         />
       ) : visit.kind === "unavailable" ? (
         <p className={albumStyles.feedback}>

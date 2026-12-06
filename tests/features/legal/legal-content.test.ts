@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import { LOGIN_EMAIL_MAX_AGE_SECONDS } from "@/app/login/login-email-cookie";
-import { LEGAL_DOCUMENTS } from "@/features/legal/content";
+import { LEGAL_DOCUMENTS, PREVIOUS_LEGAL_DOCUMENTS } from "@/features/legal/content";
+import { termsChangesFor } from "@/features/legal/content/zmiany-1-2";
 import { LEGAL_PAGES, isLegalPath } from "@/features/legal/domain/legal-pages";
 import { findLegalMarkers } from "@/features/legal/domain/markers";
 import { parseMarkdown, type Block, type Inline } from "@/features/legal/domain/markdown";
 import { SESSION_LIMIT_MS } from "@/features/identity/domain/session-policy";
 import { PROFILE_DRAFT_MAX_AGE_SECONDS } from "@/features/profile/domain/profile-draft";
-import { CURRENT_TERMS_VERSION } from "@/features/terms/domain/terms-version";
+import {
+  CURRENT_TERMS_VERSION,
+  FIRST_TERMS_EFFECTIVE_DATE,
+  FIRST_TERMS_VERSION,
+  TERMS_EFFECTIVE_DATE,
+} from "@/features/terms/domain/terms-version";
 
 const documents = Object.values(LEGAL_DOCUMENTS);
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -62,9 +68,54 @@ describe("the texts of the legal pages (K-12, E11-Q12)", () => {
 
   it("carry the version the accounts accept: the terms version equals the one of the page", () => {
     expect(LEGAL_DOCUMENTS.regulamin.version).toBe(CURRENT_TERMS_VERSION);
-    for (const document of documents) {
-      expect(document.version, document.slug).toBe(CURRENT_TERMS_VERSION);
+    expect(LEGAL_DOCUMENTS.regulamin.date).toBe(TERMS_EFFECTIVE_DATE);
+    expect(LEGAL_DOCUMENTS["polityka-prywatnosci"].version).toBe(CURRENT_TERMS_VERSION);
+  });
+
+  it("keep the documents that did not change in 1.2 at version 1.1", () => {
+    for (const slug of ["zasady", "oswiadczenie-o-zdjeciach", "umowa-powierzenia"] as const) {
+      expect(LEGAL_DOCUMENTS[slug].version, slug).toBe(FIRST_TERMS_VERSION);
+      expect(LEGAL_DOCUMENTS[slug].date, slug).toBe(FIRST_TERMS_EFFECTIVE_DATE);
     }
+  });
+
+  it("states the date the terms take effect in chapter 16, the same as the version header", () => {
+    expect(LEGAL_DOCUMENTS.regulamin.markdown).toContain(
+      `3. Regulamin obowiązuje od ${TERMS_EFFECTIVE_DATE}\n`,
+    );
+  });
+
+  it("keep the previous versions (1.1) of the terms and the policy under a fixed address (R9)", () => {
+    expect(Object.keys(PREVIOUS_LEGAL_DOCUMENTS).sort()).toEqual([
+      "polityka-prywatnosci",
+      "regulamin",
+    ]);
+
+    for (const previous of Object.values(PREVIOUS_LEGAL_DOCUMENTS)) {
+      expect(previous.version).toBe(FIRST_TERMS_VERSION);
+      expect(previous.date).toBe(FIRST_TERMS_EFFECTIVE_DATE);
+      expect(findLegalMarkers([previous])).toEqual([]);
+      expect(previous.markdown).not.toBe(LEGAL_DOCUMENTS[previous.slug].markdown);
+    }
+
+    expect(PREVIOUS_LEGAL_DOCUMENTS.regulamin!.markdown).toContain(
+      "3. Regulamin obowiązuje od 28 listopada 2026 r.",
+    );
+    expect(PREVIOUS_LEGAL_DOCUMENTS.regulamin!.markdown).not.toContain("skrytka");
+  });
+
+  it("put the rules of the cards of version 1.2 in the terms and the policy", () => {
+    const terms = LEGAL_DOCUMENTS.regulamin.markdown;
+    const policy = LEGAL_DOCUMENTS["polityka-prywatnosci"].markdown;
+
+    expect(terms).toContain("**skrytka**");
+    expect(terms).toContain("Karta legendarna nie jest dowodem obecności w miejscu");
+    expect(terms).toContain("10. Karta legendarna przyznana zgodnie z zasadami wydarzenia");
+    expect(terms).toContain("O zmianie poinformujemy w serwisie co najmniej 14 dni");
+    expect(terms).not.toContain("chyba że osobny regulamin wydarzenia stanowi inaczej");
+    expect(policy).toContain("| karta legendarna cofnięta, bo została przyznana przez błąd");
+    expect(policy).toContain("obejmuje także Twoje karty legendarne");
+    expect(policy).not.toMatch(/zapowiedzi wydarzeń/);
   });
 
   it("contain none of the draft notes for the lawyer", () => {
@@ -72,6 +123,20 @@ describe("the texts of the legal pages (K-12, E11-Q12)", () => {
       expect(document.markdown, document.slug).not.toMatch(
         /PRAWNIK|WERSJA ROBOCZA — nie publikować/,
       );
+    }
+  });
+});
+
+describe("the list of changes of version 1.2 (terms, chapter 14 point 2)", () => {
+  it("is shown only to an account that accepted an earlier version", () => {
+    expect(termsChangesFor(false)).toEqual([]);
+    expect(termsChangesFor(true).length).toBeGreaterThanOrEqual(3);
+    expect(termsChangesFor(true).length).toBeLessThanOrEqual(5);
+  });
+
+  it("is written in the form „Ty”, without forms that depend on gender", () => {
+    for (const change of termsChangesFor(true)) {
+      expect(change).not.toMatch(/\b(?:byłeś|byłaś|zamknąłeś|zamknęłaś|wybrałeś|wybrałaś)\b/);
     }
   });
 });

@@ -1645,4 +1645,113 @@ describe("publishing and removing what a file loaded", () => {
     expect(await counts("rem-f")).toEqual({ collections: 0, places: 0, keys: 0 });
     expect(removal(await remove(curator, "rem-f")).every((r) => r.endsWith(":noop"))).toBe(true);
   });
+
+  describe("the mark of a place for events (event_exclusion, D-E6-11 pkt 6)", () => {
+    // The file with the field of one place set (`undefined` takes the field away) and, to have a
+    // change of another field, a new name of the place.
+    const fileWith = (key: string, patch: { exclusion?: string; name?: string }) =>
+      fixture
+        .split("\n")
+        .map((line) => {
+          if (!line.includes(`"import_key":"${key}"`) || !line.includes('"type":"place"')) {
+            return line;
+          }
+
+          const record = JSON.parse(line) as Record<string, unknown>;
+
+          if (patch.exclusion !== undefined) {
+            record.event_exclusion = patch.exclusion;
+          }
+
+          if (patch.name !== undefined) {
+            record.name = patch.name;
+          }
+
+          return JSON.stringify(record);
+        })
+        .join("\n");
+    const markOf = async (slug: string, name: string) =>
+      (
+        await admin$<{ event_exclusion: string }>(
+          `select p.event_exclusion from places p join organizations o on o.id = p.organization_id
+            where o.slug = $1 and p.name = $2`,
+          [slug, name],
+        )
+      )[0]?.event_exclusion;
+
+    it("keeps the mark when the file omits the field, replaces it when named, and gives a new place none", async () => {
+      const { curator } = await newOrg("excl-a");
+      const first = "Miejsce testowe pierwsze";
+      const renamed = "Miejsce testowe pierwsze (zmienione)";
+
+      // A new place with the field: the mark is written; one without the field gets none.
+      done(await load(curator, "excl-a", fileWith("ext:TEST-0001", { exclusion: "memorial" })));
+      expect(await markOf("excl-a", first)).toBe("memorial");
+      expect(await markOf("excl-a", "Miejsce testowe drugie")).toBe("none");
+      expect(await markOf("excl-a", "Miejsce testowe trzecie")).toBe("none");
+
+      // Another field changes in the file, the mark is not named: it stays.
+      done(await load(curator, "excl-a", fileWith("ext:TEST-0001", { name: renamed })));
+      expect(await markOf("excl-a", first)).toBeUndefined();
+      expect(await markOf("excl-a", renamed)).toBe("memorial");
+
+      // An explicit `none` takes the mark off, an explicit new value replaces it.
+      done(
+        await load(
+          curator,
+          "excl-a",
+          fileWith("ext:TEST-0001", { name: renamed, exclusion: "none" }),
+        ),
+      );
+      expect(await markOf("excl-a", renamed)).toBe("none");
+      done(
+        await load(
+          curator,
+          "excl-a",
+          fileWith("ext:TEST-0001", { name: renamed, exclusion: "worship" }),
+        ),
+      );
+      expect(await markOf("excl-a", renamed)).toBe("worship");
+    });
+
+    it("removes a place with its place in the scope of a draft event with --remove", async () => {
+      const { curator, id: orgId } = await newOrg("excl-b");
+
+      done(await load(curator, "excl-b"));
+
+      const [{ id: collectionId }] = await admin$<{ id: string }>(
+        `select id from collections where title = 'Kolekcja testowa dwa' and organization_id = $1`,
+        [orgId],
+      );
+      const third = await placeId("excl-b", "Miejsce testowe trzecie");
+      const [{ id: eventId }] = await admin$<{ id: string }>(
+        `insert into collection_events
+           (collection_id, organization_id, name, starts_at, ends_at, scope)
+         values ($1, $2, 'Noc Muzeów', now() + interval '1 day', now() + interval '26 hours',
+                 'selected_places')
+         returning id`,
+        [collectionId, orgId],
+      );
+
+      await admin$(
+        `insert into collection_event_places (event_id, place_id, organization_id)
+         values ($1, $2, $3)`,
+        [eventId, third, orgId],
+      );
+
+      expect(removal(await remove(curator, "excl-b"))).toEqual([
+        "col:testowa-jeden:removed",
+        "col:testowa-dwa:removed",
+        "ext:TEST-0001:removed",
+        "ext:TEST-0002:removed",
+        "ext:TEST-0003:removed",
+      ]);
+      expect(await placeExists(third)).toBe(false);
+      expect(await admin$(`select 1 from collection_events where id = $1`, [eventId])).toEqual([]);
+      expect(
+        await admin$(`select 1 from collection_event_places where event_id = $1`, [eventId]),
+      ).toEqual([]);
+      expect(await counts("excl-b")).toEqual({ collections: 0, places: 0, keys: 0 });
+    });
+  });
 });

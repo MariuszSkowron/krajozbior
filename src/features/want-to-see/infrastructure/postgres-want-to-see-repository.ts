@@ -27,6 +27,7 @@ type ListRow = {
   address: string;
   savedAt: Date | string;
   visited: boolean;
+  unavailableUntil: string | null;
 };
 
 type ThumbRow = { placeId: string; photoId: string; width: number; height: number };
@@ -37,6 +38,7 @@ export const postgresWantToSeeRepository: WantToSeeRepository = {
     // policy of visits); it is one flag, never a date or a count.
     const rows = await tx.em.execute<ListRow[]>(
       `select p.id, p.name, p.address, w.saved_at as "savedAt",
+              to_char(p.unavailable_until, 'YYYY-MM-DD') as "unavailableUntil",
               exists (
                 select from public.visits v
                  where v.user_id = app_current_user_id() and v.place_id = p.id
@@ -55,6 +57,7 @@ export const postgresWantToSeeRepository: WantToSeeRepository = {
       address: row.address,
       savedAt: new Date(row.savedAt),
       visited: row.visited,
+      unavailableUntil: row.unavailableUntil,
       thumb: null,
     }));
   },

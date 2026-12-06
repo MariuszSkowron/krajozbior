@@ -1,8 +1,10 @@
 import type { Actor } from "@/features/identity/domain/actor";
+import { warsawToday } from "@/lib/time/warsaw-today";
 
 import { MAX_PLACES_PER_COLLECTION } from "../domain/limits";
 import { nextPosition, validateReorder } from "../domain/order";
 import { validatePlaceInput } from "../domain/place";
+import { mergeUnavailability } from "../domain/place-availability";
 import { isUuid } from "../domain/uuid";
 import type { CatalogDeps, CuratorOutcome, PlaceRow } from "./catalog-types";
 import { admitCurator, inCuratorContext } from "./curator-runner";
@@ -97,12 +99,15 @@ export async function addPlace(
   );
 }
 
-// Partial edit merged with the stored place; the version guards a stale save.
+// Partial edit merged with the stored place; the version guards a stale save. The fields of the
+// temporary closure are merged by the presence of the key (`null` takes the closure away, no key
+// leaves it); `now` is the clock for "today in Poland", a parameter so tests can set it.
 export async function updatePlace(
   actor: Actor | null,
   placeId: string,
   input: Readonly<Record<string, unknown>>,
   deps: CatalogDeps,
+  now: Date = new Date(),
 ): Promise<CuratorOutcome<PlaceRow>> {
   const admitted = await admitCurator(actor, deps);
 
@@ -133,6 +138,7 @@ export async function updatePlace(
       address: input.address ?? current.address,
       accessInfo: input.accessInfo ?? current.accessInfo,
       accessRestriction: input.accessRestriction ?? current.accessRestriction,
+      eventExclusion: input.eventExclusion ?? current.eventExclusion,
       latitude: input.latitude ?? current.latitude,
       longitude: input.longitude ?? current.longitude,
       visitRadiusM: input.visitRadiusM ?? current.visitRadiusM,
@@ -142,10 +148,34 @@ export async function updatePlace(
       return { status: "invalid", errors: form.errors } as const;
     }
 
-    const updated = await deps.repository.updatePlace(tx, placeId, version, form.value);
+    const availability = mergeUnavailability(
+      input,
+      {
+        until: current.unavailableUntil,
+        reason: current.unavailableReason,
+        message: current.unavailableMessage,
+      },
+      warsawToday(now),
+    );
+
+    if (availability.kind === "invalid") {
+      return { status: "invalid", errors: availability.errors } as const;
+    }
+
+    const updated = await deps.repository.updatePlace(
+      tx,
+      placeId,
+      version,
+      form.value,
+      availability,
+    );
 
     if (updated === null) {
       return { status: "conflict", reason: "stale_version" } as const;
+    }
+
+    if ("rejected" in updated) {
+      return { status: "invalid", errors: [updated.rejected] } as const;
     }
 
     // A description a person changed is no longer the one the file loaded (D-33).

@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { z } from "zod";
 
 import { isSameOrigin } from "@/features/identity/domain/origin";
@@ -16,6 +17,7 @@ import {
   reserveAttempt,
   signedIn,
 } from "../auth-request";
+import { notifyStaffSignIn } from "../staff-sign-in-notice";
 
 export const dynamic = "force-dynamic";
 
@@ -70,10 +72,29 @@ export async function POST(request: Request) {
     await provider.signOut(request.headers);
 
     // The address kept for the code sign-in (login-email-cookie.ts) must not outlive this one.
-    return await signedIn(request, result, returnTo, [
+    const response = await signedIn(request, result, returnTo, [
       ...(await accountThemeCookies(result.actor)),
       loginEmailClearCookieHeader(),
     ]);
+
+    // Every administrator sign-in is logged (event and role only: never the address, the IP or
+    // the account id) and e-mailed to that account's own address, after the response, so a mail
+    // failure never touches the sign-in.
+    if (result.actor.role === "admin") {
+      console.warn(JSON.stringify({ event: "auth.staff_sign_in", role: result.actor.role }));
+      const address = parsed.data.email;
+      try {
+        after(() => notifyStaffSignIn(address));
+      } catch {
+        // `after` throws outside a request scope; planning the mail must never turn a
+        // successful sign-in into a 503.
+        console.warn(
+          JSON.stringify({ event: "auth.staff_sign_in_notice_failed", reason: "not_scheduled" }),
+        );
+      }
+    }
+
+    return response;
   } catch (error) {
     logFailure("Sign-in", error);
     // Provider or database failure: no session cookie is sent. A session created

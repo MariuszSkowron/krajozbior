@@ -3,6 +3,7 @@
 // położenie urządzenia odkrywcy nie bierze w tym udziału: liczymy od miejsca właśnie odwiedzonego.
 
 import { formatNearbyDistance } from "@/features/catalog/domain/nearby";
+import { closedBadge, closedUntil } from "@/features/catalog/domain/place-availability";
 
 export type NextPlaceCandidate = Readonly<{
   id: string;
@@ -10,7 +11,12 @@ export type NextPlaceCandidate = Readonly<{
   position: number;
   latitude: number;
   longitude: number;
+  /** Last day of a temporary closure ("YYYY-MM-DD"), or `null`; may be in the past. */
+  unavailableUntil: string | null;
 }>;
+
+/** A next goal; `closedUntil` is set only when the place is closed today. */
+export type NextGoal = Readonly<{ id: string; name: string; closedUntil: string | null }>;
 
 const EARTH_RADIUS_KM = 6371.0088;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -30,43 +36,58 @@ function distanceKm(
 
 /**
  * Następne miejsce kolekcji: najbliższe nieodwiedzone od miejsca `from` (równe odległości
- * rozstrzyga numer na liście). Bez `from` pierwsze nieodwiedzone z listy. Gdy wszystkie miejsca są
- * odwiedzone, `null`.
+ * rozstrzyga numer na liście). Bez `from` pierwsze nieodwiedzone z listy. Miejsce tymczasowo
+ * zamknięte w dniu `today` (dzień w Polsce) wybierane jest tylko wtedy, gdy innych nieodwiedzonych
+ * brak: wtedy to, które otwiera się najwcześniej, a wynik niesie dzień końca zamknięcia. Gdy wszystkie miejsca są odwiedzone, `null`.
  */
 export function nextPlaceToVisit(
   places: readonly NextPlaceCandidate[],
   visitedIds: ReadonlySet<string>,
   from: Readonly<{ latitude: number; longitude: number }> | null,
-): Readonly<{ id: string; name: string; km: number | null }> | null {
-  const open = places.filter((place) => !visitedIds.has(place.id));
+  today: string,
+): Readonly<NextGoal & { km: number | null }> | null {
+  const unvisited = places.filter((place) => !visitedIds.has(place.id));
+  const open = unvisited.filter((place) => closedUntil(place.unavailableUntil, today) === null);
+  const pool = open.length > 0 ? open : unvisited;
 
-  if (open.length === 0) {
+  if (pool.length === 0) {
     return null;
   }
 
-  const ranked = [...open].sort(
+  // Only closed places are left: the one that opens first comes first, then the nearest one.
+  const opensFirst = (a: NextPlaceCandidate, b: NextPlaceCandidate) =>
+    open.length > 0 ? 0 : a.unavailableUntil!.localeCompare(b.unavailableUntil!);
+  const ranked = [...pool].sort(
     (a, b) =>
-      (from === null ? 0 : distanceKm(from, a) - distanceKm(from, b)) || a.position - b.position,
+      opensFirst(a, b) ||
+      (from === null ? 0 : distanceKm(from, a) - distanceKm(from, b)) ||
+      a.position - b.position,
   );
   const next = ranked[0]!;
 
-  return { id: next.id, name: next.name, km: from === null ? null : distanceKm(from, next) };
+  return {
+    id: next.id,
+    name: next.name,
+    closedUntil: closedUntil(next.unavailableUntil, today),
+    km: from === null ? null : distanceKm(from, next),
+  };
 }
 
 /**
  * Kolejny cel na Starcie po wizycie: ta sama reguła co na stronie miejsca (najbliższe nieodwiedzone
- * miejsce), liczona od miejsca ostatniej wizyty w kolekcji. Gdy tego miejsca nie ma na liście,
- * pierwsze nieodwiedzone z listy.
+ * niezamknięte miejsce), liczona od miejsca ostatniej wizyty w kolekcji. Gdy tego miejsca nie ma
+ * na liście, pierwsze nieodwiedzone z listy.
  */
 export function nextGoalFromLastVisit(
   places: readonly NextPlaceCandidate[],
   visitedIds: ReadonlySet<string>,
   lastVisitedId: string,
-): Readonly<{ id: string; name: string }> | null {
+  today: string,
+): NextGoal | null {
   const from = places.find((place) => place.id === lastVisitedId) ?? null;
-  const next = nextPlaceToVisit(places, visitedIds, from);
+  const next = nextPlaceToVisit(places, visitedIds, from, today);
 
-  return next === null ? null : { id: next.id, name: next.name };
+  return next === null ? null : { id: next.id, name: next.name, closedUntil: next.closedUntil };
 }
 
 /** Do tylu kilometrów (włącznie) następny cel to „blisko”. */
@@ -77,15 +98,22 @@ export const NEXT_GOAL_NEAR_KM = 15;
  * „Kolejny cel jest blisko: X”, dalej „Kolejny cel: X, 42 km” (bez „stąd”: po wizycie z przeszłości
  * odległość liczy się od miejsca wizyty). Bez znanej odległości „Kolejny cel: X”.
  */
-export function nextGoalParts(km: number | null): Readonly<{ lead: string; trail: string }> {
+export function nextGoalParts(
+  km: number | null,
+  closed: string | null = null,
+): Readonly<{ lead: string; trail: string }> {
+  // A closed place is named only when nothing else is left: the note says until when.
+  const note = closed === null ? "" : `. ${closedBadge(closed)}`;
+
   // The rounded distance decides, so „15 km” is never written beside the threshold.
   if (km !== null && Math.round(km) <= NEXT_GOAL_NEAR_KM) {
-    return { lead: "Kolejny cel jest blisko:", trail: "" };
+    // Next to the note about the closure „jest blisko” would sound like an invitation.
+    return { lead: closed === null ? "Kolejny cel jest blisko:" : "Kolejny cel:", trail: note };
   }
 
   return {
     lead: "Kolejny cel:",
-    trail: km === null ? "" : `, ${formatNearbyDistance(km)}`,
+    trail: `${km === null ? "" : `, ${formatNearbyDistance(km)}`}${note}`,
   };
 }
 

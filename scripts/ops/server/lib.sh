@@ -6,7 +6,8 @@
 #   preamble with KZ_* variables (secrets base64-encoded, never in argv)
 #   + this file + bootstrap.sh or remote.sh + a final `kz_main` call.
 # Secrets therefore exist only in the memory of that one bash process and, for the length of
-# one operator command, in /run/krajozbior/ops.env (RAM, mode 600), which kz_ops removes.
+# one operator command, in a file /run/krajozbior/ops.XXXXXX (RAM, mode 600, own file per
+# call), which kz_ops removes on exit and on a signal.
 #
 # Paths can be overridden for tests (tests/scripts/ops-server-lib.test.ts).
 # Keep this file ASCII-only: the payload is also read by Windows PowerShell 5.1.
@@ -16,6 +17,7 @@
 : "${KZ_PROJECT:=krajozbior}"
 KZ_SRC="$KZ_ROOT/src"
 KZ_ENV="$KZ_ROOT/.env.production"
+# Default path of the variable file; kz_ops replaces it with its own file for each call.
 KZ_OPS_ENV="$KZ_RUN/ops.env"
 KZ_STATE="$KZ_ROOT/state"
 KZ_GATE_DIR="$KZ_ROOT/caddy-gate"
@@ -75,6 +77,9 @@ kz_ops_env_vars() {
     auth:create-admin) echo "DATABASE_OPS_URL DATABASE_AUTH_URL BETTER_AUTH_SECRET BETTER_AUTH_URL AUTH_CLIENT_IP_HEADER" ;;
     auth:throttle) echo "DATABASE_AUTH_URL BETTER_AUTH_SECRET BETTER_AUTH_URL AUTH_CLIENT_IP_HEADER" ;;
     auth:cleanup-abandoned) echo "DATABASE_AUTH_URL BETTER_AUTH_SECRET BETTER_AUTH_URL AUTH_CLIENT_IP_HEADER" ;;
+    # The only command with the mail key: the daily e-mail to the teams (timer krajozbior-report-digest).
+    # No session secret and no sign-in settings: it only sends mail and reads the addresses.
+    reports:digest) echo "DATABASE_AUTH_URL BETTER_AUTH_URL EMAIL_TRANSPORT BREVO_API_KEY EMAIL_FROM" ;;
     news:import) echo "DATABASE_OPS_URL BETTER_AUTH_URL" ;;
     catalog:import) echo "DATABASE_URL DATABASE_OPS_URL BETTER_AUTH_URL" ;;
     photos:fetch) echo "DATABASE_OPS_URL BETTER_AUTH_URL" ;;
@@ -115,8 +120,6 @@ kz_ops_env_write() {
   chmod 600 "$KZ_OPS_ENV"
 }
 
-kz_ops_env_clear() { rm -f "$KZ_OPS_ENV"; }
-
 # docker compose of the server project, from the checked-out commit.
 kz_compose() {
   docker compose -p "$KZ_PROJECT" -f "$KZ_SRC/deploy/compose.yaml" "$@" </dev/null
@@ -133,12 +136,25 @@ kz_ops() {
     shift
   done
   [ "${1:-}" = "--" ] && shift
-  kz_ops_env_write "$command"
-  local status=0
-  KRAJOZBIOR_OPS_ENV_FILE="$KZ_OPS_ENV" kz_compose --profile ops run --rm -T "${run_opts[@]}" \
-    ops npm run --silent "$command" -- "$@" || status=$?
-  kz_ops_env_clear
-  return "$status"
+  # Own file per call (a timer and a deployment may run at the same time), removed on exit and
+  # on a signal. The subshell keeps its traps away from the EXIT trap of the calling script.
+  mkdir -p "$KZ_RUN"
+  (
+    umask 077
+    KZ_OPS_ENV="$(mktemp "$KZ_RUN/ops.XXXXXX")"
+    pid=""
+    trap 'rm -f "$KZ_OPS_ENV"' EXIT
+    # `kill` reaches the background subshell running kz_compose; its child (docker) gets TERM
+    # first, so a manual interrupt does not leave `docker compose run` going.
+    trap '[ -z "$pid" ] || { pkill -TERM -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }; exit 143' INT TERM
+    kz_ops_env_write "$command"
+    KRAJOZBIOR_OPS_ENV_FILE="$KZ_OPS_ENV" kz_compose --profile ops run --rm -T "${run_opts[@]}" \
+      ops npm run --silent "$command" -- "$@" &
+    pid=$!
+    status=0
+    wait "$pid" || status=$?
+    exit "$status"
+  )
 }
 
 # Refuses to continue when a demo flag is named in .env.production or in the merged config.

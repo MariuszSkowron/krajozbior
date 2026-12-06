@@ -3,10 +3,20 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { ACCESS_RESTRICTION_LABELS } from "@/features/catalog/domain/place-access-notice";
+import {
+  ACCESS_RESTRICTION_LABELS,
+  EVENT_EXCLUSION_LABELS,
+} from "@/features/catalog/domain/place-access-notice";
+import {
+  closedUntil,
+  type StoredUnavailability,
+  type UnavailableReason,
+} from "@/features/catalog/domain/place-availability";
 import {
   ACCESS_RESTRICTIONS,
+  EVENT_EXCLUSIONS,
   type AccessRestriction,
+  type EventExclusion,
   PLACE_ACCESS_MAX_LENGTH,
   PLACE_ADDRESS_MAX_LENGTH,
   PLACE_DESCRIPTION_MAX_LENGTH,
@@ -20,7 +30,7 @@ import { searchAddress } from "./address-search";
 import { callApi } from "./curator-api";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
-import { fieldHints, parseNumberField } from "./failure-message";
+import { fieldHint, parseNumberField, withHints } from "./failure-message";
 import {
   describePin,
   formatCoordinate,
@@ -30,6 +40,13 @@ import {
   type PinPosition,
 } from "./place-coordinates";
 import { PlaceMapLoader } from "./place-map-loader";
+import {
+  CLEAR_STATE_BODY,
+  draftBody,
+  initialDraft,
+  type UnavailabilityDraft,
+} from "./place-unavailability-draft";
+import { PlaceUnavailabilityFields } from "./place-unavailability-fields";
 import { useUnsavedChanges } from "./unsaved-changes";
 import { GEOCODE_QUERY_MAX_LENGTH, type GeocodeResult } from "@/features/catalog/domain/geocode";
 
@@ -50,6 +67,7 @@ type PlaceValues = Readonly<{
   address: string;
   accessInfo: string;
   accessRestriction: AccessRestriction;
+  eventExclusion: EventExclusion;
   latitude: number;
   longitude: number;
   visitRadiusM: number;
@@ -57,7 +75,20 @@ type PlaceValues = Readonly<{
 
 type PlaceFormProps = Readonly<
   | { mode: "create"; collectionId: string; collectionPoints: readonly PinPosition[] }
-  | { mode: "edit"; collectionId: string; place: PlaceValues & { id: string; version: number } }
+  | {
+      mode: "edit";
+      collectionId: string;
+      /** Today in Poland (from the server): the limits of the date of the closure. */
+      today: string;
+      place: PlaceValues & {
+        id: string;
+        version: number;
+        unavailableUntil: string | null;
+        unavailableReason: UnavailableReason | null;
+        unavailableMessage: string | null;
+        unavailableSetOn: string | null;
+      };
+    }
 >;
 
 const FIELDS = {
@@ -66,6 +97,10 @@ const FIELDS = {
   address: ["place-address", "Adres"],
   accessInfo: ["place-access", "Dostęp"],
   accessRestriction: ["place-access-restriction", "Wejście na teren"],
+  eventExclusion: ["place-event-exclusion", "Udział w wydarzeniach z kartą specjalną"],
+  unavailableUntil: ["place-unavailable-until", "Do kiedy (włącznie)"],
+  unavailableReason: ["place-unavailable-reason", "Powód"],
+  unavailableMessage: ["place-unavailable-message", "Komunikat dla odkrywców"],
   latitude: ["place-latitude", "Szerokość geograficzna"],
   longitude: ["place-longitude", "Długość geograficzna"],
   visitRadiusM: ["place-radius", "Promień potwierdzania wizyty"],
@@ -102,9 +137,22 @@ function PlaceFields({
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const refused = feedback?.kind === "error" ? feedback.fields : [];
+  // What was sent last: the sentence about hidden characters only when they are the cause.
+  const [sent, setSent] = useState<Readonly<Record<string, string>> | null>(null);
   const hint = (name: keyof typeof FIELDS) =>
-    refused.includes(name) ? fieldHints[name] : undefined;
+    refused.includes(name) ? fieldHint(name, sent) : undefined;
   const stored = props.mode === "edit" ? props.place : null;
+  const today = props.mode === "edit" ? props.today : null;
+  const storedState: StoredUnavailability = {
+    until: stored?.unavailableUntil ?? null,
+    reason: stored?.unavailableReason ?? null,
+    message: stored?.unavailableMessage ?? null,
+  };
+  // Whether the closure lasted when the form was opened (decides what a switched-off state means).
+  const wasActive = today !== null && closedUntil(storedState.until, today) !== null;
+  const [draft, setDraft] = useState<UnavailabilityDraft>(() =>
+    initialDraft(storedState, today ?? ""),
+  );
   const [latitudeText, setLatitudeText] = useState(
     stored === null ? "" : formatCoordinate(stored.latitude),
   );
@@ -133,6 +181,8 @@ function PlaceFields({
   const missingNotice = useRef<HTMLParagraphElement>(null);
   const mapHolder = useRef<HTMLDivElement>(null);
   const focusShowButton = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const clearRequested = useRef(false);
   const coordinatesRefused = ["latitude", "longitude", "visitRadiusM"].some((name) =>
     refused.includes(name),
   );
@@ -155,6 +205,19 @@ function PlaceFields({
       mapHolder.current?.focus();
     }
   }, [mapShown]);
+
+  // A refused closure field takes the focus (the summary above names it too): the first refused
+  // field in the order of the form, when it belongs to the closure part.
+  useEffect(() => {
+    const fields = feedback?.kind === "error" ? feedback.fields : [];
+    const first = (Object.keys(FIELDS) as (keyof typeof FIELDS)[]).find((name) =>
+      fields.includes(name),
+    );
+
+    if (first?.startsWith("unavailable")) {
+      document.getElementById(FIELDS[first][0])?.focus();
+    }
+  }, [feedback]);
 
   // The fields are remounted on a new version: nothing typed is left, so nothing is unsaved.
   useEffect(() => () => setDirty(false), [setDirty]);
@@ -218,6 +281,10 @@ function PlaceFields({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    const clearing = clearRequested.current;
+
+    clearRequested.current = false;
+
     if (pending) {
       return;
     }
@@ -243,12 +310,22 @@ function PlaceFields({
       address: text("address"),
       accessInfo: text("accessInfo"),
       accessRestriction: text("accessRestriction"),
+      eventExclusion: text("eventExclusion"),
       latitude: parseNumberField(text("latitude")),
       longitude: parseNumberField(text("longitude")),
       visitRadiusM: parseNumberField(text("visitRadiusM")),
     };
 
     setPending(true);
+    const sentValues = {
+      name: values.name,
+      description: values.description,
+      address: values.address,
+      accessInfo: values.accessInfo,
+      unavailableMessage: draft.message,
+    };
+
+    setSent(sentValues);
 
     if (props.mode === "create") {
       const result = await callApi<{ placeId?: string } | null>(
@@ -272,7 +349,7 @@ function PlaceFields({
         return;
       }
 
-      onFeedback(failed(result.failure));
+      onFeedback(failed(withHints(result.failure, sentValues)));
       setPending(false);
 
       return;
@@ -281,6 +358,7 @@ function PlaceFields({
     const result = await callApi("PATCH", `/api/curator/places/${props.place.id}`, "place", {
       version: props.place.version,
       ...values,
+      ...(clearing ? CLEAR_STATE_BODY : draftBody(draft, wasActive)),
     });
 
     if (result.ok) {
@@ -289,12 +367,24 @@ function PlaceFields({
       router.push(`/curator/collections/${props.collectionId}?saved=${props.place.id}`);
     } else {
       setPending(false);
-      onFeedback(failed(result.failure));
+      onFeedback(failed(withHints(result.failure, sentValues)));
     }
+  }
+
+  // "Miejsce znów otwarte" saves the whole form (nothing typed is lost) with the closure taken
+  // away, the same way and with the same checks as "Zapisz zmiany".
+  function clearState() {
+    if (pending || props.mode !== "edit") {
+      return;
+    }
+
+    clearRequested.current = true;
+    formRef.current?.requestSubmit();
   }
 
   return (
     <form
+      ref={formRef}
       className={styles.form}
       onSubmit={submit}
       onChange={(event) => {
@@ -392,6 +482,36 @@ function PlaceFields({
           </select>
         )}
       </Field>
+      <Field
+        id={FIELDS.eventExclusion[0]}
+        label={FIELDS.eventExclusion[1]}
+        help="Miejsca kultu, miejsca pamięci i tereny wojskowe nie biorą udziału w wydarzeniach z kartą specjalną i nie dają karty."
+        invalidHint={hint("eventExclusion")}
+      >
+        {(aria) => (
+          <select {...aria} name="eventExclusion" defaultValue={stored?.eventExclusion ?? "none"}>
+            {EVENT_EXCLUSIONS.map((value) => (
+              <option key={value} value={value}>
+                {EVENT_EXCLUSION_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      {today === null ? null : (
+        <PlaceUnavailabilityFields
+          draft={draft}
+          onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+          stored={storedState}
+          setOn={stored?.unavailableSetOn ?? null}
+          today={today}
+          refused={refused}
+          sent={sent}
+          active={wasActive}
+          busy={pending}
+          onClear={() => void clearState()}
+        />
+      )}
       <fieldset className={styles.fieldset}>
         <legend>Położenie miejsca</legend>
         <div className={styles.addressSearch}>

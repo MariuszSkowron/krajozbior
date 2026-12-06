@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { BrandMark } from "../icons/icons";
+import { Logo } from "./logo";
 import { LegendaryEmblem } from "./legendary-emblems";
 import styles from "./legendary-card.module.css";
 
@@ -199,7 +199,7 @@ export function LegendaryCard({
             ) : (
               <span className={styles.emblem} aria-hidden="true">
                 {kind === "welcome" ? (
-                  <BrandMark className={styles.brandMark} />
+                  <Logo variant="mark" className={styles.brandMark} />
                 ) : (
                   <LegendaryEmblem category={category} />
                 )}

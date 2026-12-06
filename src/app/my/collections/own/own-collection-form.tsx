@@ -87,7 +87,8 @@ function Fields({
         ? hasForbiddenCharacter(sent.title, false)
         : name === "summary" && hasForbiddenCharacter(sent.summary, true));
 
-    return hidden ? `${HINTS[name]} ${HIDDEN_CHARACTERS_MESSAGE}` : HINTS[name];
+    // The real cause, as in the curator panel: the same sentence, no word about length.
+    return hidden ? HIDDEN_CHARACTERS_MESSAGE : HINTS[name];
   };
 
   async function submit(event: FormEvent<HTMLFormElement>) {

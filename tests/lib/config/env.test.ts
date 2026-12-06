@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  isEventsAnnounceEnabled,
   isPlaceReportsEnabled,
+  isReportDigestEnabled,
+  parseReportDigestEnv,
   mediaRootWarning,
   parseAuthEnv,
   parseMediaEnv,
@@ -262,6 +265,51 @@ describe("MEDIA_ROOT (E4 5.11.1)", () => {
     const warning = mediaRootWarning({ MEDIA_ROOT: "media" }, () => "ok");
 
     expect(warning).toContain("not an absolute path");
+  });
+});
+
+describe("the switch of announcing events (EVENTS_ANNOUNCE_ENABLED)", () => {
+  it("is off unless the value is exactly true", () => {
+    expect(isEventsAnnounceEnabled({})).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "false" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "1" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "TRUE" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "true" })).toBe(true);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: " true " })).toBe(true);
+  });
+});
+
+describe("the daily e-mail about new reports (reports:digest)", () => {
+  it("is off unless the value is exactly true", () => {
+    expect(isReportDigestEnabled({})).toBe(false);
+    expect(isReportDigestEnabled({ FEATURE_REPORT_DIGEST: "" })).toBe(false);
+    expect(isReportDigestEnabled({ FEATURE_REPORT_DIGEST: "false" })).toBe(false);
+    expect(isReportDigestEnabled({ FEATURE_REPORT_DIGEST: "TRUE" })).toBe(false);
+    expect(isReportDigestEnabled({ FEATURE_REPORT_DIGEST: "true" })).toBe(true);
+    expect(isReportDigestEnabled({ FEATURE_REPORT_DIGEST: " true " })).toBe(true);
+  });
+
+  it("reads the connection of the sign-in role and the site address, and nothing else", () => {
+    const source = {
+      DATABASE_AUTH_URL: "postgres://auth:x@db:5432/krajozbior",
+      BETTER_AUTH_URL: "https://krajozbior.example.com",
+      BETTER_AUTH_SECRET: "must-not-be-needed-or-returned-0123456789",
+    };
+
+    expect(parseReportDigestEnv(source)).toEqual({
+      DATABASE_AUTH_URL: source.DATABASE_AUTH_URL,
+      BETTER_AUTH_URL: source.BETTER_AUTH_URL,
+    });
+  });
+
+  it("names the wrong variables, never their values", () => {
+    const error = getError(() =>
+      parseReportDigestEnv({ DATABASE_AUTH_URL: "not a url secret", BETTER_AUTH_URL: "ftp://x" }),
+    );
+
+    expect(error.message).toBe("Invalid server configuration: DATABASE_AUTH_URL, BETTER_AUTH_URL");
+    expect(error.message).not.toContain("secret");
   });
 });
 

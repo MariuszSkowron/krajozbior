@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import "@/design-system/tokens/tokens.css";
 import "@/design-system/theme/theme.css";
 
-import { BrandMark } from "@/design-system/icons/icons";
+import { Logo } from "@/design-system/components/logo";
 
 import styles from "./app-shell.module.css";
 import { geist, geistMono, instrumentSerif } from "./fonts";
@@ -47,7 +47,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: ReactNode;
 }>) {
-  const { role, curatorOrganizations } = await shellAccount();
+  const { role, curatorOrganizations, staff } = await shellAccount();
   const theme = await requestTheme();
   // Until the current terms are accepted a signed-in account sees only the "Zanim zaczniesz"
   // screen and the logout button; the legal pages stay readable (F-K3, E11-Q4 A). The layout
@@ -72,9 +72,9 @@ export default async function RootLayout({
         </a>
         <div className={styles.top}>
           <header className={styles.header}>
-            <Link className={styles.brand} href="/">
-              <BrandMark className={styles.brandMark} />
-              <span className={styles.brandName}>Krajozbiór</span>
+            <Link className={styles.brand} href="/" aria-label="Krajozbiór">
+              <Logo variant="horizontal" className={styles.logoWide} />
+              <Logo variant="mark" className={styles.logoMark} />
             </Link>
             <div className={styles.headerEnd}>
               <ThemeSwitch theme={theme} />
@@ -91,7 +91,7 @@ export default async function RootLayout({
           {termsAccepted ? (
             children
           ) : (
-            <TermsGuard photo={gatePhoto} acceptedBefore={acceptedBefore}>
+            <TermsGuard photo={gatePhoto} acceptedBefore={acceptedBefore} staff={staff}>
               {children}
             </TermsGuard>
           )}

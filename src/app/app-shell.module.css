@@ -114,19 +114,21 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--size-touch-min);
-  color: var(--color-text-strong);
-  font-family: var(--font-family-display);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-regular);
   text-decoration: none;
-  gap: var(--space-sm);
 }
 
-.brandMark {
-  flex: none;
-  width: 1.2em;
-  height: 1.2em;
-  color: var(--color-brand-accent);
+/*
+ * Logo w nagłówku (marka/logo/README): poziome z napisem (2 rem = 32 px), na wąskim ekranie
+ * sam znak (2,25 rem = 36 px; cel dotyku 44 px daje wysokość odnośnika, a od 360 px też min-width). Nazwę „Krajozbiór” niesie `aria-label` odnośnika; oba rysunki są ukryte
+ * dla czytników. Próg przełączenia jest w bloku @media niżej.
+ */
+.logoWide {
+  block-size: 2rem;
+}
+
+.logoMark {
+  display: none;
+  block-size: 2.25rem;
 }
 
 /*
@@ -459,16 +461,6 @@
 }
 
 /*
- * Najwęższe telefony (320 px): mniejsze odstępy utrzymują nagłówek w jednym wierszu.
- */
-@media (max-width: 22.49rem) {
-  .header {
-    column-gap: var(--space-sm);
-    padding-inline: var(--space-sm);
-  }
-}
-
-/*
  * Telefon: stopka jest ostatnia na stronie, więc dolny pasek (albo przypięty przycisk) nie
  * może jej zasłaniać; zmienna z wysokością paska jest ustawiona tylko wtedy, gdy pasek jest.
  */
@@ -744,19 +736,24 @@
 }
 
 /*
- * Telefon (do ok. 430 px): gość ma w nagłówku cztery elementy (nazwa, motyw, „Aktualności”,
- * „Zaloguj się”). Mniejsze odstępy i nazwa o stopień mniejsza trzymają je w jednym rzędzie od
- * 360 px; wysokość celów zostaje 44 px, szerokość też (ikona motywu ma min-width 44 px).
+ * Telefon i mały tablet (do 768 px, próg 48 rem jak reszta powłoki): gość ma w nagłówku pięć
+ * elementów (logo, motyw, „Kolekcje”, „Aktualności”, „Zaloguj się”, od 640 px też „Załóż konto”).
+ * Logo poziome jest za szerokie, więc zostaje sam znak; mniejsze odstępy trzymają całość
+ * w jednym rzędzie od 320 px; wysokość celów zostaje 44 px, szerokość też (ikona motywu ma
+ * min-width 44 px).
  */
-@media (max-width: 26.8rem) {
+@media (max-width: 47.99rem) {
   .header {
     column-gap: var(--space-xs);
     padding-inline: var(--space-sm);
   }
 
-  .brand {
-    gap: var(--space-xs);
-    font-size: var(--font-size-md);
+  .logoWide {
+    display: none;
+  }
+
+  .logoMark {
+    display: block;
   }
 
   .headerEnd,
@@ -771,19 +768,12 @@
   .accountAction {
     padding-inline: var(--space-sm);
   }
-}
 
-/*
- * Gość na telefonie ma w nagłówku pięć elementów (znak, motyw, „Kolekcje”, „Aktualności”,
- * „Zaloguj się”) bez wordmarku mieszczą się w jednym rzędzie od 360 px; znak z celem dotyku
- * 44 px zostaje, a napis jest dalej nazwą dostępną odnośnika.
- */
-@media (max-width: 26.8rem) {
   .shell:not(.withNav) .header {
     padding-inline: var(--space-sm);
   }
 
-  .shell:not(.withNav) .brand {
+  .brand {
     justify-content: center;
     min-width: var(--size-touch-min);
   }
@@ -793,7 +783,8 @@
     font-size: var(--font-size-sm);
   }
 
-  .shell:not(.withNav) .brandName {
+  /* Wąskie nagłówki: sama ikona, napis zostaje w DOM jako nazwa dostępna (ukryty wizualnie). */
+  .themeText {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -803,14 +794,46 @@
   }
 }
 
-/* Najwęższe nagłówki: sama ikona, napis zostaje w DOM jako nazwa dostępna (ukryty wizualnie). */
-@media (max-width: 26.8rem) {
-  .themeText {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    white-space: nowrap;
-    clip-path: inset(50%);
+/*
+ * Najwęższe telefony (poniżej 360 px): pięć elementów gościa nie mieści się w jednym rzędzie
+ * przy zwykłych odstępach, więc znika odstęp między nimi i część wypełnienia. Wysokość celów
+ * zostaje 44 px; szerokość znaku (36 px) jest tu mniejsza niż 44 px (WCAG 2.5.8: co najmniej 24 px).
+ * Najmniejszy token to --space-xs (4 px); połowa tej wartości jest wyjątkiem tylko tutaj,
+ * bo przy 320 px nie ma miejsca na więcej. Obwódka fokusu leży wewnątrz pola elementu,
+ * więc nie zachodzi na sąsiada. Dotyczy tylko gościa: zalogowany ma inne elementy w nagłówku.
+ * Blok stoi po bloku do 48 rem, żeby go nadpisać.
+ */
+@media (max-width: 22.49rem) {
+  .shell:not(.withNav) .header {
+    column-gap: 0;
+    padding-inline: calc(var(--space-xs) / 2);
+  }
+
+  .shell:not(.withNav) .brand {
+    min-width: 2.25rem;
+  }
+
+  .shell:not(.withNav) .headerEnd,
+  .shell:not(.withNav) .account {
+    column-gap: 0;
+  }
+
+  .shell:not(.withNav) .themeButton {
+    padding-inline: 0;
+  }
+
+  .shell:not(.withNav) .headerLink {
+    padding-inline: calc(var(--space-xs) / 2);
+  }
+
+  .shell:not(.withNav) .accountAction {
+    padding-inline: var(--space-xs);
+  }
+
+  .shell:not(.withNav) .brand:focus-visible,
+  .shell:not(.withNav) .themeButton:focus-visible,
+  .shell:not(.withNav) .headerLink:focus-visible,
+  .shell:not(.withNav) .accountAction:focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
   }
 }

@@ -67,6 +67,16 @@ async function populate(user: { id: string; email: string }) {
      values ($1, $2, 'on_site', $3)`,
     [user.id, placeId, randomUUID()],
   );
+  // A legendary card (E6-3a): the application cannot insert one, so it is placed as the owner of
+  // the data does; the account deletion removes it with the rest.
+  await admin$(
+    `insert into public.legendary_cards
+       (user_id, place_id, event_name, collection_title, place_name, card_category,
+        event_starts_at, event_ends_at, granted_at)
+     values ($1, $2, 'Noc Muzeów', 'Kolekcja', 'Miejsce', 'krajozbior',
+             now() - interval '2 hours', now() + interval '2 hours', now())`,
+    [user.id, placeId],
+  );
   await as(
     user,
     `insert into public.saved_collections (user_id, collection_id) values (app_current_user_id(), ?)`,

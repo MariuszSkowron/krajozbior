@@ -80,6 +80,22 @@ describe("decidePlace", () => {
     expect(decidePlace(placeKey, null, wantedPlace)).toBe("kept_manual_delete");
   });
 
+  it("does not take a temporary closure of the stored place into the comparison", () => {
+    // The closure is day-to-day handling, not content of the file: loading the file again
+    // neither overwrites nor clears it, and a place that differs only by it stays unchanged.
+    const closed = {
+      version: 2,
+      content: {
+        ...wantedPlace,
+        unavailableUntil: "2027-01-15",
+        unavailableReason: "works",
+        unavailableMessage: "Trwa remont dachu wieży.",
+      },
+    } as unknown as StoredPlace;
+
+    expect(decidePlace(placeKey, closed, wantedPlace)).toBe("noop");
+  });
+
   it("keeps a place whose version moved", () => {
     expect(decidePlace(placeKey, storedPlace({}, 3), wantedPlace)).toBe("kept_manual_edit");
   });
@@ -99,6 +115,39 @@ describe("decidePlace", () => {
     { visitRadiusM: 300 },
   ])("updates when a field differs (%o)", (over) => {
     expect(decidePlace(placeKey, storedPlace(over), wantedPlace)).toBe("update");
+  });
+
+  // D-E6-11 pkt 6: a file without the mark never changes it; an explicit value does.
+  describe("the mark of a place for events", () => {
+    it("leaves a marked place alone when the file does not name the mark", () => {
+      expect(decidePlace(placeKey, storedPlace({ eventExclusion: "memorial" }), wantedPlace)).toBe(
+        "noop",
+      );
+    });
+
+    it("sees no change when the named mark is the stored one", () => {
+      expect(
+        decidePlace(placeKey, storedPlace({ eventExclusion: "memorial" }), {
+          ...wantedPlace,
+          eventExclusion: "memorial",
+        }),
+      ).toBe("noop");
+    });
+
+    it("updates when the file names another mark, `none` included", () => {
+      expect(
+        decidePlace(placeKey, storedPlace({ eventExclusion: "memorial" }), {
+          ...wantedPlace,
+          eventExclusion: "none",
+        }),
+      ).toBe("update");
+      expect(
+        decidePlace(placeKey, storedPlace({ eventExclusion: "none" }), {
+          ...wantedPlace,
+          eventExclusion: "military",
+        }),
+      ).toBe("update");
+    });
   });
 });
 

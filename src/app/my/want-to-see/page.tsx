@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { getRequestActor, logReadFailure, loginHref } from "@/app/request-actor";
 import { PlaceTile } from "@/app/collections/[slug]/place-tile";
 import albumStyles from "@/app/collections/[slug]/album.module.css";
+import { closedUntil } from "@/features/catalog/domain/place-availability";
+import { warsawToday } from "@/lib/time/warsaw-today";
 import { listWantToSee } from "@/features/want-to-see/application/want-to-see";
 import { formatSavedDate } from "@/features/want-to-see/domain/saved-date";
 import { getWantToSeeDeps } from "@/features/want-to-see/infrastructure/want-to-see-deps";
@@ -39,6 +41,7 @@ export default async function WantToSeePage() {
   }
 
   const places = result.value;
+  const today = warsawToday(new Date());
 
   return (
     <div className={`content-width-wide ${catalog.page}`}>
@@ -64,7 +67,11 @@ export default async function WantToSeePage() {
             {places.map((place, index) => (
               <PlaceTile
                 key={place.id}
-                place={{ ...place, position: index + 1 }}
+                place={{
+                  ...place,
+                  position: index + 1,
+                  closedUntil: closedUntil(place.unavailableUntil, today),
+                }}
                 state={place.visited ? "on_site" : "todo"}
                 plain
                 note={`Zapisano: ${formatSavedDate(place.savedAt)}`}

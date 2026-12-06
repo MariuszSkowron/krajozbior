@@ -38,14 +38,6 @@ function ringTicks(opts: {
   return out;
 }
 
-/** Kropki rozmieszczone równo na okręgu. */
-function ringDots(count: number, radius: number, size: number, className: string): ReactNode[] {
-  return Array.from({ length: count }, (_, i) => {
-    const [cx, cy] = pt(radius, (360 / count) * i);
-    return <circle key={i} className={className} cx={cx} cy={cy} r={size} />;
-  });
-}
-
 /** Czteroramienna iskra z dwóch kresek (gwiazdka w pasie Nocy kultury). */
 function sparkle(x: number, y: number, size: number, key: string, className: string): ReactNode {
   return (
@@ -100,17 +92,6 @@ function spiralPath(cx: number, cy: number, radiusStart: number, radiusEnd: numb
     points.push(`${r1(cx + radius * Math.cos(angle))} ${r1(cy + radius * Math.sin(angle))}`);
   }
   return `M${points.join("L")}`;
-}
-
-/** Nieregularna poziomica: promień zmienia się łagodnie z kątem (jak linia na mapie terenu). */
-function contourPath(radius: number, phase: number, amplitude: number): string {
-  const points: string[] = [];
-  for (let angle = 0; angle < 360; angle += 10) {
-    const a = (angle * Math.PI) / 180;
-    const wobble = 1 + amplitude * (Math.sin(3 * a + phase) + 0.5 * Math.sin(2 * a + 2 * phase));
-    points.push(pt(radius * wobble, angle).join(" "));
-  }
-  return `M${points.join("L")}Z`;
 }
 
 /** Kokarda: krawędź z 16 łuków wokół środka (cx, cy). */
@@ -275,21 +256,30 @@ function TrailCommunity({ main, detail, dot }: DrawProps) {
   );
 }
 
-function Krajozbior({ main, detail, dot }: DrawProps) {
-  const [tx, ty] = pt(19, 0);
+// Znak marki w wersji liniowej: trzy baszty w ramie i dwie drogi, kontury z pliku marki
+// `kontur-grawer.svg` (układ 800 × 800, proporcji nie zmieniamy). Sam obrys w jednej barwie
+// akcentu, jak pozostałe emblematy; grubość linii nadaje klasa `markLine`.
+const MARK_OUTLINES = [
+  "M170 140H322V162H192V540H170Z",
+  "M478 140H630V540H608V162H478Z",
+  "M217 238H239V252H253V238H275V252H289V238H311V300L299 312L229 321L217 300Z",
+  "M229 329L299 320L312 503H216Z",
+  "M489 238H511V252H525V238H547V252H561V238H583V300L571 312L501 321L489 300Z",
+  "M501 329L571 320L584 503H488Z",
+  "M338 112H366V128H386V112H414V128H434V112H462V192L446 206L354 218L338 192Z",
+  "M354 226L446 214L464 504L422 508V448A22 22 0 0 0 378 448V508L336 504Z",
+  "M378 508C275 516 195 542 150 580C114 610 106 652 135 690H275C220 662 195 632 202 598C209 564 275 528 378 516Z",
+  "M584 511C510 517 422 527 372 550C330 570 336 604 396 624C460 645 515 662 544 690H684C642 646 565 628 488 612C415 596 396 575 424 556C456 536 522 522 584 517Z",
+];
+
+function Krajozbior() {
+  // Znak (578 jednostek) skalowany do ok. 70 jednostek siatki; środek znaku w środku siatki.
   return (
-    <>
-      <circle className={main} cx={C} cy={C} r={9} />
-      <circle className={dot} cx={C} cy={C} r={2.8} />
-      <path className={main} d={contourPath(19, 0.4, 0.05)} />
-      <path className={main} d={contourPath(29.5, 1.7, 0.07)} />
-      <path className={main} d={contourPath(40, 3.1, 0.06)} />
-      <path
-        className={detail}
-        d={`M${r1(tx - 3.6)} ${r1(ty - 1)}L${tx} ${r1(ty - 6.5)}L${r1(tx + 3.6)} ${r1(ty - 1)}Z`}
-      />
-      {ringDots(24, 51, 1.4, dot)}
-    </>
+    <g transform={`translate(${C} ${C}) scale(0.12) translate(-395 -401)`}>
+      {MARK_OUTLINES.map((d) => (
+        <path key={d} className={styles.markLine} d={d} />
+      ))}
+    </g>
   );
 }
 

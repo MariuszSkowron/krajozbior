@@ -7,8 +7,19 @@
 export const VISIT_KINDS = ["on_site", "past"] as const;
 export const DATE_PRECISIONS = ["day", "month", "year", "unknown"] as const;
 
+/** Why the cards of a saved visit were held back (the visit itself is saved); frozen with the function. */
+export const CARD_WITHHELD_REASONS = ["daily_limit", "implausible_travel", "error"] as const;
+export type CardWithheldReason = (typeof CARD_WITHHELD_REASONS)[number];
+
+/** The cards of a saved visit (PRIV: the explorer's own): new ones, held ones and the reason to hold. */
+export type VisitCards = Readonly<{
+  granted: readonly Readonly<{ id: string; eventName: string }>[];
+  alreadyHeld: readonly Readonly<{ eventName: string }>[];
+  withheld: CardWithheldReason | null;
+}>;
+
 export type VisitOutcome =
-  | Readonly<{ result: "recorded"; distanceM: number }>
+  | Readonly<{ result: "recorded"; distanceM: number; cards: VisitCards }>
   | Readonly<{ result: "out_of_range"; distanceM: number }>
   | Readonly<{ result: "inaccurate"; accuracyM: number }>
   | Readonly<{ result: "not_found" }>;
@@ -38,23 +49,112 @@ export function formatDistance(distanceM: number): string {
  * caller passes the value it just sent, and it is only shown in the answer.
  */
 export function toVisitOutcome(
-  row: Readonly<{ result: string; distance_m: number | null }>,
+  row: Readonly<{
+    result: string;
+    distance_m: number | null;
+    cards: unknown;
+    cards_withheld: string | null;
+  }>,
   accuracyM: number,
 ): VisitOutcome {
   switch (row.result) {
     case "recorded":
+      if (row.distance_m === null) {
+        throw new Error("The visit function returned no distance");
+      }
+
+      return {
+        result: "recorded",
+        distanceM: row.distance_m,
+        cards: toVisitCards(row.cards, row.cards_withheld),
+      };
     case "out_of_range":
       if (row.distance_m === null) {
         throw new Error("The visit function returned no distance");
       }
 
-      return { result: row.result, distanceM: row.distance_m };
+      return { result: "out_of_range", distanceM: row.distance_m };
     case "inaccurate":
       return { result: "inaccurate", accuracyM: Math.round(accuracyM) };
     case "not_found":
       return { result: "not_found" };
     default:
       throw new Error("The visit function returned an unknown result");
+  }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const textOf = (value: unknown): string => {
+  if (typeof value !== "string" || value === "") {
+    throw new Error("The visit function returned a malformed card list");
+  }
+
+  return value;
+};
+
+const entriesOf = (value: unknown): readonly Record<string, unknown>[] => {
+  if (!Array.isArray(value) || !value.every(isRecord)) {
+    throw new Error("The visit function returned a malformed card list");
+  }
+
+  return value;
+};
+
+/**
+ * Turns the `cards` and `cards_withheld` columns of a recorded visit into the typed value: the
+ * shape is `{ granted: [{ card_id, event_name }], already_held: [{ event_name }] }`. Anything else
+ * is a fault of the function, not of the person, so it throws (the visit then rolls back and the
+ * same client id can be sent again).
+ */
+export function toVisitCards(cards: unknown, withheld: string | null): VisitCards {
+  if (withheld !== null && !(CARD_WITHHELD_REASONS as readonly string[]).includes(withheld)) {
+    throw new Error("The visit function returned an unknown card reason");
+  }
+
+  if (!isRecord(cards)) {
+    throw new Error("The visit function returned no card list");
+  }
+
+  return {
+    granted: entriesOf(cards.granted).map((entry) => ({
+      id: textOf(entry.card_id),
+      eventName: textOf(entry.event_name),
+    })),
+    alreadyHeld: entriesOf(cards.already_held).map((entry) => ({
+      eventName: textOf(entry.event_name),
+    })),
+    withheld: withheld as CardWithheldReason | null,
+  };
+}
+
+/** No cards from this visit: a repeated request (the card is in the stash, not a second time as new). */
+export const NO_CARDS: VisitCards = { granted: [], alreadyHeld: [], withheld: null };
+
+/**
+ * What the explorer reads about the cards right after a saved visit, one line each. No link to the
+ * stash yet (it comes with E6-4). The name of the event is the name the curator gave it.
+ */
+export function visitCardLines(cards: VisitCards): readonly string[] {
+  const lines = [
+    ...cards.granted.map((card) => `Masz nową kartę: ${card.eventName}`),
+    ...cards.alreadyHeld.map((card) => `Masz już kartę tego wydarzenia: ${card.eventName}`),
+  ];
+
+  switch (cards.withheld) {
+    case "implausible_travel":
+      return [
+        ...lines,
+        "Tym razem bez karty: poprzednie miejsce jest za daleko jak na tak krótki czas.",
+      ];
+    case "daily_limit":
+      return [...lines, "Dziś nie dostaniesz już więcej kart legendarnych."];
+    case "error":
+      // The visit is saved and a new request with the same id never grants a card, so no promise.
+      return [...lines, "Wizyta jest zapisana, ale karty nie udało się dodać."];
+    case null:
+      return lines;
   }
 }
 

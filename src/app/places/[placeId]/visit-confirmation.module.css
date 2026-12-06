@@ -160,6 +160,28 @@
   font-size: var(--font-size-sm);
 }
 
+/* Zamknięcie miejsca przy przycisku wizyty: jedna krótka linia, tekst (nie sam kolor). */
+.closedNote {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
+}
+
+/* Na komputerze data stoi już w ramce nad wizytą: druga linia tylko tam, gdzie pasek jest przypięty. */
+@media (min-width: 48rem) {
+  .closedNote {
+    display: none;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .dock > .closedNote {
+    margin: 0 0 var(--space-xs);
+    text-align: center;
+  }
+}
+
 /* Komunikat ze stanem: tło karty, krawędź w kolorze stanu; pusty komunikat nie zajmuje miejsca. */
 .feedbackWarning:not(:empty),
 .feedbackDanger:not(:empty) {
@@ -178,6 +200,12 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  font-weight: var(--font-weight-strong);
+}
+
+/* Karta z tej wizyty albo powód jej braku: zwykły tekst pod potwierdzeniem, jedna linia na kartę. */
+.cardLine {
+  margin: var(--space-xs) 0 0;
   font-weight: var(--font-weight-strong);
 }
 

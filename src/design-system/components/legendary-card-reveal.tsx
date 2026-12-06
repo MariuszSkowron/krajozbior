@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { BrandMark } from "../icons/icons";
+import { Logo } from "./logo";
 import {
   LegendaryCard,
   legendaryCategoryLabel,
@@ -161,7 +161,7 @@ export function LegendaryCardReveal({
           >
             <span className={styles.veilEmblem} aria-hidden="true">
               {card.kind === "welcome" ? (
-                <BrandMark className={styles.veilBrandMark} />
+                <Logo variant="mark" className={styles.veilBrandMark} />
               ) : (
                 <LegendaryEmblem category={card.category ?? "krajozbior"} />
               )}

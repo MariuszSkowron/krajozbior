@@ -40,6 +40,8 @@ KZ_IMPORT_DIR=""
 
 kz_cleanup() {
   rm -f "$KZ_OPS_ENV" "$KZ_RUN/pg-bootstrap" "$KZ_RUN/restore.key"
+  # Files of kz_ops left after SIGKILL; only old ones, a timer may be running right now.
+  find "$KZ_RUN" -maxdepth 1 -name 'ops.??????' -mmin +60 -delete 2>/dev/null || true
   kz_import_clear
   if [ -n "$KZ_RESTORE_COMMIT" ]; then
     (kz_checkout "$KZ_RESTORE_COMMIT") >/dev/null 2>&1 &&

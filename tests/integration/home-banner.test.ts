@@ -198,6 +198,38 @@ describe("home banner pool", () => {
     });
   }
 
+  // A place closed for a while is not recommended on the start page; the last day is still a
+  // closed day, and the day after it the place is drawn again.
+  it("never draws a place that is temporarily closed as the banner, and draws it again once it ended", async () => {
+    const qid = "Q170";
+    const { placeId } = await ready(qid);
+    const closeUntil = (offsetDays: number) =>
+      admin$(
+        `update public.places
+            set unavailable_until = public.app_warsaw_date(now()) + $2::int,
+                unavailable_reason = 'works', unavailable_message = 'Trwa remont dachu wieży.'
+          where id = $1`,
+        [placeId, offsetDays],
+      );
+
+    await closeUntil(3);
+    expect(await getHomeBanner(deps, () => 0, pool(qid))).toBeNull();
+
+    await closeUntil(0);
+    expect(await getHomeBanner(deps, () => 0, pool(qid))).toBeNull();
+
+    // The state expired by itself: yesterday was the last day. The trigger refuses such a date
+    // for everybody, so it is switched off for this one update.
+    await admin$(`alter table public.places disable trigger places_unavailability`);
+    try {
+      await closeUntil(-1);
+    } finally {
+      await admin$(`alter table public.places enable trigger places_unavailability`);
+    }
+
+    expect(await getHomeBanner(deps, () => 0, pool(qid))).toMatchObject({ placeId });
+  });
+
   it("does not choose a place whose photo is not ready", async () => {
     const placeId = await place(orgA, "Q112");
 

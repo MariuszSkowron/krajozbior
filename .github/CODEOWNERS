@@ -86,6 +86,40 @@
 /src/features/catalog/             @MariuszSkowron
 /tests/features/catalog/           @MariuszSkowron
 
+# Wydarzenia z kartą specjalną (E6; dane Publiczne po ogłoszeniu, inaczej CUR) i karty legendarne
+# (dane PRIV, tabela `legendary_cards` od E6-3a): moduł, testy domeny, test charakteryzujący
+# wyzwalacze poziomu polecenia, testy odmowy dostępu do wydarzeń i kart oraz test kontraktu
+# funkcji wizyty (kształt wyniku i próg D-64). Migracje (/src/lib/db/) i trasy (/src/app/api/)
+# mają już właściciela, a testy dostępu przez /tests/integration/; jawnie, żeby wpis nie zniknął.
+# Moduł kart (/src/features/cards/) dojdzie z E6-4 i dopisze tu swoją ścieżkę.
+/src/features/events/              @MariuszSkowron
+/tests/features/events/            @MariuszSkowron
+/tests/integration/events-*.test.ts @MariuszSkowron
+/tests/integration/legendary-cards-*.test.ts @MariuszSkowron
+/tests/integration/visit-function-contract.test.ts @MariuszSkowron
+/tests/support/card-fixtures.ts    @MariuszSkowron
+# E6-3c: cofanie kart legendarnych przez operatora (polecenie `ops:revoke-cards`, funkcje bazy
+# w migracji pod /src/lib/db/, instrukcja w /docs/deployment.md; jawnie, żeby wpisy nie zniknęły).
+/scripts/ops-revoke-cards.ts       @MariuszSkowron
+/src/features/events/application/ops-revoke-cards-command.ts @MariuszSkowron
+/src/features/events/infrastructure/postgres-ops-revoke-cards.ts @MariuszSkowron
+/src/features/events/domain/revoke-window.ts @MariuszSkowron
+# E6-2: pasek wydarzenia na stronie kolekcji i miejsca (odczyt publiczny), zapowiedź na stronie
+# głównej (odczyt zapisanych kolekcji konta, dane PRIV), ich testy i spec E2E.
+/src/app/event-notice/             @MariuszSkowron
+/src/app/home/upcoming-events.tsx  @MariuszSkowron
+/tests/app/event-bar.test.ts       @MariuszSkowron
+/e2e/events-*.spec.ts              @MariuszSkowron
+# E6-1b: trasy kuratora (tworzenie, zmiana, ogłoszenie, odwołanie, usunięcie wydarzenia i zapis
+# zbiorczy miejsc), sekcja w edytorze kolekcji i testy przeglądarki (/src/app/api/ i
+# /src/app/curator/ mają już właściciela; jawnie, żeby wpis nie zniknął).
+/src/app/api/curator/collections/*/events/ @MariuszSkowron
+/src/app/curator/events-*.tsx      @MariuszSkowron
+/src/app/curator/events-*.ts       @MariuszSkowron
+/src/app/curator/events.module.css @MariuszSkowron
+/e2e/curator-events.spec.ts        @MariuszSkowron
+/tests/integration/curator-events-*.test.ts @MariuszSkowron
+
 # Aktualności zespołu (E7-R: dane publiczne po publikacji, zapis tylko funkcją operatora
 # z wpisem w dzienniku; migracja i trasy API mają już właściciela przez /src/lib/db/migrations/
 # i /src/app/api/)
@@ -104,6 +138,21 @@
 /src/features/reports/             @MariuszSkowron
 /tests/features/reports/           @MariuszSkowron
 /e2e/place-reports*.spec.ts        @MariuszSkowron
+
+# Dzienny e-mail o nowych zgłoszeniach (D-77; dziennik wysyłek SYS i wyłączenia członków CUR; wysyła
+# polecenie operatora jako rola logowania z kluczem poczty). Moduł i test odmowy dostępu mają już
+# właściciela przez ścieżki wyżej i /tests/integration/; jawnie: polecenie, skrypt serwera
+# (timer), przypadki użycia, szablon wiadomości i test przełącznika w panelu.
+/scripts/report-digest.ts          @MariuszSkowron
+/scripts/ops/server/report-digest.sh @MariuszSkowron
+/src/features/reports/application/report-digest.ts @MariuszSkowron
+/src/features/reports/application/report-digest-optout.ts @MariuszSkowron
+/src/features/reports/infrastructure/postgres-report-digest-repository.ts @MariuszSkowron
+/src/features/reports/infrastructure/postgres-digest-optout-repository.ts @MariuszSkowron
+/src/lib/email/report-digest-email.ts @MariuszSkowron
+/src/app/curator/reports/actions.ts @MariuszSkowron
+/tests/integration/report-digest-access.test.ts @MariuszSkowron
+/e2e/report-digest-optout.spec.ts  @MariuszSkowron
 
 # Zdjęcia miejsc (E4-2a, tabela `place_photos`: klasa Publiczna po publikacji, inaczej CUR):
 # pobieranie z Wikimedia Commons jako rola operatora (`photos:fetch`); migracja i testy dostępu

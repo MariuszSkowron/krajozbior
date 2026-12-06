@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   lastVisited: vi.fn(),
   visitKinds: vi.fn(),
   getCollection: vi.fn(),
+  listMyEvents: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -53,6 +54,12 @@ vi.mock("@/features/visits/application/mark-past-visits", () => ({
 vi.mock("@/features/news/infrastructure/news-read-deps", () => ({ getNewsReadDeps: () => ({}) }));
 vi.mock("@/features/news/application/public-news", () => ({
   listLatestNews: mocks.listLatestNews,
+}));
+vi.mock("@/features/events/infrastructure/events-read-deps", () => ({
+  getEventsReadDeps: () => ({}),
+}));
+vi.mock("@/features/events/application/public-events", () => ({
+  listMyUpcomingEvents: mocks.listMyEvents,
 }));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 // The save button of the nudge is a client component; here it only has to render.
@@ -149,6 +156,7 @@ const album = {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 beforeEach(() => {
@@ -172,6 +180,121 @@ beforeEach(() => {
   mocks.lastVisited.mockReset().mockResolvedValue({ status: "ok", value: null });
   mocks.visitKinds.mockReset().mockResolvedValue({ status: "ok", value: [] });
   mocks.getCollection.mockReset().mockResolvedValue({ status: "not_found" });
+  mocks.listMyEvents.mockReset().mockResolvedValue({ status: "ok", value: [] });
+});
+
+describe("announcement of events with a special card (E6-2)", () => {
+  const signedIn = () => mocks.getActor.mockResolvedValue({ id, role: "user" });
+  const tomorrow = {
+    id: "ev1",
+    name: "Noc Muzeów",
+    startsAt: new Date("2026-11-23T09:00:00Z"),
+    endsAt: new Date("2026-11-23T17:00:00Z"),
+    status: "announced" as const,
+    collectionSlug: "wiezyce",
+    collectionTitle: "Wieżyce",
+  };
+
+  it("shows a signed-in explorer the event of a saved collection, with the label above the name", async () => {
+    vi.stubEnv("EVENTS_ANNOUNCE_ENABLED", "true");
+    signedIn();
+    mocks.listMyEvents.mockResolvedValue({ status: "ok", value: [tomorrow] });
+
+    const html = await render();
+    const section =
+      html.match(/<section[^>]*aria-labelledby="wydarzenia-title"[\s\S]*?<\/section>/)?.[0] ?? "";
+
+    expect(section).toContain("Wydarzenia w Twoich kolekcjach");
+    expect(section.indexOf("Wydarzenie z kartą specjalną")).toBeLessThan(
+      section.indexOf("Noc Muzeów"),
+    );
+    expect(section).toContain("poniedziałek, 23 listopada, 10:00–18:00");
+    expect(section).toContain('href="/collections/wiezyce"');
+    expect(section).toContain(
+      "Zaloguj się ponownie w tygodniu przed wydarzeniem, a wizytę potwierdzisz bez czekania na kod.",
+    );
+    // Facts only: no countdown and no pressure.
+    expect(section).not.toMatch(/ostatnia szansa|zostało|pozostało/i);
+  });
+
+  it("does not invite to sign in again while the event is already running", async () => {
+    signedIn();
+    mocks.listMyEvents.mockResolvedValue({
+      status: "ok",
+      value: [
+        {
+          ...tomorrow,
+          startsAt: new Date("2026-11-22T09:00:00Z"),
+          endsAt: new Date("2026-11-22T17:00:00Z"),
+        },
+      ],
+    });
+
+    const html = await render();
+
+    expect(html).toContain("Noc Muzeów");
+    expect(html).not.toContain("Zaloguj się ponownie w tygodniu");
+  });
+
+  it("invites to sign in again once when one event runs and another is still to come", async () => {
+    signedIn();
+    mocks.listMyEvents.mockResolvedValue({
+      status: "ok",
+      value: [
+        {
+          ...tomorrow,
+          id: "running",
+          name: "Dni Wieżyc",
+          startsAt: new Date("2026-11-22T09:00:00Z"),
+          endsAt: new Date("2026-11-22T17:00:00Z"),
+        },
+        tomorrow,
+      ],
+    });
+
+    const html = await render();
+    const sentence = "Zaloguj się ponownie w tygodniu przed wydarzeniem";
+
+    expect(html).toContain("Dni Wieżyc");
+    expect(html).toContain("Noc Muzeów");
+    expect(html.split(sentence)).toHaveLength(2);
+  });
+
+  it("names the event without a card while the announcement switch is off", async () => {
+    vi.stubEnv("EVENTS_ANNOUNCE_ENABLED", "false");
+    signedIn();
+    mocks.listMyEvents.mockResolvedValue({ status: "ok", value: [tomorrow] });
+
+    const html = await render();
+    const section =
+      html.match(/<section[^>]*aria-labelledby="wydarzenia-title"[\s\S]*?<\/section>/)?.[0] ?? "";
+
+    expect(section).toContain("Noc Muzeów");
+    expect(section).not.toContain("z kartą specjalną");
+  });
+
+  it("does not read events for a guest and shows no section", async () => {
+    const html = await render();
+
+    expect(mocks.listMyEvents).not.toHaveBeenCalled();
+    expect(html).not.toContain("wydarzenia-title");
+  });
+
+  it("shows no section when no event is near", async () => {
+    signedIn();
+
+    expect(await render()).not.toContain("wydarzenia-title");
+  });
+
+  it("leaves the page whole when the read fails (the section only is missing)", async () => {
+    signedIn();
+    mocks.listMyEvents.mockRejectedValue(new Error("db down"));
+
+    const html = await render();
+
+    expect(html).not.toContain("wydarzenia-title");
+    expect(html).toContain("Dzień dobry");
+  });
 });
 
 describe("news on the home page", () => {

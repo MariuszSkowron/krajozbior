@@ -26,12 +26,14 @@ import {
   COLLECTION_STATUSES,
   REGIONS,
 } from "@/features/catalog/domain/collection";
+import { maxUnavailableUntil } from "@/features/catalog/domain/place-availability";
 import { postgresCatalogRepository } from "@/features/catalog/infrastructure/postgres-catalog-repository";
 import {
   DEMO_COLLECTION_TITLE,
   seedDemoCatalog,
 } from "@/features/catalog/infrastructure/seed-demo-catalog";
 import { createOrmConfig } from "@/lib/db/config";
+import { warsawToday } from "@/lib/time/warsaw-today";
 import { runInGuestContext, runInUserContext } from "@/lib/db/user-context";
 import {
   createScratchDatabase,
@@ -1280,6 +1282,41 @@ describe("collections, places and their links", () => {
       expect(
         await updatePlace(asActor(curA), one.value.placeId, { name: "Stare", version: 1 }, deps),
       ).toEqual({ status: "conflict", reason: "stale_version" });
+
+      // E6-1a: the form of a place does not send `eventExclusion`; saving it (the whole body of
+      // the form, version included) leaves a stored `memorial` as it is.
+      await admin$(`update public.places set event_exclusion = 'memorial' where id = $1`, [
+        one.value.placeId,
+      ]);
+      expect(
+        await updatePlace(
+          asActor(curA),
+          one.value.placeId,
+          {
+            name: "Pierwsze!",
+            description: "",
+            address: "",
+            accessInfo: "",
+            accessRestriction: "none",
+            latitude: 50.1,
+            longitude: 19.1,
+            visitRadiusM: 200,
+            version: 2,
+          },
+          deps,
+        ),
+      ).toMatchObject({ status: "ok", value: { version: 3, eventExclusion: "memorial" } });
+      expect(
+        (
+          await admin$<{ event_exclusion: string }>(
+            `select event_exclusion from public.places where id = $1`,
+            [one.value.placeId],
+          )
+        )[0]!.event_exclusion,
+      ).toBe("memorial");
+      await admin$(`update public.places set event_exclusion = 'none', version = 2 where id = $1`, [
+        one.value.placeId,
+      ]);
       expect(
         await updatePlace(asActor(curA), one.value.placeId, { latitude: 123, version: 2 }, deps),
       ).toEqual({ status: "invalid", errors: ["latitude"] });
@@ -1421,6 +1458,80 @@ describe("collections, places and their links", () => {
       expect(
         await addPlace(asActor(curA), id, { name: "a\u0000b", latitude: 1, longitude: 1 }, deps),
       ).toEqual({ status: "invalid", errors: ["name"] });
+    });
+
+    it("refuses invisible and direction characters in names, titles and the closure message, and stores nothing", async () => {
+      const created = await createCollection(
+        asActor(curA),
+        { title: "Znaki niewidoczne", region: "slaskie" },
+        deps,
+      );
+
+      if (created.status !== "ok") throw new Error("setup");
+      const { id } = created.value;
+      const added = await addPlace(
+        asActor(curA),
+        id,
+        { name: "Zwykła nazwa", latitude: 50, longitude: 19 },
+        deps,
+      );
+
+      if (added.status !== "ok") throw new Error("setup");
+      const titles = () => admin$(`select title from public.collections where id = $1`, [id]);
+      const names = () =>
+        admin$(
+          `select p.name from public.places p join public.collection_places cp on cp.place_id = p.id where cp.collection_id = $1`,
+          [id],
+        );
+      const count = async () =>
+        (await admin$<{ n: number }>(`select count(*)::int as n from public.collections`))[0];
+      const rowsBefore = await count();
+
+      for (const bad of ["a​b", "‮abc", "⠀", "ㅤㅤ"]) {
+        expect(
+          await createCollection(asActor(curA), { title: bad, region: "slaskie" }, deps),
+        ).toEqual({ status: "invalid", errors: ["title"] });
+        expect(
+          await addPlace(asActor(curA), id, { name: bad, latitude: 1, longitude: 1 }, deps),
+        ).toEqual({ status: "invalid", errors: ["name"] });
+        expect(await updateCollection(asActor(curA), id, { title: bad, version: 1 }, deps)).toEqual(
+          { status: "invalid", errors: ["title"] },
+        );
+        expect(
+          await updatePlace(asActor(curA), added.value.placeId, { name: bad, version: 1 }, deps),
+        ).toEqual({ status: "invalid", errors: ["name"] });
+      }
+
+      // The closure message: a valid day (the last allowed one), so only the message can be the
+      // reason; a lone filler among letters is not refused, so only forbidden characters here.
+      const closure = () =>
+        admin$(
+          `select unavailable_until, unavailable_reason, unavailable_message from public.places where id = $1`,
+          [added.value.placeId],
+        );
+      const closureBefore = await closure();
+
+      for (const bad of ["a​b", "‮abc", "a\ud800b"]) {
+        expect(
+          await updatePlace(
+            asActor(curA),
+            added.value.placeId,
+            {
+              unavailableUntil: maxUnavailableUntil(warsawToday(new Date())),
+              unavailableReason: "works",
+              unavailableMessage: `Remont ${bad} potrwa dłużej.`,
+              version: 1,
+            },
+            deps,
+          ),
+        ).toEqual({ status: "invalid", errors: ["unavailableMessage"] });
+      }
+
+      expect(await closure()).toEqual(closureBefore);
+
+      expect(await titles()).toEqual([{ title: "Znaki niewidoczne" }]);
+      expect(await names()).toEqual([{ name: "Zwykła nazwa" }]);
+      expect(await count()).toEqual(rowsBefore);
     });
 
     it("shows a guest the same answer for a draft and for a collection that does not exist", async () => {
@@ -1645,6 +1756,10 @@ const routeState = vi.hoisted(() => ({
   app: null as unknown as import("@mikro-orm/postgresql").MikroORM,
 }));
 
+vi.mock(
+  "@/features/terms/infrastructure/terms-deps",
+  () => import("../support/accepted-terms-deps"),
+);
 vi.mock("@/features/identity/infrastructure", () => ({
   getIdentityProvider: () => ({ getActor: async () => routeState.session }),
   getActionRateLimiter: () => ({ reserve: async () => ({ allowed: true }) }),
