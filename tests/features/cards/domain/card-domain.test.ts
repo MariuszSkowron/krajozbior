@@ -15,11 +15,11 @@ describe("formatCardDate", () => {
     // 20:40 UTC in May is 22:40 in Poland (summer time).
     expect(formatCardDate(new Date("2026-05-16T20:40:00Z"))).toBe("16.05.2026, 22:40");
     // 21:05 UTC in December is 22:05 (winter time).
-    expect(formatCardDate(new Date("2026-12-06T21:05:00Z"))).toBe("6.12.2026, 22:05");
+    expect(formatCardDate(new Date("2026-12-06T21:05:00Z"))).toBe("06.12.2026, 22:05");
   });
 
   it("writes the first minute of a Polish day as 00:xx, not 24:xx", () => {
-    expect(formatCardDate(new Date("2026-12-06T23:30:00Z"))).toBe("7.12.2026, 00:30");
+    expect(formatCardDate(new Date("2026-12-06T23:30:00Z"))).toBe("07.12.2026, 00:30");
   });
 
   it("refuses a date that is not valid", () => {

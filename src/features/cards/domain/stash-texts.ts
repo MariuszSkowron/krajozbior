@@ -11,11 +11,11 @@ export const STASH_TEXTS = {
   nextAction: "Następna karta",
   placeAction: "Zobacz miejsce",
   emptyHeading: "Skrytka jest pusta",
-  emptyBody:
-    "Kartę legendarną dostaniesz za wizytę na miejscu podczas wydarzenia z kartą specjalną.",
+  emptyBody: "Kartę legendarną dostaniesz za wizytę na miejscu w czasie wydarzenia.",
   emptyAction: "Zobacz kolekcje",
   truncated: "Pokazujemy 200 najnowszych kart.",
-  openFailed: "Nie zapisaliśmy odsłonięcia. Karta nadal czeka w skrytce.",
+  openFailed:
+    "Nie udało się zapisać odsłonięcia. Karta nadal czeka w skrytce. Spróbuj odsłonić ją jeszcze raz.",
   visitLink: "Otwórz skrytkę",
 } as const;
 

@@ -1,7 +1,7 @@
 const format = new Intl.DateTimeFormat("pl-PL", {
   timeZone: "Europe/Warsaw",
-  day: "numeric",
-  month: "numeric",
+  day: "2-digit",
+  month: "2-digit",
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",

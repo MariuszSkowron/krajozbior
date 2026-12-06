@@ -47,8 +47,11 @@ export function LegendaryCardReveal({
   onReveal,
   actions,
   motion = "auto",
+  kicker = "Skrytka",
 }: Readonly<{
   card: LegendaryCardContent;
+  /** Mały napis nad nagłówkiem; `null` go pomija (ekran, który sam jest „Skrytką”, nie powtarza nazwy). */
+  kicker?: string | null;
   initialState?: "sealed" | "revealed";
   onReveal?: () => void;
   /** Przyciski pod kartą po odsłonięciu; składa je ekran. */
@@ -123,7 +126,7 @@ export function LegendaryCardReveal({
       aria-labelledby={headingId}
       onKeyDown={onKeyDown}
     >
-      <p className={styles.kicker}>Skrytka</p>
+      {kicker === null ? null : <p className={styles.kicker}>{kicker}</p>}
       <h2 id={headingId} className={styles.heading}>
         {heading}
       </h2>

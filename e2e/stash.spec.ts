@@ -221,7 +221,9 @@ test.describe("the stash of legendary cards", () => {
     await openStash(page);
     await page.getByRole("button", { name: new RegExp(`Odsłoń kartę: ${NEW_EVENT}`) }).click();
     await expect(
-      page.getByText("Nie zapisaliśmy odsłonięcia. Karta nadal czeka w skrytce."),
+      page.getByText(
+        "Nie udało się zapisać odsłonięcia. Karta nadal czeka w skrytce. Spróbuj odsłonić ją jeszcze raz.",
+      ),
     ).toBeVisible();
     expect(await openedAt(NEW_EVENT)).toBeNull();
     await page.context().close();
@@ -252,13 +254,15 @@ test.describe("the stash of legendary cards", () => {
     await page.context().close();
   });
 
-  test("axe finds nothing on the scene, sealed and revealed, in both themes, on a phone and a desktop", async ({
-    browser,
-  }) => {
-    for (const viewport of [
-      { width: 390, height: 844 },
-      { width: 1280, height: 900 },
-    ]) {
+  // One test per screen size: revealing the card saves it as opened, so each run needs fresh cards
+  // (the `beforeEach` gives them once per test).
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 900 },
+  ]) {
+    test(`axe finds nothing on the scene, sealed and revealed, in both themes, at ${viewport.width} px`, async ({
+      browser,
+    }) => {
       const page = await signedInPage(browser, EXPLORER_A, { viewport });
 
       await openStash(page);
@@ -270,8 +274,8 @@ test.describe("the stash of legendary cards", () => {
       await expect(page.locator('[data-state="revealed"]')).toBeVisible();
       await expectNoAccessibilityViolations(page);
       await page.context().close();
-    }
-  });
+    });
+  }
 
   test("reduced motion: the card is there at once, in its final state", async ({ browser }) => {
     const page = await signedInPage(browser, EXPLORER_A, { reducedMotion: "reduce" });

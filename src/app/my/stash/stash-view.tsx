@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 
 import { LegendaryCardReveal } from "@/design-system/components/legendary-card-reveal";
 import type { LegendaryCardContent } from "@/design-system/components/legendary-card";
+import { LegendaryEmblem } from "@/design-system/components/legendary-emblems";
 import type { PlaceCover } from "@/features/catalog/application/catalog-types";
 import { cardPhotoSources } from "@/features/cards/domain/card-photo";
 import { STASH_TEXTS, stashSceneLabel } from "@/features/cards/domain/stash-texts";
@@ -46,6 +47,22 @@ export function cardContent(card: StashCardView): LegendaryCardContent {
       };
 }
 
+/** Zapisuje odsłonięcie karty; `true`, gdy serwer je przyjął, `false` przy odmowie albo błędzie sieci. */
+export async function postOpen(id: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const response = await fetcher(`/api/me/cards/${id}/open`, { method: "POST" });
+
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Klucz sceny: zmiana po nieudanym zapisie ustawia kartę z powrotem pod zasłoną. */
+export function sceneKey(id: string, failures: number): string {
+  return `${id}:${failures}`;
+}
+
 /** Pierwsza karta jeszcze zakryta, z pominięciem wskazanej; `null`, gdy nie ma żadnej. */
 export function nextSealed(
   cards: readonly StashCardView[],
@@ -70,6 +87,7 @@ export function StashView({
     () => (cards.find((card) => !card.opened) ?? cards[0])?.id ?? null,
   );
   const [saveFailed, setSaveFailed] = useState(false);
+  const [failures, setFailures] = useState(0);
   const sceneRef = useRef<HTMLDivElement>(null);
 
   const active = cards.find((card) => card.id === activeId) ?? null;
@@ -88,27 +106,20 @@ export function StashView({
     setOpened((current) => new Set(current).add(id));
     setSaveFailed(false);
 
-    // Odsłonięta na scenie, ale nie zapisana: lista znowu pokaże ją jako czekającą.
-    const failed = () => {
-      setSaveFailed(true);
-      setOpened((current) => {
-        const next = new Set(current);
+    if (await postOpen(id)) return;
 
-        next.delete(id);
+    // Odsłonięta na scenie, ale nie zapisana: lista znowu pokaże ją jako czekającą, a scena
+    // wraca do stanu zgodnego z komunikatem (karta pod zasłoną).
+    setSaveFailed(true);
+    setFailures((count) => count + 1);
+    setOpened((current) => {
+      const next = new Set(current);
 
-        return next;
-      });
-    };
+      next.delete(id);
 
-    try {
-      const response = await fetch(`/api/me/cards/${id}/open`, { method: "POST" });
-
-      if (!response.ok) {
-        failed();
-      }
-    } catch {
-      failed();
-    }
+      return next;
+    });
+    queueMicrotask(() => sceneRef.current?.focus());
   }
 
   if (active === null) {
@@ -135,7 +146,8 @@ export function StashView({
         tabIndex={-1}
       >
         <LegendaryCardReveal
-          key={active.id}
+          key={sceneKey(active.id, failures)}
+          kicker={null}
           card={cardContent(active)}
           initialState={opened.has(active.id) ? "revealed" : "sealed"}
           onReveal={() => {
@@ -161,11 +173,10 @@ export function StashView({
           }
         />
       </div>
-      {saveFailed ? (
-        <p className={styles.failed} role="status">
-          {STASH_TEXTS.openFailed}
-        </p>
-      ) : null}
+      {/* Region stoi w drzewie od początku (pusty), żeby czytnik ogłosił tekst wpisany później. */}
+      <p className={styles.failed} role="status">
+        {saveFailed ? STASH_TEXTS.openFailed : ""}
+      </p>
 
       <section aria-labelledby="stash-list">
         <h2 id="stash-list">{`${STASH_TEXTS.listHeading} (${cards.length})`}</h2>
@@ -178,15 +189,22 @@ export function StashView({
                 aria-current={card.id === active.id ? "true" : undefined}
                 onClick={() => select(card.id)}
               >
-                <span className={styles.itemName}>{card.eventName}</span>
-                <span className={styles.itemPlace}>{card.placeName}</span>
-                {opened.has(card.id) ? (
-                  <span className={styles.itemStatus}>{card.dateLabel}</span>
-                ) : (
-                  <span className={`${styles.itemStatus} ${styles.itemSealed}`}>
-                    {STASH_TEXTS.statusSealed}
+                {opened.has(card.id) ? null : (
+                  <span className={styles.itemEmblem} aria-hidden="true">
+                    <LegendaryEmblem category={card.category} />
                   </span>
                 )}
+                <span className={styles.itemText}>
+                  <span className={styles.itemName}>{card.eventName}</span>
+                  <span className={styles.itemPlace}>{card.placeName}</span>
+                  {opened.has(card.id) ? (
+                    <span className={styles.itemStatus}>{card.dateLabel}</span>
+                  ) : (
+                    <span className={`${styles.itemStatus} ${styles.itemSealed}`}>
+                      {STASH_TEXTS.statusSealed}
+                    </span>
+                  )}
+                </span>
               </button>
             </li>
           ))}

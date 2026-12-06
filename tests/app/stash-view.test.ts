@@ -1,8 +1,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { cardContent, nextSealed, StashView, type StashCardView } from "@/app/my/stash/stash-view";
+import {
+  cardContent,
+  nextSealed,
+  postOpen,
+  sceneKey,
+  StashView,
+  type StashCardView,
+} from "@/app/my/stash/stash-view";
 import type { PlaceCover } from "@/features/catalog/application/catalog-types";
 
 const cover: PlaceCover = {
@@ -69,12 +76,63 @@ describe("nextSealed", () => {
   });
 });
 
+describe("postOpen", () => {
+  it("is true when the server saved the opening", async () => {
+    const fetcher = vi.fn().mockResolvedValue({ ok: true });
+
+    expect(await postOpen("c1", fetcher)).toBe(true);
+    expect(fetcher).toHaveBeenCalledWith("/api/me/cards/c1/open", { method: "POST" });
+  });
+
+  it("is false when the server refuses or the network fails", async () => {
+    expect(await postOpen("c1", vi.fn().mockResolvedValue({ ok: false }))).toBe(false);
+    expect(await postOpen("c1", vi.fn().mockRejectedValue(new Error("offline")))).toBe(false);
+  });
+});
+
+describe("sceneKey", () => {
+  it("changes with every failed save, so the card goes back under the veil", () => {
+    expect(sceneKey("c1", 0)).not.toBe(sceneKey("c1", 1));
+    expect(sceneKey("c1", 1)).not.toBe(sceneKey("c2", 1));
+    expect(sceneKey("c1", 1)).toBe(sceneKey("c1", 1));
+  });
+});
+
 describe("StashView", () => {
+  it("keeps an empty status region in the page, so a screen reader announces a later message", () => {
+    const html = render([card()]);
+
+    expect(html).toMatch(/<p class="[^"]*" role="status"><\/p>/);
+    expect(html).not.toContain("Nie udało się zapisać");
+  });
+
+  it("says 'Skrytka' once at the top: the heading of the page, not the kicker of the scene", () => {
+    expect(render([card()])).not.toContain(">Skrytka<");
+  });
+
+  it("shows the emblem of the category on every waiting card in the list, and none on opened ones", () => {
+    const html = render([
+      card({ id: "a", category: "heritage", opened: true }),
+      card({ id: "b", category: "culture_night" }),
+      card({ id: "c", category: "nature_sky" }),
+    ]);
+
+    // The scene has its own emblems for "b"; the list is what comes after its heading.
+    const list = html.slice(html.indexOf("Twoje karty"));
+
+    expect(list.match(/data-emblem="[a-z_]+"/g)).toEqual([
+      'data-emblem="culture_night"',
+      'data-emblem="nature_sky"',
+    ]);
+    expect(html).not.toContain('data-emblem="heritage"');
+  });
+
   it("says the stash is empty and leads to the collections", () => {
     const html = render([]);
 
     expect(html).toContain("Skrytka jest pusta");
-    expect(html).toContain("za wizytę na miejscu podczas wydarzenia z kartą specjalną");
+    expect(html).toContain("Kartę legendarną dostaniesz za wizytę na miejscu w czasie wydarzenia.");
+    expect(html).not.toContain("kartą specjalną");
     expect(html).toContain('href="/search"');
     expect(html).not.toContain("Twoje karty");
   });
