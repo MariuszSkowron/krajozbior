@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { LegendaryCardReveal } from "@/design-system/components/legendary-card-reveal";
 import type { LegendaryCardContent } from "@/design-system/components/legendary-card";
@@ -63,6 +63,11 @@ export function sceneKey(id: string, failures: number): string {
   return `${id}:${failures}`;
 }
 
+/** Po błędzie zapisu fokus wraca na scenę tylko, gdy odkrywca nadal ogląda tę samą kartę. */
+export function shouldRefocusAfterFailure(activeId: string | null, failedId: string): boolean {
+  return activeId === failedId;
+}
+
 /** Pierwsza karta jeszcze zakryta, z pominięciem wskazanej; `null`, gdy nie ma żadnej. */
 export function nextSealed(
   cards: readonly StashCardView[],
@@ -89,6 +94,11 @@ export function StashView({
   const [saveFailed, setSaveFailed] = useState(false);
   const [failures, setFailures] = useState(0);
   const sceneRef = useRef<HTMLDivElement>(null);
+  const activeIdRef = useRef(activeId);
+
+  useEffect(() => {
+    activeIdRef.current = activeId;
+  }, [activeId]);
 
   const active = cards.find((card) => card.id === activeId) ?? null;
 
@@ -119,7 +129,9 @@ export function StashView({
 
       return next;
     });
-    queueMicrotask(() => sceneRef.current?.focus());
+    queueMicrotask(() => {
+      if (shouldRefocusAfterFailure(activeIdRef.current, id)) sceneRef.current?.focus();
+    });
   }
 
   if (active === null) {
@@ -190,7 +202,7 @@ export function StashView({
                 onClick={() => select(card.id)}
               >
                 {opened.has(card.id) ? null : (
-                  <span className={styles.itemEmblem} aria-hidden="true">
+                  <span className={`theme-dark ${styles.itemEmblem}`} aria-hidden="true">
                     <LegendaryEmblem category={card.category} />
                   </span>
                 )}

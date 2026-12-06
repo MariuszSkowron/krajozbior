@@ -7,6 +7,7 @@ import {
   nextSealed,
   postOpen,
   sceneKey,
+  shouldRefocusAfterFailure,
   StashView,
   type StashCardView,
 } from "@/app/my/stash/stash-view";
@@ -90,6 +91,14 @@ describe("postOpen", () => {
   });
 });
 
+describe("shouldRefocusAfterFailure", () => {
+  it("moves focus back only while the same card is still on the scene", () => {
+    expect(shouldRefocusAfterFailure("a", "a")).toBe(true);
+    expect(shouldRefocusAfterFailure("b", "a")).toBe(false);
+    expect(shouldRefocusAfterFailure(null, "a")).toBe(false);
+  });
+});
+
 describe("sceneKey", () => {
   it("changes with every failed save, so the card goes back under the veil", () => {
     expect(sceneKey("c1", 0)).not.toBe(sceneKey("c1", 1));
@@ -125,6 +134,13 @@ describe("StashView", () => {
       'data-emblem="nature_sky"',
     ]);
     expect(html).not.toContain('data-emblem="heritage"');
+  });
+
+  it("puts the list emblem on its own night tile, so it reads in the light theme too", () => {
+    const html = render([card({ id: "b", category: "culture_night" })]);
+    const list = html.slice(html.indexOf("Twoje karty"));
+
+    expect(list).toMatch(/<span class="theme-dark [^"]*" aria-hidden="true">/);
   });
 
   it("says the stash is empty and leads to the collections", () => {
