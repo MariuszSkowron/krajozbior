@@ -285,8 +285,9 @@ describe("public reading of events with a special card", () => {
           await newEvent(curA, made, orgA, {
             scope: "selected_places",
             places: [second!],
-            starts: `${index + 1} hours`,
-            ends: `${index + 3} hours`,
+            // Announced events of a collection do not overlap: one hour each, an hour apart.
+            starts: `${index * 2 + 1} hours`,
+            ends: `${index * 2 + 2} hours`,
           }),
         );
       }
