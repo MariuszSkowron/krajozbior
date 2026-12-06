@@ -371,15 +371,36 @@ describe("LegendaryEmblem (D-56 pkt 1)", () => {
 
     expect(html).toContain(`data-emblem="${c}"`);
     expect(html).toContain(categoryLabels[c]);
-    expect(html).toContain(`aria-label="Odsłoń kartę: Noc Muzeów, ${categoryLabels[c]}"`);
+    expect(html).toContain(`aria-label="Odsłoń ${categoryLabels[c]} Krajozbiór: Noc Muzeów"`);
   });
 });
 
 describe("LegendaryCardReveal", () => {
+  it.each(legendaryCategories)(
+    "zasłona %s: nazwa dostępna zawiera widoczny tekst przycisku (WCAG 2.5.3)",
+    (c) => {
+      const html = render(
+        createElement(LegendaryCardReveal, { card: { ...sampleCard, category: c } }),
+      );
+      const button =
+        /<button type="button"[^>]*aria-label="([^"]+)"[^>]*>([\s\S]*?)<\/button>/.exec(html);
+      const normalize = (text: string) =>
+        text
+          .replace(/<svg[\s\S]*?<\/svg>/g, " ")
+          .replace(/<[^>]+>/g, " ")
+          .toLowerCase()
+          .replace(/[^a-ząćęłńóśźż0-9]+/g, " ")
+          .trim();
+
+      expect(button).not.toBeNull();
+      expect(normalize(button![1])).toContain(normalize(button![2]));
+    },
+  );
+
   it("zakryta: przycisk zasłony z nazwą dostępną, pusty region aria-live, karta niedostępna", () => {
     const html = render(createElement(LegendaryCardReveal, { card: sampleCard }));
 
-    expect(html).toMatch(/aria-label="Odsłoń kartę: Noc Muzeów, [^"]+"/);
+    expect(html).toMatch(/aria-label="Odsłoń [^"]+ Krajozbiór: Noc Muzeów"/);
     expect(html).toMatch(/<button type="button"/);
     expect(html).toMatch(/aria-live="polite"[^>]*><\/div>/);
     expect(html).toContain("inert");
@@ -414,7 +435,7 @@ describe("LegendaryCardReveal", () => {
       }),
     );
 
-    expect(html).not.toContain("Odsłoń kartę");
+    expect(html).not.toContain("Odsłoń");
     expect(html).toMatch(/aria-live="polite"[^>]*><\/div>/);
     expect(html).toMatch(/<h2 [^>]*>Wieża ciśnień w Tczewie<\/h2>/);
     expect(html).toContain("Zobacz w kolekcji");

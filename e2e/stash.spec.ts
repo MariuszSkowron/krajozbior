@@ -17,6 +17,8 @@ const EXPLORER_B = "user2@demo.krajozbior.local";
 const THEME_COOKIE = "krajozbior-theme";
 const OLD_EVENT = "Noc Muzeów E2E";
 const NEW_EVENT = "Dni Wieżyc E2E";
+// Nazwa dostępna zasłony zaczyna się od widocznego napisu „Odsłoń” (WCAG 2.5.3).
+const veilName = (event: string) => new RegExp(`^Odsłoń .* Krajozbiór: ${event}`);
 
 const admin = () =>
   new Client({ connectionString: parseE2eAdminDatabaseUrl(process.env.DATABASE_ADMIN_URL) });
@@ -95,20 +97,25 @@ async function openStash(page: Page) {
   await waitForHydration(page);
 }
 
-async function expectNoAccessibilityViolations(page: Page) {
+// W trybie wymuszonych kolorów axe nie odtwarza barw systemowych i zgłasza kontrast na całej
+// stronie (też poza skrytką), więc ten przebieg pomija regułę `color-contrast`.
+async function expectNoAccessibilityViolations(page: Page, { forcedColors = false } = {}) {
   await page.evaluate(() =>
     Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
   );
   await page.addScriptTag({ content: axe.source });
 
-  const violations = await page.evaluate(async () => {
-    const result = await (window as unknown as { axe: typeof axe }).axe.run();
+  const violations = await page.evaluate(async (skipContrast) => {
+    const result = await (window as unknown as { axe: typeof axe }).axe.run(
+      document,
+      skipContrast ? { rules: { "color-contrast": { enabled: false } } } : {},
+    );
 
     return result.violations.map((violation) => ({
       id: violation.id,
       nodes: violation.nodes.map((node) => node.target.join(" ")),
     }));
-  });
+  }, forcedColors);
 
   expect(violations).toEqual([]);
 }
@@ -152,7 +159,7 @@ test.describe("the stash of legendary cards", () => {
     // Nothing is announced before the action.
     await expect(page.locator("[aria-live]").filter({ hasText: "Odsłonięto" })).toHaveCount(0);
 
-    await page.getByRole("button", { name: new RegExp(`Odsłoń kartę: ${NEW_EVENT}`) }).click();
+    await page.getByRole("button", { name: veilName(NEW_EVENT) }).click();
 
     await expect(page.locator('[data-state="revealed"]')).toBeVisible();
     await expect(
@@ -187,7 +194,7 @@ test.describe("the stash of legendary cards", () => {
 
     await openStash(page);
 
-    const veil = page.getByRole("button", { name: new RegExp(`Odsłoń kartę: ${NEW_EVENT}`) });
+    const veil = page.getByRole("button", { name: veilName(NEW_EVENT) });
 
     await veil.focus();
     await page.keyboard.press("Enter");
@@ -202,15 +209,13 @@ test.describe("the stash of legendary cards", () => {
     const page = await signedInPage(browser, EXPLORER_A);
 
     await openStash(page);
-    await page.getByRole("button", { name: new RegExp(`Odsłoń kartę: ${NEW_EVENT}`) }).click();
+    await page.getByRole("button", { name: veilName(NEW_EVENT) }).click();
     await expect.poll(() => openedAt(NEW_EVENT)).not.toBeNull();
     await page.reload();
     await waitForHydration(page);
 
     // The scene starts with the card that still waits.
-    await expect(
-      page.getByRole("button", { name: new RegExp(`Odsłoń kartę: ${OLD_EVENT}`) }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: veilName(OLD_EVENT) })).toBeVisible();
     await page.context().close();
   });
 
@@ -219,7 +224,7 @@ test.describe("the stash of legendary cards", () => {
 
     await page.route("**/api/me/cards/*/open", (route) => route.fulfill({ status: 503, json: {} }));
     await openStash(page);
-    await page.getByRole("button", { name: new RegExp(`Odsłoń kartę: ${NEW_EVENT}`) }).click();
+    await page.getByRole("button", { name: veilName(NEW_EVENT) }).click();
     await expect(
       page.getByText(
         "Nie udało się zapisać odsłonięcia. Karta nadal czeka w skrytce. Spróbuj odsłonić ją jeszcze raz.",
@@ -270,7 +275,7 @@ test.describe("the stash of legendary cards", () => {
         await expect(page.locator('[data-state="sealed"]')).toBeVisible();
         await expectNoAccessibilityViolations(page);
       });
-      await page.getByRole("button", { name: new RegExp(`Odsłoń kartę: ${NEW_EVENT}`) }).click();
+      await page.getByRole("button", { name: veilName(NEW_EVENT) }).click();
       await expect(page.locator('[data-state="revealed"]')).toBeVisible();
       await expectNoAccessibilityViolations(page);
       await page.context().close();
@@ -281,7 +286,7 @@ test.describe("the stash of legendary cards", () => {
     const page = await signedInPage(browser, EXPLORER_A, { reducedMotion: "reduce" });
 
     await openStash(page);
-    await page.getByRole("button", { name: new RegExp(`Odsłoń kartę: ${NEW_EVENT}`) }).click();
+    await page.getByRole("button", { name: veilName(NEW_EVENT) }).click();
     await expect(page.locator('[data-state="revealed"]')).toBeVisible();
 
     // The animation itself is pinned in the Storybook tests of the scene; here only the state.
@@ -296,13 +301,13 @@ test.describe("the stash of legendary cards", () => {
 
     await page.emulateMedia({ forcedColors: "active" });
     await openStash(page);
-    await page.getByRole("button", { name: new RegExp(`Odsłoń kartę: ${NEW_EVENT}`) }).click();
+    await page.getByRole("button", { name: veilName(NEW_EVENT) }).click();
     await expect(page.locator('[data-state="revealed"]')).toBeVisible();
 
     const article = page.getByRole("article").filter({ hasText: NEW_EVENT });
 
     await expect(article.getByText(NEW_EVENT)).toBeVisible();
-    await expectNoAccessibilityViolations(page);
+    await expectNoAccessibilityViolations(page, { forcedColors: true });
     await page.context().close();
   });
 });
