@@ -97,7 +97,7 @@ const FIELDS = {
   address: ["place-address", "Adres"],
   accessInfo: ["place-access", "Dostęp"],
   accessRestriction: ["place-access-restriction", "Wejście na teren"],
-  eventExclusion: ["place-event-exclusion", "Bez wydarzeń z kartą specjalną"],
+  eventExclusion: ["place-event-exclusion", "Udział w wydarzeniach z kartą specjalną"],
   unavailableUntil: ["place-unavailable-until", "Do kiedy (włącznie)"],
   unavailableReason: ["place-unavailable-reason", "Powód"],
   unavailableMessage: ["place-unavailable-message", "Komunikat dla odkrywców"],
@@ -485,7 +485,7 @@ function PlaceFields({
       <Field
         id={FIELDS.eventExclusion[0]}
         label={FIELDS.eventExclusion[1]}
-        help="Takie miejsca (kultu, pamięci, teren wojskowy) nie biorą udziału w wydarzeniach z kartą specjalną i nie dają karty."
+        help="Miejsca kultu, miejsca pamięci i tereny wojskowe nie biorą udziału w wydarzeniach z kartą specjalną i nie dają karty."
         invalidHint={hint("eventExclusion")}
       >
         {(aria) => (

@@ -43,15 +43,17 @@ describe("PlaceForm and the mark of a place for events", () => {
       }),
     );
 
-    expect(html).toContain("Bez wydarzeń z kartą specjalną");
+    expect(html).toContain("Udział w wydarzeniach z kartą specjalną");
+    expect(html).not.toContain("Bez wydarzeń z kartą specjalną");
+    expect(html).toContain("Miejsca kultu, miejsca pamięci i tereny wojskowe nie biorą udziału");
     expect(html).toContain('name="eventExclusion"');
     expect(html).toMatch(/<option[^>]*value="memorial"[^>]*selected/);
     expect(options(html)).toEqual(
       expect.arrayContaining([
-        "none:Może brać udział (zwykłe miejsce)",
-        "worship:Miejsce kultu",
-        "memorial:Miejsce pamięci",
-        "military:Teren wojskowy",
+        "none:Zwykłe miejsce — może dawać kartę",
+        "worship:Miejsce kultu — bez karty",
+        "memorial:Miejsce pamięci — bez karty",
+        "military:Teren wojskowy — bez karty",
       ]),
     );
   });

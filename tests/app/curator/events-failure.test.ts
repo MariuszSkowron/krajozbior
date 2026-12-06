@@ -28,6 +28,21 @@ describe("describeEventFailure", () => {
     expect(failure.stale).toBe(true);
   });
 
+  it.each([
+    [5, "A, B, C, D, E"],
+    [6, "A, B, C, D, E i jeszcze 1 miejsce"],
+    [7, "A, B, C, D, E i jeszcze 2 miejsca"],
+    [10, "A, B, C, D, E i jeszcze 5 miejsc"],
+    [17, "A, B, C, D, E i jeszcze 12 miejsc"],
+  ])("declines the number of the other places (%i places)", (count, shown) => {
+    const places = Array.from({ length: count }, (_, index) => String.fromCharCode(65 + index));
+    const failure = describeEventFailure(409, { reason: "place_excluded", places });
+
+    expect(failure.message).toBe(
+      `Te miejsca nie dają kart: ${shown}. Odznacz je i zapisz jeszcze raz.`,
+    );
+  });
+
   it("keeps the text of a running event for an announced one", () => {
     expect(describeEventFailure(409, { reason: "event_started" }).message).toContain("trwa");
   });

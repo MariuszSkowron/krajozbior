@@ -72,3 +72,6 @@ export function visibleLength(text: string): number {
 /** The one sentence every form and message uses for a text holding hidden characters. */
 export const HIDDEN_CHARACTERS_MESSAGE =
   "W tekście są niewidoczne znaki, zwykle z kopiowania. Usuń je albo wpisz tekst ręcznie.";
+
+/** The same sentence after a label ("Nazwa: w tekście…"): what follows a colon starts small. */
+export const HIDDEN_CHARACTERS_AFTER_LABEL = `${HIDDEN_CHARACTERS_MESSAGE.charAt(0).toLowerCase()}${HIDDEN_CHARACTERS_MESSAGE.slice(1)}`;

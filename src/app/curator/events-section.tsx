@@ -85,6 +85,7 @@ export function EventsSection({
                   collectionId={collectionId}
                   collectionTitle={collectionTitle}
                   places={places}
+                  announceEnabled={announceEnabled}
                   now={new Date(nowIso)}
                   onDone={done}
                   onFeedback={setFeedback}
@@ -126,6 +127,7 @@ function EventItem({
   collectionId,
   collectionTitle,
   places,
+  announceEnabled,
   now,
   onDone,
   onFeedback,
@@ -134,6 +136,7 @@ function EventItem({
   collectionId: string;
   collectionTitle: string;
   places: readonly PickerPlace[];
+  announceEnabled: boolean;
   now: Date;
   onDone: (message: string) => void;
   onFeedback: (feedback: Feedback) => void;
@@ -151,7 +154,8 @@ function EventItem({
   const canEdit =
     !cancelled && rule !== "read_only" && (rule === "free" || event.status === "announced");
   const canPlaces = !cancelled && event.scope === "selected_places" && phase === "upcoming";
-  const canAnnounce = canChangeStatus(event.status, "announced", phase);
+  // Without the switch there is nothing to announce with: the notice above the list says so.
+  const canAnnounce = announceEnabled && canChangeStatus(event.status, "announced", phase);
   const canCancel = canChangeStatus(event.status, "cancelled", phase);
   const canDelete = canDeleteEvent(event.status, phase);
   const base = `/api/curator/collections/${collectionId}/events/${event.id}`;
