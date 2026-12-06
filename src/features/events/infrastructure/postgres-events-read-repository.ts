@@ -68,21 +68,26 @@ export const postgresEventsReadRepository: EventsReadRepository = {
       return null;
     }
 
-    const rows = await tx.em.execute<(EventRow & { includesPlace: boolean })[]>(
-      `select ${eventColumns},
-              (e.scope = 'all_places' or exists (
+    // An unmarked place shows only the events whose scope includes it, so the limit is applied
+    // after that condition (events of other places must not push them out). A marked place needs
+    // every announced event of its collections: it only says whether one of them runs.
+    const includesPlace = `(e.scope = 'all_places' or exists (
                 select
                   from public.collection_event_places ep
                  where ep.event_id = e.id and ep.place_id = ?
-              )) as "includesPlace"
+              ))`;
+    const onlyIncluding = place.eventExclusion === "none";
+    const rows = await tx.em.execute<(EventRow & { includesPlace: boolean })[]>(
+      `select ${eventColumns}, ${includesPlace} as "includesPlace"
          from public.collection_places cp
          join public.collections c on c.id = cp.collection_id
          join public.organizations o on o.id = c.organization_id
          join public.collection_events e on e.collection_id = c.id
         where cp.place_id = ? and ${publishedCollection} and ${shownEvent}
+          and (not ?::boolean or ${includesPlace})
         order by e.starts_at, e.id
         limit ?`,
-      [placeId, placeId, now, limit],
+      [placeId, placeId, now, onlyIncluding, placeId, limit],
     );
 
     return {

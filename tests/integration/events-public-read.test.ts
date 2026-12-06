@@ -269,8 +269,45 @@ describe("public reading of events with a special card", () => {
       };
 
       expect(await includes(inScope!)).toEqual({ [all]: true, [selected]: true });
-      expect(await includes(outOfScope!)).toEqual({ [all]: true, [selected]: false });
-      expect(await includes(third!)).toEqual({ [all]: true, [selected]: false });
+      // An unmarked place does not get an event whose scope leaves it out.
+      expect(await includes(outOfScope!)).toEqual({ [all]: true });
+      expect(await includes(third!)).toEqual({ [all]: true });
+    });
+
+    it("applies the limit after the scope: events of other places do not push out its own", async () => {
+      const made = await collectionOf(curA, orgA, 2);
+      const [first, second] = made.placeIds;
+      const others: string[] = [];
+
+      // Twelve earlier events that include only the other place, then one that includes this one.
+      for (let index = 0; index < 12; index += 1) {
+        others.push(
+          await newEvent(curA, made, orgA, {
+            scope: "selected_places",
+            places: [second!],
+            starts: `${index + 1} hours`,
+            ends: `${index + 3} hours`,
+          }),
+        );
+      }
+
+      const own = await newEvent(curA, made, orgA, {
+        scope: "selected_places",
+        places: [first!],
+        starts: "3 days",
+        ends: "74 hours",
+      });
+      const view = await getPlaceEvents(first!, deps());
+
+      expect(ids(view?.events ?? [])).toEqual([own]);
+      expect(others).toHaveLength(12);
+
+      // A marked place still sees them all: it only needs to know whether one of them runs.
+      await as(curA, `update public.places set event_exclusion = 'worship' where id = ?`, [first]);
+
+      const marked = await getPlaceEvents(first!, deps());
+
+      expect(marked?.events.length).toBe(12);
     });
 
     it("returns the mark of the place and no event of a collection the place is not in", async () => {
