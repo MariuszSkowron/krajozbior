@@ -381,12 +381,15 @@ function veilButton(html: string) {
   const match = /<button type="button"([^>]*)>([\s\S]*?)<\/button>/.exec(html);
   expect(match).not.toBeNull();
   // Ukryty dopisek jest position: absolute, więc przeglądarka dokłada przed nim jedną spację.
-  const text = match![2]
+  let markup = match![2]
     .replace(/<span class="[^"]*visuallyHidden[^"]*">/, " $&")
-    .replace(/<span class="[^"]*veilEmblem[^"]*"[^>]*>[\s\S]*?<\/svg><\/span>/, "")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/<span class="[^"]*veilEmblem[^"]*"[^>]*>[\s\S]*?<\/svg><\/span>/, "");
+  // Znaczniki usuwamy do skutku (jedno przejście może zostawić złożony znacznik).
+  for (let previous = ""; previous !== markup;) {
+    previous = markup;
+    markup = markup.replace(/<[^>]*>/g, "");
+  }
+  const text = markup.replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
   return { attrs: match![1], text };
 }
 
