@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   wanted: vi.fn(),
   collectionEvents: vi.fn(),
   placeEvents: vi.fn(),
+  cardsOfCollection: vi.fn(),
 }));
 
 vi.mock("@/features/events/infrastructure/events-read-deps", () => ({
@@ -42,6 +43,10 @@ vi.mock("@/features/album/application/saved-collections", () => ({
   getCollectionProgress: mocks.progress,
 }));
 vi.mock("@/features/album/infrastructure/album-deps", () => ({ getAlbumDeps: () => ({}) }));
+vi.mock("@/features/cards/application/cards", () => ({
+  listMyCardsOfCollection: mocks.cardsOfCollection,
+}));
+vi.mock("@/features/cards/infrastructure/cards-deps", () => ({ getCardsDeps: () => ({}) }));
 // The client parts need an app router only for `router.refresh()` after a click.
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
@@ -132,6 +137,8 @@ beforeEach(() => {
   mocks.progress.mockReset();
   mocks.wanted.mockReset();
   mocks.collectionEvents.mockReset().mockResolvedValue([]);
+  // Default: the explorer has no cards of the collection (the section is covered in collection-cards.test.ts).
+  mocks.cardsOfCollection.mockReset().mockResolvedValue({ status: "ok", value: [] });
   mocks.placeEvents.mockReset().mockResolvedValue({ exclusion: "none", events: [] });
   // Default: the session lookup fails, so the page shows only the public part.
   mocks.actor.mockReset().mockRejectedValue(new Error("no session"));

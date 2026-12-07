@@ -17,6 +17,11 @@ import {
   listRelatedCollections,
 } from "@/features/catalog/application/public-catalog";
 import { SAVE_INTENT_PARAM, SAVE_INTENT_VALUE } from "@/features/album/domain/save-intent";
+import { listMyCardsOfCollection } from "@/features/cards/application/cards";
+import { CARDS_IN_COLLECTION_TEXTS } from "@/features/cards/domain/stash-texts";
+import { getCardsDeps } from "@/features/cards/infrastructure/cards-deps";
+import { toCardView, type CardView } from "@/features/cards/ui/card-view";
+import { CardsShelf } from "@/features/cards/ui/cards-shelf";
 import type { Actor } from "@/features/identity/domain/actor";
 import {
   STATE_FILTERS,
@@ -121,12 +126,26 @@ async function loadAlbum(collectionId: string, slug: string) {
       logReadFailure("Collection visit kinds read", error);
     }
 
+    // The explorer's own legendary cards of this collection (E6-5, D-E6-13; class PRIV). This is
+    // the only place the page reads them: not `generateMetadata`, not the guest read `load`, not
+    // the map. A failed read leaves the page without the section (cards: null).
+    let cards: CardView[] | null = null;
+
+    try {
+      const answer = await listMyCardsOfCollection(actor, collectionId, getCardsDeps());
+
+      cards = answer.status === "ok" ? answer.value.map(toCardView) : null;
+    } catch (error) {
+      logReadFailure("Collection cards read", error);
+    }
+
     return {
       kind: "explorer",
       actor,
       saved: view.value.saved,
       progress: view.value.progress,
       kinds,
+      cards,
     } as const;
   } catch (error) {
     logReadFailure("Collection album read", error);
@@ -286,6 +305,13 @@ export default async function CollectionPage({
   const stan = kinds === null ? "wszystkie" : parseStateFilter(query.stan);
   const widok = parseView(query.widok);
   const shown = kinds === null ? collection.places : filterByState(collection.places, stan, kinds);
+  // Miejsca z kartą odkrywcy dostają znak na kafelku (także po filtrze „Odwiedzone”). Zbiór jest
+  // pusty dla gościa, innego odkrywcy i przy błędzie odczytu kart (`cards: null`).
+  const legendaryPlaceIds = new Set<string>(
+    album.kind === "explorer" && album.cards !== null
+      ? album.cards.flatMap((card) => (card.placeId === null ? [] : [card.placeId]))
+      : [],
+  );
   const today = warsawToday(new Date());
   const counts =
     kinds === null
@@ -381,6 +407,19 @@ export default async function CollectionPage({
         ) : null}
       </div>
       <EventBars bars={eventBars} />
+      {/* Karty widzi wyłącznie ich właściciel (PRIV): sekcja jest tylko w widoku odkrywcy i tylko
+          gdy ma tu co najmniej jedną kartę. Ten sam warunek ma znak „Karta legendarna” na
+          kafelku miejsca (`legendaryPlaceIds`, E6-S4). */}
+      {album.kind === "explorer" && album.cards !== null && album.cards.length > 0 ? (
+        <section
+          className={styles.section}
+          aria-labelledby="twoje-karty"
+          data-testid="collection-cards"
+        >
+          <h2 id="twoje-karty">{CARDS_IN_COLLECTION_TEXTS.collectionHeading}</h2>
+          <CardsShelf cards={album.cards} headingLevel={3} />
+        </section>
+      ) : null}
       {collection.kind === "land" && related.length > 0 ? (
         <RelatedCollections collections={related} progress={relatedProgress} />
       ) : null}
@@ -480,6 +519,7 @@ export default async function CollectionPage({
                       thumb: place.thumb,
                       closedUntil: closedUntil(place.unavailableUntil, today),
                       kind: kinds.get(place.id) ?? null,
+                      legendaryCard: legendaryPlaceIds.has(place.id),
                     }))}
                   />
                 ) : (
@@ -490,6 +530,7 @@ export default async function CollectionPage({
                         place={{
                           ...place,
                           closedUntil: closedUntil(place.unavailableUntil, today),
+                          legendaryCard: legendaryPlaceIds.has(place.id),
                         }}
                         state={null}
                       />

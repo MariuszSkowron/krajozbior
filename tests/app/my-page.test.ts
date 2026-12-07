@@ -12,7 +12,11 @@ const mocks = vi.hoisted(() => ({
   getMyProfile: vi.fn(),
   getMyStats: vi.fn(),
   getApprovedOrganizations: vi.fn(),
+  countCards: vi.fn(),
 }));
+
+vi.mock("@/features/cards/application/cards", () => ({ countMyCards: mocks.countCards }));
+vi.mock("@/features/cards/infrastructure/cards-deps", () => ({ getCardsDeps: () => ({}) }));
 
 vi.mock("@/app/request-organizations", () => ({
   getApprovedOrganizations: mocks.getApprovedOrganizations,
@@ -48,6 +52,7 @@ beforeEach(() => {
   mocks.getEmail.mockReset().mockResolvedValue("anna@example.test");
   mocks.getCreatedAt.mockReset().mockResolvedValue(new Date("2026-11-20T10:00:00.000Z"));
   mocks.getApprovedOrganizations.mockReset().mockResolvedValue([]);
+  mocks.countCards.mockReset().mockResolvedValue({ status: "ok", value: 0 });
   mocks.getMyProfile.mockReset().mockResolvedValue({ status: "ok", value: empty });
   mocks.getMyStats
     .mockReset()
@@ -83,7 +88,10 @@ describe("profile page", () => {
     expect(html).toContain("Powitalna");
     expect(html).toContain("20.11.2026");
     expect((html.match(/<article/g) ?? []).length).toBe(1);
-    expect(html).not.toContain("egendarn");
+    // The welcome card never says "legendarna" (the number of legendary cards is a tile above it).
+    const vault = html.slice(html.indexOf('data-testid="profile-vault"'), html.indexOf("<nav"));
+
+    expect(vault).not.toContain("egendarn");
     // Skrytka to nocny baner: widoczny przycisk z napisem, a nakładka na kartę jest poza
     // klawiaturą i czytnikiem (tabIndex -1, aria-hidden) i nie ma własnego napisu.
     const button = html.match(/<a [^>]*data-testid="vault-link"[^>]*>(.*?)<\/a>/);
@@ -122,6 +130,34 @@ describe("profile page", () => {
 
     expect(html).not.toContain("Skrytka");
     expect(html).toMatch(/<h1[^>]*>Profil<\/h1>/);
+  });
+
+  it("shows the number of legendary cards among the numbers, also zero (E6-5, E6-Q17)", async () => {
+    const zero = renderToStaticMarkup(await MyPage());
+
+    expect(zero).toMatch(/<dt>Karty legendarne<\/dt><dd[^>]*data-testid="stat-cards">0<\/dd>/);
+
+    mocks.countCards.mockResolvedValue({ status: "ok", value: 3 });
+
+    expect(renderToStaticMarkup(await MyPage())).toMatch(
+      /<dt>Karty legendarne<\/dt><dd[^>]*data-testid="stat-cards">3<\/dd>/,
+    );
+  });
+
+  it("leaves only the cards tile out when the count cannot be read, and logs the class only", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    mocks.countCards.mockRejectedValue(new Error("db down"));
+
+    const html = renderToStaticMarkup(await MyPage());
+
+    expect(html).not.toContain("Karty legendarne");
+    expect(html).toContain('data-testid="stat-places"');
+    expect(spy).toHaveBeenCalledWith("Profile legendary cards failed:", "Error");
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("db down");
+
+    mocks.countCards.mockReset().mockResolvedValue({ status: "unauthenticated" });
+    expect(renderToStaticMarkup(await MyPage())).not.toContain("Karty legendarne");
   });
 
   it("shows an explorer no role at all", async () => {
@@ -267,8 +303,8 @@ describe("profile page", () => {
     expect(html).toMatch(/<dt>Odkryte miejsca<\/dt><dd[^>]*>12<\/dd>/);
     expect(html).toMatch(/<dt>Odkryte regiony<\/dt><dd[^>]*>3<\/dd>/);
     expect(html).toMatch(/<dt>Km w trasie<\/dt><dd[^>]*>148,3<\/dd>/);
-    // The tile of legendary cards waits for E6 (Q14).
-    expect(html).not.toContain("legendarn");
+    // The tile of legendary cards (E6-5) shows the count from its own read.
+    expect(html).toMatch(/<dt>Karty legendarne<\/dt><dd[^>]*>0<\/dd>/);
     expect(html).not.toContain("stat-km-note");
   });
 

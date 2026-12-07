@@ -103,7 +103,7 @@ test.describe("statistics on the profile", () => {
   test.beforeEach(cleanUp);
   test.afterEach(cleanUp);
 
-  test("a new explorer sees zeros, the km caption says 'w linii prostej' and no tile of legendary cards", async ({
+  test("a new explorer sees zeros, the km caption says 'w linii prostej' and the legendary cards tile shows 0", async ({
     browser,
   }) => {
     const page = await signedInPage(browser, EXPLORER_A);
@@ -113,7 +113,8 @@ test.describe("statistics on the profile", () => {
     await expect(stats.getByTestId("stat-regions")).toHaveText("0");
     await expect(stats.getByTestId("stat-km")).toHaveText("0");
     await expect(stats.getByText("Km w trasie", { exact: true })).toBeVisible();
-    await expect(page.getByRole("main")).not.toContainText("legendarn");
+    await expect(stats.getByTestId("stat-cards")).toHaveText("0");
+    await expect(stats.getByText("Karty legendarne", { exact: true })).toBeVisible();
 
     await page.context().close();
   });
