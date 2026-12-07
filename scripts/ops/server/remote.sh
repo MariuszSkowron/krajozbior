@@ -21,6 +21,9 @@
 #   jury      demo access to the curator panel: KZ_JURY_ACTION grant|revoke|suspend|approve (per
 #             address, own organisation pokaz-jury-<hash> computed here), report (read-only list of
 #             the demo organisations) or suspend-all; only the ops role password in the payload
+#   cofnij-karty  legendary cards of one event taken back (ops:revoke-cards): KZ_IMPORT_PHASE=preview
+#             runs it with --dry-run (the number of cards), apply deletes; event, window and reason
+#             come as payload secrets, only the ops role password reaches ops.env
 # Keep this file ASCII-only.
 
 kz_require_deploy() {
@@ -743,6 +746,65 @@ kz_mode_jury() {
   esac
 }
 
+# --- cofnij-karty (legendary cards taken back after a reported mistake; E6-3c, W-2) ---------------
+# `ops:revoke-cards` of the running version, in two connections: KZ_IMPORT_PHASE=preview runs it
+# with --dry-run (the number of cards, nothing is written, no audit entry), apply runs it without.
+# The event, the window and the reason come in the payload as secrets (base64, never in arguments
+# of the owner's computer); only the ops role password reaches ops.env (kz_ops_env_vars). The
+# command's exit codes are passed on: 2 input error, 3 refusal (unknown event or a draft), both
+# "nothing changed".
+
+KZ_CARDS_UUID_RE='^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$'
+KZ_CARDS_MOMENT_RE='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$'
+
+# The running version must have the command AND its preview (--dry-run): without the preview the
+# owner could not see the number before the deletion, so the mode refuses before anything runs.
+kz_require_revoke_support() {
+  grep -q '"ops:revoke-cards"' "$KZ_SRC/package.json" 2>/dev/null ||
+    kz_fail "dzialajaca wersja nie ma polecenia ops:revoke-cards. Najpierw wdroz commit z poleceniem (-Commit <sha>); nic nie cofnieto"
+  grep -q -- '--dry-run' "$KZ_SRC/src/features/events/application/ops-revoke-cards-command.ts" 2>/dev/null ||
+    kz_fail "polecenie ops:revoke-cards dzialajacej wersji nie ma podgladu (--dry-run). Najpierw wdroz nowszy commit (-Commit <sha>); nic nie cofnieto"
+}
+
+kz_cards_check_inputs() {
+  case "${KZ_IMPORT_PHASE:-}" in preview | apply) ;; *) kz_fail "nieznana faza cofania kart; nic nie cofnieto" ;; esac
+  [[ "${KZ_CARDS_EVENT:-}" =~ $KZ_CARDS_UUID_RE ]] || kz_fail "zly identyfikator wydarzenia; nic nie cofnieto"
+  [[ "${KZ_CARDS_FROM:-}" =~ $KZ_CARDS_MOMENT_RE ]] || kz_fail "zly poczatek przedzialu (data i godzina ze strefa); nic nie cofnieto"
+  [[ "${KZ_CARDS_TO:-}" =~ $KZ_CARDS_MOMENT_RE ]] || kz_fail "zly koniec przedzialu (data i godzina ze strefa); nic nie cofnieto"
+  [ -n "${KZ_CARDS_REASON:-}" ] || kz_fail "brak powodu do dziennika operacji; nic nie cofnieto"
+  case "$KZ_CARDS_REASON" in
+    *@*) kz_fail "powod do dziennika operacji nie moze zawierac znaku @; nic nie cofnieto" ;;
+    *$'\n'* | *$'\r'*) kz_fail "powod do dziennika operacji nie moze miec kilku linii; nic nie cofnieto" ;;
+  esac
+}
+
+kz_mode_cofnij_karty() {
+  kz_require_initialized
+  kz_require_revoke_support
+  kz_cards_check_inputs
+  local -a args=(--event-id "$KZ_CARDS_EVENT" --from "$KZ_CARDS_FROM" --to "$KZ_CARDS_TO"
+    --reason "$KZ_CARDS_REASON" --operator wlasciciel)
+  local status=0
+  if [ "$KZ_IMPORT_PHASE" = "preview" ]; then
+    kz_step "podglad cofniecia kart (liczy karty, niczego nie zapisuje)"
+    args+=(--dry-run)
+  else
+    kz_step "cofniecie kart (jedna transakcja, wpis w dzienniku operacji bez osoby)"
+  fi
+  kz_ops ops:revoke-cards -- "${args[@]}" || status=$?
+  case "$status" in
+    0)
+      if [ "$KZ_IMPORT_PHASE" = "preview" ]; then kz_step "GOTOWE: podglad (nic nie zapisano)"; else kz_step "GOTOWE: cofniecie wykonane"; fi ;;
+    2)
+      kz_step "bledne dane (kod 2): zly przedzial, identyfikator albo powod; nic sie nie zmienilo"
+      exit 2 ;;
+    3)
+      kz_step "odmowa (kod 3): nie ma wydarzenia o tym identyfikatorze albo to szkic; nic sie nie zmienilo"
+      exit 3 ;;
+    *) kz_fail "cofanie kart nieudane (kod $status); nic nie zapisano albo liczba kart zmienila sie w trakcie, mozna powtorzyc polecenie" ;;
+  esac
+}
+
 kz_main() {
   trap kz_cleanup EXIT
   kz_require_deploy
@@ -757,6 +819,7 @@ kz_main() {
     import) kz_mode_import ;;
     zdjecia) kz_mode_zdjecia ;;
     jury) kz_mode_jury ;;
+    cofnij-karty) kz_mode_cofnij_karty ;;
     *) kz_fail "nieznany tryb: $KZ_MODE" ;;
   esac
 }

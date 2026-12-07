@@ -7,6 +7,7 @@ import {
   runOpsRevokeCards,
   type RevokeCardsConnection,
   type RevokeCardsInput,
+  type RevokeCardsPreview,
   type RevokeCardsResult,
 } from "@/features/events/application/ops-revoke-cards-command";
 import {
@@ -27,11 +28,22 @@ const base = [
   "Zla strefa czasowa",
 ];
 
-function connection(result: RevokeCardsResult | Error): {
+function connection(
+  result: RevokeCardsResult | Error,
+  previewResult: RevokeCardsPreview = {
+    outcome: "preview",
+    organizationId: "org-1",
+    cardCount: 4,
+  },
+): {
   connect: () => Promise<RevokeCardsConnection>;
   revoke: ReturnType<typeof vi.fn>;
+  preview: ReturnType<typeof vi.fn>;
   close: ReturnType<typeof vi.fn>;
 } {
+  const preview = vi.fn<(input: RevokeCardsInput) => Promise<RevokeCardsPreview>>(
+    async () => previewResult,
+  );
   const revoke = vi.fn<(input: RevokeCardsInput) => Promise<RevokeCardsResult>>(async () => {
     if (result instanceof Error) {
       throw result;
@@ -41,7 +53,12 @@ function connection(result: RevokeCardsResult | Error): {
   });
   const close = vi.fn(async () => undefined);
 
-  return { connect: async () => ({ gateway: { revoke }, close }), revoke, close };
+  return {
+    connect: async () => ({ gateway: { revoke, preview }, close }),
+    revoke,
+    preview,
+    close,
+  };
 }
 
 const deps = (target: ReturnType<typeof connection>) => ({
@@ -126,6 +143,93 @@ describe("ops:revoke-cards argument parsing", () => {
     expect(hint("2026-05-16T17:00:00.123456Z", "2026-05-16T19:00:00Z")).toContain("milisekundy");
     expect(hint("2026-05-16T19:00:00Z", "2026-05-16T17:00:00Z")).toContain("przed końcem");
     expect(hint("2026-05-16T17:00:00Z", "2026-05-18T19:00:00Z")).toContain("w przyszłości");
+  });
+});
+
+describe("ops:revoke-cards --dry-run (preview for scripts/ops/deploy.ps1)", () => {
+  it("parses the switch and leaves it off by default", () => {
+    expect(parseOpsRevokeCardsArgs([...base, "--operator", "Op", "--dry-run"], NOW)).toMatchObject({
+      ok: true,
+      dryRun: true,
+    });
+    expect(parseOpsRevokeCardsArgs([...base, "--operator", "Op"], NOW)).toMatchObject({
+      ok: true,
+      dryRun: false,
+    });
+    // A value after the switch is a stray argument, not part of the switch.
+    expect(parseOpsRevokeCardsArgs([...base, "--operator", "Op", "--dry-run", "x"], NOW)).toEqual({
+      ok: false,
+      hint: "Polecenie nie przyjmuje argumentów poza flagami.",
+    });
+  });
+
+  it("prints only the number of cards, exit 0, and never calls revoke", async () => {
+    const target = connection({ outcome: "noop", organizationId: "org-1" });
+    const output = await runOpsRevokeCards([...base, "--dry-run"], deps(target));
+
+    expect(output.exitCode).toBe(0);
+    expect(JSON.parse(output.stdout[0]!)).toEqual({
+      outcome: "preview",
+      eventId: EVENT,
+      from: "2026-05-16T17:00:00.000Z",
+      to: "2026-05-16T19:00:00.000Z",
+      cardCount: 4,
+    });
+    expect(output.stdout[0]).not.toContain("auditId");
+    expect(target.preview).toHaveBeenCalledTimes(1);
+    expect(target.revoke).not.toHaveBeenCalled();
+    expect(target.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("exit 3 for an unknown event, again without a write", async () => {
+    const target = connection(new Error("unused"), { outcome: "event_not_found" });
+    const output = await runOpsRevokeCards([...base, "--dry-run"], deps(target));
+
+    expect(output.exitCode).toBe(3);
+    expect(JSON.parse(output.stdout[0]!)).toMatchObject({
+      outcome: "rejected",
+      code: "event_not_found",
+    });
+    expect(output.stdout[0]).not.toContain("auditId");
+    expect(target.revoke).not.toHaveBeenCalled();
+  });
+
+  it("validates before connecting, also with the switch", async () => {
+    const target = connection({ outcome: "noop", organizationId: "org-1" });
+    const connect = vi.fn(target.connect);
+    const output = await runOpsRevokeCards(["--dry-run"], { ...deps(target), connect });
+
+    expect(output.exitCode).toBe(2);
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it("the gateway counts with one read query: no transaction, no entry, no deletion", async () => {
+    const calls: string[] = [];
+    const queryClient: QueryClient = {
+      query: async (sql) => {
+        calls.push(sql.trim().split(/\s+/)[0]!);
+
+        return { rows: [{ organization_id: "org-1", card_count: "7" }] };
+      },
+    };
+    const window = {
+      from: new Date("2026-05-16T17:00:00.000Z"),
+      to: new Date("2026-05-16T19:00:00.000Z"),
+      fromIso: "2026-05-16T17:00:00.000Z",
+      toIso: "2026-05-16T19:00:00.000Z",
+    };
+    const gateway = createRevokeCardsGateway(queryClient);
+
+    expect(
+      await gateway.preview({ eventId: EVENT, window, operator: "Op", reason: "Powod" }),
+    ).toEqual({ outcome: "preview", organizationId: "org-1", cardCount: 7 });
+    expect(calls).toEqual(["select"]);
+
+    const empty = createRevokeCardsGateway({ query: async () => ({ rows: [] }) });
+
+    expect(
+      await empty.preview({ eventId: EVENT, window, operator: "Op", reason: "Powod" }),
+    ).toEqual({ outcome: "event_not_found" });
   });
 });
 
@@ -233,7 +337,10 @@ describe("ops:revoke-cards results and exit codes", () => {
     const output = await runOpsRevokeCards(base, {
       ...deps(target),
       connect: async () => ({
-        gateway: { revoke: async () => ({ outcome: "noop", organizationId: "org-1" }) },
+        gateway: {
+          revoke: async () => ({ outcome: "noop", organizationId: "org-1" }),
+          preview: async () => ({ outcome: "event_not_found" }),
+        },
         close: async () => {
           throw new Error("close");
         },

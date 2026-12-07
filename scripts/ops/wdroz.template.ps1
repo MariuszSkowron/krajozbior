@@ -21,6 +21,9 @@
 #   ... wdroz.ps1 -Zdjecia [-Limit <n>] [-PonowBledy] [-OdtworzBrakujace]   photos from Commons
 #   ... wdroz.ps1 -Jury      demo access to the curator panel for the jury (menu: grant, suspend,
 #       resume, revoke, report, suspend all)
+#   ... wdroz.ps1 -CofnijKarty   legendary cards of one event taken back after a reported mistake:
+#       the script asks for the event id, the window and the reason (none of them is an argument
+#       of this command), shows the number of cards and takes them back only after "tak"
 # Without -Commit the newest origin/main is used.
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
 param(
@@ -37,6 +40,7 @@ param(
   [switch]$Publikuj,
   [switch]$Zdjecia,
   [switch]$Jury,
+  [switch]$CofnijKarty,
   [int]$Limit = 0,
   [switch]$PonowBledy,
   [switch]$OdtworzBrakujace
@@ -56,6 +60,7 @@ if ($Aktualnosci -ne '') { $modes += 'aktualnosci' }
 if ($Import -ne '') { $modes += 'import' }
 if ($Zdjecia) { $modes += 'zdjecia' }
 if ($Jury) { $modes += 'jury' }
+if ($CofnijKarty) { $modes += 'cofnij-karty' }
 if ($modes.Count -gt 1) { throw 'Podaj jeden tryb naraz.' }
 if ($OrgSlug -ne '' -and $Import -eq '') { throw '-OrgSlug dziala tylko z -Import <plik>.' }
 if ($Publikuj -and $Import -eq '') { throw '-Publikuj dziala tylko z -Import <plik>.' }
@@ -64,7 +69,7 @@ if (($Limit -ne 0 -or $PonowBledy -or $OdtworzBrakujace) -and -not $Zdjecia) {
 }
 if ($Limit -ne 0 -and ($Limit -lt 1 -or $Limit -gt 5000)) { throw '-Limit musi byc liczba od 1 do 5000.' }
 if ($modes.Count -eq 0) {
-  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury).' }
+  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury, -CofnijKarty).' }
   $modes = @('commit')
 }
 $mode = $modes[0]
