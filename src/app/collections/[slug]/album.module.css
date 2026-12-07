@@ -387,6 +387,21 @@
   overflow-wrap: anywhere;
 }
 
+/* Znak „Karta legendarna” (E6-5): własny wiersz pod adresem; niesie go tekst, obramowanie to tylko ozdoba. */
+.legendaryMark {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
+  overflow-wrap: anywhere;
+}
+
 .tileName {
   color: var(--color-text-strong);
   font-family: var(--font-family-display);

@@ -25,6 +25,12 @@ type PlaceRow = { placeId: string } & {
   [K in keyof PlaceCover]: PlaceCover[K] | null;
 };
 
+const toStashCardRow = (row: CardRow): StashCardRow => ({
+  ...row,
+  grantedAt: new Date(row.grantedAt),
+  openedAt: row.openedAt === null ? null : new Date(row.openedAt),
+});
+
 export const postgresCardsRepository: CardsRepository = {
   async listCards(tx, limit) {
     const rows = await tx.em.execute<CardRow[]>(
@@ -38,11 +44,33 @@ export const postgresCardsRepository: CardsRepository = {
       [limit],
     );
 
-    return rows.map((row): StashCardRow => ({
-      ...row,
-      grantedAt: new Date(row.grantedAt),
-      openedAt: row.openedAt === null ? null : new Date(row.openedAt),
-    }));
+    return rows.map(toStashCardRow);
+  },
+
+  async listCardsOfCollection(tx, collectionId, limit) {
+    const rows = await tx.em.execute<CardRow[]>(
+      `select id, event_name as "eventName", collection_title as "collectionTitle",
+              place_name as "placeName", card_category as category,
+              granted_at as "grantedAt", opened_at as "openedAt", place_id as "placeId"
+         from public.legendary_cards
+        where user_id = app_current_user_id() and collection_id = ?::uuid
+        order by granted_at desc, id
+        limit ?`,
+      [collectionId, limit],
+    );
+
+    return rows.map(toStashCardRow);
+  },
+
+  async countCards(tx) {
+    // Only the number leaves the database: no date, no place, no event (E6-Q17).
+    const rows = await tx.em.execute<{ count: string }[]>(
+      `select count(*)::text as count
+         from public.legendary_cards
+        where user_id = app_current_user_id()`,
+    );
+
+    return Number(rows[0]?.count ?? 0);
   },
 
   async findPublicPlaces(tx, placeIds) {

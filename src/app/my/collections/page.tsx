@@ -14,6 +14,16 @@ import {
   parseProgressFilter,
   type ProgressFilter,
 } from "@/features/album/domain/progress-filter";
+import { listMyCards } from "@/features/cards/application/cards";
+import {
+  CARDS_IN_COLLECTION_TEXTS,
+  STASH_PATH,
+  STASH_TEXTS,
+  sealedCardsNote,
+} from "@/features/cards/domain/stash-texts";
+import { getCardsDeps } from "@/features/cards/infrastructure/cards-deps";
+import { toCardView, type CardView } from "@/features/cards/ui/card-view";
+import { CardsShelf } from "@/features/cards/ui/cards-shelf";
 import { REGION_LABELS } from "@/features/catalog/domain/collection";
 import { CollectionCard } from "@/design-system/components/collection-card";
 import { StatusBadge } from "@/design-system/components/status-badge";
@@ -64,6 +74,23 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
     redirect(loginHref("/my/collections"));
   }
 
+  // The legendary cards (E6-5) are an addition: a failed read leaves the page without the section.
+  let cards: CardView[] = [];
+  // The list stops at MAX_CARDS_LISTED: then it is not the whole count, so the page shows no number
+  // taken from it (the profile has the full one).
+  let cardsTruncated = false;
+
+  try {
+    const answer = await listMyCards(actor, getCardsDeps());
+
+    cards = answer.status === "ok" ? answer.value.cards.map(toCardView) : [];
+    cardsTruncated = answer.status === "ok" && answer.value.truncated;
+  } catch (error) {
+    logReadFailure("My collections cards read", error);
+  }
+
+  const openedCards = cards.filter((card) => card.opened);
+  const sealedCount = cards.length - openedCards.length;
   const own = ownResult.value;
   const collections = result.value;
   const shown = collections.filter((collection) =>
@@ -163,6 +190,26 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
                 </li>
               ))}
             </ul>
+          )}
+        </section>
+      )}
+      {cards.length === 0 ? null : (
+        <section
+          className={catalog.section}
+          aria-labelledby="karty-legendarne"
+          data-testid="my-legendary-cards"
+        >
+          <h2 id="karty-legendarne">
+            {cardsTruncated
+              ? CARDS_IN_COLLECTION_TEXTS.myCollectionsHeading
+              : `${CARDS_IN_COLLECTION_TEXTS.myCollectionsHeading} (${cards.length})`}
+          </h2>
+          {openedCards.length === 0 ? null : <CardsShelf cards={openedCards} headingLevel={3} />}
+          {sealedCount === 0 ? null : (
+            <p className={styles.noMatch}>
+              {cardsTruncated ? null : <>{sealedCardsNote(sealedCount)} </>}
+              <Link href={STASH_PATH}>{STASH_TEXTS.revealInStash}</Link>
+            </p>
           )}
         </section>
       )}

@@ -4,48 +4,15 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { LegendaryCardReveal } from "@/design-system/components/legendary-card-reveal";
-import type { LegendaryCardContent } from "@/design-system/components/legendary-card";
 import { LegendaryEmblem } from "@/design-system/components/legendary-emblems";
-import type { PlaceCover } from "@/features/catalog/application/catalog-types";
-import { cardPhotoSources } from "@/features/cards/domain/card-photo";
 import { STASH_TEXTS, stashSceneLabel } from "@/features/cards/domain/stash-texts";
-import type { CardCategory } from "@/features/events/domain/card-category";
-import { PhotoCreditText } from "@/features/photos/ui/photo-credit";
+import { cardContent, type CardView } from "@/features/cards/ui/card-view";
 
 import styles from "./stash.module.css";
 
-// Karta w skrytce w postaci do wysłania z serwera do przeglądarki: same teksty i liczby (data
-// już sformatowana w czasie polskim), bez identyfikatora osoby.
-export type StashCardView = Readonly<{
-  id: string;
-  eventName: string;
-  collectionTitle: string;
-  placeName: string;
-  category: CardCategory;
-  dateLabel: string;
-  opened: boolean;
-  /** Miejsce publiczne, do którego wolno prowadzić; inaczej `null`. */
-  placeId: string | null;
-  cover: PlaceCover | null;
-}>;
-
-export function cardContent(card: StashCardView): LegendaryCardContent {
-  const base = {
-    eventName: card.eventName,
-    collectionTitle: card.collectionTitle,
-    placeName: card.placeName,
-    dateLabel: card.dateLabel,
-    category: card.category,
-  };
-
-  return card.cover === null
-    ? base
-    : {
-        ...base,
-        photo: cardPhotoSources(card.cover),
-        photoCredit: <PhotoCreditText photo={card.cover} />,
-      };
-}
+// Karta w skrytce: ten sam widok co w „Moich kolekcjach” i na stronie kolekcji (`CardView`).
+export type StashCardView = CardView;
+export { cardContent };
 
 /** Zapisuje odsłonięcie karty; `true`, gdy serwer je przyjął, `false` przy odmowie albo błędzie sieci. */
 export async function postOpen(id: string, fetcher: typeof fetch = fetch): Promise<boolean> {

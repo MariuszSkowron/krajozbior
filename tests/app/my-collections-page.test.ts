@@ -1,10 +1,19 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ actor: vi.fn(), saved: vi.fn(), own: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  actor: vi.fn(),
+  saved: vi.fn(),
+  own: vi.fn(),
+  cards: vi.fn(),
+  logReadFailure: vi.fn(),
+}));
+
+vi.mock("@/features/cards/application/cards", () => ({ listMyCards: mocks.cards }));
+vi.mock("@/features/cards/infrastructure/cards-deps", () => ({ getCardsDeps: () => ({}) }));
 
 vi.mock("@/app/request-actor", () => ({
-  logReadFailure: vi.fn(),
+  logReadFailure: mocks.logReadFailure,
   getRequestActor: mocks.actor,
   loginHref: (path: string) => `/login?returnTo=${encodeURIComponent(path)}`,
 }));
@@ -39,6 +48,10 @@ async function render(stan?: string) {
 beforeEach(() => {
   mocks.actor.mockReset().mockResolvedValue({ id: "u1", role: "user" });
   mocks.own.mockReset().mockResolvedValue({ status: "ok", value: [] });
+  mocks.logReadFailure.mockReset();
+  mocks.cards
+    .mockReset()
+    .mockResolvedValue({ status: "ok", value: { cards: [], truncated: false } });
   mocks.saved.mockReset().mockResolvedValue({
     status: "ok",
     value: [summary("a", 0, 3), summary("b", 1, 3), summary("c", 3, 3)],
@@ -134,6 +147,90 @@ describe("Moje kolekcje", () => {
     expect(markup.indexOf("Zapisane kolekcje")).toBeGreaterThan(-1);
     expect(markup.indexOf("Zapisane kolekcje")).toBeLessThan(markup.indexOf("Własne kolekcje"));
     expect(card).toContain("Prywatna");
+  });
+
+  describe("the section of legendary cards (E6-5)", () => {
+    const card = (id: string, over: Record<string, unknown> = {}) => ({
+      id,
+      eventName: `Wydarzenie ${id}`,
+      collectionTitle: "Wieże",
+      placeName: `Miejsce ${id}`,
+      category: "culture_night",
+      grantedAt: new Date("2026-12-06T20:40:00Z"),
+      openedAt: new Date("2026-12-06T21:00:00Z"),
+      placeId: null,
+      cover: null,
+      ...over,
+    });
+    const answer = (...cards: ReturnType<typeof card>[]) => ({
+      status: "ok",
+      value: { cards, truncated: false },
+    });
+
+    it("has no section without cards", async () => {
+      const markup = await render();
+
+      expect(markup).not.toContain("Karty legendarne");
+      expect(markup).not.toContain("my-legendary-cards");
+    });
+
+    it("shows opened cards with the date, and counts the sealed ones with a link to the stash", async () => {
+      mocks.cards.mockResolvedValue(answer(card("a"), card("b", { openedAt: null })));
+
+      const markup = await render();
+
+      expect(markup).toContain("Karty legendarne (2)");
+      expect(markup).toContain("Wydarzenie a");
+      expect(markup).toContain("06.12.2026, 21:40");
+      // The sealed card is not drawn as a card: a line with its number and the way to the stash.
+      expect(markup).not.toContain("Wydarzenie b");
+      expect(markup).toContain("Do odsłonięcia: 1");
+      expect(markup).toMatch(/href="\/my\/stash">Odsłoń w skrytce<\/a>/);
+      // It stays between the saved and the own collections.
+      expect(markup.indexOf("Zapisane kolekcje")).toBeLessThan(markup.indexOf("Karty legendarne"));
+      expect(markup.indexOf("Karty legendarne")).toBeLessThan(markup.indexOf("Własne kolekcje"));
+    });
+
+    it("shows the section also when nothing is saved, and no row when every card is sealed", async () => {
+      mocks.saved.mockResolvedValue({ status: "ok", value: [] });
+      mocks.cards.mockResolvedValue(answer(card("a", { openedAt: null })));
+
+      const markup = await render();
+
+      expect(markup).toContain("Karty legendarne (1)");
+      expect(markup).not.toContain('data-testid="shelf-card"');
+      expect(markup).toContain("Do odsłonięcia: 1");
+    });
+
+    it("shows no number taken from a truncated list (the profile has the full count)", async () => {
+      mocks.cards.mockResolvedValue({
+        status: "ok",
+        value: { cards: [card("a"), card("b", { openedAt: null })], truncated: true },
+      });
+
+      const markup = await render();
+
+      expect(markup).toMatch(/<h2 id="karty-legendarne">Karty legendarne<\/h2>/);
+      expect(markup).not.toContain("Karty legendarne (");
+      expect(markup).not.toContain("Do odsłonięcia: ");
+      expect(markup).toMatch(/href="\/my\/stash">Odsłoń w skrytce<\/a>/);
+    });
+
+    it("leaves the section out when the read fails or says unauthenticated, the page stays", async () => {
+      mocks.cards.mockRejectedValue(new Error("db down"));
+
+      const failed = await render();
+
+      expect(failed).not.toContain("Karty legendarne");
+      expect(failed).toContain("Zapisane kolekcje");
+      expect(mocks.logReadFailure).toHaveBeenCalledWith(
+        "My collections cards read",
+        expect.any(Error),
+      );
+
+      mocks.cards.mockResolvedValue({ status: "unauthenticated" });
+      expect(await render()).not.toContain("Karty legendarne");
+    });
   });
 
   it("shows a skeleton while loading, with the status text for screen readers only", () => {
