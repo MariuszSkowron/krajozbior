@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { PhotoCreditLine } from "@/app/places/[placeId]/photo-credit";
+import { PhotoCreditLine } from "@/features/photos/ui/photo-credit";
 import { PlacePhoto } from "@/app/places/[placeId]/place-photo";
 import type { PlaceCover } from "@/features/catalog/application/catalog-types";
 

@@ -318,7 +318,27 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     ).toBe(true);
   });
 
-  it("says under the message which cards the visit gave, without a link to the stash (E6-3b)", () => {
+  it("leads to the stash from the message when the visit gave a new card (E6-4, W5)", () => {
+    store.values = [
+      {
+        kind: "recorded",
+        collections: [],
+        cardLines: ["Masz nową kartę: Noc Muzeów"],
+        stashLink: true,
+      },
+    ];
+
+    const root = VisitConfirmation({ placeId: "p1", initialWanted: false });
+    const lines = flatten(root).find(
+      (node) => (node.props as { id?: string })?.id === "wizyta-karty",
+    );
+    const link = flatten(lines).find((node) => (node.props as { href?: string })?.href);
+
+    expect((link?.props as { href: string }).href).toBe("/my/stash");
+    expect(textOf(link)).toBe("Otwórz skrytkę");
+  });
+
+  it("says under the message which cards the visit gave, with no link when none is new (E6-3b)", () => {
     store.values = [
       {
         kind: "recorded",

@@ -340,8 +340,28 @@ test.describe("confirming a visit on site", () => {
     await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
     await expect(lines).toContainText("Masz nową kartę: Noc Muzeów");
     await expect(lines).toContainText("Masz już kartę tego wydarzenia: Dni Wieżyc");
-    await expect(lines.getByRole("link")).toHaveCount(0);
+    // E6-4 (audit W5): a new card brings one link, to the stash; the held one brings none.
+    await expect(lines.getByRole("link")).toHaveCount(1);
+    await expect(lines.getByRole("link", { name: "Otwórz skrytkę" })).toHaveAttribute(
+      "href",
+      "/my/stash",
+    );
     await expectNoAccessibilityViolations(page);
+    await page.context().close();
+  });
+
+  test("E6-4: with only a held card the message has no link to the stash", async ({ browser }) => {
+    const page = await signedInPage(browser, EXPLORER_A);
+
+    await visitWithCardAnswer(page, {
+      cards: [],
+      cardsAlreadyHeld: [{ eventName: "Dni Wieżyc" }],
+      cardsWithheld: null,
+    });
+    await expect(page.getByTestId("visit-card-lines")).toContainText(
+      "Masz już kartę tego wydarzenia: Dni Wieżyc",
+    );
+    await expect(page.getByTestId("visit-card-lines").getByRole("link")).toHaveCount(0);
     await page.context().close();
   });
 
