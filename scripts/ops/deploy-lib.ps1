@@ -815,3 +815,45 @@ function Format-PhotosSummary([string]$line) {
   elseif ([int](Get-JsonField $o 'remaining') -gt 0) { $summary += ' Uruchom polecenie ponownie.' }
   return $summary
 }
+
+# --- mode cofnij-karty: legendary cards of one event taken back (ops:revoke-cards) ------------
+
+# Identifier of an event (UUID). The server and the command check it again; this is only so a typo
+# stops on the owner's computer, before the vault and any connection.
+function Test-CardsEventId([string]$value) {
+  return $value -match '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$'
+}
+
+# Date, time and a zone (2026-05-16T17:00:00.000Z or 2026-05-16T19:00:00+02:00): same shape as the
+# command accepts. The command still checks the calendar, the order and "not in the future" in the
+# preview, before anything is written.
+function Test-CardsMoment([string]$value) {
+  return $value -cmatch '^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d([.]\d+)?)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$'
+}
+
+# One Polish line for the summary line of ops:revoke-cards (JSON on standard output), or $null for
+# any other line. Numbers and codes only: the JSON holds no person, and the preview no audit entry.
+function Format-CardsSummary([string]$line) {
+  $text = $line.Trim()
+  if (-not $text.StartsWith('{"outcome"')) { return $null }
+  try { $o = $text | ConvertFrom-Json } catch { return $null }
+  switch ([string](Get-JsonField $o 'outcome')) {
+    'preview' { return "Podglad: do cofniecia kart tego wydarzenia w przedziale: $(Get-JsonField $o 'cardCount'). Nic jeszcze nie zapisano." }
+    'applied' { return "Cofniete karty: $(Get-JsonField $o 'revokedCount'). Wpis w dzienniku operacji jest zapisany (bez osoby)." }
+    'noop' { return 'W przedziale nie ma kart tego wydarzenia; niczego nie zmieniono.' }
+    'rejected' { return "Odmowa: $(Get-JsonField $o 'code'). Nic sie nie zmienilo." }
+  }
+  return $null
+}
+
+# The number of cards of the preview line, or -1 for any other line (also an unreadable number),
+# so a missing number never counts as "zero" and never leads to a deletion.
+function Get-CardsPreviewCount([string]$line) {
+  $text = $line.Trim()
+  if (-not $text.StartsWith('{"outcome"')) { return -1 }
+  try { $o = $text | ConvertFrom-Json } catch { return -1 }
+  if ([string](Get-JsonField $o 'outcome') -ne 'preview') { return -1 }
+  $count = Get-JsonField $o 'cardCount'
+  if ($null -eq $count -or "$count" -notmatch '^\d+$') { return -1 }
+  return [int]$count
+}

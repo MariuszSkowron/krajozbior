@@ -139,6 +139,7 @@ const OPS_ENV: Record<string, string[]> = {
   ],
   "db:migrate": ["DATABASE_MIGRATION_URL"],
   "ops:curator": ["DATABASE_OPS_URL"],
+  "ops:revoke-cards": ["DATABASE_OPS_URL"],
   "auth:create-admin": [
     "DATABASE_OPS_URL",
     "DATABASE_AUTH_URL",
@@ -2455,5 +2456,166 @@ describe("target showcase: the same remote.sh with showcase.sh (rehearsal, D-E11
     expect(result.status, result.stdout).toBe(0);
     expect(result.stdout).toContain("wolumen krajozbior-rehearsal-pgdata istnieje: zostaje");
     expect(result.log).not.toContain("volume rm");
+  });
+});
+
+describe("mode cofnij-karty: legendary cards taken back (remote.sh, W-2)", () => {
+  const EVENT = "0b1f6c1e-3f0e-4a5e-9d56-0c7f3f0d6a11";
+  const FROM = "2026-05-16T17:00:00.000Z";
+  const TO = "2026-05-16T19:00:00+02:00";
+  const REASON = "Zla strefa czasowa wydarzenia";
+  const CARDS_ENV = {
+    KZ_CARDS_EVENT: EVENT,
+    KZ_CARDS_FROM: FROM,
+    KZ_CARDS_TO: TO,
+    KZ_CARDS_REASON: REASON,
+    ...PAYLOAD_SECRETS,
+  };
+  // A running version with the command and its preview (--dry-run) on the server.
+  const READY = [
+    'kz_state_set initialized x; kz_state_set current-tag "aaaaaaaaaaaa"',
+    'mkdir -p "$KZ_SRC/src/features/events/application"',
+    'echo \'{"scripts":{"ops:revoke-cards":"tsx x"}}\' >"$KZ_SRC/package.json"',
+    'echo "// --dry-run" >"$KZ_SRC/src/features/events/application/ops-revoke-cards-command.ts"',
+    "trap kz_cleanup EXIT",
+  ].join("\n");
+  const opsStub = (status: number) => `kz_ops() { echo "ops $*"; return ${status}; }`;
+
+  function runCards(env: Record<string, string>, prepare: string, call = "kz_mode_cofnij_karty") {
+    const box = sandbox(ENV_PRODUCTION);
+    const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+
+    return runLib(`. "${remote}"\n${prepare}\n${call}`, {
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      ...CARDS_ENV,
+      ...env,
+    });
+  }
+
+  bashIt(
+    "preview: runs the command with --dry-run and the operator label, one word per value",
+    () => {
+      const result = runCards({ KZ_IMPORT_PHASE: "preview" }, `${READY}\n${opsStub(0)}`);
+
+      expect(result.status, result.stdout).toBe(0);
+      expect(result.stdout).toContain(
+        `ops ops:revoke-cards -- --event-id ${EVENT} --from ${FROM} --to ${TO} --reason ${REASON} --operator wlasciciel --dry-run\n`,
+      );
+      expect(result.stdout).toContain("GOTOWE: podglad (nic nie zapisano)");
+    },
+  );
+
+  bashIt("apply: the same arguments without --dry-run", () => {
+    const result = runCards({ KZ_IMPORT_PHASE: "apply" }, `${READY}\n${opsStub(0)}`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(`--reason ${REASON} --operator wlasciciel\n`);
+    expect(result.stdout).not.toContain("--dry-run");
+    expect(result.stdout).toContain("GOTOWE: cofniecie wykonane");
+  });
+
+  for (const [code, exitCode, message] of [
+    [2, 2, "bledne dane (kod 2)"],
+    [3, 3, "odmowa (kod 3)"],
+    [1, 1, "cofanie kart nieudane (kod 1)"],
+    [7, 1, "cofanie kart nieudane (kod 7)"],
+  ] as const) {
+    bashIt(
+      `the command's code ${code} ends the mode with ${exitCode} and says what happened`,
+      () => {
+        const result = runCards({ KZ_IMPORT_PHASE: "apply" }, `${READY}\n${opsStub(code)}`);
+
+        expect(result.status).toBe(exitCode);
+        expect(result.stdout).toContain(message);
+        expect(result.stdout).not.toContain("GOTOWE");
+      },
+    );
+  }
+
+  bashIt("refuses on a running version without ops:revoke-cards, before the command", () => {
+    const result = runCards(
+      { KZ_IMPORT_PHASE: "preview" },
+      `${READY}\necho '{"scripts":{"news:import":"tsx x"}}' >"$KZ_SRC/package.json"\n${opsStub(0)}`,
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("nie ma polecenia ops:revoke-cards");
+    expect(result.stdout).not.toContain("ops ops:revoke-cards");
+  });
+
+  bashIt("refuses on a version whose command has no preview (--dry-run)", () => {
+    const result = runCards(
+      { KZ_IMPORT_PHASE: "apply" },
+      `${READY}\necho "// first version" >"$KZ_SRC/src/features/events/application/ops-revoke-cards-command.ts"\n${opsStub(0)}`,
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("nie ma podgladu (--dry-run)");
+    expect(result.stdout).not.toContain("ops ops:revoke-cards");
+  });
+
+  bashIt("refuses before the first deployment", () => {
+    const result = runCards({ KZ_IMPORT_PHASE: "preview" }, opsStub(0));
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("pierwsze wdrozenie jeszcze sie nie odbylo");
+  });
+
+  for (const [name, env, message] of [
+    ["no phase", { KZ_IMPORT_PHASE: "" }, "nieznana faza"],
+    ["a bad phase", { KZ_IMPORT_PHASE: "x" }, "nieznana faza"],
+    ["no event", { KZ_CARDS_EVENT: "" }, "zly identyfikator wydarzenia"],
+    ["a bad event", { KZ_CARDS_EVENT: `${EVENT}; rm -rf x` }, "zly identyfikator wydarzenia"],
+    ["a bad start", { KZ_CARDS_FROM: "wczoraj" }, "zly poczatek"],
+    ["a start without a zone", { KZ_CARDS_FROM: "2026-05-16T17:00:00" }, "zly poczatek"],
+    ["a bad end", { KZ_CARDS_TO: "2026-05-16" }, "zly koniec"],
+    ["no reason", { KZ_CARDS_REASON: "" }, "brak powodu"],
+    ["an address in the reason", { KZ_CARDS_REASON: "Skarga od jan@example.com" }, "znaku @"],
+    ["a reason with two lines", { KZ_CARDS_REASON: "raz\ndwa" }, "kilku linii"],
+  ] as const) {
+    bashIt(`refuses ${name} before the command runs`, () => {
+      const phase: Record<string, string> = { KZ_IMPORT_PHASE: "preview" };
+      const result = runCards({ ...phase, ...env }, `${READY}\n${opsStub(0)}`);
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain(message);
+      expect(result.stdout).toContain("nic nie cofnieto");
+      expect(result.stdout).not.toContain("ops ops:revoke-cards");
+    });
+  }
+
+  bashIt("kz_main runs the mode for KZ_MODE=cofnij-karty", () => {
+    const result = runCards(
+      { KZ_IMPORT_PHASE: "preview", KZ_MODE: "cofnij-karty" },
+      `kz_require_deploy() { :; }\n${READY}\n${opsStub(0)}`,
+      "kz_main",
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("GOTOWE: podglad");
+  });
+
+  bashIt(
+    "the real kz_ops writes ops.env with DATABASE_OPS_URL only: no owner password, no value of the command",
+    () => {
+      const result = runCards(
+        { KZ_IMPORT_PHASE: "preview" },
+        `${READY}\nkz_compose() { echo "compose $*"; echo "ops.env: $(cut -d= -f1 "$KZ_OPS_ENV" | tr '\\n' ' ')"; echo "leaks: $(grep -c -e owner-pw -e ${EVENT} -e wczoraj "$KZ_OPS_ENV" || true)"; }`,
+      );
+
+      expect(result.status, result.stdout).toBe(0);
+      expect(result.stdout).toContain("ops.env: DATABASE_OPS_URL \n");
+      expect(result.stdout).toContain("leaks: 0");
+      expect(result.stdout).toMatch(/ops npm run --silent ops:revoke-cards -- --event-id /);
+    },
+  );
+
+  bashIt("the messages of remote.sh and the code of the mode are ASCII", () => {
+    const text = readFileSync(join(SERVER_DIR, "remote.sh"), "utf8");
+    const start = text.indexOf("# --- cofnij-karty");
+
+    expect(start).toBeGreaterThan(0);
+    expect(text.slice(start, text.indexOf("kz_main() {", start))).toMatch(/^[\t\n\x20-\x7e]*$/);
   });
 });
