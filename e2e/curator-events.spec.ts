@@ -298,6 +298,12 @@ for (const enabled of [false, true]) {
 
         await expect(form).toBeVisible();
         await expect(events.getByRole("heading", { name: "Nowe wydarzenie" })).toBeVisible();
+        await expect(
+          form.getByText("Karta nie może być warunkiem nagrody ani upominku"),
+        ).toBeVisible();
+        await expect(
+          form.getByText("Miejsca kultu, pamięci i tereny wojskowe oznacz"),
+        ).toBeVisible();
       });
     });
   });

@@ -70,6 +70,12 @@ const FIELDS = {
   expectedAttendance: ["event-attendance", "Spodziewana liczba uczestników"],
 } as const;
 
+// Regulamin, rozdz. 10: karta nie bywa warunkiem nagrody, a miejsca kultu, pamięci i wojskowe
+// dają kartę tylko wtedy, gdy nikt ich nie oznaczył. Samo zdanie, bez wykrywania słów.
+const DESCRIPTION_RULE = "Karta nie może być warunkiem nagrody ani upominku, także w opisie.";
+const SCOPE_RULE =
+  "Miejsca kultu, pamięci i tereny wojskowe oznacz w danych miejsca („Udział w wydarzeniach z kartą specjalną”), bo inaczej dadzą kartę.";
+
 const AMBIGUOUS_NOTE = "Ta godzina powtarza się przy zmianie czasu. Liczymy pierwszą (czas letni).";
 
 // The two ranges that ask for contact (attendanceNeedsContact), with the beginning of the sentence.
@@ -258,6 +264,9 @@ export function EventForm({
             {(aria) => (
               <textarea
                 {...aria}
+                aria-describedby={[aria["aria-describedby"], `${uid}-description-rule`]
+                  .filter(Boolean)
+                  .join(" ")}
                 name="description"
                 rows={3}
                 value={description}
@@ -265,6 +274,9 @@ export function EventForm({
               />
             )}
           </Field>
+          <p id={`${uid}-description-rule`} className={styles.help}>
+            {DESCRIPTION_RULE}
+          </p>
         </>
       )}
       <div className={styles.row}>
@@ -305,7 +317,11 @@ export function EventForm({
       </div>
       {endOnly ? null : (
         <>
-          <fieldset className={styles.fieldset} id={`${uid}-${FIELDS.scope[0]}`}>
+          <fieldset
+            className={styles.fieldset}
+            id={`${uid}-${FIELDS.scope[0]}`}
+            aria-describedby={`${uid}-scope-rule`}
+          >
             <legend>{FIELDS.scope[1]}</legend>
             <div className={eventStyles.radios}>
               {(
@@ -331,6 +347,9 @@ export function EventForm({
                 Miejsca wybierzesz po zapisaniu szkicu, przyciskiem „Miejsca”.
               </p>
             ) : null}
+            <p id={`${uid}-scope-rule`} className={styles.help}>
+              {SCOPE_RULE} <a href="#places-heading">Miejsca w kolekcji</a>.
+            </p>
           </fieldset>
           <fieldset className={styles.fieldset} id={`${uid}-${FIELDS.cardCategory[0]}`}>
             <legend>{FIELDS.cardCategory[1]}</legend>
