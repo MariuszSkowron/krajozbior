@@ -6,7 +6,7 @@ import {
 } from "@/features/identity/domain/actor";
 
 import { CARD_OPEN_ACTION, MAX_CARDS_LISTED, cardOpenLimit } from "../domain/limits";
-import type { CardsDeps, CardsOutcome, Stash } from "./cards-types";
+import type { CardsDeps, CardsOutcome, Stash, StashCard, StashCardRow } from "./cards-types";
 
 // The stash of legendary cards (E6-4; class PRIV, docs/data-isolation.md). Every use case takes
 // the actor from the session and never a user id: the owner of a row is app_current_user_id() in
@@ -57,10 +57,69 @@ export async function listMyCards(
   const rows = await deps.withUserContext(admitted.actor, (tx) =>
     deps.repository.listCards(tx, MAX_CARDS_LISTED + 1),
   );
-  const listed = rows.slice(0, MAX_CARDS_LISTED);
-  const placeIds = [
-    ...new Set(listed.flatMap((row) => (row.placeId === null ? [] : [row.placeId]))),
-  ];
+
+  return {
+    status: "ok",
+    value: {
+      truncated: rows.length > MAX_CARDS_LISTED,
+      cards: await withPublicPlaces(rows.slice(0, MAX_CARDS_LISTED), deps),
+    },
+  };
+}
+
+/**
+ * The actor's own cards that came from one collection, newest first, at most MAX_CARDS_LISTED
+ * (D-E6-13). Meant for the page of the collection in the view of the signed-in explorer; the page
+ * calls it for nobody else. A guest gets `unauthenticated`; a malformed id gives `not_found`.
+ * Whatever the collection is now (withdrawn, unapproved), the cards of the actor are returned:
+ * whether the page shows them is the business of the page.
+ */
+export async function listMyCardsOfCollection(
+  actor: Actor | null,
+  collectionId: string,
+  deps: CardsDeps,
+): Promise<CardsOutcome<readonly StashCard[]>> {
+  const admitted = await admit(actor, deps, { counted: false });
+
+  if ("refusal" in admitted) {
+    return admitted.refusal;
+  }
+
+  if (!isUuid(collectionId)) {
+    return { status: "not_found" };
+  }
+
+  const rows = await deps.withUserContext(admitted.actor, (tx) =>
+    deps.repository.listCardsOfCollection(tx, collectionId, MAX_CARDS_LISTED),
+  );
+
+  return { status: "ok", value: await withPublicPlaces(rows, deps) };
+}
+
+/**
+ * The number of the actor's own cards for the profile tile (E6-Q17): only the number, never the
+ * list, a date or a place. It is `0` for an explorer without cards (the tile shows "0").
+ */
+export async function countMyCards(
+  actor: Actor | null,
+  deps: CardsDeps,
+): Promise<CardsOutcome<number>> {
+  const admitted = await admit(actor, deps, { counted: false });
+
+  if ("refusal" in admitted) {
+    return admitted.refusal;
+  }
+
+  const count = await deps.withUserContext(admitted.actor, (tx) => deps.repository.countCards(tx));
+
+  return { status: "ok", value: count };
+}
+
+async function withPublicPlaces(
+  rows: readonly StashCardRow[],
+  deps: CardsDeps,
+): Promise<readonly StashCard[]> {
+  const placeIds = [...new Set(rows.flatMap((row) => (row.placeId === null ? [] : [row.placeId])))];
   // The photo of a place is public, so it is read as a guest, in a context of its own: the rights
   // of the actor (a curator's drafts) must not widen it, and a place that is no longer public
   // shows neither a photo nor a link.
@@ -69,21 +128,15 @@ export async function listMyCards(
       ? new Map<string, never>()
       : await deps.withGuestContext((tx) => deps.repository.findPublicPlaces(tx, placeIds));
 
-  return {
-    status: "ok",
-    value: {
-      truncated: rows.length > MAX_CARDS_LISTED,
-      cards: listed.map((row) => {
-        const place = row.placeId === null ? undefined : publicPlaces.get(row.placeId);
+  return rows.map((row) => {
+    const place = row.placeId === null ? undefined : publicPlaces.get(row.placeId);
 
-        return {
-          ...row,
-          placeId: place === undefined ? null : row.placeId,
-          cover: place?.cover ?? null,
-        };
-      }),
-    },
-  };
+    return {
+      ...row,
+      placeId: place === undefined ? null : row.placeId,
+      cover: place?.cover ?? null,
+    };
+  });
 }
 
 /**

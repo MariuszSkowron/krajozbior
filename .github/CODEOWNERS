@@ -96,6 +96,11 @@
 /tests/features/cards/             @MariuszSkowron
 /src/app/my/stash/                 @MariuszSkowron
 /e2e/stash.spec.ts                 @MariuszSkowron
+# Karty w „Moich kolekcjach”, na stronie kolekcji i liczba w profilu (E6-5; dane PRIV na stronie
+# publicznej): moduł (/src/features/cards/ui/), ekrany (/src/app/collections/, /src/app/my/) i test
+# strony kolekcji mają już właściciela; jawnie dochodzą testy i spec dwóch kont.
+/tests/app/collection-cards.test.ts @MariuszSkowron
+/e2e/collection-cards.spec.ts      @MariuszSkowron
 /src/features/events/              @MariuszSkowron
 /tests/features/events/            @MariuszSkowron
 /tests/integration/events-*.test.ts @MariuszSkowron

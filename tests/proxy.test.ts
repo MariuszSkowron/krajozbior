@@ -14,6 +14,9 @@ describe("proxy coverage and caching", () => {
     "/login",
     "/login?returnTo=%2Fmy",
     "/my",
+    // The page of a collection shows the signed-in explorer's cards (E6-5, PRIV).
+    "/collections/wieze-a1b2c3",
+    "/collections/wieze-a1b2c3?stan=odwiedzone&widok=mapa",
     "/nie-ma-takiej-strony",
     "/apiary",
     // `media-kit` is a page, only the `/media` route is left out (E4-2b).
@@ -48,16 +51,21 @@ describe("proxy coverage and caching", () => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
   });
 
-  it.each(["/", "/about", "/login", "/my", "/nie-ma-takiej-strony"])(
-    "keeps %s out of shared caches and lets it through",
-    (path) => {
-      const response = at(path);
+  it.each([
+    "/",
+    "/about",
+    "/login",
+    "/my",
+    "/collections/wieze-a1b2c3",
+    "/collections/wieze-a1b2c3?stan=odwiedzone",
+    "/nie-ma-takiej-strony",
+  ])("keeps %s out of shared caches and lets it through", (path) => {
+    const response = at(path);
 
-      expect(response.status).toBe(200);
-      expect(response.headers.get("x-middleware-next")).toBe("1");
-      expect(response.headers.get("cache-control")).toBe("private, no-store");
-    },
-  );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
 
   describe("Server Action posts from another origin", () => {
     const post = (headers: Record<string, string>, path = "/") =>
