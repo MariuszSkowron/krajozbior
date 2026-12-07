@@ -22,7 +22,7 @@ import {
 // E10-S0: a trial, not a feature. Does Better Auth's `two-factor` plugin (TOTP
 // and backup codes) work with our session hooks (auth-hooks.ts, session-policy.ts)?
 // The plugin is configured only here, on a scratch database, with the real
-// Better Auth 1.7.25 and the real krajozbior_auth role. Nothing in `src/` changes.
+// Better Auth 1.7.29 and the real krajozbior_auth role. Nothing in `src/` changes.
 //
 // Two instances share one pool:
 //   - `real`: the production hooks as they are today (baseline, shows the break);
@@ -571,7 +571,7 @@ describe("E10-S0: two-factor plugin (TOTP) against our session hooks", () => {
       expect((await currentSession(spike, jar))?.user.twoFactorEnabled).toBe(false);
     });
 
-    it("first verification with a session: new session, old one gone, 12 hours counted from the old one, proof written (steps 3, DT-E10-5)", async () => {
+    it("first verification with a session: new session keeps the old createdAt, old one gone, 12 hours counted from the old one, proof written (steps 3, DT-E10-5)", async () => {
       const jar = new Jar();
 
       await signIn(spike, jar);
@@ -588,9 +588,11 @@ describe("E10-S0: two-factor plugin (TOTP) against our session hooks", () => {
 
       expect(rows).toHaveLength(1);
       expect(rows[0]?.id).not.toBe(old?.id);
-      // createSession gives the new session createdAt = now (so createdAt cannot
-      // carry the 12 hour limit), but our hook shortened expires_at to the old limit.
-      expect(Math.abs((rows[0]?.created_at.getTime() ?? 0) - Date.now())).toBeLessThan(60_000);
+      // Since Better Auth 1.7.29 the replacing session keeps the old session's
+      // createdAt, and our hook also shortened expires_at to the old limit.
+      expect(Math.abs((rows[0]?.created_at.getTime() ?? 0) - oldCreatedAt.getTime())).toBeLessThan(
+        60_000,
+      );
       expect(
         Math.abs((rows[0]?.expires_at.getTime() ?? 0) - (oldCreatedAt.getTime() + 12 * HOUR_MS)),
       ).toBeLessThan(60_000);
