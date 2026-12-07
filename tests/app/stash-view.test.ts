@@ -161,7 +161,9 @@ describe("StashView", () => {
 
     // The scene: sealed, with the veil named after the card.
     expect(html).toContain('data-state="sealed"');
-    expect(html).toMatch(/Odsłoń<\/span> .*Krajozbiór<\/span><span class="[^"]*">\(Nowa noc\)</);
+    expect(html).toMatch(
+      /Odsłoń<\/span> <span class="[^"]*">Noc kultury<\/span> <span class="[^"]*">Krajozbiór<\/span><span class="[^"]*">\(Nowa noc\)</,
+    );
     expect(html).toContain('aria-label="Karta: Nowa noc"');
     // The list: both cards, the sealed one marked, the opened one with its date, the scene's card current.
     expect(html).toContain("Twoje karty (2)");
