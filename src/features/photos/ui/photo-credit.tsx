@@ -102,6 +102,21 @@ export function PhotoCreditLine({
 // · zmieniono. To osobna rzecz niż linia źródeł danych miejsca (`PlaceSources`), która mówi, skąd
 // są dane. Wymogi licencji CC: autor, licencja z linkiem w dokładnej wersji, źródło, tytuł
 // (licencje 3.0) i zaznaczenie zmiany.
+//
+// `PhotoCreditText` to ten sam podpis jako sam tekst (bez `figcaption` i akapitu), do slotu
+// `photoCredit` karty legendarnej (D-56 pkt 3, DT-E6-4a-12): zaczyna się od rodzaju („Zdjęcie: …”),
+// żeby czytnik ekranu przypisał autora i licencję obrazowi. Kolory i rozmiar daje slot karty.
+export function PhotoCreditText({ photo }: Readonly<{ photo: PhotoCreditInput }>) {
+  const credit = buildPhotoCredit(photo);
+
+  return (
+    <>
+      Zdjęcie: {credit.title === null ? null : `„${credit.title}”, `}
+      <CreditParts credit={credit} link={undefined} />
+    </>
+  );
+}
+
 export function PhotoCredit({ photo }: Readonly<{ photo: PhotoCreditInput }>) {
   const credit = buildPhotoCredit(photo);
 

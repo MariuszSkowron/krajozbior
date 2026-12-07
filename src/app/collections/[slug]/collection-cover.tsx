@@ -6,7 +6,7 @@ import type { CollectionBanner } from "@/features/catalog/application/catalog-ty
 import { showsWhole } from "@/features/catalog/domain/collection-cover";
 import { THUMB_WIDTH } from "@/features/media/domain/limits";
 
-import { PhotoCreditLine } from "../../places/[placeId]/photo-credit";
+import { PhotoCreditLine } from "@/features/photos/ui/photo-credit";
 import styles from "./collection-cover.module.css";
 
 // Okładka w nagłówku kolekcji (E4-3, R3 / D-57): zdjęcie na całą szerokość treści, a na nim

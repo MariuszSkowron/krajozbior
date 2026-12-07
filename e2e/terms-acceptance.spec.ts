@@ -512,7 +512,7 @@ test.describe("karta powitalna", () => {
   }
 
   const veil = (page: Page) =>
-    page.getByRole("button", { name: "Odsłoń kartę: Witaj w Krajozbiorze, Krajozbiór" });
+    page.getByRole("button", { name: /^Odsłoń .* Krajozbiór \(Witaj w Krajozbiorze\)$/ });
   const card = (page: Page) =>
     page.getByRole("group", { name: "Karta powitalna: Witaj w Krajozbiorze" });
 
