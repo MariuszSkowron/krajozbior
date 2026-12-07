@@ -20,7 +20,7 @@ const NEW_EVENT = "Dni Wieżyc E2E";
 // Nazwa dostępna zasłony wynika z jej treści i zaczyna się od widocznego napisu „Odsłoń” (WCAG 2.5.3).
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const veilName = (event: string) =>
-  new RegExp(`^Odsłoń .+ Krajozbiór \\(${escapeRegExp(event)}\\)$`);
+  new RegExp(`^Odsłoń (?:.+ )?Krajozbiór \\(${escapeRegExp(event)}\\)$`);
 
 const admin = () =>
   new Client({ connectionString: parseE2eAdminDatabaseUrl(process.env.DATABASE_ADMIN_URL) });
