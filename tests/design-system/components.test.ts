@@ -370,10 +370,31 @@ describe("LegendaryEmblem (D-56 pkt 1)", () => {
     );
 
     expect(html).toContain(`data-emblem="${c}"`);
-    expect(html).toContain(categoryLabels[c]);
-    expect(veilButton(html).text).toBe(`Odsłoń ${categoryLabels[c]} Krajozbiór (Noc Muzeów)`);
+    expect(veilButton(html).text).toBe(veilName(c));
+  });
+
+  it("zasłona kategorii krajozbior nie dubluje słowa: bez spanu kategorii, tylko „Odsłoń” i znak", () => {
+    for (const card of [
+      { ...sampleCard, category: "krajozbior" as const },
+      sampleCard,
+      { ...sampleCard, kind: "welcome" as const },
+    ]) {
+      const html = render(createElement(LegendaryCardReveal, { card }));
+      const button = veilButton(html);
+
+      expect(button.text).toBe("Odsłoń Krajozbiór (Noc Muzeów)");
+      expect(button.text.match(/Krajozbiór/g)).toHaveLength(1);
+      expect(html).not.toMatch(/veilCategory/);
+    }
   });
 });
+
+// Nazwa dostępna zasłony: kategoria „krajozbior” nie ma własnego napisu (to ten sam znak co na dole).
+function veilName(c: LegendaryCardCategory) {
+  return c === "krajozbior"
+    ? "Odsłoń Krajozbiór (Noc Muzeów)"
+    : `Odsłoń ${categoryLabels[c]} Krajozbiór (Noc Muzeów)`;
+}
 
 // Tekst przycisku zasłony tak, jak składa go nazwa dostępna z treści (bez emblematu, który jest
 // rysunkiem). Brak DOM w testach jednostkowych, więc czytamy znaczniki.
@@ -406,9 +427,11 @@ describe("LegendaryCardReveal", () => {
       // w całości, z odstępami między słowami (axe sklejał spany bez spacji).
       expect(button.attrs).not.toContain("aria-label");
       expect(html).not.toMatch(/<span[^>]*aria-hidden="true"[^>]*>(Odsłoń|Krajozbiór)</);
-      expect(button.text).toBe(`Odsłoń ${categoryLabels[c]} Krajozbiór (Noc Muzeów)`);
+      expect(button.text).toBe(veilName(c));
       expect(html).toMatch(
-        /<\/span> <span class="[^"]*">[^<]+<\/span> <span class="[^"]*">Krajozbiór/,
+        c === "krajozbior"
+          ? /Odsłoń<\/span> <span class="[^"]*">Krajozbiór/
+          : /<\/span> <span class="[^"]*">[^<]+<\/span> <span class="[^"]*">Krajozbiór/,
       );
     },
   );
@@ -416,7 +439,7 @@ describe("LegendaryCardReveal", () => {
   it("zakryta: przycisk zasłony z nazwą dostępną, pusty region aria-live, karta niedostępna", () => {
     const html = render(createElement(LegendaryCardReveal, { card: sampleCard }));
 
-    expect(veilButton(html).text).toMatch(/^Odsłoń .+ Krajozbiór \(Noc Muzeów\)$/);
+    expect(veilButton(html).text).toBe("Odsłoń Krajozbiór (Noc Muzeów)");
     expect(html).toMatch(/aria-live="polite"[^>]*><\/div>/);
     expect(html).toContain("inert");
     // Twarda spacja po „w”: jednoliterowy spójnik nie zostaje na końcu wiersza.

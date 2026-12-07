@@ -115,6 +115,7 @@ export function LegendaryCardReveal({
     if (event.key === "Escape" && playing) setPlaying(false);
   }
 
+  const category = card.category ?? "krajozbior";
   const heading = revealed ? card.placeName : `${card.eventName}: Twoja karta czeka`;
 
   return (
@@ -171,11 +172,15 @@ export function LegendaryCardReveal({
             {/* Nazwa dostępna wynika z treści (WCAG 2.5.3): widoczne napisy po spacji, na końcu
                 ukryty wizualnie dopisek z nazwą wydarzenia w nawiasie. Spacje są pomijane w układzie
                 flex. Dopisek jest position: absolute, więc przeglądarka dokłada przed nim spację:
-                nazwa to „Odsłoń {kategoria} Krajozbiór ({wydarzenie})”. */}
+                nazwa to „Odsłoń {kategoria} Krajozbiór ({wydarzenie})”. Dla kategorii „krajozbior”
+                (także karta powitalna) nazwy kategorii nie ma: to to samo słowo co znak na dole,
+                więc nazwa to „Odsłoń Krajozbiór ({wydarzenie})”. */}
             <span>Odsłoń</span>{" "}
-            <span className={styles.veilCategory}>
-              {legendaryCategoryLabel(card.category ?? "krajozbior")}
-            </span>{" "}
+            {category === "krajozbior" ? null : (
+              <>
+                <span className={styles.veilCategory}>{legendaryCategoryLabel(category)}</span>{" "}
+              </>
+            )}
             <span className={styles.veilMark}>Krajozbiór</span>
             <span className={styles.visuallyHidden}>{`(${card.eventName})`}</span>
           </button>
