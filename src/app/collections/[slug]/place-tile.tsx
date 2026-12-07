@@ -5,6 +5,7 @@ import { VisitMark } from "@/design-system/components/visit-mark";
 import { PinIcon } from "@/design-system/icons/icons";
 import type { PlaceThumb as PlaceThumbData } from "@/features/catalog/application/catalog-types";
 
+import { CARDS_IN_COLLECTION_TEXTS } from "@/features/cards/domain/stash-texts";
 import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { closedBadge } from "@/features/catalog/domain/place-availability";
 
@@ -19,6 +20,8 @@ export type TilePlace = {
   thumb: PlaceThumbData | null;
   /** Last day of a closure that lasts today (already checked against today in Poland), or `null`. */
   closedUntil?: string | null;
+  /** Odkrywca ma tu legendarną kartę (E6-5): kafelek dostaje znak z tekstem. Tylko dla właściciela karty. */
+  legendaryCard?: boolean;
 };
 
 // Stan miejsca dla odkrywcy: odwiedzone na miejscu, z przeszłości albo jeszcze nie. Gość nie ma
@@ -105,6 +108,11 @@ export function PlaceTile({
         )}
         {/* Pod adresem, nie nad nazwą: tytuły kafelków w rzędzie zaczynają się na tej samej wysokości. */}
         {closedMark}
+        {place.legendaryCard === true ? (
+          <span className={styles.legendaryMark} data-testid="place-legendary-mark">
+            {CARDS_IN_COLLECTION_TEXTS.placeMark}
+          </span>
+        ) : null}
         {note === undefined ? null : <span className={styles.stateRow}>{note}</span>}
       </span>
     </>
