@@ -51,7 +51,7 @@ const actions = (
 );
 
 async function reveal(canvasElement: HTMLElement) {
-  await userEvent.click(within(canvasElement).getByRole("button", { name: /Odsłoń kartę/ }));
+  await userEvent.click(within(canvasElement).getByRole("button", { name: /^Odsłoń/ }));
 }
 
 export const Sealed: Story = {

@@ -133,8 +133,9 @@ export function toVisitCards(cards: unknown, withheld: string | null): VisitCard
 export const NO_CARDS: VisitCards = { granted: [], alreadyHeld: [], withheld: null };
 
 /**
- * What the explorer reads about the cards right after a saved visit, one line each. No link to the
- * stash yet (it comes with E6-4). The name of the event is the name the curator gave it.
+ * What the explorer reads about the cards right after a saved visit, one line each. The link to
+ * the stash (E6-4) is added by the screen when the visit gave a new card. The name of the event is
+ * the name the curator gave it.
  */
 export function visitCardLines(cards: VisitCards): readonly string[] {
   const lines = [

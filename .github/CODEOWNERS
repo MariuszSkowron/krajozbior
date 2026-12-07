@@ -91,7 +91,11 @@
 # wyzwalacze poziomu polecenia, testy odmowy dostępu do wydarzeń i kart oraz test kontraktu
 # funkcji wizyty (kształt wyniku i próg D-64). Migracje (/src/lib/db/) i trasy (/src/app/api/)
 # mają już właściciela, a testy dostępu przez /tests/integration/; jawnie, żeby wpis nie zniknął.
-# Moduł kart (/src/features/cards/) dojdzie z E6-4 i dopisze tu swoją ścieżkę.
+# Skrytka i odsłanianie kart (E6-4): moduł kart, ekran `/my/stash` i jego testy.
+/src/features/cards/               @MariuszSkowron
+/tests/features/cards/             @MariuszSkowron
+/src/app/my/stash/                 @MariuszSkowron
+/e2e/stash.spec.ts                 @MariuszSkowron
 /src/features/events/              @MariuszSkowron
 /tests/features/events/            @MariuszSkowron
 /tests/integration/events-*.test.ts @MariuszSkowron
