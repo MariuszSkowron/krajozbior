@@ -52,6 +52,18 @@ export interface CardsRepository {
   /** The actor's own cards, newest first, at most `limit` rows. */
   listCards(tx: TransactionContext, limit: number): Promise<readonly StashCardRow[]>;
   /**
+   * The actor's own cards that came from the given collection (D-E6-13), newest first, at most
+   * `limit` rows. The collection is a copy kept on the card, so a withdrawn collection still
+   * answers; a card of somebody else never does.
+   */
+  listCardsOfCollection(
+    tx: TransactionContext,
+    collectionId: string,
+    limit: number,
+  ): Promise<readonly StashCardRow[]>;
+  /** How many cards the actor owns, sealed or opened (the number on the profile, E6-Q17). */
+  countCards(tx: TransactionContext): Promise<number>;
+  /**
    * Meant for the guest context: of the given places, those that are public now, with their first
    * public photo (what a guest sees; a hidden or not ready photo never shows, also not to the
    * owner of a card). A place that is not in the map is not public.

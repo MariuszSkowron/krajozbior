@@ -120,13 +120,15 @@ test.describe("profile and logout", () => {
     const phoneWidth = (await main.getByTestId("profile-stats").boundingBox())?.width ?? 0;
     expect(phonePanel).toBeGreaterThanOrEqual(330);
     expect(phoneWidth).toBeGreaterThanOrEqual(phonePanel - 56);
-    // Trzy liczby stoją w jednym rzędzie (ta sama współrzędna top), bez pustej połowy ekranu.
+    // Cztery liczby stoją w dwóch rzędach po dwie (pary o tej samej współrzędnej top).
     const tops = await main
       .getByTestId("profile-stats")
       .locator("dd")
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
-    expect(tops).toHaveLength(3);
-    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(2);
+    expect(tops).toHaveLength(4);
+    expect(Math.abs(tops[0]! - tops[1]!)).toBeLessThanOrEqual(2);
+    expect(Math.abs(tops[2]! - tops[3]!)).toBeLessThanOrEqual(2);
+    expect(tops[2]! - tops[0]!).toBeGreaterThan(10);
     // Kafelki: dwie kolumny na telefonie (Ustawienia i Moje zgłoszenia w jednym rzędzie).
     const reportsBox = await main.getByRole("link", { name: "Moje zgłoszenia" }).boundingBox();
     const settingsBox = await main.getByRole("link", { name: "Ustawienia" }).boundingBox();
