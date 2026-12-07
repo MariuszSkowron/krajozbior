@@ -47,8 +47,11 @@ export function LegendaryCardReveal({
   onReveal,
   actions,
   motion = "auto",
+  kicker = "Skrytka",
 }: Readonly<{
   card: LegendaryCardContent;
+  /** Mały napis nad nagłówkiem; `null` go pomija (ekran, który sam jest „Skrytką”, nie powtarza nazwy). */
+  kicker?: string | null;
   initialState?: "sealed" | "revealed";
   onReveal?: () => void;
   /** Przyciski pod kartą po odsłonięciu; składa je ekran. */
@@ -123,7 +126,7 @@ export function LegendaryCardReveal({
       aria-labelledby={headingId}
       onKeyDown={onKeyDown}
     >
-      <p className={styles.kicker}>Skrytka</p>
+      {kicker === null ? null : <p className={styles.kicker}>{kicker}</p>}
       <h2 id={headingId} className={styles.heading}>
         {heading}
       </h2>
@@ -146,7 +149,6 @@ export function LegendaryCardReveal({
           <button
             type="button"
             className={styles.veil}
-            aria-label={`Odsłoń kartę: ${card.eventName}, ${legendaryCategoryLabel(card.category ?? "krajozbior")}`}
             aria-hidden={revealed ? "true" : undefined}
             tabIndex={revealed ? -1 : undefined}
             disabled={revealed}
@@ -166,13 +168,16 @@ export function LegendaryCardReveal({
                 <LegendaryEmblem category={card.category ?? "krajozbior"} />
               )}
             </span>
-            <span aria-hidden="true">Odsłoń</span>
-            <span className={styles.veilCategory} aria-hidden="true">
+            {/* Nazwa dostępna wynika z treści (WCAG 2.5.3): widoczne napisy po spacji, na końcu
+                ukryty wizualnie dopisek z nazwą wydarzenia w nawiasie. Spacje są pomijane w układzie
+                flex. Dopisek jest position: absolute, więc przeglądarka dokłada przed nim spację:
+                nazwa to „Odsłoń {kategoria} Krajozbiór ({wydarzenie})”. */}
+            <span>Odsłoń</span>{" "}
+            <span className={styles.veilCategory}>
               {legendaryCategoryLabel(card.category ?? "krajozbior")}
-            </span>
-            <span className={styles.veilMark} aria-hidden="true">
-              Krajozbiór
-            </span>
+            </span>{" "}
+            <span className={styles.veilMark}>Krajozbiór</span>
+            <span className={styles.visuallyHidden}>{`(${card.eventName})`}</span>
           </button>
         ) : null}
       </div>

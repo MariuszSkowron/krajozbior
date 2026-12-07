@@ -7,7 +7,7 @@ import type { CollectionBanner } from "@/features/catalog/application/catalog-ty
 import { showsWhole } from "@/features/catalog/domain/collection-cover";
 import { THUMB_WIDTH } from "@/features/media/domain/limits";
 
-import { PhotoCreditLine } from "../places/[placeId]/photo-credit";
+import { PhotoCreditLine } from "@/features/photos/ui/photo-credit";
 import { placeHref } from "../places/[placeId]/place-context";
 
 import styles from "./home-banner.module.css";

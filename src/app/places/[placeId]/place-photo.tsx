@@ -2,7 +2,7 @@ import { VisitMark } from "@/design-system/components/visit-mark";
 import type { PlaceCover } from "@/features/catalog/application/catalog-types";
 import { THUMB_WIDTH } from "@/features/media/domain/limits";
 
-import { PhotoCredit } from "./photo-credit";
+import { PhotoCredit } from "@/features/photos/ui/photo-credit";
 import styles from "./place-photo.module.css";
 
 // Stan miejsca dla odkrywcy: jeszcze nieodwiedzone (ramka przerywana, „Do odkrycia”) albo

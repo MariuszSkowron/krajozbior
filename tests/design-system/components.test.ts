@@ -371,16 +371,52 @@ describe("LegendaryEmblem (D-56 pkt 1)", () => {
 
     expect(html).toContain(`data-emblem="${c}"`);
     expect(html).toContain(categoryLabels[c]);
-    expect(html).toContain(`aria-label="Odsłoń kartę: Noc Muzeów, ${categoryLabels[c]}"`);
+    expect(veilButton(html).text).toBe(`Odsłoń ${categoryLabels[c]} Krajozbiór (Noc Muzeów)`);
   });
 });
 
+// Tekst przycisku zasłony tak, jak składa go nazwa dostępna z treści (bez emblematu, który jest
+// rysunkiem). Brak DOM w testach jednostkowych, więc czytamy znaczniki.
+function veilButton(html: string) {
+  const match = /<button type="button"([^>]*)>([\s\S]*?)<\/button>/.exec(html);
+  expect(match).not.toBeNull();
+  // Ukryty dopisek jest position: absolute, więc przeglądarka dokłada przed nim jedną spację.
+  let markup = match![2]
+    .replace(/<span class="[^"]*visuallyHidden[^"]*">/, " $&")
+    .replace(/<span class="[^"]*veilEmblem[^"]*"[^>]*>[\s\S]*?<\/svg><\/span>/, "");
+  // Znaczniki usuwamy do skutku (jedno przejście może zostawić złożony znacznik).
+  for (let previous = ""; previous !== markup;) {
+    previous = markup;
+    markup = markup.replace(/<[^>]*>/g, "");
+  }
+  const text = markup.replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
+  return { attrs: match![1], text };
+}
+
 describe("LegendaryCardReveal", () => {
+  it.each(legendaryCategories)(
+    "zasłona %s: nazwa dostępna zawiera widoczny tekst przycisku (WCAG 2.5.3)",
+    (c) => {
+      const html = render(
+        createElement(LegendaryCardReveal, { card: { ...sampleCard, category: c } }),
+      );
+      const button = veilButton(html);
+
+      // Bez aria-label i bez aria-hidden na napisach: nazwa wynika z treści, więc zawiera ją
+      // w całości, z odstępami między słowami (axe sklejał spany bez spacji).
+      expect(button.attrs).not.toContain("aria-label");
+      expect(html).not.toMatch(/<span[^>]*aria-hidden="true"[^>]*>(Odsłoń|Krajozbiór)</);
+      expect(button.text).toBe(`Odsłoń ${categoryLabels[c]} Krajozbiór (Noc Muzeów)`);
+      expect(html).toMatch(
+        /<\/span> <span class="[^"]*">[^<]+<\/span> <span class="[^"]*">Krajozbiór/,
+      );
+    },
+  );
+
   it("zakryta: przycisk zasłony z nazwą dostępną, pusty region aria-live, karta niedostępna", () => {
     const html = render(createElement(LegendaryCardReveal, { card: sampleCard }));
 
-    expect(html).toMatch(/aria-label="Odsłoń kartę: Noc Muzeów, [^"]+"/);
-    expect(html).toMatch(/<button type="button"/);
+    expect(veilButton(html).text).toMatch(/^Odsłoń .+ Krajozbiór \(Noc Muzeów\)$/);
     expect(html).toMatch(/aria-live="polite"[^>]*><\/div>/);
     expect(html).toContain("inert");
     // Twarda spacja po „w”: jednoliterowy spójnik nie zostaje na końcu wiersza.
@@ -414,7 +450,7 @@ describe("LegendaryCardReveal", () => {
       }),
     );
 
-    expect(html).not.toContain("Odsłoń kartę");
+    expect(html).not.toContain("Odsłoń");
     expect(html).toMatch(/aria-live="polite"[^>]*><\/div>/);
     expect(html).toMatch(/<h2 [^>]*>Wieża ciśnień w Tczewie<\/h2>/);
     expect(html).toContain("Zobacz w kolekcji");

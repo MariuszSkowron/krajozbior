@@ -15,7 +15,7 @@ import { findApplicationRoleGaps, findRowLevelSecurityGaps } from "../support/rl
 // E6-3a: legendary cards are PRIV data (spec E6, 5.2, 6; docs/data-isolation.md sections 2 and 5).
 // Every claim about access goes through a LOGIN connection of `krajozbior_app`; the superuser
 // connection prepares rows and reads the catalog. The HTTP case (a guest and `GET /api/me/cards`)
-// belongs to E6-4, which makes the route (audit W5): here the refusal is tested at the database.
+// is in legendary-cards-routes.test.ts (E6-4, audit W5): here the refusal is tested at the database.
 let db: ScratchDatabase;
 let orm: MikroORM;
 
