@@ -2677,6 +2677,12 @@ describe("diagnosis: events with a special card (remote.sh, K3)", () => {
       "egzekucj",
       "synagog",
       "twierdz",
+      ".wi.tyni",
+      "parafi",
+      "upami.tn",
+      "obelisk",
+      "garnizon",
+      "strzelnic",
     ]) {
       expect(sql).toContain(word);
     }
@@ -2694,8 +2700,31 @@ kz_diag_query "t" "k" "select 1"`);
     expect(result.stdout).toContain("--- t");
     expect(result.stdout).toContain("kolumny: k");
     expect(result.stdout).toContain(
-      "compose exec -T -u postgres -e PGOPTIONS=-c default_transaction_read_only=on db psql -X -At -v ON_ERROR_STOP=1",
+      "compose exec -T -u postgres -e PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=30s db psql -X -At -v ON_ERROR_STOP=1",
     );
+  });
+
+  bashIt("the list is cut at the limit and the report says there may be more", () => {
+    const result = runLib(`. "${remote}"
+kz_compose() { seq 1 6; }
+kz_diag_query "t" "k" "select 1" 4; kz_diag_query "u" "k" "select 1" 6`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("(pokazano 4, moze byc wiecej)");
+    expect(result.stdout.split("--- u")[0]).not.toMatch(/^5$/m);
+    // Exactly at the limit: nothing is cut, no remark.
+    expect(result.stdout.match(/moze byc wiecej/g)).toHaveLength(1);
+  });
+
+  bashIt("an unreadable journal is not the same as zero announcements", () => {
+    const result = runLib(`${WITH_STUBS} . "${remote}"\nkz_compose() { echo x; }\nkz_diag_events`, {
+      KZ_PROJECT: "krajozbior",
+      STUB_BIN: stubBin({ journalctl: "exit 1\n" }),
+    });
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("odczyt dziennika nieudany");
+    expect(result.stdout).not.toContain("razem: 0");
   });
 
   bashIt("a failed query is only noted and the diagnosis goes on (exit code 0)", () => {

@@ -297,7 +297,7 @@ from public.organizations o
 left join public.collections c on c.organization_id = o.id
 group by o.id
 order by (o.slug = 'krajozbior-redakcja') desc, o.slug
-limit 200
+limit 201
 SQL
 )"
 
@@ -306,7 +306,7 @@ KZ_DIAG_SQL_B="select status, count(*) from public.curator_applications group by
 KZ_DIAG_SQL_C="$(
   cat <<'SQL'
 with slowa as (
-  select '\m(ko.ci|kaplic|klasztor|opactw|sanktuari|cerkiew|cerkw|synagog|meczet|zb.r|dzwonnic|bazylik|katedr|kalwari|krzy.|cmentarz|kirkut|mizar|mogi.|gr.b|mauzole|nekropoli|kurhan|kopiec|pomnik|pami.ci|martyrolog|ofiar|egzekucj|ob.z|zag.ady|bitw|okop|fort\M|fortu|fortyfik|koszar|cytadel|twierdz|schron|bunkier|poligon|jednostk[ai] wojskow|lotnisk[oa] wojskow)'::text as re
+  select '\m(ko.ci|kaplic|klasztor|opactw|sanktuari|cerkiew|cerkw|synagog|meczet|zb.r|dzwonnic|bazylik|katedr|kalwari|krzy.|cmentarz|kirkut|mizar|mogi.|gr.b|mauzole|nekropoli|kurhan|kopiec|pomnik|pami.ci|martyrolog|ofiar|egzekucj|ob.z|zag.ady|bitw|okop|fort\M|fortu|fortyfik|koszar|cytadel|twierdz|schron|bunkier|poligon|jednostk[ai] wojskow|lotnisk[oa] wojskow|.wi.tyni|parafi|pami.tkow|upami.tn|stra.e.|obelisk|kwater|garnizon|strzelnic)'::text as re
 )
 select
   case when o.kind = 'person' then 'osoba-' || left(md5(o.id::text), 8) else o.slug end,
@@ -325,7 +325,7 @@ where o.slug <> 'krajozbior-redakcja'
   and p.event_exclusion = 'none'
   and (p.name ~* s.re or p.description ~* s.re)
 order by 1, c.slug, cp.position
-limit 200
+limit 201
 SQL
 )"
 
@@ -345,27 +345,48 @@ select
 SQL
 )"
 
+# Every change of the text of the queries A-D needs a review of level A (they run as the
+# superuser; the test only forbids a list of write keywords).
 # One read-only query with a title and the names of the columns; a failure is only noted, so the
-# rest of the diagnosis still runs.
+# rest of the diagnosis still runs. The session has a time limit (the superuser has none). The
+# optional fourth argument is the limit of rows: the query asks for one more row, and when it
+# comes back the list is cut and the report says that there may be more.
 kz_diag_query() {
+  local out max="${4:-}" rows
   echo "--- $1"
   echo "kolumny: $2"
-  kz_jury_psql "$3" 2>&1 | kz_mask || echo "(odczyt nieudany)"
+  if ! out="$(KZ_JURY_PGEXTRA=' -c statement_timeout=30s' kz_jury_psql "$3" 2>&1)"; then
+    printf '%s\n' "$out" | head -n 1 | kz_mask
+    echo "(odczyt nieudany)"
+    return 0
+  fi
+  if [ -n "$max" ]; then
+    rows="$(printf '%s\n' "$out" | awk 'NF' | wc -l)"
+    if [ "$rows" -gt "$max" ]; then
+      printf '%s\n' "$out" | head -n "$max" | kz_mask
+      echo "(pokazano $max, moze byc wiecej)"
+      return 0
+    fi
+  fi
+  printf '%s\n' "$out" | kz_mask
 }
 
 # Announcements of large events (the log line has no person, only the event and its range): the
 # count per day of the last 7 days from the application log.
 kz_diag_events() {
-  local days
+  local days raw
   echo '--- wydarzenia: zgloszenia duzych wydarzen w logu aplikacji (7 dni, bez danych osob)'
-  days="$(journalctl CONTAINER_NAME="$KZ_PROJECT-app-1" --since '-7 days' -o short-iso --no-pager 2>/dev/null |
-    grep -F '"event":"events.announced_large"' | cut -c1-10 | sort | uniq -c || true)"
-  printf '%s\n' "$days" | awk 'NF { n += $1; print "dzien " $2 ": " $1 } END { print "razem: " n + 0 }'
-  kz_diag_query 'spis A: organizacje z kuratorem i ich kolekcje' \
-    'slug | rodzaj | status | czlonkow | kolekcji opublikowanych | szkicow | miejsc razem' "$KZ_DIAG_SQL_A"
+  if raw="$(journalctl CONTAINER_NAME="$KZ_PROJECT-app-1" --since '-7 days' -o short-iso --no-pager 2>/dev/null)"; then
+    days="$(printf '%s\n' "$raw" | grep -F '"event":"events.announced_large"' | cut -c1-10 | sort | uniq -c || true)"
+    printf '%s\n' "$days" | awk 'NF { n += $1; print "dzien " $2 ": " $1 } END { print "razem: " n + 0 }'
+  else
+    echo '(odczyt dziennika nieudany: nie wiadomo, ile bylo zgloszen)'
+  fi
+  kz_diag_query 'spis A: organizacje i ich kolekcje' \
+    'slug | rodzaj | status | czlonkow | kolekcji opublikowanych | szkicow | miejsc razem' "$KZ_DIAG_SQL_A" 200
   kz_diag_query 'spis B: wnioski o role kuratora (tylko liczby)' 'status | liczba' "$KZ_DIAG_SQL_B"
   kz_diag_query 'spis C: miejsca bez oznaczenia, wygladajace na wrazliwe (organizacje spoza redakcji)' \
-    'organizacja | kolekcja | miejsce | oznaczenie | dopasowanie' "$KZ_DIAG_SQL_C"
+    'organizacja | kolekcja | miejsce | oznaczenie | dopasowanie' "$KZ_DIAG_SQL_C" 200
   kz_diag_query 'spis D: podsumowanie' \
     'organizacji spoza redakcji z kuratorem | ich kolekcji opublikowanych' "$KZ_DIAG_SQL_D"
 }
@@ -718,7 +739,7 @@ KZ_JURY_SLUGS_SQL="select slug from public.organizations where slug like 'pokaz-
 
 # One read-only query in the db container. Prints the rows; the caller masks and filters them.
 kz_jury_psql() {
-  kz_compose exec -T -u postgres -e 'PGOPTIONS=-c default_transaction_read_only=on' \
+  kz_compose exec -T -u postgres -e "PGOPTIONS=-c default_transaction_read_only=on${KZ_JURY_PGEXTRA:-}" \
     db psql -X -At -v ON_ERROR_STOP=1 -d "$KZ_DB_NAME" -c "$1"
 }
 

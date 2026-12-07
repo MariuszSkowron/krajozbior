@@ -140,7 +140,7 @@ Polecenie czyta tylko `DATABASE_OPS_URL` (wpis `ops:revoke-cards` w `kz_ops_env_
 
 Ogłaszanie wydarzeń z kartą specjalną steruje jedna zmienna, `EVENTS_ANNOUNCE_ENABLED`: włącza ją tylko dokładna wartość `true` (każda inna, także brak, to wyłączone). Przy wyłączonej kurator zapisuje szkice, ale nie ma przycisku „Ogłoś”.
 
-**Włączanie i wyłączanie.** Zmienną ustawia się tak jak zgłaszanie problemów z miejscem (`FEATURE_PLACE_REPORTS`): w `deploy/compose.yaml`, w sekcji `environment` usługi `app`, przez PR i zwykłe wdrożenie. Nie edytuje się pliku `.env.production` na serwerze. Wartość z `compose.yaml` ma pierwszeństwo przed plikiem. W `.env.example` zmienna jest tylko opisana (wyłączona). Wyłączenie **nie zatrzymuje kart w już ogłoszonych wydarzeniach**: te działają do końca swojego okna.
+**Włączanie i wyłączanie.** Zmienną ustawia się tak jak zgłaszanie problemów z miejscem (`FEATURE_PLACE_REPORTS`): w `deploy/compose.yaml`, w sekcji `environment` usługi `app`, przez PR i zwykłe wdrożenie. Nie edytuje się pliku `.env.production` na serwerze. Wartość z `compose.yaml` ma pierwszeństwo przed plikiem. Do `.env.example` właściciel dopisuje tę zmienną jako opisaną i wyłączoną (do tego czasu wpisu tam nie ma). Wyłączenie **nie zatrzymuje kart w już ogłoszonych wydarzeniach**: te działają do końca swojego okna.
 
 **Awaryjne zatrzymanie** (karty przyznawane przez błąd albo nadużycie kuratora):
 
@@ -152,7 +152,7 @@ Ogłaszanie wydarzeń z kartą specjalną steruje jedna zmienna, `EVENTS_ANNOUNC
 
 1. Uruchom `-Diagnoza` i sprawdź w sekcji o wydarzeniach liczbę zgłoszeń z ostatnich dni. Sprawdź też spis miejsc wrażliwych: miejsca kultu, pamięci i tereny wojskowe w zakresie wydarzenia muszą być oznaczone w panelu, inaczej dadzą kartę.
 2. Najpierw plan poczty (Brevo) na ten miesiąc, **dopiero potem** wyższy limit kodów logowania. Wyższy limit przy darmowym planie zatrzymałby też inne wiadomości.
-3. Limit kodów zmieniasz małym PR w `deploy/compose.yaml` (zmienne `OTP_GLOBAL_DAILY_LIMIT` i `OTP_NEW_ACCOUNT_DAILY_LIMIT` w `environment` usługi `app`); PR dostaje zwykły przegląd, a wdrożenie robisz dzień przed startem, do 12:00. Po wydarzeniu wracasz do zwykłych wartości drugim PR-em.
+3. Limit kodów zmieniasz małym PR w `deploy/compose.yaml` (zmienne `OTP_GLOBAL_DAILY_LIMIT` i `OTP_NEW_ACCOUNT_DAILY_LIMIT` w `environment` usługi `app`); PR dostaje zwykły przegląd, a wdrożenie robisz dzień przed startem, do 12:00. Po wydarzeniu drugi PR **usuwa** te wpisy `OTP_*` z `compose.yaml`; wtedy znów obowiązują wartości z pliku `.env.production` (nie wpisuj tam „zwykłych” liczb z pamięci).
 4. Poproś kuratora o sprawdzenie godziny startu i końca w panelu: okno wydarzenia liczy się w strefie czasowej, którą wybrał, a błąd w strefie to najczęstszy powód cofania kart.
 
 **W noc wydarzenia:**
@@ -160,13 +160,13 @@ Ogłaszanie wydarzeń z kartą specjalną steruje jedna zmienna, `EVENTS_ANNOUNC
 1. Alarmy o zbliżaniu się do dziennej puli kodów (`auth.otp_global_limit_80` i `_100`, godzinna kontrola z sekcji „E-maile z kodami”) odbiera właściciel. Pełna pula nie zmienia odpowiedzi dla osoby, która prosi o kod; bez kodu spróbuje później.
 2. Liczbę zgłoszeń dużych wydarzeń i stan puli sprawdzasz w `-Diagnoza` (sekcja o wydarzeniach i 200 linii logów).
 3. Przedłużenie wydarzenia robi kurator w panelu; ty nic nie zmieniasz w konfiguracji.
-4. Po wydarzeniu: powrót do zwykłych wartości (punkt 3 wyżej) i sprawdzenie w `-Diagnoza`, że zgłoszeń i alarmów już nie przybywa.
+4. Po wydarzeniu: usunięcie wpisów `OTP_*` z `compose.yaml` (punkt 3 wyżej) i sprawdzenie w `-Diagnoza`, że zgłoszeń i alarmów już nie przybywa.
 
 **Sekcja wydarzeń w `-Diagnoza`** (tylko odczyt, bez danych osobowych):
 
 - `razem` i liczba zgłoszeń `events.announced_large` na dzień z ostatnich 7 dni, z logu aplikacji. Zakres zależy od tego, jak długo dziennik serwera przechowuje wpisy.
-- Spis miejsc wrażliwych (zapytania A–D): organizacje z kuratorem i liczba ich opublikowanych kolekcji, liczby wniosków o rolę kuratora według statusu, miejsca z oznaczeniem „może brać udział”, które wyglądają na kościoły, cmentarze, pomniki albo fortyfikacje (heurystyka po nazwie i opisie: wynik czyta człowiek, część trafień będzie fałszywa) oraz podsumowanie w dwóch liczbach (organizacje spoza redakcji z kuratorem i ich opublikowane kolekcje; przy zerze spis miejsc nie wymaga dalszych kroków). Oznaczenie miejsca zmieniasz w panelu kuratora, bez wdrożenia kodu. Slug organizacji rodzaju „osoba” jest zamaskowany (pochodzi z nazwy).
-- Zapytania uruchamia ten sam odczyt co raport trybu `-Jury`: transakcja tylko do odczytu, superużytkownik bazy przez gniazdo w kontenerze `db`. Słabsza rola nie wystarcza, bo rola aplikacji i rola operatora nie widzą kolekcji przez RLS. Każde zapytanie to jedno stałe `select`; nic z wejścia nie trafia do jego tekstu. Błąd odczytu kończy się wpisem „odczyt nieudany” i nie zatrzymuje reszty diagnozy.
+- Spis miejsc wrażliwych (zapytania A–D): organizacje i liczba ich opublikowanych kolekcji, liczby wniosków o rolę kuratora według statusu, miejsca z oznaczeniem „może brać udział”, które wyglądają na kościoły, cmentarze, pomniki albo fortyfikacje (heurystyka po nazwie i opisie: wynik czyta człowiek, część trafień będzie fałszywa) oraz podsumowanie w dwóch liczbach (organizacje spoza redakcji z kuratorem i ich opublikowane kolekcje; przy zerze spis miejsc nie wymaga dalszych kroków). Oznaczenie miejsca zmieniasz w panelu kuratora, bez wdrożenia kodu. Slug organizacji rodzaju „osoba” jest zamaskowany (pochodzi z nazwy).
+- Zapytania uruchamia ten sam odczyt co raport trybu `-Jury`: transakcja tylko do odczytu, superużytkownik bazy przez gniazdo w kontenerze `db`. Słabsza rola nie wystarcza, bo rola aplikacji i rola operatora nie widzą kolekcji przez RLS. Każde zapytanie to jedno stałe `select`; nic z wejścia nie trafia do jego tekstu. Sesja ma limit czasu 30 sekund na zapytanie. Błąd odczytu kończy się wpisem „odczyt nieudany” i nie zatrzymuje reszty diagnozy; podobnie nieudany odczyt dziennika daje „odczyt dziennika nieudany” (to nie to samo co „razem: 0”). Spisy A i C pokazują najwyżej 200 wierszy; gdy jest ich więcej, raport pisze „pokazano 200, może być więcej” i trzeba zawęzić przegląd.
 
 ### Publikowanie aktualności (`-Aktualnosci`)
 
