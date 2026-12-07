@@ -56,7 +56,7 @@
     "@mikro-orm/cli": "^7.2.12",
     "@playwright/test": "^1.65.0",
     "@storybook/addon-a11y": "^10.6.9",
-    "@storybook/react-vite": "^10.6.9",
+    "@storybook/react-vite": "^11.0.2",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^22",
     "@types/pg": "^8.23.1",
