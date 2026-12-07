@@ -473,13 +473,21 @@
   border-radius: var(--radius-md);
 }
 
-/* E9-3: liczby jako jedna karta z trzema kolumnami (jak „Twój album”); etykiety się łamią. */
+/* E9-3, E6-5: liczby jako jedna karta. Na telefonie zawsze dwie równe kolumny (cztery liczby: 2 + 2,
+   trzy: 2 + 1), niezależnie od wcięć strony, także przy 320 px; od 48 rem kolumny dobierają się do
+   szerokości (w jednym rzędzie, gdy się mieszczą); etykiety się łamią. */
 .stats {
   display: grid;
   gap: var(--space-md);
   margin: 0;
   padding: 0;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 48rem) {
+  .stats {
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  }
 }
 
 .stat {

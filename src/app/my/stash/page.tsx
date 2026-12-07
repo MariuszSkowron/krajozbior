@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 
 import { getRequestActor, logReadFailure, loginHref } from "@/app/request-actor";
 import { listMyCards } from "@/features/cards/application/cards";
-import { formatCardDate } from "@/features/cards/domain/card-date";
 import { STASH_PATH, STASH_TEXTS } from "@/features/cards/domain/stash-texts";
 import { getCardsDeps } from "@/features/cards/infrastructure/cards-deps";
+import { toCardView } from "@/features/cards/ui/card-view";
 
 import { StashView, type StashCardView } from "./stash-view";
 import styles from "./stash.module.css";
@@ -39,17 +39,7 @@ export default async function StashPage() {
     redirect(loginHref(STASH_PATH));
   }
 
-  const cards: StashCardView[] = result.value.cards.map((card) => ({
-    id: card.id,
-    eventName: card.eventName,
-    collectionTitle: card.collectionTitle,
-    placeName: card.placeName,
-    category: card.category,
-    dateLabel: formatCardDate(card.grantedAt),
-    opened: card.openedAt !== null,
-    placeId: card.placeId,
-    cover: card.cover,
-  }));
+  const cards: StashCardView[] = result.value.cards.map(toCardView);
 
   return (
     <div className={`content-width ${styles.page}`}>
