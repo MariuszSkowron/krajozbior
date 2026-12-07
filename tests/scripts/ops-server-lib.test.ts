@@ -2619,3 +2619,151 @@ describe("mode cofnij-karty: legendary cards taken back (remote.sh, W-2)", () =>
     expect(text.slice(start, text.indexOf("kz_main() {", start))).toMatch(/^[\t\n\x20-\x7e]*$/);
   });
 });
+
+// K3: the diagnosis (`-Diagnoza`) counts the announcements of large events and runs the survey of
+// sensitive places (queries A-D of the K4 analysis). Everything is read-only and has no personal data.
+describe("diagnosis: events with a special card (remote.sh, K3)", () => {
+  const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+  const QUERIES = ["KZ_DIAG_SQL_A", "KZ_DIAG_SQL_B", "KZ_DIAG_SQL_C", "KZ_DIAG_SQL_D"];
+
+  function readQuery(name: string): string {
+    const result = runLib(`. "${remote}"\nprintf '%s' "$${name}"`);
+
+    expect(result.status, result.stdout).toBe(0);
+
+    return result.stdout;
+  }
+
+  bashIt("every query is one plain select (or with-select), ASCII, with no write keyword", () => {
+    for (const name of QUERIES) {
+      const sql = readQuery(name);
+
+      expect(sql, name).toMatch(/^\s*(select|with)\s/i);
+      expect(sql, name).toMatch(/^[\t\n\x20-\x7e]*$/);
+      expect(sql, name).not.toMatch(
+        /;|\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|call|do|set)\b/i,
+      );
+    }
+  });
+
+  bashIt("no query reads accounts or columns with personal data", () => {
+    for (const name of QUERIES) {
+      expect(readQuery(name), name).not.toMatch(
+        /auth\.users|\bemail\b|\bu\.name\b|user_id|created_by/i,
+      );
+    }
+    // The survey of applications reads only the status and a count.
+    expect(readQuery("KZ_DIAG_SQL_B")).toBe(
+      "select status, count(*) from public.curator_applications group by status order by status",
+    );
+  });
+
+  bashIt("the slug of an organisation of the kind person is masked (it comes from a name)", () => {
+    for (const name of ["KZ_DIAG_SQL_A", "KZ_DIAG_SQL_C"]) {
+      expect(readQuery(name), name).toContain(
+        "case when o.kind = 'person' then 'osoba-' || left(md5(o.id::text), 8) else o.slug end",
+      );
+    }
+  });
+
+  bashIt("the widened word list is in the query C (V2 of the verification)", () => {
+    const sql = readQuery("KZ_DIAG_SQL_C");
+
+    for (const word of [
+      "kirkut",
+      "mizar",
+      "dzwonnic",
+      "kurhan",
+      "egzekucj",
+      "synagog",
+      "twierdz",
+    ]) {
+      expect(sql).toContain(word);
+    }
+    // A Polish letter is written as a dot (the file stays ASCII).
+    expect(sql).toContain("ko.ci|");
+    expect(sql).toContain("pami.ci|");
+  });
+
+  bashIt("the queries run through the read-only superuser session of the db container", () => {
+    const result = runLib(`. "${remote}"
+kz_compose() { echo "compose $*"; }
+kz_diag_query "t" "k" "select 1"`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("--- t");
+    expect(result.stdout).toContain("kolumny: k");
+    expect(result.stdout).toContain(
+      "compose exec -T -u postgres -e PGOPTIONS=-c default_transaction_read_only=on db psql -X -At -v ON_ERROR_STOP=1",
+    );
+  });
+
+  bashIt("a failed query is only noted and the diagnosis goes on (exit code 0)", () => {
+    const result = runLib(`. "${remote}"
+kz_compose() { return 1; }
+kz_diag_query "t" "k" "select 1"; echo "after"`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("(odczyt nieudany)");
+    expect(result.stdout).toContain("after");
+  });
+
+  function runEvents(journal: string): Run {
+    const sample = join(mkdtempSync(join(tmpdir(), "krajozbior-diag-")), "journal.log").replaceAll(
+      "\\",
+      "/",
+    );
+
+    writeFileSync(sample, journal);
+
+    return runLib(
+      `${WITH_STUBS} . "${remote}"\nkz_compose() { echo "compose-called"; }\nkz_diag_events`,
+      {
+        KZ_PROJECT: "krajozbior",
+        JOURNAL_SAMPLE: sample,
+        STUB_BIN: stubBin({
+          journalctl: 'echo "$@" >"$JOURNAL_SAMPLE.args"\ncat "$JOURNAL_SAMPLE"\n',
+        }),
+      },
+    );
+  }
+
+  bashIt("counts the announcements of large events per day, nothing else of the line", () => {
+    const line = (day: string, count: number) =>
+      `${day}T10:00:00+0000 host app[1]: {"event":"events.announced_large","eventId":"SECRET-ID","count":${count}}`;
+    const result = runEvents(
+      [
+        line("2026-12-05", 300),
+        line("2026-12-05", 500),
+        line("2026-12-06", 800),
+        '2026-12-06T10:00:00+0000 host app[1]: {"event":"account.deleted"}',
+      ].join("\n") + "\n",
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("dzien 2026-12-05: 2");
+    expect(result.stdout).toContain("dzien 2026-12-06: 1");
+    expect(result.stdout).toContain("razem: 3");
+    expect(result.stdout).not.toContain("SECRET-ID");
+    expect(result.stdout).not.toContain("account.deleted");
+  });
+
+  bashIt("says razem: 0 when the log has no such event", () => {
+    const result = runEvents('2026-12-06T10:00:00+0000 host app[1]: {"event":"other"}\n');
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("razem: 0");
+    expect(result.stdout).not.toContain("dzien ");
+  });
+
+  bashIt("the diagnosis calls the section and the section runs all four surveys", () => {
+    const text = readFileSync(join(SERVER_DIR, "remote.sh"), "utf8");
+    const start = text.indexOf("kz_mode_diagnoza() {");
+    const body = text.slice(start, text.indexOf("\n}\n", start));
+
+    expect(body).toContain("kz_diag_events");
+    for (const query of QUERIES) {
+      expect(text).toContain(`"$${query}"`);
+    }
+  });
+});
