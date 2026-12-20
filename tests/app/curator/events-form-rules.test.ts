@@ -43,7 +43,7 @@ describe("the rules in the event form (PS6-01)", () => {
   const html = render();
 
   it("says at the description that the card is no condition of a prize", () => {
-    expect(html).toContain("Karta nie może być warunkiem nagrody ani upominku, także w opisie.");
+    expect(html).toContain("Nie uzależniaj nagrody od karty i nie pisz w opisie o nagrodach.");
   });
 
   it("ties the description sentence to the textarea with aria-describedby", () => {
@@ -57,9 +57,9 @@ describe("the rules in the event form (PS6-01)", () => {
 
   it("says at the scope how to mark worship, memorial and military places, with a link", () => {
     expect(html).toContain(
-      "Miejsca kultu, pamięci i tereny wojskowe oznacz w danych miejsca („Udział w wydarzeniach z kartą specjalną”), bo inaczej dadzą kartę.",
+      "Miejsca kultu, pamięci i tereny wojskowe oznacz w ich ustawieniach, inaczej dadzą kartę.",
     );
-    expect(html).toContain('<a href="#places-heading">Miejsca w kolekcji</a>');
+    expect(html).toContain('<a href="#places-heading">Przejdź do miejsc kolekcji</a>');
   });
 
   it("ties the scope sentence to the fieldset with aria-describedby", () => {
@@ -73,7 +73,7 @@ describe("the rules in the event form (PS6-01)", () => {
   it("does not show them while only the end of a running event is edited", () => {
     const ended = render(true);
 
-    expect(ended).not.toContain("warunkiem nagrody");
+    expect(ended).not.toContain("nie pisz w opisie o nagrodach");
     expect(ended).not.toContain("tereny wojskowe");
   });
 });

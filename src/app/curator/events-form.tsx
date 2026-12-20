@@ -72,9 +72,9 @@ const FIELDS = {
 
 // Regulamin, rozdz. 10: karta nie bywa warunkiem nagrody, a miejsca kultu, pamięci i wojskowe
 // dają kartę tylko wtedy, gdy nikt ich nie oznaczył. Samo zdanie, bez wykrywania słów.
-const DESCRIPTION_RULE = "Karta nie może być warunkiem nagrody ani upominku, także w opisie.";
+const DESCRIPTION_RULE = "Nie uzależniaj nagrody od karty i nie pisz w opisie o nagrodach.";
 const SCOPE_RULE =
-  "Miejsca kultu, pamięci i tereny wojskowe oznacz w danych miejsca („Udział w wydarzeniach z kartą specjalną”), bo inaczej dadzą kartę.";
+  "Miejsca kultu, pamięci i tereny wojskowe oznacz w ich ustawieniach, inaczej dadzą kartę.";
 
 const AMBIGUOUS_NOTE = "Ta godzina powtarza się przy zmianie czasu. Liczymy pierwszą (czas letni).";
 
@@ -348,7 +348,10 @@ export function EventForm({
               </p>
             ) : null}
             <p id={`${uid}-scope-rule`} className={styles.help}>
-              {SCOPE_RULE} <a href="#places-heading">Miejsca w kolekcji</a>.
+              {SCOPE_RULE}
+            </p>
+            <p className={styles.help}>
+              <a href="#places-heading">Przejdź do miejsc kolekcji</a>
             </p>
           </fieldset>
           <fieldset className={styles.fieldset} id={`${uid}-${FIELDS.cardCategory[0]}`}>
