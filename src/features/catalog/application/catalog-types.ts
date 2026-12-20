@@ -169,6 +169,10 @@ export type CollectionCover = Readonly<{
   altText: string;
 }>;
 
+// One address of the sitemap (SEO PR-A): the identifier of a public page and when it changed.
+export type SitemapCollection = Readonly<{ slug: string; updatedAt: Date }>;
+export type SitemapPlace = Readonly<{ id: string; updatedAt: Date }>;
+
 // One card of "Kolekcje do odkrycia" on the home page: public fields only.
 export type RecentCollection = Readonly<{
   id: string;
@@ -467,6 +471,13 @@ export interface CatalogRepository {
     tx: TransactionContext,
     limit: number,
   ): Promise<readonly RecentCollection[]>;
+  /** Addresses for the sitemap: published collections of approved organizations, at most `limit`. */
+  listSitemapCollections(
+    tx: TransactionContext,
+    limit: number,
+  ): Promise<readonly SitemapCollection[]>;
+  /** Addresses for the sitemap: places of a published collection of an approved organization, at most `limit`. */
+  listSitemapPlaces(tx: TransactionContext, limit: number): Promise<readonly SitemapPlace[]>;
   /** Published collections of approved organizations first published at or after `since`, newest first, at most `limit`. */
   listCollectionsPublishedSince(
     tx: TransactionContext,

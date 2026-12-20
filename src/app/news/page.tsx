@@ -20,6 +20,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Aktualności — Krajozbiór",
   description: "Nowości od Krajozbioru i organizacji, które prowadzą kolekcje.",
+  // `?filtr=wydarzenia` shows a part of the same list.
+  alternates: { canonical: "/news" },
 };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;

@@ -17,6 +17,7 @@ const TOC_ITEMS = [
 // aplikację. Opis dotyczy rodzajów źródeł; podpis konkretnego miejsca stoi na jego stronie.
 export const metadata: Metadata = {
   title: "Źródła danych — Krajozbiór",
+  alternates: { canonical: "/zrodla" },
 };
 
 // Miesiąc pobrania danych ze źródeł. Aktualizuj tę stałą przy każdym wgraniu nowych danych

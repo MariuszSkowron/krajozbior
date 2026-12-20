@@ -49,11 +49,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   // a known public address.
   const image = ogImageUrl(process.env.BETTER_AUTH_URL, cover);
 
-  // No `canonical` and no `og:url`: the application does not know its public address yet
-  // (no `metadataBase`), and a wrong address would be worse than none.
+  // `canonical` is relative to `metadataBase` (the public address from `layout.tsx`); `og:url`
+  // is left to the preview work.
   return {
     title: `${title} — Krajozbiór`,
     description: lead,
+    alternates: { canonical: `/news/${result.value.slug}` },
     openGraph: {
       type: "article",
       title,

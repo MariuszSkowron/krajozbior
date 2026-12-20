@@ -28,8 +28,15 @@ vi.mock("@/app/request-organizations", () => ({ getApprovedOrganizations: async 
 vi.mock("@/features/catalog/infrastructure/catalog-deps", () => ({ getCatalogDeps: () => ({}) }));
 
 describe("tab titles", () => {
+  it("@/app/layout has the title „Krajozbiór” and the public address as metadataBase", async () => {
+    const { generateMetadata } = await import("@/app/layout");
+    const metadata = generateMetadata();
+
+    expect(metadata.title).toBe("Krajozbiór");
+    expect(metadata.metadataBase).toBeInstanceOf(URL);
+  }, 30_000);
+
   it.each([
-    ["@/app/layout", "Krajozbiór"],
     ["@/app/not-found", "Nie znaleziono — Krajozbiór"],
     ["@/app/regulamin/page", "Regulamin — Krajozbiór"],
     ["@/app/polityka-prywatnosci/page", "Polityka prywatności — Krajozbiór"],
