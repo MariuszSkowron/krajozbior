@@ -274,12 +274,20 @@ test.describe("the stash of legendary cards", () => {
 
     await page.route("**/api/me/cards/*/open", (route) => route.fulfill({ status: 503, json: {} }));
     await openStash(page);
+    // Region ogłoszeń sceny ma zostać tym samym elementem: czytnik ekranu ogłasza zmianę tekstu
+    // w istniejącym regionie, a nie region wstawiony od razu z tekstem.
+    await page.locator('[aria-live="polite"]').evaluate((node) => {
+      node.dataset.m = "1";
+    });
     await page.getByRole("button", { name: veilName(NEW_EVENT) }).click();
     await expect(
       page.getByText(
         "Nie udało się zapisać odsłonięcia. Karta nadal czeka w skrytce. Spróbuj odsłonić ją jeszcze raz.",
       ),
     ).toBeVisible();
+    await expect(page.locator('[aria-live="polite"][data-m="1"]')).toContainText(
+      "Nie udało się zapisać odsłonięcia",
+    );
     expect(await openedAt(NEW_EVENT)).toBeNull();
     await page.context().close();
   });

@@ -7,7 +7,6 @@ import {
   collectionLinkOf,
   nextSealed,
   postOpen,
-  sceneKey,
   shouldRefocusAfterFailure,
   StashView,
   stashStatusMessage,
@@ -106,14 +105,6 @@ describe("shouldRefocusAfterFailure", () => {
     expect(shouldRefocusAfterFailure("a", "a")).toBe(true);
     expect(shouldRefocusAfterFailure("b", "a")).toBe(false);
     expect(shouldRefocusAfterFailure(null, "a")).toBe(false);
-  });
-});
-
-describe("sceneKey", () => {
-  it("changes with every failed save, so the card goes back under the veil", () => {
-    expect(sceneKey("c1", 0)).not.toBe(sceneKey("c1", 1));
-    expect(sceneKey("c1", 1)).not.toBe(sceneKey("c2", 1));
-    expect(sceneKey("c1", 1)).toBe(sceneKey("c1", 1));
   });
 });
 

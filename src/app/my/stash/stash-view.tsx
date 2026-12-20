@@ -32,11 +32,6 @@ export async function postOpen(id: string, fetcher: typeof fetch = fetch): Promi
   }
 }
 
-/** Klucz sceny: zmiana po nieudanym zapisie ustawia kartę z powrotem pod zasłoną. */
-export function sceneKey(id: string, failures: number): string {
-  return `${id}:${failures}`;
-}
-
 /** Po błędzie zapisu fokus wraca na scenę tylko, gdy odkrywca nadal ogląda tę samą kartę. */
 export function shouldRefocusAfterFailure(activeId: string | null, failedId: string): boolean {
   return activeId === failedId;
@@ -184,7 +179,8 @@ export function StashView({
         tabIndex={-1}
       >
         <LegendaryCardReveal
-          key={sceneKey(active.id, failures)}
+          key={active.id}
+          resetToken={failures}
           kicker={null}
           card={cardContent(active)}
           initialState="sealed"
