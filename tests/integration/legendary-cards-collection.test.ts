@@ -7,6 +7,8 @@ import {
   countMyCards,
   listMyCards,
   listMyCardsOfCollection,
+  listMySealedCards,
+  openMyCard,
 } from "@/features/cards/application/cards";
 import type { CardsDeps } from "@/features/cards/application/cards-types";
 import { postgresCardsRepository } from "@/features/cards/infrastructure/postgres-cards-repository";
@@ -17,7 +19,11 @@ import { createOrmConfig } from "@/lib/db/config";
 import { runInGuestContext, runInUserContext } from "@/lib/db/user-context";
 import { inAppTransaction } from "../support/app-client";
 import { cardFixtures } from "../support/card-fixtures";
-import { createScratchDatabase, type ScratchDatabase } from "../support/database-harness";
+import {
+  createScratchDatabase,
+  withClient,
+  type ScratchDatabase,
+} from "../support/database-harness";
 
 // E6-5 (spec E6, 5.4, 6; D-E6-13): reading one's own cards of a collection (class PRIV,
 // docs/data-isolation.md). The real use cases and the real repository on a real database; only the
@@ -204,18 +210,139 @@ describe("legendary cards of a collection: reading", () => {
   });
 
   it("counts only the cards of the actor, and gives zero to an explorer without cards", async () => {
-    expect(await countMyCards(a, cardsDeps())).toEqual({ status: "ok", value: 2 });
+    // Both numbers: all the cards and the sealed ones (D-W11-13); nothing of the cards of others.
+    expect(await countMyCards(a, cardsDeps())).toEqual({
+      status: "ok",
+      value: { total: 2, sealed: 2 },
+    });
     expect(await countMyCards({ ...explorerA2, role: "user" as const }, cardsDeps())).toEqual({
       status: "ok",
-      value: 1,
+      value: { total: 1, sealed: 1 },
     });
-    expect(await countMyCards(b, cardsDeps())).toEqual({ status: "ok", value: 0 });
-    expect(await countMyCards(curatorActor, cardsDeps())).toEqual({ status: "ok", value: 0 });
+    expect(await countMyCards(b, cardsDeps())).toEqual({
+      status: "ok",
+      value: { total: 0, sealed: 0 },
+    });
+    expect(await countMyCards(curatorActor, cardsDeps())).toEqual({
+      status: "ok",
+      value: { total: 0, sealed: 0 },
+    });
+    expect(await countMyCards(adminActor, cardsDeps())).toEqual({
+      status: "ok",
+      value: { total: 0, sealed: 0 },
+    });
     expect(await countMyCards(null, cardsDeps())).toEqual({ status: "unauthenticated" });
 
     const all = await listMyCards(a, cardsDeps());
 
     expect(all.status === "ok" && all.value.cards).toHaveLength(2);
+  });
+
+  describe("the waiting room: only sealed cards (Q2)", () => {
+    const sealedNames = async (actor: typeof a | typeof adminActor | null) => {
+      const result = await listMySealedCards(actor, cardsDeps());
+
+      return result.status === "ok"
+        ? result.value.cards.map((card) => card.eventName)
+        : result.status;
+    };
+
+    it("gives each explorer only the sealed cards of his own, and nothing to others", async () => {
+      expect(await sealedNames(a)).toEqual(expect.arrayContaining(["Noc Jeden", "Noc Dwa"]));
+      expect(await sealedNames(a)).toHaveLength(2);
+      expect(await sealedNames({ ...explorerA2, role: "user" as const })).toEqual(["Noc Jeden"]);
+      expect(await sealedNames(b)).toEqual([]);
+      expect(await sealedNames(curatorActor)).toEqual([]);
+      expect(await sealedNames(adminActor)).toEqual([]);
+      expect(await sealedNames(null)).toBe("unauthenticated");
+    });
+
+    it("gives the address of the public collection the card came from, and no id of it", async () => {
+      const result = await listMySealedCards(a, cardsDeps());
+      const cards = result.status === "ok" ? result.value.cards : [];
+      const one = cards.find((card) => card.eventName === "Noc Jeden");
+
+      expect(one?.collectionSlug).toBe(slugOne);
+      expect(cards.every((card) => !("collectionId" in card))).toBe(true);
+    });
+
+    it("gives no address for a withdrawn collection and for a card without a collection", async () => {
+      await admin$(`update public.collections set status = 'draft' where id = $1`, [collectionTwo]);
+
+      try {
+        const result = await listMySealedCards(a, cardsDeps());
+        const two =
+          result.status === "ok"
+            ? result.value.cards.find((c) => c.eventName === "Noc Dwa")
+            : undefined;
+
+        expect(two?.collectionSlug).toBeNull();
+      } finally {
+        await admin$(`update public.collections set status = 'published' where id = $1`, [
+          collectionTwo,
+        ]);
+      }
+
+      // The card keeps its copy of the title when the collection is gone (`collection_id` null).
+      await withClient(db.adminUrl, async (client) => {
+        await client.query("begin");
+        await client.query("set local session_replication_role = replica");
+        await client.query(
+          `update public.legendary_cards set collection_id = null
+            where user_id = $1 and event_name = 'Noc Dwa'`,
+          [explorerA.id],
+        );
+        await client.query("commit");
+      });
+
+      const result = await listMySealedCards(a, cardsDeps());
+      const two =
+        result.status === "ok"
+          ? result.value.cards.find((c) => c.eventName === "Noc Dwa")
+          : undefined;
+
+      expect(two).toMatchObject({ collectionSlug: null, collectionTitle: expect.any(String) });
+    });
+
+    it("drops a card from the list once it is opened, and counts it as opened", async () => {
+      const before = await listMySealedCards(a, cardsDeps());
+      const first = before.status === "ok" ? before.value.cards[0]! : null;
+
+      expect(first).not.toBeNull();
+      expect(await openMyCard(a, first!.id, cardsDeps())).toEqual({
+        status: "ok",
+        value: { opened: true },
+      });
+
+      const after = await listMySealedCards(a, cardsDeps());
+
+      expect(after.status === "ok" && after.value.cards.map((card) => card.id)).not.toContain(
+        first!.id,
+      );
+      expect(after.status === "ok" && after.value.cards).toHaveLength(1);
+      expect(await countMyCards(a, cardsDeps())).toEqual({
+        status: "ok",
+        value: { total: 2, sealed: 1 },
+      });
+      // The list of all cards still has both (the contract of `GET /api/me/cards`).
+      const all = await listMyCards(a, cardsDeps());
+
+      expect(all.status === "ok" && all.value.cards).toHaveLength(2);
+    });
+
+    it("gives no row to krajozbior_app without a context, and none of A to B or the curator, for raw SQL too", async () => {
+      const sql = `select id from public.legendary_cards where opened_at is null`;
+
+      expect(await inAppTransaction(db.urls.krajozbior_app, null, (tx) => tx.query(sql))).toEqual(
+        [],
+      );
+      expect(
+        await inAppTransaction(db.urls.krajozbior_app, explorerB.id, (tx) => tx.query(sql)),
+      ).toEqual([]);
+      expect(
+        await inAppTransaction(db.urls.krajozbior_app, curator.id, (tx) => tx.query(sql)),
+      ).toEqual([]);
+    });
   });
 
   it("still answers after the collection is withdrawn, while the public page of it is gone", async () => {

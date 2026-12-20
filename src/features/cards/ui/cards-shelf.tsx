@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { LegendaryCard } from "@/design-system/components/legendary-card";
 import { LegendaryEmblem } from "@/design-system/components/legendary-emblems";
-import { STASH_PATH, STASH_TEXTS } from "@/features/cards/domain/stash-texts";
+import { STASH_TEXTS, stashPathOfCard } from "@/features/cards/domain/stash-texts";
 
 import { cardContent, type CardView } from "./card-view";
 import styles from "./cards-shelf.module.css";
@@ -34,7 +34,7 @@ export function CardsShelf({
               </div>
               <Link
                 className={`button button--outline ${styles.sealedLink}`}
-                href={STASH_PATH}
+                href={stashPathOfCard(card.id)}
                 aria-label={`${STASH_TEXTS.revealInStash}: ${card.eventName}`}
               >
                 {STASH_TEXTS.revealInStash}

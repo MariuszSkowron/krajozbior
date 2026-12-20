@@ -5,11 +5,13 @@ import {
   listMyCards,
   listMyCardsOfCollection,
   listMyHeldEventIds,
+  listMySealedCards,
   openMyCard,
 } from "@/features/cards/application/cards";
 import type {
   CardsDeps,
   CardsRepository,
+  SealedCardRow,
   StashCardRow,
 } from "@/features/cards/application/cards-types";
 import { MAX_CARDS_LISTED } from "@/features/cards/domain/limits";
@@ -60,7 +62,9 @@ function makeDeps(over: Partial<CardsRepository> = {}, allowed = true) {
   const repository: CardsRepository = {
     listCards: vi.fn(async () => [] as readonly StashCardRow[]),
     listCardsOfCollection: vi.fn(async () => [] as readonly StashCardRow[]),
-    countCards: vi.fn(async () => 0),
+    countCards: vi.fn(async () => ({ total: 0, sealed: 0 })),
+    listSealedCards: vi.fn(async () => [] as readonly SealedCardRow[]),
+    findPublicCollections: vi.fn(async () => new Map<string, string>()),
     listHeldEventIds: vi.fn(async () => [] as readonly string[]),
     findPublicPlaces: vi.fn(async () => new Map()),
     markOpened: vi.fn(async () => true),
@@ -256,14 +260,96 @@ describe("countMyCards (E6-Q17)", () => {
     expect(withUserContext).not.toHaveBeenCalled();
   });
 
-  it("gives only the number, read in the context of the actor, also zero", async () => {
+  it("gives only the numbers, read in the context of the actor, also zero", async () => {
     const zero = makeDeps();
-    const some = makeDeps({ countCards: async () => 4 });
+    const some = makeDeps({ countCards: async () => ({ total: 4, sealed: 3 }) });
 
-    expect(await countMyCards(actor, zero.deps)).toEqual({ status: "ok", value: 0 });
-    expect(await countMyCards(actor, some.deps)).toEqual({ status: "ok", value: 4 });
+    expect(await countMyCards(actor, zero.deps)).toEqual({
+      status: "ok",
+      value: { total: 0, sealed: 0 },
+    });
+    expect(await countMyCards(actor, some.deps)).toEqual({
+      status: "ok",
+      value: { total: 4, sealed: 3 },
+    });
     expect(some.withUserContext).toHaveBeenCalledWith(actor, expect.any(Function));
     expect(some.reserve).not.toHaveBeenCalled();
+  });
+});
+
+describe("listMySealedCards (Q2, D-W11-11, D-W11-12)", () => {
+  const COLLECTION_A = "77777777-7777-4777-8777-777777777771";
+  const COLLECTION_B = "77777777-7777-4777-8777-777777777772";
+  const sealed = (over: Partial<SealedCardRow> = {}): SealedCardRow => ({
+    ...row(),
+    collectionId: COLLECTION_A,
+    ...over,
+  });
+
+  it("answers unauthenticated for a guest before the limiter or any context", async () => {
+    const { deps, withUserContext, withGuestContext } = makeDeps();
+
+    expect(await listMySealedCards(null, deps)).toEqual({ status: "unauthenticated" });
+    expect(withUserContext).not.toHaveBeenCalled();
+    expect(withGuestContext).not.toHaveBeenCalled();
+  });
+
+  it("reads the sealed cards in the context of the actor, without counting, asking one more than the limit", async () => {
+    const { deps, withUserContext, reserve, repository } = makeDeps();
+
+    expect(await listMySealedCards(actor, deps)).toEqual({
+      status: "ok",
+      value: { truncated: false, cards: [] },
+    });
+    expect(withUserContext).toHaveBeenCalledWith(actor, expect.any(Function));
+    expect(reserve).not.toHaveBeenCalled();
+    expect(repository.listSealedCards).toHaveBeenCalledWith(
+      expect.anything(),
+      MAX_CARDS_LISTED + 1,
+    );
+    // Nothing to look up as a guest for an empty list.
+    expect(repository.findPublicPlaces).not.toHaveBeenCalled();
+    expect(repository.findPublicCollections).not.toHaveBeenCalled();
+  });
+
+  it("gives the address of a public collection and the cover of a public place, and drops the collection id", async () => {
+    const { deps, repository, withGuestContext } = makeDeps({
+      listSealedCards: vi.fn(async () => [
+        sealed({ id: "c1" }),
+        sealed({ id: "c2", collectionId: COLLECTION_B, placeId: PLACE_B }),
+        sealed({ id: "c3", collectionId: null, placeId: null }),
+      ]),
+      findPublicPlaces: vi.fn(async () => new Map([[PLACE_A, { cover }]])),
+      findPublicCollections: vi.fn(async () => new Map([[COLLECTION_A, "wieze-a1b2c3"]])),
+    });
+    const result = await listMySealedCards(actor, deps);
+
+    expect(result.status).toBe("ok");
+
+    const cards = result.status === "ok" ? result.value.cards : [];
+
+    expect(cards.map((card) => card.collectionSlug)).toEqual(["wieze-a1b2c3", null, null]);
+    // A place that is not public gives no link and no photo.
+    expect(cards.map((card) => card.placeId)).toEqual([PLACE_A, null, null]);
+    expect(cards[0]!.cover).toEqual(cover);
+    expect(cards.every((card) => !("collectionId" in card))).toBe(true);
+    // Places and collections are read as a guest, in one context.
+    expect(withGuestContext).toHaveBeenCalledTimes(1);
+    expect(repository.findPublicCollections).toHaveBeenCalledWith(expect.anything(), [
+      COLLECTION_A,
+      COLLECTION_B,
+    ]);
+  });
+
+  it("marks the list as cut when more than the limit exist", async () => {
+    const many = Array.from({ length: MAX_CARDS_LISTED + 1 }, (_, index) =>
+      sealed({ id: `c${index}`, placeId: null, collectionId: null }),
+    );
+    const { deps } = makeDeps({ listSealedCards: vi.fn(async () => many) });
+    const result = await listMySealedCards(actor, deps);
+
+    expect(result.status === "ok" && result.value.truncated).toBe(true);
+    expect(result.status === "ok" && result.value.cards).toHaveLength(MAX_CARDS_LISTED);
   });
 });
 

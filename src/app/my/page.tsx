@@ -29,6 +29,7 @@ import { logFailure } from "@/lib/log-failure";
 import { getRequestProfile } from "@/app/request-profile";
 import { avatarLetter, formatDisplayName } from "@/features/profile/domain/display-name";
 import { countMyCards } from "@/features/cards/application/cards";
+import { MY_CARDS_PATH, STASH_PATH, sealedCardsNote } from "@/features/cards/domain/stash-texts";
 import { getCardsDeps } from "@/features/cards/infrastructure/cards-deps";
 import { getMyStats } from "@/features/profile/application/stats";
 import { formatKm } from "@/features/profile/domain/stats";
@@ -80,7 +81,8 @@ export default async function MyPage({
 
   // The number of legendary cards (E6-5, E6-Q17) is read on its own: a failed read leaves only
   // this tile out, not the other numbers.
-  let legendaryCards: number | null = null;
+  // `sealed` are the cards that still wait in the stash (Q2): the link "Do odsłonięcia: N".
+  let legendaryCards: { total: number; sealed: number } | null = null;
 
   try {
     const counted = await countMyCards(actor, getCardsDeps());
@@ -192,7 +194,20 @@ export default async function MyPage({
                   {legendaryCards === null ? null : (
                     <div className={styles.stat}>
                       <dt>Karty legendarne</dt>
-                      <dd data-testid="stat-cards">{legendaryCards}</dd>
+                      <dd data-testid="stat-cards">
+                        {/* Od jednej karty liczba prowadzi do „Moich kolekcji”, gdzie są wszystkie
+                            odsłonięte; przy 0 nie ma dokąd (Q2). */}
+                        {legendaryCards.total > 0 ? (
+                          <Link
+                            href={MY_CARDS_PATH}
+                            aria-label={`Karty legendarne: ${legendaryCards.total}`}
+                          >
+                            {legendaryCards.total}
+                          </Link>
+                        ) : (
+                          legendaryCards.total
+                        )}
+                      </dd>
                     </div>
                   )}
                 </dl>
@@ -229,13 +244,26 @@ export default async function MyPage({
                 data-testid="vault-overlay"
               />
             </div>
-            <Link
-              className={`button button--outline ${styles.vaultButton}`}
-              href={welcomePath("/my")}
-              data-testid="vault-link"
-            >
-              {`Obejrzyj kartę powitalną: ${WELCOME_TEXTS.eventName}`}
-            </Link>
+            <div className={styles.vaultButton}>
+              <Link
+                className={`button button--outline ${styles.vaultButtonLink}`}
+                href={welcomePath("/my")}
+                data-testid="vault-link"
+              >
+                {`Obejrzyj kartę powitalną: ${WELCOME_TEXTS.eventName}`}
+              </Link>
+              {/* Karty, które czekają na odsłonięcie, są w skrytce; bez nich i przy błędzie
+                  odczytu liczb odnośnika nie ma. */}
+              {legendaryCards !== null && legendaryCards.sealed > 0 ? (
+                <Link
+                  className={styles.vaultSealedLink}
+                  href={STASH_PATH}
+                  data-testid="vault-sealed"
+                >
+                  {sealedCardsNote(legendaryCards.sealed)}
+                </Link>
+              ) : null}
+            </div>
           </section>
         )}
       </div>

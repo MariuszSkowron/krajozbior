@@ -335,7 +335,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     const link = flatten(lines).find((node) => (node.props as { href?: string })?.href);
 
     expect((link?.props as { href: string }).href).toBe("/my/stash");
-    expect(textOf(link)).toBe("Otwórz skrytkę");
+    expect(textOf(link)).toBe("Odsłoń w skrytce");
   });
 
   it("says under the message which cards the visit gave, with no link when none is new (E6-3b)", () => {

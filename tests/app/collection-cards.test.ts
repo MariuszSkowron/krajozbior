@@ -136,7 +136,8 @@ describe("the cards of the explorer on the page of a collection", () => {
     // The sealed one is a veil: the name of the event and the way to the stash, no reveal here.
     expect(html).toContain('data-testid="shelf-card-sealed"');
     expect(html).toContain(`${SECRET_EVENT} b`);
-    expect(html).toMatch(/href="\/my\/stash"[^>]*>Odsłoń w skrytce<\/a>/);
+    // The veil of a card leads to the stash on that very card (R26).
+    expect(html).toMatch(/href="\/my\/stash\?karta=[0-9a-z-]+"[^>]*>Odsłoń w skrytce<\/a>/);
     // Nothing in the section can reveal a card or write the opening (no button, no `…/open`).
     const section = html.slice(
       html.indexOf('data-testid="collection-cards"'),
