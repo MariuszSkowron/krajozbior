@@ -27,7 +27,8 @@ export async function PATCH(request: Request, { params }: Context) {
   });
 }
 
-// Only before the start (a draft at any time).
+// Only a draft is deleted, at any time; any other event answers 409 `event_not_draft` (it is
+// cancelled instead).
 export async function DELETE(request: Request, { params }: Context) {
   const denied = await requireAcceptedTerms(request);
 
