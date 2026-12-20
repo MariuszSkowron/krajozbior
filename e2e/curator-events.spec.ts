@@ -298,6 +298,15 @@ for (const enabled of [false, true]) {
 
         await expect(form).toBeVisible();
         await expect(events.getByRole("heading", { name: "Nowe wydarzenie" })).toBeVisible();
+        await expect(
+          form.getByText("Nie uzależniaj nagrody od karty i nie pisz w opisie o nagrodach."),
+        ).toBeVisible();
+        await expect(
+          form.getByText(
+            "Miejsca kultu, pamięci i tereny wojskowe oznacz w ich ustawieniach, inaczej dadzą kartę.",
+          ),
+        ).toBeVisible();
+        await expect(form.getByRole("link", { name: "Przejdź do miejsc kolekcji" })).toBeVisible();
       });
     });
   });
