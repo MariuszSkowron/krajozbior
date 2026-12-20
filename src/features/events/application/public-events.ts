@@ -9,9 +9,10 @@ import {
   EVENT_ANNOUNCE_HORIZON_MS,
   EVENT_BARS_LIMIT,
   HOME_EVENTS_LIMIT,
+  type CollectionEvent,
   type HomeEvent,
-  type PublicEvent,
 } from "../domain/event-notice";
+import { CANCELLED_BARS_LIMIT } from "../domain/limits";
 import type { EventsReadDeps, PlaceEventsView } from "./events-read-types";
 
 // The reading of events for the pages (E6-2). Collection and place: always the guest context
@@ -19,19 +20,31 @@ import type { EventsReadDeps, PlaceEventsView } from "./events-read-types";
 // collection). The home page: the context of the account, and only the collections that account
 // saved (the policy of `saved_collections` is the second barrier). The clock is a parameter.
 
-/** Announced and cancelled events of a published collection that have not ended; no draft. */
+/**
+ * Announced events of a published collection that have not ended, then the nearest cancelled one;
+ * no draft. At most `EVENT_BARS_LIMIT` bars: a cancelled event only takes a bar that is left, so
+ * no number of cancelled events hides an announced one (Q5, D-W11-10).
+ */
 export async function listCollectionEvents(
   collectionId: string,
   deps: EventsReadDeps,
   now: Date = new Date(),
-): Promise<readonly PublicEvent[]> {
+): Promise<readonly CollectionEvent[]> {
   if (!isUuid(collectionId)) {
     return [];
   }
 
-  return deps.withGuestContext((tx) =>
-    deps.repository.listCollectionEvents(tx, collectionId, now, EVENT_BARS_LIMIT),
+  const events = await deps.withGuestContext((tx) =>
+    deps.repository.listCollectionEvents(
+      tx,
+      collectionId,
+      now,
+      EVENT_BARS_LIMIT,
+      CANCELLED_BARS_LIMIT,
+    ),
   );
+
+  return events.slice(0, EVENT_BARS_LIMIT);
 }
 
 /** The mark and the events of the place; `null` when the place is not public. */
@@ -45,7 +58,7 @@ export async function getPlaceEvents(
   }
 
   return deps.withGuestContext((tx) =>
-    deps.repository.findPlaceEvents(tx, placeId, now, EVENT_BARS_LIMIT * 4),
+    deps.repository.findPlaceEvents(tx, placeId, now, EVENT_BARS_LIMIT * 4, CANCELLED_BARS_LIMIT),
   );
 }
 

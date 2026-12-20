@@ -1,10 +1,11 @@
 import "server-only";
 
+import { MAX_PLACES_PER_COLLECTION } from "@/features/catalog/domain/limits";
 import type { EventExclusion } from "@/features/catalog/domain/place";
 import { publishedCollection } from "@/features/catalog/infrastructure/public-visibility";
 
 import type { EventsReadRepository } from "../application/events-read-types";
-import type { PublicEventStatus } from "../domain/event-notice";
+import { EVENT_BARS_LIMIT, type PublicEventStatus } from "../domain/event-notice";
 
 // Raw SQL on the transaction of the use case. The policies of `collection_events` already limit a
 // guest to announced or cancelled events of a published collection of an approved organization;
@@ -20,7 +21,8 @@ type EventRow = {
 };
 
 const eventColumns = `e.id, e.name, e.starts_at as "startsAt", e.ends_at as "endsAt", e.status`;
-const shownEvent = `e.status in ('announced', 'cancelled') and e.ends_at > ?`;
+// Announced events come before cancelled ones, each part ordered by its start (D-W11-10).
+const announcedFirst = `order by (shown.status = 'cancelled'), shown."startsAt", shown.id`;
 
 function toEvent(row: EventRow) {
   return {
@@ -32,23 +34,68 @@ function toEvent(row: EventRow) {
   };
 }
 
-export const postgresEventsReadRepository: EventsReadRepository = {
-  async listCollectionEvents(tx, collectionId, now, limit) {
-    const rows = await tx.em.execute<EventRow[]>(
-      `select ${eventColumns}
-         from public.collection_events e
-         join public.collections c on c.id = e.collection_id
-         join public.organizations o on o.id = c.organization_id
-        where e.collection_id = ? and ${publishedCollection} and ${shownEvent}
-        order by e.starts_at, e.id
-        limit ?`,
-      [collectionId, now, limit],
-    );
+type CollectionEventRow = EventRow & {
+  scope: "all_places" | "selected_places" | null;
+  description: string | null;
+};
 
-    return rows.map(toEvent);
+export const postgresEventsReadRepository: EventsReadRepository = {
+  async listCollectionEvents(tx, collectionId, now, limit, cancelledLimit) {
+    // Two parts with their own limits (D-W11-10). Only an announced event gives its scope and its
+    // description (R3, R15): a cancelled one gives no card and shows no description.
+    const part = (status: "announced" | "cancelled") => `(
+        select ${eventColumns}, ${
+          status === "announced" ? "e.scope, e.description" : "null as scope, null as description"
+        }
+          from public.collection_events e
+          join public.collections c on c.id = e.collection_id
+          join public.organizations o on o.id = c.organization_id
+         where e.collection_id = ? and ${publishedCollection}
+           and e.status = '${status}' and e.ends_at > ?
+         order by e.starts_at, e.id
+         limit ?
+      )`;
+    const rows = await tx.em.execute<CollectionEventRow[]>(
+      `select * from (${part("announced")} union all ${part("cancelled")}) shown ${announcedFirst}`,
+      [collectionId, now, limit, collectionId, now, cancelledLimit],
+    );
+    const announcedIds = rows.filter((row) => row.status === "announced").map((row) => row.id);
+    // The places that give the card of each announced event: in the scope (every place of the
+    // collection for "all places"), still in the collection, not marked (R4). The same transaction
+    // as the events, so the two are consistent (D-W11-2). At most three events of 500 places.
+    const cardRows =
+      announcedIds.length === 0
+        ? []
+        : await tx.em.execute<{ eventId: string; placeId: string }[]>(
+            `select e.id as "eventId", cp.place_id as "placeId"
+               from public.collection_events e
+               join public.collection_places cp on cp.collection_id = e.collection_id
+               join public.places p on p.id = cp.place_id
+              where e.id in (${announcedIds.map(() => "?").join(", ")}) and e.status = 'announced'
+                and p.event_exclusion = 'none'
+                and (e.scope = 'all_places' or exists (
+                  select
+                    from public.collection_event_places ep
+                   where ep.event_id = e.id and ep.place_id = cp.place_id
+                ))
+              limit ?`,
+            [...announcedIds, MAX_PLACES_PER_COLLECTION * EVENT_BARS_LIMIT],
+          );
+    const cardPlaces = new Map<string, string[]>();
+
+    for (const row of cardRows) {
+      cardPlaces.set(row.eventId, [...(cardPlaces.get(row.eventId) ?? []), row.placeId]);
+    }
+
+    return rows.map((row) => ({
+      ...toEvent(row),
+      scope: row.scope,
+      description: row.description,
+      cardPlaceIds: row.status === "announced" ? (cardPlaces.get(row.id) ?? []) : null,
+    }));
   },
 
-  async findPlaceEvents(tx, placeId, now, limit) {
+  async findPlaceEvents(tx, placeId, now, limit, cancelledLimit) {
     const places = await tx.em.execute<{ eventExclusion: EventExclusion }[]>(
       `select p.event_exclusion as "eventExclusion"
          from public.places p
@@ -77,17 +124,35 @@ export const postgresEventsReadRepository: EventsReadRepository = {
                  where ep.event_id = e.id and ep.place_id = ?
               ))`;
     const onlyIncluding = place.eventExclusion === "none";
+    // Announced events first, cancelled ones after them with their own limit (D-W11-10).
+    const part = (status: "announced" | "cancelled") => `(
+        select ${eventColumns}, ${includesPlace} as "includesPlace"
+          from public.collection_places cp
+          join public.collections c on c.id = cp.collection_id
+          join public.organizations o on o.id = c.organization_id
+          join public.collection_events e on e.collection_id = c.id
+         where cp.place_id = ? and ${publishedCollection}
+           and e.status = '${status}' and e.ends_at > ?
+           and (not ?::boolean or ${includesPlace})
+         order by e.starts_at, e.id
+         limit ?
+      )`;
     const rows = await tx.em.execute<(EventRow & { includesPlace: boolean })[]>(
-      `select ${eventColumns}, ${includesPlace} as "includesPlace"
-         from public.collection_places cp
-         join public.collections c on c.id = cp.collection_id
-         join public.organizations o on o.id = c.organization_id
-         join public.collection_events e on e.collection_id = c.id
-        where cp.place_id = ? and ${publishedCollection} and ${shownEvent}
-          and (not ?::boolean or ${includesPlace})
-        order by e.starts_at, e.id
-        limit ?`,
-      [placeId, placeId, now, onlyIncluding, placeId, limit],
+      `select * from (${part("announced")} union all ${part("cancelled")}) shown ${announcedFirst}`,
+      [
+        placeId,
+        placeId,
+        now,
+        onlyIncluding,
+        placeId,
+        limit,
+        placeId,
+        placeId,
+        now,
+        onlyIncluding,
+        placeId,
+        cancelledLimit,
+      ],
     );
 
     return {
