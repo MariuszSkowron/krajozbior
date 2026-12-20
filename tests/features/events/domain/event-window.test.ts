@@ -235,10 +235,9 @@ describe("edits, extending and deleting", () => {
     expect(canExtendEnd(w, at("2027-05-15T10:00:00.001Z"))).toBe(false);
   });
 
-  it("deletes a draft always and other events only before the start", () => {
-    expect(canDeleteEvent("draft", "ended")).toBe(true);
-    expect(canDeleteEvent("announced", "upcoming")).toBe(true);
-    expect(canDeleteEvent("announced", "running")).toBe(false);
-    expect(canDeleteEvent("cancelled", "ended")).toBe(false);
+  it("deletes a draft and nothing else (an announced event is only cancelled)", () => {
+    expect(canDeleteEvent("draft")).toBe(true);
+    expect(canDeleteEvent("announced")).toBe(false);
+    expect(canDeleteEvent("cancelled")).toBe(false);
   });
 });
