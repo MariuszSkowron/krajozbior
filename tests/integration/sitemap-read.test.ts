@@ -180,6 +180,8 @@ describe("the reads for the sitemap (guest context)", () => {
 
     expect(collections.map(({ slug }) => slug)).toEqual(["opublikowana-aaaaaa"]);
     expect(collections[0]!.updatedAt).toBeInstanceOf(Date);
+    // The regions of the collection (the main one) feed the region pages of the sitemap.
+    expect(collections[0]!.regions).toEqual(["pomorskie"]);
     expect(places.map(({ id }) => id)).toEqual([publishedPlace]);
     expect(places[0]!.updatedAt).toBeInstanceOf(Date);
 
@@ -226,6 +228,8 @@ describe("the reads for the sitemap (guest context)", () => {
     await putNews(orgOk, "wpis-opublikowany", "published");
     await putNews(orgOk, "wpis-szkic", "draft");
     await putNews(orgOk, "wpis-wycofany", "withdrawn");
+    // A published item of a suspended organization (suspended in the first test) stays out.
+    await putNews(orgSuspended, "wpis-zawieszonej", "published");
 
     const slugs = (await listSitemapNews(50_000, newsDeps)).map(({ slug }) => slug);
 

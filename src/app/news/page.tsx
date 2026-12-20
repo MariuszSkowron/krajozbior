@@ -9,6 +9,7 @@ import {
   type NewsFilter,
 } from "@/features/news/domain/news-view";
 import { getNewsReadDeps } from "@/features/news/infrastructure/news-read-deps";
+import { pageOpenGraph } from "@/lib/seo/page-metadata";
 
 import { NewsCard } from "./news-parts";
 import styles from "./news.module.css";
@@ -17,11 +18,15 @@ import styles from "./news.module.css";
 // always read in the guest context: a signed-in account sees what a guest sees.
 export const dynamic = "force-dynamic";
 
+const TITLE = "Aktualności — Krajozbiór";
+const DESCRIPTION = "Nowości od Krajozbioru i organizacji, które prowadzą kolekcje.";
+
 export const metadata: Metadata = {
-  title: "Aktualności — Krajozbiór",
-  description: "Nowości od Krajozbioru i organizacji, które prowadzą kolekcje.",
+  title: TITLE,
+  description: DESCRIPTION,
   // `?filtr=wydarzenia` shows a part of the same list.
   alternates: { canonical: "/news" },
+  ...pageOpenGraph({ title: TITLE, description: DESCRIPTION, path: "/news" }),
 };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;

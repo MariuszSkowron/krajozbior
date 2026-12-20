@@ -9,8 +9,12 @@ function sources(overrides: Partial<Parameters<typeof buildSitemap>[1]> = {}) {
   return {
     catalog: async () => ({
       collections: [
-        { slug: "bieszczady-64w3r0", updatedAt: day },
-        { slug: "zamki-abc123", updatedAt: day },
+        { slug: "bieszczady-64w3r0", updatedAt: day, regions: ["podkarpackie"] as const },
+        {
+          slug: "zamki-abc123",
+          updatedAt: day,
+          regions: ["pomorskie", "kujawsko_pomorskie"] as const,
+        },
       ],
       places: [{ id: "11111111-1111-4111-8111-111111111111", updatedAt: day }],
     }),
@@ -28,6 +32,8 @@ describe("the sitemap", () => {
     expect(urls).toContain(`${BASE}/`);
     expect(urls).toContain(`${BASE}/search`);
     expect(urls).toContain(`${BASE}/search?region=pomorskie`);
+    expect(urls).toContain(`${BASE}/search?region=podkarpackie`);
+    expect(urls).toContain(`${BASE}/search?region=kujawsko_pomorskie`);
     expect(urls).toContain(`${BASE}/news`);
     expect(urls).toContain(`${BASE}/zrodla`);
     expect(urls).toContain(`${BASE}/regulamin`);
@@ -41,7 +47,16 @@ describe("the sitemap", () => {
       url: `${BASE}/places/11111111-1111-4111-8111-111111111111`,
       lastModified: day,
     });
-    expect(entries).toHaveLength(staticSitemapPaths().length + 4);
+    // 3 regions with a collection + 2 collections + 1 news item + 1 place.
+    expect(entries).toHaveLength(staticSitemapPaths().length + 7);
+  });
+
+  it("leaves out the regions that have no public collection (an empty list is a thin page)", async () => {
+    const urls = (await buildSitemap(BASE, sources())).map((entry) => entry.url);
+
+    expect(urls).not.toContain(`${BASE}/search?region=lubuskie`);
+    expect(urls.filter((url) => url.includes("/search?region="))).toHaveLength(3);
+    expect(staticSitemapPaths().some((path) => path.includes("region="))).toBe(false);
   });
 
   it("has only addresses without private paths and without view parameters", async () => {

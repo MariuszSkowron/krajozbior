@@ -10,6 +10,7 @@ import { getPublicNews } from "@/features/news/application/public-news";
 import { NEWS_KIND_LABELS, showUpdatedNote } from "@/features/news/domain/news";
 import { formatNewsDate, newsBodyParagraphs, newsDateTime } from "@/features/news/domain/news-view";
 import { getNewsReadDeps } from "@/features/news/infrastructure/news-read-deps";
+import { pageOpenGraph, photoPreviewImage } from "@/lib/seo/page-metadata";
 
 import {
   NewsBody,
@@ -49,31 +50,25 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   // a known public address.
   const image = ogImageUrl(process.env.BETTER_AUTH_URL, cover);
 
-  // `canonical` is relative to `metadataBase` (the public address from `layout.tsx`); `og:url`
-  // is left to the preview work.
+  // `canonical` and `og:url` are relative to `metadataBase` (the public address from
+  // `layout.tsx`). Without a photo the preview gets the default image of the site; with one, the
+  // card of X shows the credit of the photo instead of the lead.
+  const path = `/news/${result.value.slug}`;
+
   return {
     title: `${title} — Krajozbiór`,
     description: lead,
-    alternates: { canonical: `/news/${result.value.slug}` },
-    openGraph: {
-      type: "article",
+    alternates: { canonical: path },
+    ...pageOpenGraph({
       title,
       description: lead,
-      locale: "pl_PL",
-      siteName: "Krajozbiór",
+      path,
+      image: cover === null ? null : photoPreviewImage(image, cover, cover.altText),
       publishedTime: publishedAt.toISOString(),
-      ...(image === null || cover === null ? {} : { images: [{ url: image, alt: cover.altText }] }),
-    },
-    ...(image === null || cover === null
-      ? {}
-      : {
-          twitter: {
-            card: "summary_large_image" as const,
-            title,
-            description: ogCoverDescription(cover),
-            images: [image],
-          },
-        }),
+      ...(cover === null || image === null
+        ? {}
+        : { twitterDescription: ogCoverDescription(cover) }),
+    }),
   };
 }
 

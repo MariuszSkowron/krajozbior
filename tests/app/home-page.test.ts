@@ -67,9 +67,22 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const { default: HomePage, metadata: homeMetadata } = await import("@/app/page");
 
-describe("the metadata of the home page (SEO PR-A)", () => {
+describe("the metadata of the home page (SEO PR-A, PR-B)", () => {
   it("points to the address without parameters", () => {
     expect(homeMetadata.alternates?.canonical).toBe("/");
+  });
+
+  it("has a title with the words people search for, and a preview with the default image", () => {
+    expect(homeMetadata.title).toBe("Krajozbiór — kolekcje zabytków i ciekawych miejsc w Polsce");
+    expect(homeMetadata.openGraph).toMatchObject({
+      type: "website",
+      siteName: "Krajozbiór",
+      locale: "pl_PL",
+      url: "/",
+      title: "Krajozbiór — kolekcje zabytków i ciekawych miejsc w Polsce",
+      images: [{ url: "/og-default.jpg", width: 1200, height: 630 }],
+    });
+    expect(homeMetadata.twitter).toMatchObject({ card: "summary_large_image" });
   });
 });
 
