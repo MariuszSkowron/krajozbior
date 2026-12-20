@@ -24,7 +24,10 @@ export function legalMetadata(slug: LegalSlug, previous = false): Metadata {
     };
   }
 
-  return { title: `${legalPage(slug).title} — Krajozbiór` };
+  return {
+    title: `${legalPage(slug).title} — Krajozbiór`,
+    alternates: { canonical: legalPage(slug).path },
+  };
 }
 
 // Strona prawna (F-K3, spec E11, sekcja 5.9): publiczna, bez logowania. U góry numer wersji

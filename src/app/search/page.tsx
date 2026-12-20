@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { logReadFailure } from "@/app/request-actor";
+import { NOINDEX_FOLLOW } from "@/lib/seo/robots-meta";
 import { CollectionCard } from "@/design-system/components/collection-card";
 import type {
   RecentCollection,
@@ -65,6 +66,10 @@ export async function generateMetadata({
 
   return {
     title: usable ? `Wyniki dla „${phrase}” — Krajozbiór` : `${listTitle} — Krajozbiór`,
+    // A region list is its own page; a phrase never is: its results are endless addresses, so
+    // they stay out of search results and point back to the list (SEO PR-A).
+    alternates: { canonical: region === undefined ? "/search" : `/search?region=${region}` },
+    ...(phrase === "" ? {} : NOINDEX_FOLLOW),
   };
 }
 

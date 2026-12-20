@@ -218,6 +218,7 @@ describe("public catalog pages", () => {
     ).toEqual({
       title: "Wieże <Tczewa> — Krajozbiór",
       description: "Krótki opis",
+      alternates: { canonical: "/collections/kolekcja-a1b2c3" },
       openGraph: {
         title: "Wieże <Tczewa> — Krajozbiór",
         description: "Krótki opis",
@@ -231,7 +232,10 @@ describe("public catalog pages", () => {
     });
     expect(
       await collectionPage.generateMetadata({ params: Promise.resolve({ slug: next() }) }),
-    ).toEqual({ title: "Wieże <Tczewa> — Krajozbiór" });
+    ).toEqual({
+      title: "Wieże <Tczewa> — Krajozbiór",
+      alternates: { canonical: "/collections/kolekcja-a1b2c3" },
+    });
 
     mocks.collection.mockResolvedValueOnce({ status: "not_found" });
     expect(
@@ -273,6 +277,7 @@ describe("public catalog pages", () => {
     const description = metadata.openGraph?.description ?? "";
 
     vi.unstubAllEnvs();
+    expect(metadata.alternates?.canonical).toBe("/collections/kolekcja-a1b2c3");
     expect(Array.from(description).length).toBeLessThanOrEqual(200);
     expect(description.endsWith("Okładka: fot. Fikcyjny Autor, CC BY 4.0, Wikimedia Commons")).toBe(
       true,
@@ -429,7 +434,11 @@ describe("public catalog pages", () => {
     expect(html).toContain('href="/collections/kolekcja-a1b2c3"');
     expect(
       await placePage.generateMetadata({ params: Promise.resolve({ placeId: next() }) }),
-    ).toEqual({ title: "Most Tczewski — Krajozbiór" });
+    ).toEqual({
+      title: "Most Tczewski — Krajozbiór",
+      // Without `?kolekcja=` and `?sprawdz=`.
+      alternates: { canonical: "/places/22222222-2222-4222-8222-222222222222" },
+    });
   });
 
   describe("events with a special card (E6-2)", () => {

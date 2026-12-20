@@ -40,6 +40,9 @@ export type PublicNewsItem = Omit<PublicNewsCard, "cover"> &
     place: Readonly<{ id: string; name: string }> | null;
   }>;
 
+// One address of the sitemap (SEO PR-A): the slug and the last change of the content.
+export type SitemapNews = Readonly<{ slug: string; updatedAt: Date }>;
+
 export type NewsReadRepository = Readonly<{
   /** Published items of approved organizations, newest first, at most `limit`; one kind or all. */
   listPublished(
@@ -47,6 +50,8 @@ export type NewsReadRepository = Readonly<{
     kind: NewsKind | null,
     limit: number,
   ): Promise<readonly Omit<PublicNewsCard, "verification">[]>;
+  /** Addresses for the sitemap: published items of approved organizations, newest first, at most `limit`. */
+  listSitemap(tx: TransactionContext, limit: number): Promise<readonly SitemapNews[]>;
   findPublished(
     tx: TransactionContext,
     slug: string,

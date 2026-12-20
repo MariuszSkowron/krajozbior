@@ -65,7 +65,13 @@ vi.mock("next/server", () => ({ connection: mocks.connection }));
 // The save button of the nudge is a client component; here it only has to render.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-const { default: HomePage } = await import("@/app/page");
+const { default: HomePage, metadata: homeMetadata } = await import("@/app/page");
+
+describe("the metadata of the home page (SEO PR-A)", () => {
+  it("points to the address without parameters", () => {
+    expect(homeMetadata.alternates?.canonical).toBe("/");
+  });
+});
 
 const id = "11111111-1111-4111-8111-111111111111";
 
