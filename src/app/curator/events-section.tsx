@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 
 import { StatusBadge } from "@/design-system/components/status-badge";
 import { legendaryCategoryLabel } from "@/design-system/components/legendary-card";
@@ -167,7 +168,19 @@ function EventItem({
   const [requesting, startTransition] = useTransition();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const wasSettling = useRef(false);
+  const settleTimer = useRef<number | null>(null);
+
+  // The timer of the lock does not outlive the card.
+  useEffect(
+    () => () => {
+      if (settleTimer.current !== null) {
+        window.clearTimeout(settleTimer.current);
+      }
+    },
+    [],
+  );
 
   const settling = settlingFrom !== null && settlingFrom === event.version;
   const busy = requesting || settling;
@@ -203,8 +216,15 @@ function EventItem({
       return;
     }
 
-    setAsking(question);
+    // The window opens only after it shows the new question (a screen reader reads its name when
+    // it opens): `flushSync` renders the state before `showModal`.
+    flushSync(() => setAsking(question));
     dialogRef.current?.showModal();
+
+    // A destructive action does not wait under the default focus: it starts on "Wróć".
+    if (QUESTIONS[question].danger) {
+      backRef.current?.focus();
+    }
   };
 
   // The request runs in a transition, and the refresh after it too (a state change after `await`
@@ -242,7 +262,16 @@ function EventItem({
         }
 
         setSettlingFrom(version);
-        window.setTimeout(() => setSettlingFrom(null), SETTLE_LIMIT_MS);
+        if (settleTimer.current !== null) {
+          window.clearTimeout(settleTimer.current);
+        }
+
+        // After the limit the lock only goes off; the focus stays where the user has it.
+        settleTimer.current = window.setTimeout(() => {
+          settleTimer.current = null;
+          wasSettling.current = false;
+          setSettlingFrom(null);
+        }, SETTLE_LIMIT_MS);
 
         if (question === "delete") {
           onDeleted(doneMessage);
@@ -423,6 +452,7 @@ function EventItem({
             {dialogText.confirm}
           </button>
           <button
+            ref={backRef}
             type="button"
             className="button button--outline"
             onClick={() => dialogRef.current?.close()}

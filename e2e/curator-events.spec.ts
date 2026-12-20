@@ -272,6 +272,9 @@ for (const enabled of [false, true]) {
         });
 
         await item.getByRole("button", { name: "Ogłoś", exact: true }).click();
+        // The window opens with the name of this question (not of the previous one).
+        await expect(announceQuestion).toBeVisible();
+        await expect(announceQuestion).toHaveAccessibleName("Ogłosić wydarzenie?");
         await expect(
           announceQuestion.getByText(
             "Odkrywcy zobaczą je na stronie kolekcji. Ogłoszonego wydarzenia nie usuniesz, możesz je tylko odwołać.",
@@ -320,6 +323,10 @@ for (const enabled of [false, true]) {
 
         const dialog = item.getByRole("dialog", { name: "Odwołać wydarzenie?" });
 
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toHaveAccessibleName("Odwołać wydarzenie?");
+        // A destructive question starts on "Wróć".
+        await expect(dialog.getByRole("button", { name: "Wróć" })).toBeFocused();
         await expect(dialog.getByText("Odwołania nie cofniesz.")).toBeVisible();
         await dialog.getByRole("button", { name: "Odwołaj wydarzenie" }).click();
         await expect(status(item, "Wydarzenie odwołane.")).toBeVisible();
@@ -346,10 +353,10 @@ for (const enabled of [false, true]) {
 
         // A draft is deleted after a question; the result and the focus are in the section.
         await item.getByRole("button", { name: "Usuń" }).click();
-        await item
-          .getByRole("dialog", { name: "Usunąć szkic?" })
-          .getByRole("button", { name: "Usuń szkic" })
-          .click();
+        const deleteQuestion = item.getByRole("dialog", { name: "Usunąć szkic?" });
+
+        await expect(deleteQuestion.getByRole("button", { name: "Wróć" })).toBeFocused();
+        await deleteQuestion.getByRole("button", { name: "Usuń szkic" }).click();
         await expect(status(events, "Szkic usunięty.")).toBeVisible();
         await expect(events.getByTestId("event-item")).toHaveCount(0);
         await expect(
