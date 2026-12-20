@@ -289,8 +289,9 @@
 /tests/integration/home-return-access.test.ts @MariuszSkowron
 /e2e/home-return.spec.ts           @MariuszSkowron
 # „W okolicy” (E12-3): lokalizacja urządzenia jest czytana tylko po kliknięciu i nie opuszcza
-# przeglądarki; ten test pilnuje tej granicy (sam komponent leży w /src/app/home/)
+# przeglądarki; te testy pilnują tej granicy (sam komponent leży w /src/app/home/)
 /e2e/nearby.spec.ts                @MariuszSkowron
+/tests/app/collections-to-discover.test.ts @MariuszSkowron
 
 # Wyszukiwarka publiczna (E12-2): granica „tylko opublikowane” (kolekcje i miejsca z publicznych
 # kolekcji zatwierdzonych organizacji); test dostępu jest w /tests/integration/
