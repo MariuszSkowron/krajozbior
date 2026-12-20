@@ -12,7 +12,7 @@ import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 
 // E4-3: the cover of a collection. A guest sees it in the header of a published collection (with
 // the credit) and on its card, and the page offers it as `og:image` (JPEG made by
-// `photos:fetch`). A collection without a cover keeps the placeholder and has no `og:image`. A curator
+// `photos:fetch`). A collection without a cover keeps the placeholder and uses the default preview image (`/og-default.jpg`). A curator
 // chooses the cover in the editor. The photo of a draft stays unseen. The photo files are
 // generated here (no network) into the folder the server reads as MEDIA_ROOT
 // (playwright.config.ts, scripts/test-env/). Needs a migrated, seeded database like the other
@@ -344,10 +344,14 @@ test.describe("collection cover", () => {
     expect(cached.status()).toBe(304);
   });
 
-  test("a collection without a cover has no og:image", async ({ page }) => {
+  test("a collection without a cover uses the default preview image", async ({ page, baseURL }) => {
     await page.goto(`/collections/${DEMO_COLLECTION_SLUG}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.locator('head meta[property="og:image"]')).toHaveCount(0);
+    await expect(page.locator('head meta[property="og:image"]')).toHaveCount(1);
+    await expect(page.locator('head meta[property="og:image"]')).toHaveAttribute(
+      "content",
+      `${baseURL}/og-default.jpg`,
+    );
     await expect(page.getByRole("main").locator("figure")).toHaveCount(0);
   });
 
