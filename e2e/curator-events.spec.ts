@@ -286,11 +286,8 @@ for (const enabled of [false, true]) {
 
       // The announcement: not offered while the switch is off, done while it is on.
       if (enabled) {
-        // The picker is closed first: an open picker stays on the card after the cancellation
-        // (finding for events-section.tsx, `panel` is not reset), and the read-only list below
-        // is checked without it.
-        await item.getByRole("button", { name: "Miejsca", exact: true }).click();
-        await expect(item.getByRole("checkbox")).toHaveCount(0);
+        // The picker stays open on purpose: it must be gone after the cancellation.
+        await expect(item.getByRole("checkbox").first()).toBeVisible();
 
         // The question before the announcement: "Wróć" sends nothing.
         const announceQuestion = item.getByRole("dialog", { name: "Ogłosić wydarzenie?" });
@@ -346,7 +343,8 @@ for (const enabled of [false, true]) {
         await expect(status(item, "Wydarzenie ogłoszone.")).toBeVisible();
         await page.unroute("**/events/*/announce");
         await expect(item.getByText("Ogłoszone", { exact: true })).toBeVisible();
-        // (the focus on the heading: see the test.fixme "the focus goes to the heading" below)
+        // The result is in and the card shows the new state: the focus is on the heading of the card.
+        await expect(item.getByRole("heading", { name: "Noc Muzeów" })).toBeFocused();
         expect(announcements).toHaveLength(1);
 
         // An announced event cannot be deleted, only cancelled.
@@ -369,6 +367,11 @@ for (const enabled of [false, true]) {
         await dialog.getByRole("button", { name: "Odwołaj wydarzenie" }).click();
         await expect(status(item, "Wydarzenie odwołane.")).toBeVisible();
         await expect(item.getByText("Odwołane", { exact: true })).toBeVisible();
+        await expect(item.getByRole("heading", { name: "Noc Muzeów" })).toBeFocused();
+        // The picker of places is gone with the cancellation, the button too.
+        await expect(item.getByRole("checkbox")).toHaveCount(0);
+        await expect(item.getByRole("button", { name: "Zapisz miejsca" })).toHaveCount(0);
+        await expect(item.getByRole("button", { name: "Miejsca", exact: true })).toHaveCount(0);
         await expect(item.getByRole("button", { name: "Edytuj" })).toHaveCount(0);
         await expect(item.getByRole("button", { name: "Usuń" })).toHaveCount(0);
 
@@ -400,15 +403,6 @@ for (const enabled of [false, true]) {
           events.getByRole("heading", { name: "Wydarzenia z kartą specjalną" }),
         ).toBeFocused();
       }
-    });
-
-    test("the focus goes to the heading of the card after the announcement", async ({ page }) => {
-      test.skip(!enabled, "needs announcing switched on");
-      test.fixme(
-        true,
-        "E2E 2026-12-20: after the announcement the heading is not focused (the data and `settlingFrom` commit together, so `settling` never turns true); unblock with the fix in events-section.tsx",
-      );
-      await page.goto("/");
     });
 
     test("the lock of the card goes off after 10 s without the refreshed data, the focus stays", async ({

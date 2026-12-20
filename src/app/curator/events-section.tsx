@@ -169,7 +169,9 @@ function EventItem({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const wasSettling = useRef(false);
+  // The version the focus waits to leave: set when a request succeeds, handled by the effect below
+  // once the card renders newer data (or dropped when the lock goes off without it).
+  const focusAfter = useRef<number | null>(null);
   const settleTimer = useRef<number | null>(null);
 
   // The timer of the lock does not outlive the card.
@@ -186,13 +188,14 @@ function EventItem({
   const busy = requesting || settling;
 
   // The result is in and the card shows the new state: the focus goes to the heading of the card.
+  // Keyed on the version of the rendered data, not on `settling`: the new data and the start of
+  // the lock may reach the card in one commit, so `settling` never has to turn true.
   useEffect(() => {
-    if (wasSettling.current && !settling) {
+    if (focusAfter.current !== null && focusAfter.current !== event.version) {
+      focusAfter.current = null;
       headingRef.current?.focus();
     }
-
-    wasSettling.current = settling;
-  }, [settling]);
+  }, [event.version]);
 
   const span = { startsAt: new Date(event.startsAt), endsAt: new Date(event.endsAt) };
   const phase = eventPhase(span, now);
@@ -269,13 +272,14 @@ function EventItem({
         // After the limit the lock only goes off; the focus stays where the user has it.
         settleTimer.current = window.setTimeout(() => {
           settleTimer.current = null;
-          wasSettling.current = false;
+          focusAfter.current = null;
           setSettlingFrom(null);
         }, SETTLE_LIMIT_MS);
 
         if (question === "delete") {
           onDeleted(doneMessage);
         } else {
+          focusAfter.current = version;
           setCardFeedback({ kind: "success", message: doneMessage });
           setAnnounced((count) => count + 1);
         }
@@ -417,7 +421,8 @@ function EventItem({
           ))}
         </ul>
       ) : null}
-      {panel === "edit" ? (
+      {/* A panel shows only while its action is still allowed: after the cancellation none is left. */}
+      {panel === "edit" && canEdit ? (
         <EventForm
           collectionId={collectionId}
           collectionTitle={collectionTitle}
@@ -430,7 +435,7 @@ function EventItem({
           onCancel={() => setPanel("none")}
         />
       ) : null}
-      {panel === "places" ? (
+      {panel === "places" && canPlaces ? (
         <EventPlaces
           collectionId={collectionId}
           eventId={event.id}
