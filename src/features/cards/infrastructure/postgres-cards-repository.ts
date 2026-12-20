@@ -73,6 +73,19 @@ export const postgresCardsRepository: CardsRepository = {
     return Number(rows[0]?.count ?? 0);
   },
 
+  async listHeldEventIds(tx, eventIds) {
+    // Only identifiers of the input come back, and only for the own cards: `= any(...)` leaves out
+    // a card whose event is gone (`event_id` is null).
+    const rows = await tx.em.execute<{ eventId: string }[]>(
+      `select distinct event_id as "eventId"
+         from public.legendary_cards
+        where user_id = app_current_user_id() and event_id = any(array[?]::uuid[])`,
+      [eventIds],
+    );
+
+    return rows.map((row) => row.eventId);
+  },
+
   async findPublicPlaces(tx, placeIds) {
     // Guest context: the place is what a guest sees (a published collection of an approved
     // organization), and the photo is the first ready one by position. The row policy of

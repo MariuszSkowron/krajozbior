@@ -64,6 +64,11 @@ export interface CardsRepository {
   /** How many cards the actor owns, sealed or opened (the number on the profile, E6-Q17). */
   countCards(tx: TransactionContext): Promise<number>;
   /**
+   * Of the given events, those the actor has a card of (D-W11-4): a subset of the input, nothing
+   * about the cards of others. A card without an event (`event_id` is null) never matches.
+   */
+  listHeldEventIds(tx: TransactionContext, eventIds: readonly string[]): Promise<readonly string[]>;
+  /**
    * Meant for the guest context: of the given places, those that are public now, with their first
    * public photo (what a guest sees; a hidden or not ready photo never shows, also not to the
    * owner of a card). A place that is not in the map is not public.

@@ -1,4 +1,5 @@
 import { isUuid } from "@/features/catalog/domain/uuid";
+import { EVENT_BARS_LIMIT } from "@/features/events/domain/event-notice";
 import {
   AuthenticationRequiredError,
   requireActor,
@@ -113,6 +114,44 @@ export async function countMyCards(
   const count = await deps.withUserContext(admitted.actor, (tx) => deps.repository.countCards(tx));
 
   return { status: "ok", value: count };
+}
+
+/**
+ * Which of the given events the actor has a card of (P-2, D-W11-4): a set that is a subset of the
+ * input. For the bars of the collection and the place page, so at most EVENT_BARS_LIMIT events
+ * (more is a mistake of the caller: `RangeError`, no query). Identifiers that are not UUIDs are
+ * left out; nothing valid means no query. Nothing about the cards of others is read.
+ */
+export async function listMyHeldEventIds(
+  actor: Actor | null,
+  eventIds: readonly string[],
+  deps: CardsDeps,
+): Promise<CardsOutcome<ReadonlySet<string>>> {
+  const admitted = await admit(actor, deps, { counted: false });
+
+  if ("refusal" in admitted) {
+    return admitted.refusal;
+  }
+
+  const unique = [...new Set(eventIds)];
+
+  if (unique.length > EVENT_BARS_LIMIT) {
+    throw new RangeError(`At most ${EVENT_BARS_LIMIT} events may be asked about`);
+  }
+
+  const valid = unique.filter(isUuid);
+
+  if (valid.length === 0) {
+    return { status: "ok", value: new Set() };
+  }
+
+  const held = await deps.withUserContext(admitted.actor, (tx) =>
+    deps.repository.listHeldEventIds(tx, valid),
+  );
+  const asked = new Set(valid);
+
+  // The repository answers from the database; keep the guarantee "a subset of the input" here too.
+  return { status: "ok", value: new Set(held.filter((id) => asked.has(id))) };
 }
 
 async function withPublicPlaces(

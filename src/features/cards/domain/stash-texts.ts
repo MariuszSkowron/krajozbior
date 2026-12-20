@@ -2,6 +2,8 @@
 // najmniej słów, bez czasowników zakładających płeć. Karta mówi sama za siebie; ekran tylko
 // prowadzi do niej i nie dopisuje zachwytów.
 export const STASH_PATH = "/my/stash";
+/** „Moje kolekcje”, sekcja „Karty legendarne”: tu jest każda karta, zakryta i odsłonięta. */
+export const MY_CARDS_PATH = "/my/collections#karty-legendarne";
 
 export const STASH_TEXTS = {
   pageTitle: "Skrytka — Krajozbiór",

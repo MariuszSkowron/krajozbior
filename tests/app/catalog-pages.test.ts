@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   collectionEvents: vi.fn(),
   placeEvents: vi.fn(),
   cardsOfCollection: vi.fn(),
+  held: vi.fn(),
 }));
 
 vi.mock("@/features/events/infrastructure/events-read-deps", () => ({
@@ -45,6 +46,7 @@ vi.mock("@/features/album/application/saved-collections", () => ({
 vi.mock("@/features/album/infrastructure/album-deps", () => ({ getAlbumDeps: () => ({}) }));
 vi.mock("@/features/cards/application/cards", () => ({
   listMyCardsOfCollection: mocks.cardsOfCollection,
+  listMyHeldEventIds: mocks.held,
 }));
 vi.mock("@/features/cards/infrastructure/cards-deps", () => ({ getCardsDeps: () => ({}) }));
 // The client parts need an app router only for `router.refresh()` after a click.
@@ -139,6 +141,8 @@ beforeEach(() => {
   mocks.collectionEvents.mockReset().mockResolvedValue([]);
   // Default: the explorer has no cards of the collection (the section is covered in collection-cards.test.ts).
   mocks.cardsOfCollection.mockReset().mockResolvedValue({ status: "ok", value: [] });
+  // Default: the explorer holds no card of any event.
+  mocks.held.mockReset().mockResolvedValue({ status: "ok", value: new Set() });
   mocks.placeEvents.mockReset().mockResolvedValue({ exclusion: "none", events: [] });
   // Default: the session lookup fails, so the page shows only the public part.
   mocks.actor.mockReset().mockRejectedValue(new Error("no session"));
@@ -566,6 +570,168 @@ describe("public catalog pages", () => {
       expect(html).toContain("Spacer &amp; &lt;latarnia&gt;\nZbiórka przy bramie");
       expect(html.indexOf("Noc Muzeów")).toBeLessThan(html.indexOf("Spacer &amp;"));
       expect(html.indexOf("Spacer &amp;")).toBeLessThan(html.indexOf("daje kartę legendarną"));
+    });
+
+    describe("an explorer who holds the card of the event (P-2)", () => {
+      const signIn = () => {
+        mocks.actor.mockResolvedValue({ id: "u1", role: "user" });
+        mocks.progress.mockResolvedValue({
+          status: "ok",
+          value: { saved: false, progress: { kind: "empty" } },
+        });
+        mocks.kinds.mockResolvedValue({ status: "ok", value: [] });
+      };
+      const heldCard = {
+        id: "card-1",
+        eventName: "Noc Muzeów",
+        collectionTitle: "Wieże",
+        placeName: "Most",
+        category: "culture_night",
+        grantedAt: new Date("2026-12-05T10:00:00Z"),
+        openedAt: null,
+        placeId,
+        cover: null,
+      };
+
+      it("says the sentence of the owner with a link to the section of the cards, and marks no tile", async () => {
+        signIn();
+        mocks.cardsOfCollection.mockResolvedValue({ status: "ok", value: [heldCard] });
+        mocks.held.mockResolvedValue({ status: "ok", value: new Set(["ev-night"]) });
+        mocks.collectionEvents.mockResolvedValue([{ ...night, cardPlaceIds: [tenPlaces[2]!.id] }]);
+
+        const html = await renderCollection({ ...collection, places: tenPlaces, placeCount: 10 });
+
+        expect(mocks.held).toHaveBeenCalledWith(
+          { id: "u1", role: "user" },
+          ["ev-night"],
+          expect.anything(),
+        );
+        expect(html).toMatch(
+          /Masz już kartę z tego wydarzenia\.[^<]*(<!-- -->)? ?<a[^>]*href="#twoje-karty"[^>]*>Zobacz kartę<\/a>/,
+        );
+        expect(html).not.toContain("Jedna karta na osobę.");
+        expect(html).not.toContain("daje kartę legendarną");
+        expect(html).not.toContain("place-event-card-mark");
+        expect(html).toContain('id="twoje-karty"');
+      });
+
+      it("leads to Moje kolekcje when the read of the cards failed, and asks nothing for a guest", async () => {
+        signIn();
+        mocks.cardsOfCollection.mockRejectedValue(new Error("db down"));
+        mocks.held.mockResolvedValue({ status: "ok", value: new Set(["ev-night"]) });
+        mocks.collectionEvents.mockResolvedValue([night]);
+
+        expect(await renderCollection()).toContain('href="/my/collections#karty-legendarne"');
+
+        mocks.held.mockClear();
+        mocks.actor.mockResolvedValue(null);
+        const html = await renderCollection();
+
+        expect(mocks.held).not.toHaveBeenCalled();
+        expect(html).toContain("Jedna karta na osobę.");
+      });
+
+      it("shows the bar as for a person without the card when the read of the state fails", async () => {
+        signIn();
+        mocks.held.mockRejectedValue(new Error("db down"));
+        mocks.collectionEvents.mockResolvedValue([night]);
+
+        const html = await renderCollection();
+
+        expect(html).toContain("Jedna karta na osobę.");
+        expect(html).not.toContain("Masz już kartę");
+      });
+
+      it("shows the bar as for a person without the card when the answer is a refusal, and asks nothing with the switch off", async () => {
+        signIn();
+        mocks.held.mockResolvedValue({ status: "unauthenticated" });
+        mocks.collectionEvents.mockResolvedValue([night]);
+
+        expect(await renderCollection()).toContain("Jedna karta na osobę.");
+
+        vi.stubEnv("EVENTS_ANNOUNCE_ENABLED", "");
+        mocks.held.mockClear();
+        await renderCollection();
+
+        expect(mocks.held).not.toHaveBeenCalled();
+      });
+
+      it("says it on the place page too, with a link to Moje kolekcje, for the held event only", async () => {
+        signIn();
+        mocks.visited.mockResolvedValue({
+          status: "ok",
+          value: { onSite: false, past: null },
+        });
+        mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+        mocks.held.mockResolvedValue({ status: "ok", value: new Set(["ev-night"]) });
+        mocks.placeEvents.mockResolvedValue({
+          exclusion: "none",
+          events: [
+            { ...night, includesPlace: true },
+            {
+              ...night,
+              id: "ev-second",
+              name: "Drugie wydarzenie",
+              startsAt: new Date("2026-12-20T09:00:00Z"),
+              endsAt: new Date("2026-12-20T17:00:00Z"),
+              includesPlace: true,
+            },
+          ],
+        });
+
+        const html = await renderPlace();
+
+        expect(mocks.held).toHaveBeenCalledWith(
+          { id: "u1", role: "user" },
+          ["ev-night", "ev-second"],
+          expect.anything(),
+        );
+        expect(html).toMatch(
+          /Masz już kartę z tego wydarzenia\.[^<]*(<!-- -->)? ?<a[^>]*href="\/my\/collections#karty-legendarne"[^>]*>Zobacz kartę<\/a>/,
+        );
+        expect(html.match(/Jedna karta na osobę\./g)).toHaveLength(1);
+      });
+
+      it("keeps the bars of the place page when the read of the state fails or finds nothing", async () => {
+        signIn();
+        mocks.visited.mockResolvedValue({
+          status: "ok",
+          value: { onSite: false, past: null },
+        });
+        mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+        mocks.placeEvents.mockResolvedValue({
+          exclusion: "none",
+          events: [{ ...night, includesPlace: true }],
+        });
+        mocks.held.mockRejectedValue(new Error("db down"));
+
+        expect(await renderPlace()).toContain("Jedna karta na osobę.");
+
+        mocks.held.mockResolvedValue({ status: "ok", value: new Set() });
+
+        expect(await renderPlace()).toContain("Jedna karta na osobę.");
+      });
+
+      it("does not ask on the place page for a guest, with the switch off, or when only cancelled events stand", async () => {
+        mocks.placeEvents.mockResolvedValue({
+          exclusion: "none",
+          events: [{ ...night, includesPlace: true }],
+        });
+        await renderPlace();
+
+        expect(mocks.held).not.toHaveBeenCalled();
+
+        signIn();
+        mocks.visited.mockResolvedValue({ status: "ok", value: { onSite: false, past: null } });
+        mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+        mocks.placeEvents.mockResolvedValue({
+          exclusion: "none",
+          events: [{ ...night, status: "cancelled" as const, includesPlace: true }],
+        });
+        await renderPlace();
+
+        expect(mocks.held).not.toHaveBeenCalled();
+      });
     });
 
     it("marks no tile and gives no number while the switch is off", async () => {

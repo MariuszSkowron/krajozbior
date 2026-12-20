@@ -31,6 +31,10 @@ import { formatPastVisitDate } from "@/features/visits/domain/past-visit-request
 import { getVisitDeps } from "@/features/visits/infrastructure/visit-deps";
 import { isWantedPlace } from "@/features/want-to-see/application/want-to-see";
 import { getWantToSeeDeps } from "@/features/want-to-see/infrastructure/want-to-see-deps";
+import { listMyHeldEventIds } from "@/features/cards/application/cards";
+import { MY_CARDS_PATH } from "@/features/cards/domain/stash-texts";
+import { getCardsDeps } from "@/features/cards/infrastructure/cards-deps";
+import type { Actor } from "@/features/identity/domain/actor";
 import { getPlaceEvents } from "@/features/events/application/public-events";
 import {
   placeEventNotice,
@@ -189,6 +193,7 @@ async function loadVisit(place: PublishedPlace) {
 
     return {
       kind: "explorer",
+      actor,
       progress,
       savedSlugs: new Set(
         place.collections.filter(({ id }) => savedIds.has(id)).map(({ slug }) => slug),
@@ -224,20 +229,43 @@ async function loadEventNotice(
   eventsRead: ReturnType<typeof startEventsRead>,
   audience: EventAudience,
   unavailableUntil: string | null,
+  actor: Actor | null,
 ): Promise<PlaceEventNotice> {
   const view = await eventsRead;
   const now = new Date();
 
-  return view === null
-    ? { kind: "none" }
-    : placeEventNotice(
-        { ...view, closedUntil: closedUntil(unavailableUntil, warsawToday(now)) },
-        {
-          now,
-          announceEnabled: isEventsAnnounceEnabled(),
-          audience,
-        },
-      );
+  if (view === null) {
+    return { kind: "none" };
+  }
+
+  const place = { ...view, closedUntil: closedUntil(unavailableUntil, warsawToday(now)) };
+  const context = { now, announceEnabled: isEventsAnnounceEnabled(), audience };
+  const notice = placeEventNotice(place, context);
+
+  if (notice.kind !== "bars" || actor === null || !context.announceEnabled) {
+    return notice;
+  }
+
+  // The state of the owner (P-2; class PRIV): asked only about the bars that are shown (at most
+  // `EVENT_BARS_LIMIT`), then the bars are built again with it. A failed read leaves the bars as
+  // for a person without the card (R8).
+  const shown = notice.bars.filter((bar) => !bar.cancelled).map((bar) => bar.id);
+
+  if (shown.length === 0) {
+    return notice;
+  }
+
+  try {
+    const answer = await listMyHeldEventIds(actor, shown, getCardsDeps());
+
+    return answer.status === "ok" && answer.value.size > 0
+      ? placeEventNotice({ ...place, held: answer.value }, context)
+      : notice;
+  } catch (error) {
+    logReadFailure("Place held events read", error);
+
+    return notice;
+  }
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
@@ -278,6 +306,7 @@ export default async function PlacePage({
     eventsRead,
     visit.kind === "guest" ? "guest" : visit.kind === "explorer" ? "signed_in" : "unknown",
     place.unavailableUntil,
+    visit.kind === "explorer" ? visit.actor : null,
   );
   // The collection the explorer came from (the banner of the start page) names the place number in
   // the head: "Miejsce 1 z 13 · …"; without a known one, the first (alphabetically).
@@ -356,7 +385,9 @@ export default async function PlacePage({
             today={warsawToday(new Date())}
           />
           <PlaceAccessNotice restriction={place.accessRestriction} />
-          {eventNotice.kind === "bars" ? <EventBars bars={eventNotice.bars} /> : null}
+          {eventNotice.kind === "bars" ? (
+            <EventBars bars={eventNotice.bars} heldHref={MY_CARDS_PATH} />
+          ) : null}
           {eventNotice.kind === "excluded" ? (
             <EventPlaceExcluded sentence={eventNotice.sentence} />
           ) : null}

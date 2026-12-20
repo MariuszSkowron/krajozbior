@@ -4,6 +4,7 @@ import {
   countMyCards,
   listMyCards,
   listMyCardsOfCollection,
+  listMyHeldEventIds,
   openMyCard,
 } from "@/features/cards/application/cards";
 import type {
@@ -60,6 +61,7 @@ function makeDeps(over: Partial<CardsRepository> = {}, allowed = true) {
     listCards: vi.fn(async () => [] as readonly StashCardRow[]),
     listCardsOfCollection: vi.fn(async () => [] as readonly StashCardRow[]),
     countCards: vi.fn(async () => 0),
+    listHeldEventIds: vi.fn(async () => [] as readonly string[]),
     findPublicPlaces: vi.fn(async () => new Map()),
     markOpened: vi.fn(async () => true),
     ...over,
@@ -262,6 +264,67 @@ describe("countMyCards (E6-Q17)", () => {
     expect(await countMyCards(actor, some.deps)).toEqual({ status: "ok", value: 4 });
     expect(some.withUserContext).toHaveBeenCalledWith(actor, expect.any(Function));
     expect(some.reserve).not.toHaveBeenCalled();
+  });
+});
+
+describe("listMyHeldEventIds (P-2)", () => {
+  const E1 = "66666666-6666-4666-8666-666666666661";
+  const E2 = "66666666-6666-4666-8666-666666666662";
+  const E3 = "66666666-6666-4666-8666-666666666663";
+  const E4 = "66666666-6666-4666-8666-666666666664";
+
+  it("answers unauthenticated for a guest before the limiter or the database", async () => {
+    const { deps, withUserContext, repository } = makeDeps();
+
+    expect(await listMyHeldEventIds(null, [E1], deps)).toEqual({ status: "unauthenticated" });
+    expect(withUserContext).not.toHaveBeenCalled();
+    expect(repository.listHeldEventIds).not.toHaveBeenCalled();
+  });
+
+  it("asks in the context of the actor, without counting, and returns the set of the held ones", async () => {
+    const { deps, withUserContext, reserve, repository } = makeDeps({
+      listHeldEventIds: vi.fn(async () => [E2]),
+    });
+
+    expect(await listMyHeldEventIds(actor, [E1, E2], deps)).toEqual({
+      status: "ok",
+      value: new Set([E2]),
+    });
+    expect(withUserContext).toHaveBeenCalledWith(actor, expect.any(Function));
+    expect(reserve).not.toHaveBeenCalled();
+    expect(repository.listHeldEventIds).toHaveBeenCalledWith(expect.anything(), [E1, E2]);
+  });
+
+  it("drops what is not a UUID and repeats, and does not read when nothing is left", async () => {
+    const { deps, repository } = makeDeps({ listHeldEventIds: vi.fn(async () => [E1]) });
+
+    await listMyHeldEventIds(actor, ["x", E1, E1], deps);
+    expect(repository.listHeldEventIds).toHaveBeenCalledWith(expect.anything(), [E1]);
+
+    vi.mocked(repository.listHeldEventIds).mockClear();
+
+    expect(await listMyHeldEventIds(actor, ["x"], deps)).toEqual({
+      status: "ok",
+      value: new Set(),
+    });
+    expect(await listMyHeldEventIds(actor, [], deps)).toEqual({ status: "ok", value: new Set() });
+    expect(repository.listHeldEventIds).not.toHaveBeenCalled();
+  });
+
+  it("refuses more events than a page shows before any query", async () => {
+    const { deps, repository } = makeDeps();
+
+    await expect(listMyHeldEventIds(actor, [E1, E2, E3, E4], deps)).rejects.toThrow(RangeError);
+    expect(repository.listHeldEventIds).not.toHaveBeenCalled();
+  });
+
+  it("answers only with identifiers of the input", async () => {
+    const { deps } = makeDeps({ listHeldEventIds: vi.fn(async () => [E1, E3]) });
+
+    expect(await listMyHeldEventIds(actor, [E1], deps)).toEqual({
+      status: "ok",
+      value: new Set([E1]),
+    });
   });
 });
 
