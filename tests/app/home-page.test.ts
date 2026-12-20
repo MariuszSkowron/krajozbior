@@ -217,7 +217,7 @@ describe("announcement of events with a special card (E6-2)", () => {
     expect(section).toContain("poniedziałek, 23 listopada, 10:00–18:00");
     expect(section).toContain('href="/collections/wiezyce"');
     expect(section).toContain(
-      "Zaloguj się ponownie w tygodniu przed wydarzeniem, a wizytę potwierdzisz bez czekania na kod.",
+      "Przed wydarzeniem zaloguj się ponownie: na miejscu nie poczekasz na kod z e-maila.",
     );
     // Facts only: no countdown and no pressure.
     expect(section).not.toMatch(/ostatnia szansa|zostało|pozostało/i);
@@ -239,7 +239,7 @@ describe("announcement of events with a special card (E6-2)", () => {
     const html = await render();
 
     expect(html).toContain("Noc Muzeów");
-    expect(html).not.toContain("Zaloguj się ponownie w tygodniu");
+    expect(html).not.toContain("Przed wydarzeniem zaloguj się ponownie");
   });
 
   it("invites to sign in again once when one event runs and another is still to come", async () => {
@@ -259,7 +259,7 @@ describe("announcement of events with a special card (E6-2)", () => {
     });
 
     const html = await render();
-    const sentence = "Zaloguj się ponownie w tygodniu przed wydarzeniem";
+    const sentence = "Przed wydarzeniem zaloguj się ponownie";
 
     expect(html).toContain("Dni Wieżyc");
     expect(html).toContain("Noc Muzeów");

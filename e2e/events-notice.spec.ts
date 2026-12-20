@@ -21,11 +21,14 @@ const THEME_COOKIE = "krajozbior-theme";
 const LABEL = "Wydarzenie z kartą specjalną";
 const NO_CARD_LABEL = "Wydarzenie";
 const CARD_SENTENCE = "Wizyta na miejscu w tym czasie daje kartę legendarną.";
+const COUNT_SENTENCE = "Kartę legendarną dają tylko oznaczone niżej miejsca: 2 z 3.";
+const ONE_CARD_SENTENCE = "Jedna karta na osobę.";
+const HELD_SENTENCE = "Masz już kartę z tego wydarzenia.";
 const NIGHT_SENTENCE = "Wydarzenie obejmuje godziny nocne.";
 const SIGNUP_SENTENCE = "Załóż konto przed wydarzeniem, żeby od razu potwierdzić wizytę.";
 const EXCLUDED_SENTENCE = "To miejsce nie bierze udziału w wydarzeniu z kartą specjalną.";
 const SIGNED_IN_SENTENCE =
-  "Zaloguj się ponownie w tygodniu przed wydarzeniem, a wizytę potwierdzisz bez czekania na kod.";
+  "Przed wydarzeniem zaloguj się ponownie: na miejscu nie poczekasz na kod z e-maila.";
 const HOME_HEADING = "Wydarzenia w Twoich kolekcjach";
 // The sentence about the card is said only with EVENTS_ANNOUNCE_ENABLED on, and the switch is read
 // from the environment of the server. The main server of the run has it off (the default, as in
@@ -275,7 +278,13 @@ test.describe("events with a special card: bar, announcement, place", () => {
     await expect(bar.getByText("Noc Muzeów testowa")).toBeVisible();
     // The time is in Polish time: 22:00 on the first day and 06:00 on the next.
     await expect(bar).toContainText(/22:00 – .* 06:00/);
-    await expect(bar.getByText(CARD_SENTENCE)).toBeVisible();
+    // Two of the three places give the card (the third is a place of worship, Q1): the bar says
+    // how many, and exactly those two tiles carry the mark "Daje kartę" (P-1).
+    await expect(bar.getByText(COUNT_SENTENCE)).toBeVisible();
+    await expect(bar.getByText(ONE_CARD_SENTENCE)).toBeVisible();
+    await expect(bar.getByText(CARD_SENTENCE)).toHaveCount(0);
+    await expect(page.getByTestId("place-event-card-mark")).toHaveCount(2);
+    await expect(page.getByTestId("place-event-card-mark").first()).toHaveText("Daje kartę");
     await expect(bar.getByText(NIGHT_SENTENCE, { exact: false })).toBeVisible();
     await expect(bar.getByText(SIGNUP_SENTENCE)).toBeVisible();
     // The label has its own line, above the name.
@@ -450,4 +459,124 @@ test.describe("events with a special card: bar, announcement, place", () => {
     await expect(page.getByText(SIGNED_IN_SENTENCE)).toHaveCount(0);
     await page.context().close();
   });
+
+  test("the description of the curator is plain text in the bar, and does not push the page wide at 320 px (P-4)", async ({
+    page,
+  }) => {
+    await setEvent("upcoming");
+
+    const longAddress = `https://example.org/${"a".repeat(220)}`;
+    const description = `Spacer & "latarnia" > fale\n${longAddress}`;
+
+    await setDescription(description);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(`/collections/${seeded!.slug}`);
+    await waitForHydration(page);
+
+    const text = page.getByTestId("event-description");
+
+    await expect(text).toBeVisible();
+    await expect(text).toContainText('Spacer & "latarnia" > fale');
+    // No link made of the address, the line break stays, and nothing sticks out.
+    await expect(text.locator("a")).toHaveCount(0);
+    expect(await text.evaluate((node) => getComputedStyle(node).whiteSpace)).toBe("pre-line");
+    expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+    await setDescription(null);
+  });
+
+  test("an explorer who has the card of the event hears it in the bar, with a link to the card, and sees no marks (P-2)", async ({
+    browser,
+  }) => {
+    await setEvent("upcoming");
+    await giveCardToExplorer(true);
+
+    try {
+      const page = await signedInPage(browser, { width: 390, height: 844 });
+
+      await page.goto(`/collections/${seeded!.slug}`);
+      await waitForHydration(page);
+
+      const bar = bars(page).first();
+
+      await expect(bar.getByText(HELD_SENTENCE)).toBeVisible();
+      await expect(bar.getByTestId("event-held-link")).toHaveAttribute("href", "#twoje-karty");
+      await expect(bar.getByText(ONE_CARD_SENTENCE)).toHaveCount(0);
+      await expect(bar.getByText(COUNT_SENTENCE)).toHaveCount(0);
+      await expect(page.getByTestId("place-event-card-mark")).toHaveCount(0);
+      await expect(page.locator("#twoje-karty")).toBeVisible();
+      await expectNoAccessibilityViolations(page);
+
+      await page.goto(`/places/${seeded!.placeIds[0]}`);
+      await waitForHydration(page);
+      await expect(bars(page).first().getByText(HELD_SENTENCE)).toBeVisible();
+      await expect(bars(page).first().getByTestId("event-held-link")).toHaveAttribute(
+        "href",
+        "/my/collections#karty-legendarne",
+      );
+      await page.context().close();
+    } finally {
+      await giveCardToExplorer(false);
+    }
+  });
 });
+
+// The description of the one event of the test collection (written as the superuser, so the test
+// can put in a text that the form would refuse: the bar must not trust the validation).
+async function setDescription(text: string | null) {
+  const client = adminClient();
+
+  await client.connect();
+  try {
+    await client.query("begin");
+    for (const trigger of ["collection_events_a_time", "collection_events_ab_state"]) {
+      await client.query(`alter table public.collection_events disable trigger ${trigger}`);
+    }
+    await client.query(
+      `update public.collection_events set description = $2 where collection_id = $1`,
+      [seeded!.collectionId, text],
+    );
+    for (const trigger of ["collection_events_a_time", "collection_events_ab_state"]) {
+      await client.query(`alter table public.collection_events enable trigger ${trigger}`);
+    }
+    await client.query("commit");
+  } finally {
+    await client.end();
+  }
+}
+
+// A card of the event of the test collection for the demo explorer (or its removal), made as the
+// superuser: the card of a visit needs a position on the spot, which this spec does not need.
+async function giveCardToExplorer(give: boolean) {
+  const client = adminClient();
+
+  await client.connect();
+  try {
+    const user = await client.query<{ id: string }>(`select id from auth.users where email = $1`, [
+      EXPLORER,
+    ]);
+    const userId = user.rows[0]!.id;
+
+    await client.query(
+      `delete from public.legendary_cards where user_id = $1 and collection_title = $2`,
+      [userId, seeded!.title],
+    );
+
+    if (give) {
+      await client.query("begin");
+      await client.query("set local session_replication_role = replica");
+      await client.query(
+        `insert into public.legendary_cards
+           (user_id, event_id, collection_id, place_id, event_name, collection_title, place_name,
+            card_category, event_starts_at, event_ends_at, granted_at, opened_at)
+         select $1, e.id, e.collection_id, $3, e.name, $4, 'Miejsce testowe', 'culture_night',
+                e.starts_at, e.ends_at, now(), now()
+           from public.collection_events e
+          where e.collection_id = $2`,
+        [userId, seeded!.collectionId, seeded!.placeIds[0], seeded!.title],
+      );
+      await client.query("commit");
+    }
+  } finally {
+    await client.end();
+  }
+}

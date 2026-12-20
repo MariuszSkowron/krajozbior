@@ -342,7 +342,7 @@ test.describe("confirming a visit on site", () => {
     await expect(lines).toContainText("Masz już kartę tego wydarzenia: Dni Wieżyc");
     // E6-4 (audit W5): a new card brings one link, to the stash; the held one brings none.
     await expect(lines.getByRole("link")).toHaveCount(1);
-    await expect(lines.getByRole("link", { name: "Otwórz skrytkę" })).toHaveAttribute(
+    await expect(lines.getByRole("link", { name: "Odsłoń w skrytce" })).toHaveAttribute(
       "href",
       "/my/stash",
     );

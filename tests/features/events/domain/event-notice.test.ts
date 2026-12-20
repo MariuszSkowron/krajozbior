@@ -494,6 +494,12 @@ describe("givesCardDuring", () => {
     expect(givesCardDuring(running, "2026-12-07", NOW)).toBe(false);
   });
 
+  it("asks nothing of a place for an event that is over", () => {
+    const over = event("2026-12-06T08:00:00Z", "2026-12-06T10:00:00Z");
+
+    expect(givesCardDuring(over, "2026-12-20", NOW)).toBe(true);
+  });
+
   it("refuses it before the start only when the closure reaches the day of the start", () => {
     expect(givesCardDuring(upcoming, "2026-12-12", NOW)).toBe(false);
     expect(givesCardDuring(upcoming, "2026-12-20", NOW)).toBe(false);

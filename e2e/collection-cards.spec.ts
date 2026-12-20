@@ -215,9 +215,10 @@ test.describe("legendary cards of the explorer in collections and on the profile
     const veil = section.getByTestId("shelf-card-sealed");
 
     await expect(veil).toContainText(SEALED_EVENT);
+    // The way leads to the stash on this very card (R26), so the scene starts with it.
     await expect(veil.getByRole("link", { name: "Odsłoń w skrytce" })).toHaveAttribute(
       "href",
-      "/my/stash",
+      /^\/my\/stash\?karta=[0-9a-f-]{36}$/,
     );
     await expect(section.getByRole("button")).toHaveCount(0);
     // The section stands under the intro and before the places.
@@ -384,12 +385,22 @@ test.describe("legendary cards of the explorer in collections and on the profile
     await pageA.goto("/my");
     await expect(pageA.getByTestId("stat-cards")).toHaveText("2");
     await expect(pageA.getByText("Karty legendarne", { exact: true })).toBeVisible();
+    // The number leads to Moje kolekcje, where every card is (Q2); one card still waits.
+    await expect(pageA.getByTestId("stat-cards").getByRole("link")).toHaveAttribute(
+      "href",
+      "/my/collections#karty-legendarne",
+    );
+    await expect(pageA.getByTestId("vault-sealed")).toHaveText("Do odsłonięcia: 1");
+    await pageA.getByTestId("vault-sealed").click();
+    await expect(pageA).toHaveURL(/\/my\/stash$/);
     await pageA.context().close();
 
     const pageB = await signedInPage(browser, EXPLORER_B);
 
     await pageB.goto("/my");
     await expect(pageB.getByTestId("stat-cards")).toHaveText("0");
+    await expect(pageB.getByTestId("stat-cards").getByRole("link")).toHaveCount(0);
+    await expect(pageB.getByTestId("vault-sealed")).toHaveCount(0);
     await pageB.context().close();
   });
 });

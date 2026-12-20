@@ -43,7 +43,7 @@ export function eventCardPlacesSentence(count: number, total: number, leading: b
 }
 
 /** For a window that covers both night and day hours; follows the sentence about the card. */
-export const EVENT_DAYLIGHT_SENTENCE = "Kartę dostaniesz za wizytę o dowolnej porze w tym czasie.";
+export const EVENT_DAYLIGHT_SENTENCE = "Kartę dostaniesz też za dnia, w godzinach wydarzenia.";
 /** The constant safety sentence of an event whose window touches 22:00-06:00 (E6-Q16). */
 export const EVENT_NIGHT_SENTENCE =
   "Wydarzenie obejmuje godziny nocne. Odwiedzaj tylko miejsca otwarte dla zwiedzających i nie wchodź na teren zamknięty.";
@@ -57,7 +57,7 @@ export const EVENT_GUEST_SIGNUP_SENTENCE =
   "Załóż konto przed wydarzeniem, żeby od razu potwierdzić wizytę.";
 /** To a signed-in explorer on the home page (E6-Q12); no word that assumes the gender. */
 export const EVENT_STAY_SIGNED_IN_SENTENCE =
-  "Zaloguj się ponownie w tygodniu przed wydarzeniem, a wizytę potwierdzisz bez czekania na kod.";
+  "Przed wydarzeniem zaloguj się ponownie: na miejscu nie poczekasz na kod z e-maila.";
 
 export const HOME_EVENTS_HEADING = "Wydarzenia w Twoich kolekcjach";
 
