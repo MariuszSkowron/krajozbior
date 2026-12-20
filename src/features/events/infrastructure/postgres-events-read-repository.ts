@@ -69,15 +69,19 @@ export const postgresEventsReadRepository: EventsReadRepository = {
         : await tx.em.execute<{ eventId: string; placeId: string }[]>(
             `select e.id as "eventId", cp.place_id as "placeId"
                from public.collection_events e
+               join public.collections c on c.id = e.collection_id
+               join public.organizations o on o.id = c.organization_id
                join public.collection_places cp on cp.collection_id = e.collection_id
                join public.places p on p.id = cp.place_id
               where e.id in (${announcedIds.map(() => "?").join(", ")}) and e.status = 'announced'
+                and ${publishedCollection}
                 and p.event_exclusion = 'none'
                 and (e.scope = 'all_places' or exists (
                   select
                     from public.collection_event_places ep
                    where ep.event_id = e.id and ep.place_id = cp.place_id
                 ))
+              order by e.id, cp.place_id
               limit ?`,
             [...announcedIds, MAX_PLACES_PER_COLLECTION * EVENT_BARS_LIMIT],
           );

@@ -121,7 +121,10 @@ describe("StashView", () => {
   it("keeps an empty status region in the page, so a screen reader announces a later message", () => {
     const html = render([card()]);
 
-    expect(html).toMatch(/<p class="[^"]*" role="status"><\/p>/);
+    // One region only (the scene's own), empty at the start.
+    expect(html.match(/aria-live=/g)).toHaveLength(1);
+    expect(html).toMatch(/<div class="[^"]*" aria-live="polite" aria-atomic="true"><\/div>/);
+    expect(html).not.toContain('role="status"');
     expect(html).not.toContain("Nie udało się zapisać");
   });
 

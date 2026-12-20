@@ -158,8 +158,14 @@ describe("profile page", () => {
     const link = /<a [^>]*data-testid="vault-sealed"[^>]*>Do odsłonięcia: 2<\/a>/.exec(vault)?.[0];
 
     expect(link).toContain('href="/my/stash"');
-    // The welcome card button stays.
+    // The number is the main button of the panel, above the welcome card button, which is
+    // secondary (outline) then.
+    expect(link).toContain("button--primary");
     expect(vault).toContain('data-testid="vault-link"');
+    expect(vault.indexOf('data-testid="vault-sealed"')).toBeLessThan(
+      vault.indexOf('data-testid="vault-link"'),
+    );
+    expect(/<a [^>]*data-testid="vault-link"[^>]*>/.exec(vault)?.[0]).toContain("button--outline");
 
     // All opened, no cards, an unreadable count: no link.
     for (const counted of [

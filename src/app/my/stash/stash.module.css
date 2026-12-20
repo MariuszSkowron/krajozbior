@@ -33,16 +33,6 @@
   outline-offset: 4px;
 }
 
-.failed {
-  margin: 0;
-  color: var(--color-text-secondary);
-}
-
-/* Pusty region zostaje w drzewie dla czytnika, ale nie zajmuje wiersza siatki ani odstępu. */
-.failed:empty {
-  position: absolute;
-}
-
 .list {
   display: grid;
   gap: var(--space-sm);

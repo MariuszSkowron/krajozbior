@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { PlaceCover } from "@/features/catalog/application/catalog-types";
+import { publishedCollection } from "@/features/catalog/infrastructure/public-visibility";
 
 import type { CardsRepository, PublicPlaceOfCard, StashCardRow } from "../application/cards-types";
 import type { CardCategory } from "@/features/events/domain/card-category";
@@ -96,7 +97,7 @@ export const postgresCardsRepository: CardsRepository = {
       `select c.id, c.slug
          from public.collections c
          join public.organizations o on o.id = c.organization_id
-        where c.id = any(array[?]::uuid[]) and c.status = 'published' and o.status = 'approved'`,
+        where c.id = any(array[?]::uuid[]) and ${publishedCollection}`,
       [collectionIds],
     );
 

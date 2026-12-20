@@ -333,14 +333,6 @@
   border-color: var(--color-text-secondary);
 }
 
-/* „Do odsłonięcia: N” pod przyciskiem karty powitalnej: zwykły odnośnik z tekstem w kolorze panelu. */
-.vaultSealedLink {
-  color: inherit;
-  font-size: var(--font-size-sm);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 @media (min-width: 48rem) {
   .vaultPanel {
     grid-template-columns: 18rem minmax(0, 1fr);

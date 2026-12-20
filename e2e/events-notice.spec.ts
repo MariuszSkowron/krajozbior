@@ -468,20 +468,23 @@ test.describe("events with a special card: bar, announcement, place", () => {
     const longAddress = `https://example.org/${"a".repeat(220)}`;
     const description = `Spacer & "latarnia" > fale\n${longAddress}`;
 
-    await setDescription(description);
-    await page.setViewportSize({ width: 320, height: 640 });
-    await page.goto(`/collections/${seeded!.slug}`);
-    await waitForHydration(page);
+    try {
+      await setDescription(description);
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto(`/collections/${seeded!.slug}`);
+      await waitForHydration(page);
 
-    const text = page.getByTestId("event-description");
+      const text = page.getByTestId("event-description");
 
-    await expect(text).toBeVisible();
-    await expect(text).toContainText('Spacer & "latarnia" > fale');
-    // No link made of the address, the line break stays, and nothing sticks out.
-    await expect(text.locator("a")).toHaveCount(0);
-    expect(await text.evaluate((node) => getComputedStyle(node).whiteSpace)).toBe("pre-line");
-    expect(await overflowOf(page)).toBeLessThanOrEqual(0);
-    await setDescription(null);
+      await expect(text).toBeVisible();
+      await expect(text).toContainText('Spacer & "latarnia" > fale');
+      // No link made of the address, the line break stays, and nothing sticks out.
+      await expect(text.locator("a")).toHaveCount(0);
+      expect(await text.evaluate((node) => getComputedStyle(node).whiteSpace)).toBe("pre-line");
+      expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+    } finally {
+      await setDescription(null);
+    }
   });
 
   test("an explorer who has the card of the event hears it in the bar, with a link to the card, and sees no marks (P-2)", async ({

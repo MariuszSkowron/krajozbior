@@ -48,8 +48,11 @@ export function LegendaryCardReveal({
   actions,
   motion = "auto",
   kicker = "Skrytka",
+  statusText,
 }: Readonly<{
   card: LegendaryCardContent;
+  /** Widoczne zdanie nad przyciskami, ogłaszane zamiast ukrytego „Odsłonięto kartę…” (pusty tekst: region stoi pusty). */
+  statusText?: string;
   /** Mały napis nad nagłówkiem; `null` go pomija (ekran, który sam jest „Skrytką”, nie powtarza nazwy). */
   kicker?: string | null;
   initialState?: "sealed" | "revealed";
@@ -196,8 +199,15 @@ export function LegendaryCardReveal({
         </p>
       )}
 
-      <div className={styles.live} aria-live="polite" aria-atomic="true">
-        {announcement}
+      {/* Jeden region ogłoszeń, stały w drzewie od początku. Bez `statusText` jest ukryty i mówi
+          własne „Odsłonięto kartę…”; z `statusText` ekran dostarcza jedyne, widoczne zdanie nad
+          przyciskami, a komponent nie dokłada drugiego ogłoszenia. */}
+      <div
+        className={statusText === undefined ? styles.live : styles.status}
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {statusText === undefined ? announcement : statusText}
       </div>
 
       {revealed && actions ? <div className={styles.actions}>{actions}</div> : null}

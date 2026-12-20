@@ -164,9 +164,11 @@ test.describe("the stash of legendary cards", () => {
     await page.getByRole("button", { name: veilName(NEW_EVENT) }).click();
 
     await expect(page.locator('[data-state="revealed"]')).toBeVisible();
-    await expect(
-      page.locator("[aria-live]").filter({ hasText: "Odsłonięto kartę:" }),
-    ).toContainText(`Odsłonięto kartę: ${NEW_EVENT}, Muzeum E2E,`);
+    // One announcement only: the visible sentence about where the card went, above the buttons.
+    await expect(page.locator("[aria-live]").filter({ hasText: "Odsłonięto kartę:" })).toHaveCount(
+      0,
+    );
+    await expect(page.locator("[aria-live]").filter({ hasText: "Karta trafiła" })).toHaveCount(1);
     await expect(page.getByRole("group", { name: `Karta legendarna: ${NEW_EVENT}` })).toBeFocused();
     await expect.poll(() => openedAt(NEW_EVENT)).not.toBeNull();
     expect(await openedAt(OLD_EVENT)).toBeNull();

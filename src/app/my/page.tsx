@@ -245,6 +245,18 @@ export default async function MyPage({
               />
             </div>
             <div className={styles.vaultButton}>
+              {/* Karty, które czekają na odsłonięcie, są w skrytce: to główna czynność panelu,
+                  więc przycisk główny nad kartą powitalną. Bez nich i przy błędzie odczytu liczb
+                  odnośnika nie ma, a karta powitalna zostaje bez zmian. */}
+              {legendaryCards !== null && legendaryCards.sealed > 0 ? (
+                <Link
+                  className="button button--primary"
+                  href={STASH_PATH}
+                  data-testid="vault-sealed"
+                >
+                  {sealedCardsNote(legendaryCards.sealed)}
+                </Link>
+              ) : null}
               <Link
                 className={`button button--outline ${styles.vaultButtonLink}`}
                 href={welcomePath("/my")}
@@ -252,17 +264,6 @@ export default async function MyPage({
               >
                 {`Obejrzyj kartę powitalną: ${WELCOME_TEXTS.eventName}`}
               </Link>
-              {/* Karty, które czekają na odsłonięcie, są w skrytce; bez nich i przy błędzie
-                  odczytu liczb odnośnika nie ma. */}
-              {legendaryCards !== null && legendaryCards.sealed > 0 ? (
-                <Link
-                  className={styles.vaultSealedLink}
-                  href={STASH_PATH}
-                  data-testid="vault-sealed"
-                >
-                  {sealedCardsNote(legendaryCards.sealed)}
-                </Link>
-              ) : null}
             </div>
           </section>
         )}

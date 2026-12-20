@@ -188,6 +188,9 @@ export function StashView({
           kicker={null}
           card={cardContent(active)}
           initialState="sealed"
+          // Jedyny region ogłoszeń sceny (stały, pusty na starcie), nad przyciskami: po odsłonięciu
+          // mówi, dokąd karta trafiła, po nieudanym zapisie — że karta czeka dalej.
+          statusText={stashStatusMessage(active, opened, saveFailed)}
           onReveal={() => {
             void markOpened(active.id);
           }}
@@ -214,12 +217,6 @@ export function StashView({
           }
         />
       </div>
-      {/* Region stoi w drzewie od początku (pusty), żeby czytnik ogłosił tekst wpisany później: po
-          odsłonięciu mówi, dokąd karta trafiła, po nieudanym zapisie — że karta czeka dalej. */}
-      <p className={styles.failed} role="status">
-        {stashStatusMessage(active, opened, saveFailed)}
-      </p>
-
       {waiting.length === 0 ? null : (
         <section aria-labelledby="stash-list">
           <h2 id="stash-list">{sealedListHeading(waiting.length)}</h2>
