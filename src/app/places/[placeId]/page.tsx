@@ -243,7 +243,13 @@ async function loadEventNotice(
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const result = await load((await params).placeId);
 
-  return result.status === "ok" ? { title: `${result.value.name} — Krajozbiór` } : {};
+  // The address without `?kolekcja=` and `?sprawdz=`: the same place under one address.
+  return result.status === "ok"
+    ? {
+        title: `${result.value.name} — Krajozbiór`,
+        alternates: { canonical: `/places/${result.value.id}` },
+      }
+    : {};
 }
 
 export default async function PlacePage({

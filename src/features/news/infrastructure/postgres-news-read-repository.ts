@@ -152,6 +152,25 @@ export const postgresNewsReadRepository: NewsReadRepository = {
     return rows.map((row) => ({ ...toCard(row), cover: toCardCover(row) }));
   },
 
+  async listSitemap(tx, limit) {
+    const rows = await tx.em.execute<
+      { slug: string; publishedAt: Date | string; contentUpdatedAt: Date | string | null }[]
+    >(
+      `select n.slug, n.published_at as "publishedAt", n.content_updated_at as "contentUpdatedAt"
+         from public.news_posts n
+         join public.organizations o on o.id = n.organization_id
+        where ${published}
+        order by n.published_at desc, n.id
+        limit ?`,
+      [limit],
+    );
+
+    return rows.map((row) => ({
+      slug: row.slug,
+      updatedAt: new Date(row.contentUpdatedAt ?? row.publishedAt),
+    }));
+  },
+
   async findPublished(tx, slug) {
     const rows = await tx.em.execute<ItemRow[]>(
       `select ${cardColumns}, n.body, n.content_updated_at as "contentUpdatedAt",

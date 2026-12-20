@@ -353,7 +353,7 @@ describe("news item page", () => {
     expect(mocks.logFailure).toHaveBeenCalledWith("Public news read", expect.any(Error));
   });
 
-  it("builds the metadata of an article from the title and the lead, without a canonical address", async () => {
+  it("builds the metadata of an article from the title and the lead, with a canonical address", async () => {
     mocks.item.mockResolvedValue({ status: "ok", value: full({ title: "Jak zbierać" }) });
 
     const metadata = await itemPage.generateMetadata({ params: Promise.resolve({ slug: next() }) });
@@ -369,7 +369,7 @@ describe("news item page", () => {
         publishedTime: "2026-11-20T10:00:00.000Z",
       },
     });
-    expect(metadata.alternates).toBeUndefined();
+    expect(metadata.alternates).toEqual({ canonical: "/news/jak-zbierac" });
   });
 
   it("gives default metadata, not an error, when the item is missing or the read fails", async () => {

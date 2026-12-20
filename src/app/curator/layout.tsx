@@ -1,11 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { StatusBadge } from "@/design-system/components/status-badge";
+import { NOINDEX_PRIVATE } from "@/lib/seo/robots-meta";
 
 import { CuratorMenuLink } from "./curator-menu-link";
 import styles from "./curator.module.css";
 import { UnsavedChangesProvider } from "./unsaved-changes";
+
+// The panel is not for search results (SEO PR-A).
+export const metadata: Metadata = NOINDEX_PRIVATE;
 
 // The frame of every panel screen. The panel is for a computer (product.md):
 // below the desktop threshold the page says so instead of showing a cramped

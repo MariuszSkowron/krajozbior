@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 
@@ -61,6 +62,9 @@ import styles from "./home.module.css";
 import { SearchForm } from "./search/search-form";
 
 export const dynamic = "force-dynamic";
+
+// The address without parameters (`?wylogowano=`, `?konto=` and the like show only a message).
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 // Kolekcje do odkrycia na stronie głównej. Przycisk „Pokaż najbliższe” sortuje właśnie tę listę,
 // więc jest dłuższa niż dawna lista „W okolicy” (sześć), ale mieści się w trzech–czterech rzędach.

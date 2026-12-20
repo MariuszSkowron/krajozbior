@@ -227,6 +227,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   }
 
   const title = `${result.value.title} — Krajozbiór`;
+  // Adres bez parametrów (`?widok=`, `?stan=`, `?zapisz=`): ta sama treść pod jednym adresem.
+  const alternates = { canonical: `/collections/${result.value.slug}` };
   // Podgląd linku ze zdjęciem (E4-3, Q18): `og:image` z okładki, JPEG 1200 px. Adres bezwzględny
   // z `BETTER_AUTH_URL`; bez okładki albo bez tego adresu strona zostaje bez obrazu.
   const image = ogImageUrl(process.env.BETTER_AUTH_URL, result.value.cover);
@@ -239,8 +241,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
   if (image === null || cover === null) {
     return summary === ""
-      ? { title }
-      : { title, ...withSummary, openGraph: { title, description: summary, type: "website" } };
+      ? { title, alternates }
+      : {
+          title,
+          ...withSummary,
+          alternates,
+          openGraph: { title, description: summary, type: "website" },
+        };
   }
 
   // Do opisu podglądu dochodzi autor i licencja okładki (licencje CC wymagają uznania
@@ -253,6 +260,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return {
     title,
     ...withSummary,
+    alternates,
     openGraph: {
       title,
       description,
