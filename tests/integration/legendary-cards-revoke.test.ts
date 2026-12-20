@@ -711,6 +711,28 @@ describe("taking legendary cards back", () => {
 
     beforeAll(seedCards);
 
+    it("--dry-run counts the cards of the window and writes nothing: no card removed, no entry", async () => {
+      const cardsBefore = await countCards();
+      const entriesBefore = (await revokeEntries()).length;
+      const output = await run([...args(eventId, FROM, TO), "--dry-run"]);
+
+      expect(output.exitCode).toBe(0);
+      expect(JSON.parse(output.stdout[0]!)).toEqual({
+        outcome: "preview",
+        eventId,
+        from: FROM.toISOString(),
+        to: TO.toISOString(),
+        cardCount: 3,
+      });
+      expect(await countCards()).toBe(cardsBefore);
+      expect((await revokeEntries()).length).toBe(entriesBefore);
+
+      const unknown = await run([...args(randomUUID(), FROM, TO), "--dry-run"]);
+
+      expect(unknown.exitCode).toBe(3);
+      expect((await revokeEntries()).length).toBe(entriesBefore);
+    });
+
     it("takes back only the cards of the window, writes one entry without a person, and prints the number", async () => {
       const entriesBefore = (await revokeEntries()).length;
       const output = await run(args(eventId, FROM, TO));

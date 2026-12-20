@@ -28,8 +28,14 @@ export type RevokeCardsResult =
   | Readonly<{ outcome: "noop"; organizationId: string }>
   | Readonly<{ outcome: "rejected"; code: "event_not_found"; auditId: string }>;
 
+// Result of `--dry-run`: only the number of cards, nothing is written (not even an audit entry).
+export type RevokeCardsPreview =
+  | Readonly<{ outcome: "preview"; organizationId: string; cardCount: number }>
+  | Readonly<{ outcome: "event_not_found" }>;
+
 export type RevokeCardsGateway = Readonly<{
   revoke: (input: RevokeCardsInput) => Promise<RevokeCardsResult>;
+  preview: (input: RevokeCardsInput) => Promise<RevokeCardsPreview>;
 }>;
 
 export type RevokeCardsConnection = Readonly<{
@@ -44,11 +50,13 @@ export type RevokeCardsCliOutput = Readonly<{
 }>;
 
 export type ParsedRevokeCards =
-  Readonly<{ ok: true; command: RevokeCardsInput }> | Readonly<{ ok: false; hint: string }>;
+  | Readonly<{ ok: true; command: RevokeCardsInput; dryRun: boolean }>
+  | Readonly<{ ok: false; hint: string }>;
 
 const USAGE = [
   "Użycie:",
-  '  ops:revoke-cards --event-id <uuid> --from <początek> --to <koniec> --reason "<powód>" [--operator <etykieta>]',
+  '  ops:revoke-cards --event-id <uuid> --from <początek> --to <koniec> --reason "<powód>" [--operator <etykieta>] [--dry-run]',
+  "--dry-run tylko liczy karty w przedziale: niczego nie zapisuje, nawet wpisu w dzienniku.",
   "Początek i koniec: data i godzina ze strefą, np. 2026-05-16T17:00:00Z albo 2026-05-16T19:00:00+02:00,",
   "z dokładnością do milisekundy; przedział to [początek, koniec), koniec nie może być w przyszłości.",
   "Polecenie służy wyłącznie do cofania kart po zgłoszonym błędzie; powód trafia do dziennika na stałe,",
@@ -98,7 +106,10 @@ export function parseOpsRevokeCardsArgs(
     parsed = parseArgs({
       args: [...argv],
       allowPositionals: true,
-      options: Object.fromEntries(FLAGS.map((flag) => [flag, { type: "string" as const }])),
+      options: {
+        ...Object.fromEntries(FLAGS.map((flag) => [flag, { type: "string" as const }])),
+        "dry-run": { type: "boolean" as const },
+      },
     });
   } catch {
     return { ok: false, hint: "Nieznana flaga lub flaga bez wartości." };
@@ -107,7 +118,8 @@ export function parseOpsRevokeCardsArgs(
     return { ok: false, hint: "Polecenie nie przyjmuje argumentów poza flagami." };
   }
 
-  const raw: Record<string, string | undefined> = { ...parsed.values };
+  const { "dry-run": dryRun, ...flagValues } = parsed.values;
+  const raw = { ...flagValues } as Record<string, string | undefined>;
 
   raw.operator ??= defaultOperator;
 
@@ -126,6 +138,7 @@ export function parseOpsRevokeCardsArgs(
 
   return {
     ok: true,
+    dryRun: dryRun === true,
     command: {
       eventId: values["event-id"].toLowerCase(),
       window: window.window,
@@ -219,6 +232,27 @@ function finish(input: RevokeCardsInput, result: RevokeCardsResult): RevokeCards
   };
 }
 
+// The preview names the window as given (no audit id: nothing was written).
+function finishPreview(input: RevokeCardsInput, preview: RevokeCardsPreview): RevokeCardsCliOutput {
+  const base = { eventId: input.eventId, from: input.window.fromIso, to: input.window.toIso };
+
+  if (preview.outcome === "event_not_found") {
+    return {
+      exitCode: 3,
+      stdout: [JSON.stringify({ outcome: "rejected", ...base, code: "event_not_found" })],
+      stderr: [
+        "Odmowa: nie ma wydarzenia o tym identyfikatorze (ani szkicu, który kart nie daje). Podgląd niczego nie zapisał.",
+      ],
+    };
+  }
+
+  return {
+    exitCode: 0,
+    stdout: [JSON.stringify({ outcome: "preview", ...base, cardCount: preview.cardCount })],
+    stderr: [],
+  };
+}
+
 export type OpsRevokeCardsDeps = Readonly<{
   getConnectionString: () => string;
   connect: (connectionString: string) => Promise<RevokeCardsConnection>;
@@ -241,6 +275,10 @@ export async function runOpsRevokeCards(
     const connection = await deps.connect(deps.getConnectionString());
 
     try {
+      if (parsed.dryRun) {
+        return finishPreview(parsed.command, await connection.gateway.preview(parsed.command));
+      }
+
       return finish(parsed.command, await connection.gateway.revoke(parsed.command));
     } finally {
       await connection.close().catch(() => undefined);

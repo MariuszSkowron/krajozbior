@@ -969,6 +969,138 @@ describe("mode jury: demo access to the curator panel", () => {
   });
 });
 
+describe("mode cofnij-karty: legendary cards taken back (W-2)", () => {
+  const EVENT = "0b1f6c1e-3f0e-4a5e-9d56-0c7f3f0d6a11";
+
+  psIt("checks the event id and the moments on the owner's computer", () => {
+    expect(
+      psJson<boolean[]>(
+        `@((Test-CardsEventId '${EVENT}'), (Test-CardsEventId '${EVENT.toUpperCase()}'), (Test-CardsEventId 'nie-uuid'), (Test-CardsEventId '${EVENT}; x'), (Test-CardsEventId ''))`,
+      ),
+    ).toEqual([true, true, false, false, false]);
+    expect(
+      psJson<boolean[]>(
+        "@((Test-CardsMoment '2026-05-16T17:00:00.000Z'), (Test-CardsMoment '2026-05-16T19:00:00+02:00'), (Test-CardsMoment '2026-05-16T17:00Z'), (Test-CardsMoment '2026-05-16T17:00:00'), (Test-CardsMoment '2026-05-16'), (Test-CardsMoment 'wczoraj'), (Test-CardsMoment '2026-05-16T25:00:00Z'), (Test-CardsMoment ''))",
+      ),
+    ).toEqual([true, true, true, false, false, false, false, false]);
+  });
+
+  psIt("turns the JSON lines of the command into Polish summaries and ignores other lines", () => {
+    expect(
+      psJson<string>(
+        `Format-CardsSummary '{"outcome":"preview","eventId":"x","from":"a","to":"b","cardCount":4}'`,
+      ),
+    ).toBe("Podglad: do cofniecia kart tego wydarzenia w przedziale: 4. Nic jeszcze nie zapisano.");
+    expect(
+      psJson<string>(
+        `Format-CardsSummary '{"outcome":"applied","eventId":"x","auditId":"y","revokedCount":3}'`,
+      ),
+    ).toContain("Cofniete karty: 3.");
+    expect(psJson<string>(`Format-CardsSummary '{"outcome":"noop","revokedCount":0}'`)).toContain(
+      "nie ma kart",
+    );
+    expect(
+      psJson<string>(`Format-CardsSummary '{"outcome":"rejected","code":"event_not_found"}'`),
+    ).toContain("Odmowa: event_not_found.");
+    expect(psJson<boolean>("$null -eq (Format-CardsSummary 'GOTOWE: podglad')")).toBe(true);
+    expect(psJson<boolean>('$null -eq (Format-CardsSummary \'{"outcome":"preview" broken\')')).toBe(
+      true,
+    );
+  });
+
+  psIt("the preview count is -1 unless the line is a preview with a whole number", () => {
+    const count = (line: string) => psJson<number>(`Get-CardsPreviewCount '${line}'`);
+
+    expect(count('{"outcome":"preview","cardCount":0}')).toBe(0);
+    expect(count('{"outcome":"preview","cardCount":12}')).toBe(12);
+    expect(count('{"outcome":"applied","revokedCount":3}')).toBe(-1);
+    expect(count('{"outcome":"preview"}')).toBe(-1);
+    expect(count('{"outcome":"preview","cardCount":"x"}')).toBe(-1);
+    expect(count("cos innego")).toBe(-1);
+  });
+
+  psIt(
+    "the showcase target refuses the mode, the server accepts it, and it connects as deploy",
+    () => {
+      const refused = ps(`Assert-DeployTarget 'showcase' 'cofnij-karty' '' ''`);
+
+      expect(refused.status).not.toBe(0);
+      expect(refused.stderr).toContain("wymaga serwera");
+      expect(
+        ps(`Assert-DeployTarget 'server' 'cofnij-karty' 'C:\\s' 'https://github.com/o/r'`).status,
+      ).toBe(0);
+      expect(psJson<string>("Get-RemoteUser 'cofnij-karty'")).toBe("deploy");
+    },
+  );
+
+  psIt("the payload carries the values only as base64 secrets, never as plain text", () => {
+    const preamble = psJson<string>(
+      `New-RemotePreamble @{ KZ_MODE = 'cofnij-karty' } @{ KZ_CARDS_EVENT = '${EVENT}'; KZ_CARDS_REASON = 'Zla strefa czasowa'; KZ_OPS_PW = 'haslo-roli-ops-0123456789' }`,
+    );
+
+    expect(preamble).toContain("KZ_MODE='cofnij-karty'");
+    expect(preamble).toContain("KZ_CARDS_EVENT=\"$(kz_b64 '");
+    expect(preamble).not.toContain(EVENT);
+    expect(preamble).not.toContain("Zla strefa czasowa");
+    expect(preamble).not.toContain("haslo-roli-ops-0123456789");
+  });
+
+  psIt("the report masks the values typed by the owner, as secrets of the session", () => {
+    expect(
+      psJson<string>(
+        `Protect-ReportLine 'cofanie ${EVENT} powod Zla strefa czasowa' @('${EVENT}', 'Zla strefa czasowa')`,
+      ),
+    ).toBe("cofanie <sekret> powod <sekret>");
+  });
+
+  it("deploy.ps1: the values are secrets, the ops password only, nothing from the arguments", () => {
+    const deploy = withoutComments(readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8"));
+    const start = deploy.indexOf("  'cofnij-karty' {");
+    const mode = deploy.slice(start, deploy.indexOf("  'zdjecia' {", start));
+
+    expect(deploy).toContain("'jury', 'cofnij-karty'");
+    expect(start).toBeGreaterThan(0);
+    for (const name of ["KZ_CARDS_EVENT", "KZ_CARDS_FROM", "KZ_CARDS_TO", "KZ_CARDS_REASON"]) {
+      expect(mode, name).toContain(`Add-Secret '${name}'`);
+      expect(mode, name).not.toContain(`$plain.${name}`);
+    }
+    expect(mode).toContain("Add-Secret 'KZ_OPS_PW' $vault.Ops");
+    expect(mode).not.toContain("KZ_OWNER_PW");
+    expect(mode).not.toContain("$vault.Owner");
+    // Checked before the vault and any connection.
+    expect(mode.indexOf("Test-CardsEventId")).toBeLessThan(mode.indexOf("Open-Vault"));
+    expect(mode.indexOf("Test-CardsMoment")).toBeLessThan(mode.indexOf("Open-Vault"));
+    expect(mode).toContain("Test-AuditReason $cardsReason");
+  });
+
+  it("deploy.ps1: preview first, the owner answers tak/nie, nothing is deleted blind", () => {
+    const deploy = withoutComments(readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8"));
+
+    expect(deploy).toContain(
+      "$Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty'",
+    );
+    expect(deploy).toContain('Read-YesNo "Cofnac $($script:cardsCount) kart(y) na serwerze"');
+    expect(deploy).toContain("Get-CardsPreviewCount $safe");
+    // No number in the preview, or zero cards: no second connection.
+    expect(deploy).toContain("if ($script:cardsCount -lt 0)");
+    expect(deploy).toContain("$script:cardsCount -eq 0");
+    // A refusal and wrong data are yellow "nothing changed", not a red error.
+    expect(deploy).toContain("$Mode -eq 'cofnij-karty' -and $code -eq 2");
+    expect(deploy).toContain("$Mode -eq 'cofnij-karty' -and $code -eq 3");
+  });
+
+  it("wdroz.ps1: -CofnijKarty is a switch that counts as a mode and passes nothing else on", () => {
+    const starter = withoutComments(readFileSync(join(OPS_DIR, "wdroz.template.ps1"), "utf8"));
+
+    expect(starter).toContain("[switch]$CofnijKarty");
+    expect(starter).toContain("if ($CofnijKarty) { $modes += 'cofnij-karty' }");
+    expect(starter).toContain("-CofnijKarty");
+    // No value of the mode (event, window, reason) is a parameter of the starter.
+    expect(starter).not.toMatch(/\[string\]\$(Event|Wydarzenie|Przedzial|Powod|Reason|From|To)\b/i);
+    expect(starter).not.toContain("$mode -eq 'cofnij-karty'");
+  });
+});
+
 describe("report masking (Protect-ReportLine)", () => {
   psIt("masks secrets, the server address, e-mail and IP addresses", () => {
     const result = ps(

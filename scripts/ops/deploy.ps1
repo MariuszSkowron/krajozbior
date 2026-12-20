@@ -34,6 +34,13 @@
 #                     the curator role on their own address in an organisation of their own
 #                     (the server computes its slug); only the `ops` role password in the payload;
 #                     the address travels only as a secret and is masked in the report.
+#   -Mode cofnij-karty  legendary cards of one event taken back after a reported mistake
+#                     (ops:revoke-cards, E6-3c, W-2). The owner types the event id, the window and
+#                     the reason; they travel only as secrets in the payload (never in arguments).
+#                     Two connections: preview (--dry-run: the number of cards, nothing written),
+#                     the owner answers tak/nie, then the deletion. Only the `ops` role password in
+#                     the payload. Refuses on a running version without ops:revoke-cards (or without
+#                     its --dry-run), before anything is asked of the database.
 #
 # -Target showcase (default: server) is the agent's rehearsal on the local showcase: modes
 # initial, commit and aktualnosci only, without -SecretsDir and -RepoUrl. It hands over to
@@ -48,7 +55,7 @@
 param(
   [string]$SecretsDir = '',
   [Parameter(Mandatory = $true)]
-  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury')]
+  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury', 'cofnij-karty')]
   [string]$Mode,
   [Parameter(Mandatory = $true)][string]$Sha,
   [string]$RepoUrl = '',
@@ -321,6 +328,27 @@ switch ($Mode) {
     $vault = Open-Vault
     Add-Secret 'KZ_OPS_PW' $vault.Ops
   }
+  'cofnij-karty' {
+    Write-Say 'Cofniecie kart legendarnych jednego wydarzenia (tylko po zgloszonym bledzie; wpis w dzienniku operacji zostaje na stale).' 'Yellow'
+    Write-Say '  Najpierw odwolaj trwajace wydarzenie w panelu kuratora, inaczej w trakcie moga powstac nowe karty.'
+    Write-Say '  Polecenie pokazuje tylko liczbe kart, nigdy osoby.'
+    $eventId = (Read-Host 'Identyfikator wydarzenia (UUID)').Trim()
+    if (-not (Test-CardsEventId $eventId)) { throw 'Nieprawidlowy identyfikator wydarzenia (oczekiwany UUID). Nic nie zrobiono.' }
+    $from = (Read-Host 'Poczatek przedzialu (data i godzina ze strefa, np. 2026-05-16T17:00:00.000Z albo 2026-05-16T19:00:00+02:00)').Trim()
+    if (-not (Test-CardsMoment $from)) { throw 'Nieprawidlowy poczatek przedzialu (data i godzina ze strefa). Nic nie zrobiono.' }
+    $to = (Read-Host 'Koniec przedzialu (ten sam zapis; przedzial to [poczatek, koniec), koniec nie moze byc w przyszlosci)').Trim()
+    if (-not (Test-CardsMoment $to)) { throw 'Nieprawidlowy koniec przedzialu (data i godzina ze strefa). Nic nie zrobiono.' }
+    $cardsReason = (Read-Host 'Powod do dziennika (rodzaj sprawy, bez nazwisk, adresow e-mail i numerow telefonow; zostaje na stale)').Trim()
+    if (-not (Test-AuditReason $cardsReason)) { throw 'Powod ma miec 3-200 znakow, bez znaku @ i apostrofu. Nic nie zrobiono.' }
+    # Typed here, never in an argument of wdroz.ps1: all four travel as secrets in the payload
+    # (base64) and are masked in the report; the ops password is the only one sent.
+    Add-Secret 'KZ_CARDS_EVENT' $eventId
+    Add-Secret 'KZ_CARDS_FROM' $from
+    Add-Secret 'KZ_CARDS_TO' $to
+    Add-Secret 'KZ_CARDS_REASON' $cardsReason
+    $vault = Open-Vault
+    Add-Secret 'KZ_OPS_PW' $vault.Ops
+  }
   'zdjecia' {
     # The command's own limits stay in force (default --limit, space check); nothing from the
     # owner's computer reaches the server except these three numbers and switches.
@@ -354,7 +382,8 @@ function Invoke-RemoteConnection {
   $script:newsOutcome = ''
   $payload = New-RemotePayload ([IO.File]::ReadAllText((Join-Path $serverDir 'lib.sh'))) `
     (New-RemotePreamble $plain $secretVars) ([IO.File]::ReadAllText((Join-Path $serverDir $modeScript)))
-  $phase = if ($plain.ContainsKey('KZ_IMPORT_PHASE')) { ", faza $($plain.KZ_IMPORT_PHASE), plik $($plain.KZ_IMPORT_NAME)" } else { '' }
+  $phase = if ($plain.ContainsKey('KZ_IMPORT_PHASE')) { ", faza $($plain.KZ_IMPORT_PHASE)" } else { '' }
+  if ($plain.ContainsKey('KZ_IMPORT_NAME')) { $phase += ", plik $($plain.KZ_IMPORT_NAME)" }
   if ($plain.ContainsKey('KZ_IMPORT_PUBLISH')) { $phase += ', z publikacja (D-68)' }
   Write-Report ("wdrozenie: tryb {0}{4}, commit {1}, konto {2}, start {3:yyyy-MM-dd HH:mm:ss}" -f $Mode, $Sha, $user, (Get-Date), $phase) | Out-Null
   Write-Say "Lacze z serwerem jako $user (tryb $Mode). Gdy klient zapyta o haslo klucza, wpisz haslo wdrozeniowe."
@@ -399,6 +428,14 @@ function Invoke-RemoteConnection {
         foreach ($entry in @(Get-ImportPublishableLines $safe)) { Write-Say (Write-Report $entry) }
       }
     }
+    if ($Mode -eq 'cofnij-karty') {
+      $summary = Format-CardsSummary $safe
+      if ($summary) {
+        Write-Say (Write-Report "podsumowanie: $summary") 'Cyan'
+        $count = Get-CardsPreviewCount $safe
+        if ($count -ge 0) { $script:cardsCount = $count }
+      }
+    }
     if ($Mode -eq 'zdjecia') {
       $summary = Format-PhotosSummary $safe
       if ($summary) {
@@ -417,14 +454,28 @@ $importPartial = $false
 $importPublishable = -1
 $photosRemaining = $false
 $photosStopped = $false
-if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci') {
+$cardsCount = -1
+if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty') {
   $flow = Invoke-ImportFlow {
     param($phase)
     $plain.KZ_IMPORT_PHASE = $phase
     Invoke-RemoteConnection
   } {
     Write-Say ''
-    if ($Mode -eq 'aktualnosci') {
+    if ($Mode -eq 'cofnij-karty') {
+      if ($script:cardsCount -lt 0) {
+        # The running version printed no number: never delete blind.
+        Write-Say 'Podglad nie pokazal liczby kart, wiec nic nie cofamy. Konczymy bez zmian.' 'Yellow'
+        $false
+      } elseif ($script:cardsCount -eq 0) {
+        Write-Say 'W tym przedziale nie ma kart tego wydarzenia. Nic do cofniecia, konczymy bez zmian.' 'Yellow'
+        $false
+      } else {
+        Write-Say "Powyzej podglad: w przedziale jest $($script:cardsCount) kart(y) tego wydarzenia. Na serwerze nic sie jeszcze nie zmienilo." 'Yellow'
+        Write-Say 'Odpowiedz tak, zeby je cofnac (karty znikna ze skrytek, wpis w dzienniku operacji zostaje na stale; liczba przy zapisie liczona jest od nowa, a gdy sie zmieni w trakcie, nic sie nie zapisze), albo nie, zeby zakonczyc bez zmian.'
+        Read-YesNo "Cofnac $($script:cardsCount) kart(y) na serwerze"
+      }
+    } elseif ($Mode -eq 'aktualnosci') {
       Write-Say 'Powyzej podglad: co zrobi wgranie pliku z aktualnosciami (nowa, zmieniona, bez zmian, wycofana). Na serwerze nic sie jeszcze nie zmienilo.' 'Yellow'
       Write-Say 'Odpowiedz tak, zeby wgrac plik (aktualnosci staja sie publiczne od razu), albo nie, zeby zakonczyc bez zmian.'
       Read-YesNo 'Wgrac aktualnosci na serwer'
@@ -459,7 +510,11 @@ if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci') {
 $plain.Remove('KZ_IMPORT_B64')
 $secretVars.Clear()
 
-if ($code -eq 0 -and $importResult -eq 'declined') {
+if ($code -eq 0 -and $importResult -eq 'declined' -and $Mode -eq 'cofnij-karty') {
+  Write-Report 'wynik: NIC NIE COFNIETO (bez zapisu)' | Out-Null
+  Write-Say ''
+  Write-Say 'Nic nie cofnieto. Karty zostaly bez zmian, a w dzienniku operacji nie ma wpisu.' 'Green'
+} elseif ($code -eq 0 -and $importResult -eq 'declined') {
   Write-Report "wynik: NIC NIE WGRANO (odpowiedz nie)" | Out-Null
   Write-Say ''
   Write-Say 'Nic nie wgrano. Pliku nie ma na serwerze.' 'Green'
@@ -478,6 +533,9 @@ if ($code -eq 0 -and $importResult -eq 'declined') {
   }
   if ($Mode -eq 'aktualnosci') {
     Write-Say 'Aktualnosci z pliku sa na serwerze (wycofane z pliku znikaja ze strony). Sprawdz je na stronie Aktualnosci.'
+  }
+  if ($Mode -eq 'cofnij-karty') {
+    Write-Say 'Liczba cofnietych kart jest w podsumowaniu wyzej. Powtorne uruchomienie tego samego przedzialu pokaze w podgladzie 0 kart.'
   }
   if ($Mode -eq 'jury') {
     Write-Say 'Raport (opcja 5) pokazuje, kto, co i kiedy. Cofniecie tresci: zawieszenie (2 albo 6); odebranie dostepu (4) nie ukrywa kolekcji.'
@@ -506,6 +564,14 @@ if ($code -eq 0 -and $importResult -eq 'declined') {
     Write-Report 'wynik: CZESCIOWO (kod 3): czesc szkicow jest na serwerze' | Out-Null
     Write-Say 'CZESCIOWO WGRANE (kod 3): czesc szkicow jest juz na serwerze, czesc kolekcji (albo ich publikacji) zostala odrzucona.' 'Yellow'
     Write-Say 'To nie jest awaria. Napisz agentowi: czesciowo (z raportem); po ustaleniu przyczyny to samo wgranie mozna powtorzyc.' 'Yellow'
+  } elseif ($Mode -eq 'cofnij-karty' -and $code -eq 2) {
+    Write-Report 'wynik: BLEDNE DANE (kod 2): nic sie nie zmienilo' | Out-Null
+    Write-Say 'BLEDNE DANE (kod 2): przedzial, identyfikator albo powod nie przeszly kontroli polecenia (np. koniec w przyszlosci, poczatek po koncu). Nic sie nie zmienilo.' 'Yellow'
+    Write-Say 'To nie awaria. Popraw dane i uruchom polecenie od nowa.' 'Yellow'
+  } elseif ($Mode -eq 'cofnij-karty' -and $code -eq 3) {
+    Write-Report 'wynik: ODMOWA (kod 3): nic sie nie zmienilo' | Out-Null
+    Write-Say 'ODMOWA (kod 3): nie ma wydarzenia o tym identyfikatorze albo to szkic, ktory kart nie daje. Nic sie nie zmienilo.' 'Yellow'
+    Write-Say 'To nie awaria. Sprawdz identyfikator wydarzenia i uruchom polecenie od nowa.' 'Yellow'
   } elseif ($Mode -eq 'jury' -and $code -eq 3) {
     Write-Report 'wynik: ODMOWA (kod 3): nic sie nie zmienilo' | Out-Null
     Write-Say 'ODMOWA (kod 3): np. konto z tym adresem nie istnieje (osoba najpierw loguje sie sama kodem z e-maila) albo organizacja nie istnieje. Nic sie nie zmienilo.' 'Yellow'

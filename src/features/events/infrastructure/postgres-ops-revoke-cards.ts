@@ -8,6 +8,7 @@ import type {
   RevokeCardsConnection,
   RevokeCardsGateway,
   RevokeCardsInput,
+  RevokeCardsPreview,
   RevokeCardsResult,
 } from "../application/ops-revoke-cards-command";
 
@@ -82,8 +83,30 @@ async function revoke(client: QueryClient, input: RevokeCardsInput): Promise<Rev
   };
 }
 
+// `--dry-run`: the same count query as (a), outside any transaction and with no write of any kind.
+async function preview(client: QueryClient, input: RevokeCardsInput): Promise<RevokeCardsPreview> {
+  const { eventId, window } = input;
+  const summary = await client.query(
+    `select organization_id, card_count
+       from public.ops_event_cards_summary($1::uuid, $2::timestamptz, $3::timestamptz)`,
+    [eventId, window.from, window.to],
+  );
+  const row = summary.rows[0];
+
+  if (row === undefined) {
+    return { outcome: "event_not_found" };
+  }
+
+  return {
+    outcome: "preview",
+    organizationId: row.organization_id as string,
+    cardCount: Number(row.card_count),
+  };
+}
+
 export function createRevokeCardsGateway(client: QueryClient): RevokeCardsGateway {
   return {
+    preview: (input) => preview(client, input),
     revoke: async (input) => {
       await client.query("begin");
       try {

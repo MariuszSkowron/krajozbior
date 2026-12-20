@@ -6,7 +6,9 @@
 // 0 applied/noop, 2 input error, 3 domain refusal, 1 infrastructure failure.
 //
 // Run with:
-//   npm run ops:revoke-cards -- --event-id <uuid> --from <początek> --to <koniec> --reason "<powód>" [--operator <etykieta>]
+//   npm run ops:revoke-cards -- --event-id <uuid> --from <początek> --to <koniec> --reason "<powód>" [--operator <etykieta>] [--dry-run]
+// --dry-run only counts the cards in the window (a preview for scripts/ops/deploy.ps1): it writes
+// nothing, not even an audit entry; exit codes 0 and 3 as above.
 // The moments are ISO 8601 with a zone, to the millisecond, e.g. 2026-05-16T17:00:00.000Z.
 // The command is for taking cards back after a reported mistake and for nothing else.
 import { runOpsRevokeCards } from "../src/features/events/application/ops-revoke-cards-command";
