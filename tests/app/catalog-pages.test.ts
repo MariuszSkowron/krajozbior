@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SITE_DESCRIPTION } from "@/lib/seo/page-metadata";
+
 const mocks = vi.hoisted(() => ({
   collection: vi.fn(),
   related: vi.fn(),
@@ -219,27 +221,38 @@ describe("public catalog pages", () => {
     mocks.collection.mockResolvedValueOnce({ status: "ok", value: collection });
     expect(
       await collectionPage.generateMetadata({ params: Promise.resolve({ slug: next() }) }),
-    ).toEqual({
+    ).toMatchObject({
       title: "Wieże <Tczewa> — Krajozbiór",
       description: "Krótki opis",
       alternates: { canonical: "/collections/kolekcja-a1b2c3" },
+      // Without a cover the preview gets the default image of the site (SEO PR-B).
       openGraph: {
         title: "Wieże <Tczewa> — Krajozbiór",
         description: "Krótki opis",
         type: "website",
+        siteName: "Krajozbiór",
+        locale: "pl_PL",
+        url: "/collections/kolekcja-a1b2c3",
+        images: [{ url: "/og-default.jpg", width: 1200, height: 630 }],
       },
+      twitter: { card: "summary_large_image", images: [{ url: "/og-default.jpg" }] },
     });
 
     mocks.collection.mockResolvedValueOnce({
       status: "ok",
       value: { ...collection, summary: "" },
     });
-    expect(
-      await collectionPage.generateMetadata({ params: Promise.resolve({ slug: next() }) }),
-    ).toEqual({
+    const withoutSummary = await collectionPage.generateMetadata({
+      params: Promise.resolve({ slug: next() }),
+    });
+
+    expect(withoutSummary).toMatchObject({
       title: "Wieże <Tczewa> — Krajozbiór",
       alternates: { canonical: "/collections/kolekcja-a1b2c3" },
+      openGraph: { description: SITE_DESCRIPTION },
     });
+    // The description of the page stays the one of the layout.
+    expect(withoutSummary).not.toHaveProperty("description");
 
     mocks.collection.mockResolvedValueOnce({ status: "not_found" });
     expect(
@@ -282,6 +295,13 @@ describe("public catalog pages", () => {
 
     vi.unstubAllEnvs();
     expect(metadata.alternates?.canonical).toBe("/collections/kolekcja-a1b2c3");
+    expect(metadata.openGraph).toMatchObject({
+      siteName: "Krajozbiór",
+      locale: "pl_PL",
+      url: "/collections/kolekcja-a1b2c3",
+      images: [{ url: expect.stringContaining("/og"), width: 1200, height: 800, alt: "Most" }],
+    });
+    expect(metadata.twitter).toMatchObject({ card: "summary_large_image" });
     expect(Array.from(description).length).toBeLessThanOrEqual(200);
     expect(description.endsWith("Okładka: fot. Fikcyjny Autor, CC BY 4.0, Wikimedia Commons")).toBe(
       true,
@@ -438,10 +458,108 @@ describe("public catalog pages", () => {
     expect(html).toContain('href="/collections/kolekcja-a1b2c3"');
     expect(
       await placePage.generateMetadata({ params: Promise.resolve({ placeId: next() }) }),
-    ).toEqual({
+    ).toMatchObject({
       title: "Most Tczewski — Krajozbiór",
+      // The description of the place, not the slogan of the site.
+      description: "Opis",
       // Without `?kolekcja=` and `?sprawdz=`.
       alternates: { canonical: "/places/22222222-2222-4222-8222-222222222222" },
+      openGraph: {
+        title: "Most Tczewski — Krajozbiór",
+        description: "Opis",
+        url: "/places/22222222-2222-4222-8222-222222222222",
+        images: [{ url: "/og-default.jpg", width: 1200, height: 630 }],
+      },
+      twitter: { card: "summary_large_image" },
+    });
+  });
+
+  describe("the preview of a place (SEO PR-B)", () => {
+    const cover = {
+      photoId: "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b",
+      width: 2400,
+      height: 1600,
+      altText: "Most Tczewski od strony rzeki",
+      title: null,
+      authorText: "Fikcyjny Autor",
+      authorUrl: null,
+      sourceUrl: null,
+      sourceKind: "commons_import",
+      licenseCode: "cc-by-sa-4.0",
+      licenseUrl: null,
+      licenseLabel: "CC BY-SA 4.0",
+    };
+    const metadataOf = async (value: object) => {
+      mocks.place.mockResolvedValueOnce({ status: "ok", value: { ...place, ...value } });
+
+      return placePage.generateMetadata({ params: Promise.resolve({ placeId: next() }) });
+    };
+
+    it("uses the photo of the place, scaled to 1200 px, with the credit after a shortened description", async () => {
+      vi.stubEnv("BETTER_AUTH_URL", "https://krajozbior.example");
+      const metadata = await metadataOf({
+        cover,
+        description: "Most na Wiśle, zbudowany w latach 1850–1857, długi i stalowy. ".repeat(8),
+      });
+
+      vi.unstubAllEnvs();
+      expect(metadata.openGraph?.images).toEqual([
+        {
+          url: "https://krajozbior.example/media/p/0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b/og",
+          width: 1200,
+          height: 800,
+          alt: "Most Tczewski od strony rzeki",
+        },
+      ]);
+      const description = metadata.openGraph?.description ?? "";
+
+      expect(Array.from(description).length).toBeLessThanOrEqual(200);
+      expect(description.endsWith("Fot. Fikcyjny Autor, CC BY-SA 4.0, Wikimedia Commons")).toBe(
+        true,
+      );
+      expect(description).toContain("Most na Wiśle");
+      expect(metadata.description?.length).toBeLessThanOrEqual(155);
+      expect(metadata.description?.endsWith("…")).toBe(true);
+      expect(metadata.twitter).toMatchObject({ card: "summary_large_image" });
+    });
+
+    it("does not enlarge a small photo and keeps only the credit when the place has no description", async () => {
+      vi.stubEnv("BETTER_AUTH_URL", "https://krajozbior.example");
+      const metadata = await metadataOf({
+        cover: { ...cover, width: 800, height: 1000 },
+        description: "",
+      });
+
+      vi.unstubAllEnvs();
+      expect(metadata.openGraph?.images).toMatchObject([{ width: 800, height: 1000 }]);
+      expect(metadata.openGraph?.description).toBe(
+        "Fot. Fikcyjny Autor, CC BY-SA 4.0, Wikimedia Commons",
+      );
+      expect(metadata).not.toHaveProperty("description");
+    });
+
+    it("falls back to the default image and the slogan of the site without a photo and a description", async () => {
+      const metadata = await metadataOf({ cover: null, description: "  " });
+
+      expect(metadata.openGraph?.description).toBe(SITE_DESCRIPTION);
+      expect(metadata.openGraph?.images).toMatchObject([{ url: "/og-default.jpg" }]);
+      expect(metadata).not.toHaveProperty("description");
+    });
+
+    it("uses the default image when the site does not know its own address", async () => {
+      vi.stubEnv("BETTER_AUTH_URL", "");
+      const metadata = await metadataOf({ cover });
+
+      vi.unstubAllEnvs();
+      expect(metadata.openGraph?.images).toMatchObject([{ url: "/og-default.jpg" }]);
+    });
+
+    it("gives nothing for a missing place", async () => {
+      mocks.place.mockResolvedValueOnce({ status: "not_found" });
+
+      expect(
+        await placePage.generateMetadata({ params: Promise.resolve({ placeId: next() }) }),
+      ).toEqual({});
     });
   });
 

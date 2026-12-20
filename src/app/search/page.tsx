@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { logReadFailure } from "@/app/request-actor";
+import { pageOpenGraph } from "@/lib/seo/page-metadata";
 import { NOINDEX_FOLLOW } from "@/lib/seo/robots-meta";
 import { CollectionCard } from "@/design-system/components/collection-card";
 import type {
@@ -64,11 +65,21 @@ export async function generateMetadata({
       ? "Wszystkie kolekcje"
       : `Kolekcje: ${REGION_LABELS[region].toLowerCase()}`;
 
+  const title = usable ? `Wyniki dla „${phrase}” — Krajozbiór` : `${listTitle} — Krajozbiór`;
+  // The description and the preview describe the list the page points to, never a phrase.
+  const description =
+    region === undefined
+      ? "Kolekcje zamków, cerkwi, synagog, wież i rezerwatów w całej Polsce, według krain i tematów."
+      : `Województwo ${REGION_LABELS[region].toLowerCase()}: kolekcje zamków, cerkwi, wież i innych ciekawych miejsc.`;
+  const canonical = region === undefined ? "/search" : `/search?region=${region}`;
+
   return {
-    title: usable ? `Wyniki dla „${phrase}” — Krajozbiór` : `${listTitle} — Krajozbiór`,
+    title,
+    description,
     // A region list is its own page; a phrase never is: its results are endless addresses, so
     // they stay out of search results and point back to the list (SEO PR-A).
-    alternates: { canonical: region === undefined ? "/search" : `/search?region=${region}` },
+    alternates: { canonical },
+    ...pageOpenGraph({ title, description, path: canonical }),
     ...(phrase === "" ? {} : NOINDEX_FOLLOW),
   };
 }

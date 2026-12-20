@@ -170,7 +170,12 @@ export type CollectionCover = Readonly<{
 }>;
 
 // One address of the sitemap (SEO PR-A): the identifier of a public page and when it changed.
-export type SitemapCollection = Readonly<{ slug: string; updatedAt: Date }>;
+// `regions`: the main region and the extra ones, so the sitemap lists only regions with a collection.
+export type SitemapCollection = Readonly<{
+  slug: string;
+  updatedAt: Date;
+  regions: readonly Region[];
+}>;
 export type SitemapPlace = Readonly<{ id: string; updatedAt: Date }>;
 
 // One card of "Kolekcje do odkrycia" on the home page: public fields only.

@@ -52,6 +52,7 @@ import {
 } from "@/features/events/domain/event-notice";
 import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
 import { isEventsAnnounceEnabled } from "@/lib/config/env";
+import { pageOpenGraph, photoPreviewImage, SITE_DESCRIPTION } from "@/lib/seo/page-metadata";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
 import { warsawToday } from "@/lib/time/warsaw-today";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
@@ -269,9 +270,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
   const title = `${result.value.title} — Krajozbiór`;
   // Adres bez parametrów (`?widok=`, `?stan=`, `?zapisz=`): ta sama treść pod jednym adresem.
-  const alternates = { canonical: `/collections/${result.value.slug}` };
+  const path = `/collections/${result.value.slug}`;
+  const alternates = { canonical: path };
   // Podgląd linku ze zdjęciem (E4-3, Q18): `og:image` z okładki, JPEG 1200 px. Adres bezwzględny
-  // z `BETTER_AUTH_URL`; bez okładki albo bez tego adresu strona zostaje bez obrazu.
+  // z `BETTER_AUTH_URL`; bez okładki albo bez tego adresu podgląd dostaje obraz domyślny.
   const image = ogImageUrl(process.env.BETTER_AUTH_URL, result.value.cover);
 
   const cover = result.value.cover;
@@ -280,15 +282,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const summary = metaDescription(result.value.summary);
   const withSummary = summary === "" ? {} : { description: summary };
 
+  // Bez okładki podgląd dostaje obraz domyślny serwisu (SEO PR-B).
   if (image === null || cover === null) {
-    return summary === ""
-      ? { title, alternates }
-      : {
-          title,
-          ...withSummary,
-          alternates,
-          openGraph: { title, description: summary, type: "website" },
-        };
+    return {
+      title,
+      ...withSummary,
+      alternates,
+      ...pageOpenGraph({ title, description: summary === "" ? SITE_DESCRIPTION : summary, path }),
+    };
   }
 
   // Do opisu podglądu dochodzi autor i licencja okładki (licencje CC wymagają uznania
@@ -302,13 +303,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     title,
     ...withSummary,
     alternates,
-    openGraph: {
+    ...pageOpenGraph({
       title,
       description,
-      type: "website",
-      images: [{ url: image, alt: cover.placeName }],
-    },
-    twitter: { card: "summary_large_image", title, description, images: [image] },
+      path,
+      image: photoPreviewImage(image, cover, cover.placeName),
+    }),
   };
 }
 

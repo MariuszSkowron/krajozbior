@@ -147,6 +147,23 @@ describe("ogCoverDescription (E4-3, uznanie autorstwa w podglądzie linku)", () 
     expect(text.endsWith(`, ${"L".repeat(220)}`)).toBe(true);
     expect(text).not.toContain("Autor");
   });
+
+  it("takes the words of a place page (a photo of a place, not a cover)", () => {
+    const words = { prefix: "Fot. ", bare: "Zdjęcie" };
+
+    expect(
+      ogCoverDescription(
+        { authorText: "Ala", licenseLabel: "CC BY 4.0", sourceKind: "commons_import" },
+        words,
+      ),
+    ).toBe("Fot. Ala, CC BY 4.0, Wikimedia Commons");
+    expect(
+      ogCoverDescription(
+        { authorText: "Autor", licenseLabel: "L".repeat(220), sourceKind: "third_party" },
+        words,
+      ).startsWith("Zdjęcie, "),
+    ).toBe(true);
+  });
 });
 
 describe("showsWhole (okładka i kafelek: przycinać czy pokazać w całości)", () => {
