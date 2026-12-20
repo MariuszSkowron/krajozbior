@@ -31,15 +31,18 @@ export const SEARCH_BOTS = [
 ] as const;
 
 // Private or useless for search. `/media/` stays open (images of link previews) and `/login`
-// carries `noindex`, which a robot sees only when it may open the page.
+// carries `noindex`, which a robot sees only when it may open the page. The same holds for
+// `/search?q=` (results of a phrase: `noindex` in the page), so it is not listed here: a closed
+// address would hide that `noindex` from the robot. A rule is a prefix, so the folders end with a
+// slash and do not catch other paths that merely begin with the same letters; `/witaj` has no
+// such neighbour (and the page itself is `noindex`).
 export const DISALLOWED_PATHS = [
-  "/my",
-  "/curator",
-  "/admin",
-  "/api",
+  "/my/",
+  "/curator/",
+  "/admin/",
+  "/api/",
   "/witaj",
   "/places/*/report",
-  "/search?q=",
 ] as const;
 
 export default function robots(): MetadataRoute.Robots {

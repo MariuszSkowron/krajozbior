@@ -6,6 +6,7 @@ import "@/design-system/tokens/tokens.css";
 import "@/design-system/theme/theme.css";
 
 import { Logo } from "@/design-system/components/logo";
+import { pageOpenGraph, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo/page-metadata";
 import { siteUrl } from "@/lib/site-url";
 
 import styles from "./app-shell.module.css";
@@ -25,9 +26,11 @@ import { shellAccount } from "./shell/shell-account";
 export function generateMetadata(): Metadata {
   return {
     metadataBase: new URL(siteUrl()),
-    title: "Krajozbiór",
-    description:
-      "Zbuduj własną mapę Polski: zamki, wieże, synagogi i cerkwie w gotowych kolekcjach. Zapisuj miejsca, które Cię zachwyciły.",
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    // The preview of a link for the pages that set none of their own (legal texts, login); the
+    // pages with a preview of their own replace it (shallow merge), through the same function.
+    ...pageOpenGraph({ title: SITE_NAME, description: SITE_DESCRIPTION }),
   };
 }
 

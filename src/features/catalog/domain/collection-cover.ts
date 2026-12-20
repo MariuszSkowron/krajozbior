@@ -62,10 +62,14 @@ const OG_DESCRIPTION_MAX = 200;
  * Krótki podpis okładki do `og:description` i `twitter:description`: większość serwisów pokazuje
  * opis w podglądzie linku, więc autor i licencja są widoczne bez kliknięcia (CC BY wymaga uznania
  * autorstwa). `alt` obrazu zostaje opisem zdjęcia. Pełny podpis jest pod okładką na stronie.
+ * Domyślnie podpis okładki kolekcji; strona miejsca podaje własne słowa (`Fot. …`, `Zdjęcie`).
  */
-export function ogCoverDescription(cover: CoverCreditInput): string {
+export function ogCoverDescription(
+  cover: CoverCreditInput,
+  words: Readonly<{ prefix: string; bare: string }> = { prefix: "Okładka: fot. ", bare: "Okładka" },
+): string {
   const source = cover.sourceKind === "commons_import" ? ", Wikimedia Commons" : "";
-  const prefix = "Okładka: fot. ";
+  const prefix = words.prefix;
   const suffix = `, ${cover.licenseLabel.trim()}${source}`;
   const author = cover.authorText.trim();
 
@@ -78,7 +82,7 @@ export function ogCoverDescription(cover: CoverCreditInput): string {
   const room = OG_DESCRIPTION_MAX - prefix.length - suffix.length - 1;
 
   if (room < 1) {
-    return `Okładka${suffix}`;
+    return `${words.bare}${suffix}`;
   }
 
   return `${prefix}${Array.from(author).slice(0, room).join("")}…${suffix}`;

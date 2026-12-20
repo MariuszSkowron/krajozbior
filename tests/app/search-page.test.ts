@@ -59,6 +59,35 @@ describe("the metadata of the search page (SEO PR-A)", () => {
   it("ignores an unknown region in the canonical address", async () => {
     expect((await meta({ region: "nie-ma" })).alternates?.canonical).toBe("/search");
   });
+
+  it("has its own description and a preview (SEO PR-B), not the slogan of the site", async () => {
+    const all = await meta({});
+
+    expect(all.description).toBe(
+      "Kolekcje zamków, cerkwi, synagog, wież i rezerwatów w całej Polsce, według krain i tematów. Każda ma listę miejsc do odwiedzenia.",
+    );
+    expect(all.openGraph).toMatchObject({
+      title: "Wszystkie kolekcje — Krajozbiór",
+      description: all.description,
+      url: "/search",
+      images: [{ url: "/og-default.jpg" }],
+    });
+
+    const region = await meta({ region: "malopolskie" });
+
+    expect(region.description).toBe(
+      "Województwo małopolskie: kolekcje zamków, cerkwi, wież i innych zabytków, każda z listą miejsc do odwiedzenia.",
+    );
+    expect(region.openGraph).toMatchObject({ url: "/search?region=malopolskie" });
+  });
+
+  it("describes the list, not the phrase, on a page of results", async () => {
+    const metadata = await meta({ q: "zamek" });
+
+    expect(metadata.title).toBe("Wyniki dla „zamek” — Krajozbiór");
+    expect(metadata.description).not.toContain("zamek");
+    expect(metadata.openGraph?.url).toBe("/search");
+  });
 });
 
 function card(title: string, kind: "land" | "theme", extra: Record<string, unknown> = {}) {

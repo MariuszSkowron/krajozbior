@@ -21,16 +21,9 @@ export type SitemapSources = Readonly<{
   onFailure: (source: "catalog" | "news", error: unknown) => void;
 }>;
 
-/** Fixed pages: the home page, the list of collections (and of each region), news, sources, the legal texts. */
+/** Fixed pages: the home page, the list of collections, news, sources, the legal texts. */
 export function staticSitemapPaths(): readonly string[] {
-  return [
-    "/",
-    "/search",
-    ...REGIONS.map((region) => `/search?region=${region}`),
-    "/news",
-    "/zrodla",
-    ...LEGAL_PAGES.map((page) => page.path),
-  ];
+  return ["/", "/search", "/news", "/zrodla", ...LEGAL_PAGES.map((page) => page.path)];
 }
 
 export async function buildSitemap(
@@ -41,7 +34,10 @@ export async function buildSitemap(
     url: `${base}${path}`,
   }));
 
-  // A failing read leaves out only its own part, so a database error still gives a valid sitemap.
+  // A failing read leaves out only its own part, so a database error still gives a valid sitemap
+  // (decision SEO PR-B: no 503). A robot does not drop an address from its index because a
+  // sitemap lacks it, and the next fetch brings the full list; a 503 would only make robots
+  // retry later and hide the fixed pages meanwhile. The failure is logged by `onFailure`.
   const [catalog, news] = await Promise.all([
     sources.catalog().catch((error: unknown) => {
       sources.onFailure("catalog", error);
@@ -55,6 +51,14 @@ export async function buildSitemap(
     }),
   ]);
 
+  // The list of a region is a page worth indexing only when some public collection belongs to it
+  // (an empty list would be a thin page); so the regions come from the collections, in the order
+  // of `REGIONS`. Without the catalog read the regions are left out with the collections.
+  const withCollections = new Set(catalog.collections.flatMap(({ regions }) => regions));
+
+  for (const region of REGIONS.filter((code) => withCollections.has(code))) {
+    entries.push({ url: `${base}/search?region=${region}` });
+  }
   for (const { slug, updatedAt } of catalog.collections) {
     entries.push({ url: `${base}/collections/${slug}`, lastModified: updatedAt });
   }

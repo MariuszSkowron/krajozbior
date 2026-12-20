@@ -27,6 +27,7 @@ import {
 } from "@/features/identity/domain/login-entry";
 import { isNewExplorerAccount } from "@/features/identity/domain/role-home";
 import { CONTACT_ADDRESSES } from "@/features/legal/domain/legal-pages";
+import { HOME_TITLE, pageOpenGraph, SITE_DESCRIPTION } from "@/lib/seo/page-metadata";
 import { listMyUpcomingEvents } from "@/features/events/application/public-events";
 import { homeEventItems } from "@/features/events/domain/event-notice";
 import { isEventsAnnounceEnabled } from "@/lib/config/env";
@@ -64,7 +65,11 @@ import { SearchForm } from "./search/search-form";
 export const dynamic = "force-dynamic";
 
 // The address without parameters (`?wylogowano=`, `?konto=` and the like show only a message).
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+export const metadata: Metadata = {
+  title: HOME_TITLE,
+  alternates: { canonical: "/" },
+  ...pageOpenGraph({ title: HOME_TITLE, description: SITE_DESCRIPTION, path: "/" }),
+};
 
 // Kolekcje do odkrycia na stronie głównej. Przycisk „Pokaż najbliższe” sortuje właśnie tę listę,
 // więc jest dłuższa niż dawna lista „W okolicy” (sześć), ale mieści się w trzech–czterech rzędach.

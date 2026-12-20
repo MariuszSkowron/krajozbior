@@ -14,6 +14,12 @@ import {
   getPublishedCollection,
   getPublishedPlace,
 } from "@/features/catalog/application/public-catalog";
+import {
+  metaDescription,
+  ogCoverDescription,
+  ogDescription,
+  ogImageUrl,
+} from "@/features/catalog/domain/collection-cover";
 import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { closedUntil } from "@/features/catalog/domain/place-availability";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
@@ -39,6 +45,7 @@ import {
 } from "@/features/events/domain/event-notice";
 import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
 import { isEventsAnnounceEnabled, isPlaceReportsEnabled } from "@/lib/config/env";
+import { pageOpenGraph, photoPreviewImage, SITE_DESCRIPTION } from "@/lib/seo/page-metadata";
 import { warsawToday } from "@/lib/time/warsaw-today";
 
 import { EventBars, EventPlaceExcluded } from "../../event-notice/event-bar";
@@ -240,16 +247,59 @@ async function loadEventNotice(
       );
 }
 
+/** The description of a preview is at most this long (summary together with the credit of the photo). */
+const OG_TOTAL_MAX = 200;
+const PLACE_CREDIT_WORDS = { prefix: "Fot. ", bare: "Zdjęcie" } as const;
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const result = await load((await params).placeId);
 
+  if (result.status !== "ok") {
+    return {};
+  }
+
+  const place = result.value;
+  const title = `${place.name} — Krajozbiór`;
   // The address without `?kolekcja=` and `?sprawdz=`: the same place under one address.
-  return result.status === "ok"
-    ? {
-        title: `${result.value.name} — Krajozbiór`,
-        alternates: { canonical: `/places/${result.value.id}` },
-      }
-    : {};
+  const path = `/places/${place.id}`;
+  // The description of the page is the description of the place, not the slogan of the site
+  // (every place would show the same text in a search result); a place without one keeps the
+  // slogan from `layout.tsx`.
+  const summary = metaDescription(place.description);
+  const withSummary = summary === "" ? {} : { description: summary };
+  const alternates = { canonical: path };
+  const cover = place.cover;
+  const image = ogImageUrl(process.env.BETTER_AUTH_URL, cover);
+
+  if (cover === null || image === null) {
+    // No photo (or no known public address): the default image of the site.
+    return {
+      title,
+      ...withSummary,
+      alternates,
+      ...pageOpenGraph({ title, description: summary === "" ? SITE_DESCRIPTION : summary, path }),
+    };
+  }
+
+  // The preview carries the credit of the photo (a licence of the CC family requires the author),
+  // as on the page of a collection: the description is shortened so the credit stays whole.
+  const description = ogDescription(
+    place.description,
+    ogCoverDescription(cover, PLACE_CREDIT_WORDS),
+    OG_TOTAL_MAX,
+  );
+
+  return {
+    title,
+    ...withSummary,
+    alternates,
+    ...pageOpenGraph({
+      title,
+      description,
+      path,
+      image: photoPreviewImage(image, cover, cover.altText),
+    }),
+  };
 }
 
 export default async function PlacePage({

@@ -917,8 +917,10 @@ export const postgresCatalogRepository: CatalogRepository = {
   },
 
   async listSitemapCollections(tx: TransactionContext, limit) {
-    const rows = await tx.em.execute<{ slug: string; updatedAt: Date | string }[]>(
-      `select c.slug, c.updated_at as "updatedAt"
+    const rows = await tx.em.execute<
+      { slug: string; updatedAt: Date | string; region: string; extraRegions: unknown }[]
+    >(
+      `select c.slug, c.updated_at as "updatedAt", c.region, c.extra_regions as "extraRegions"
          from public.collections c
          join public.organizations o on o.id = c.organization_id
         where ${publishedCollection}
@@ -927,7 +929,11 @@ export const postgresCatalogRepository: CatalogRepository = {
       [limit],
     );
 
-    return rows.map(({ slug, updatedAt }) => ({ slug, updatedAt: new Date(updatedAt) }));
+    return rows.map(({ slug, updatedAt, region, extraRegions }) => ({
+      slug,
+      updatedAt: new Date(updatedAt),
+      regions: knownRegions([region, ...knownRegions(extraRegions)]),
+    }));
   },
 
   async listSitemapPlaces(tx: TransactionContext, limit) {
