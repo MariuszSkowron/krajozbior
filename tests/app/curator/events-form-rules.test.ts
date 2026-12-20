@@ -44,6 +44,10 @@ describe("the rules in the event form (PS6-01)", () => {
 
   it("says at the description that the card is no condition of a prize", () => {
     expect(html).toContain("Nie uzależniaj nagrody od karty i nie pisz w opisie o nagrodach.");
+    // The description is public (P-4, T-13): the hint says so before the rule about rewards.
+    expect(html).toContain(
+      "Widać go na stronie kolekcji. Nie uzależniaj nagrody od karty i nie pisz w opisie o nagrodach.",
+    );
   });
 
   it("ties the description sentence to the textarea with aria-describedby", () => {

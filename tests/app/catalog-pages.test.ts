@@ -449,9 +449,18 @@ describe("public catalog pages", () => {
       startsAt: new Date("2026-12-12T21:00:00Z"),
       endsAt: new Date("2026-12-13T05:00:00Z"),
       status: "announced" as const,
+      scope: "all_places" as const,
+      description: null as string | null,
+      cardPlaceIds: [placeId] as string[] | null,
     };
-    const renderCollection = async () => {
-      mocks.collection.mockResolvedValue({ status: "ok", value: collection });
+    const tenPlaces = Array.from({ length: 10 }, (_, index) => ({
+      ...collection.places[0]!,
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+      name: `Miejsce ${index}`,
+      position: index + 1,
+    }));
+    const renderCollection = async (value: unknown = collection) => {
+      mocks.collection.mockResolvedValue({ status: "ok", value });
 
       return renderToStaticMarkup(
         await collectionPage.default({ params: Promise.resolve({ slug: next() }) }),
@@ -485,7 +494,88 @@ describe("public catalog pages", () => {
       expect(html.indexOf("Wydarzenie z kartą specjalną")).toBeLessThan(html.indexOf("Noc Muzeów"));
       expect(html).toContain("12 grudnia, 22:00 – 13 grudnia, 06:00");
       expect(html).toContain("Wizyta na miejscu w tym czasie daje kartę legendarną.");
+      expect(html).toContain("Jedna karta na osobę.");
       expect(html).toContain("Wydarzenie obejmuje godziny nocne.");
+      // Every place gives the card: no number and no mark on a tile.
+      expect(html).not.toContain("place-event-card-mark");
+    });
+
+    it("says that 2 of 10 places give the card and marks exactly those two tiles (P-1)", async () => {
+      mocks.collectionEvents.mockResolvedValue([
+        { ...night, scope: "selected_places", cardPlaceIds: [tenPlaces[2]!.id, tenPlaces[7]!.id] },
+      ]);
+
+      const html = await renderCollection({ ...collection, places: tenPlaces, placeCount: 10 });
+
+      expect(html).toContain("Kartę legendarną dają tylko oznaczone niżej miejsca: 2 z 10.");
+      expect(html).toContain("Jedna karta na osobę.");
+      expect(html).not.toContain("Wizyta na miejscu w tym czasie daje kartę legendarną.");
+      expect(html.match(/data-testid="place-event-card-mark"/g)).toHaveLength(2);
+      expect(html).toContain("Daje kartę");
+    });
+
+    it("counts with the scope all places too, when one place does not give the card (Q1)", async () => {
+      mocks.collectionEvents.mockResolvedValue([
+        { ...night, cardPlaceIds: tenPlaces.slice(1).map((tenPlace) => tenPlace.id) },
+      ]);
+
+      const html = await renderCollection({ ...collection, places: tenPlaces, placeCount: 10 });
+
+      expect(html).toContain("Kartę legendarną dają tylko oznaczone niżej miejsca: 9 z 10.");
+      expect(html.match(/data-testid="place-event-card-mark"/g)).toHaveLength(9);
+    });
+
+    it("says that no place gives the card today and marks nothing (T-04)", async () => {
+      mocks.collectionEvents.mockResolvedValue([{ ...night, cardPlaceIds: [] }]);
+
+      const html = await renderCollection();
+
+      expect(html).toContain("Dziś żadne miejsce tej kolekcji nie daje karty.");
+      expect(html).not.toContain("Jedna karta na osobę.");
+      expect(html).not.toContain("place-event-card-mark");
+    });
+
+    it("leaves a place closed through the start out of the count (the same rule as the place page)", async () => {
+      mocks.collectionEvents.mockResolvedValue([
+        { ...night, cardPlaceIds: tenPlaces.map((tenPlace) => tenPlace.id) },
+      ]);
+
+      const closed = tenPlaces.map((tenPlace, index) =>
+        index === 0 ? { ...tenPlace, unavailableUntil: "2026-12-12" } : tenPlace,
+      );
+      const html = await renderCollection({ ...collection, places: closed, placeCount: 10 });
+
+      expect(html).toContain("Kartę legendarną dają tylko oznaczone niżej miejsca: 9 z 10.");
+    });
+
+    it("shows the description of the curator as plain text under the name, not that of a cancelled event", async () => {
+      mocks.collectionEvents.mockResolvedValue([
+        { ...night, description: "Spacer & <latarnia>\nZbiórka przy bramie" },
+        {
+          ...night,
+          id: "ev-cancelled",
+          status: "cancelled" as const,
+          description: null,
+          cardPlaceIds: null,
+          scope: null,
+        },
+      ]);
+
+      const html = await renderCollection();
+
+      expect(html).toContain("Spacer &amp; &lt;latarnia&gt;\nZbiórka przy bramie");
+      expect(html.indexOf("Noc Muzeów")).toBeLessThan(html.indexOf("Spacer &amp;"));
+      expect(html.indexOf("Spacer &amp;")).toBeLessThan(html.indexOf("daje kartę legendarną"));
+    });
+
+    it("marks no tile and gives no number while the switch is off", async () => {
+      vi.stubEnv("EVENTS_ANNOUNCE_ENABLED", "");
+      mocks.collectionEvents.mockResolvedValue([{ ...night, cardPlaceIds: [tenPlaces[2]!.id] }]);
+
+      const html = await renderCollection({ ...collection, places: tenPlaces, placeCount: 10 });
+
+      expect(html).not.toContain("place-event-card-mark");
+      expect(html).not.toContain("z 10");
     });
 
     it("keeps the sentence about the card out while the switch is off, and the safety sentence in", async () => {

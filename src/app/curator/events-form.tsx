@@ -73,6 +73,8 @@ const FIELDS = {
 // Regulamin, rozdz. 10: karta nie bywa warunkiem nagrody, a miejsca kultu, pamięci i wojskowe
 // dają kartę tylko wtedy, gdy nikt ich nie oznaczył. Samo zdanie, bez wykrywania słów.
 const DESCRIPTION_RULE = "Nie uzależniaj nagrody od karty i nie pisz w opisie o nagrodach.";
+// Opis jest publiczny (P-4, T-13): stoi w pasku wydarzenia na stronie kolekcji.
+const DESCRIPTION_PUBLIC = "Widać go na stronie kolekcji.";
 const SCOPE_RULE =
   "Miejsca kultu, pamięci i tereny wojskowe oznacz w ich ustawieniach, inaczej dadzą kartę.";
 
@@ -275,7 +277,7 @@ export function EventForm({
             )}
           </Field>
           <p id={`${uid}-description-rule`} className={styles.help}>
-            {DESCRIPTION_RULE}
+            {DESCRIPTION_PUBLIC} {DESCRIPTION_RULE}
           </p>
         </>
       )}

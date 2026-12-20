@@ -43,7 +43,12 @@ import {
 } from "@/features/catalog/domain/collection-cover";
 import { closedUntil } from "@/features/catalog/domain/place-availability";
 import { listCollectionEvents } from "@/features/events/application/public-events";
-import { collectionEventBars, type EventAudience } from "@/features/events/domain/event-notice";
+import {
+  collectionCardPlaceIds,
+  collectionEventBars,
+  type CardPlace,
+  type EventAudience,
+} from "@/features/events/domain/event-notice";
 import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
 import { isEventsAnnounceEnabled } from "@/lib/config/env";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
@@ -166,19 +171,27 @@ function startEventsRead(collectionId: string) {
   });
 }
 
+// The bars and the places whose tile says "Daje kartę" come from one reading of the events: the
+// number "N z M" and the marks cannot disagree. `places` are all the places of the collection (M),
+// not only the ones the filter shows; `held` are the events whose card the explorer has.
 async function loadEventBars(
   eventsRead: ReturnType<typeof startEventsRead>,
   audience: EventAudience,
+  places: readonly CardPlace[],
+  held: ReadonlySet<string>,
 ) {
   const events = await eventsRead;
 
-  return events === null
-    ? []
-    : collectionEventBars(events, {
-        now: new Date(),
-        announceEnabled: isEventsAnnounceEnabled(),
-        audience,
-      });
+  if (events === null) {
+    return { bars: [], cardPlaceIds: new Set<string>() };
+  }
+
+  const context = { now: new Date(), announceEnabled: isEventsAnnounceEnabled(), audience };
+
+  return {
+    bars: collectionEventBars(events, context, { places, held }),
+    cardPlaceIds: collectionCardPlaceIds(events, places, context, held),
+  };
 }
 
 // The second layer: collections of the other kind that share places with this one (a land and
@@ -294,9 +307,16 @@ export default async function CollectionPage({
   const eventsRead = startEventsRead(collection.id);
   const album = await loadAlbum(collection.id, collection.slug);
   const related = await loadRelated(collection);
-  const eventBars = await loadEventBars(
+  const today = warsawToday(new Date());
+  const eventPlaces: CardPlace[] = collection.places.map((place) => ({
+    id: place.id,
+    closedUntil: closedUntil(place.unavailableUntil, today),
+  }));
+  const { bars: eventBars, cardPlaceIds: eventCardPlaceIds } = await loadEventBars(
     eventsRead,
     album.kind === "guest" ? "guest" : album.kind === "explorer" ? "signed_in" : "unknown",
+    eventPlaces,
+    new Set(),
   );
   const relatedProgress: RelatedProgress =
     collection.kind === "land" && album.kind === "explorer"
@@ -320,7 +340,6 @@ export default async function CollectionPage({
       ? album.cards.flatMap((card) => (card.placeId === null ? [] : [card.placeId]))
       : [],
   );
-  const today = warsawToday(new Date());
   const counts =
     kinds === null
       ? null
@@ -528,6 +547,7 @@ export default async function CollectionPage({
                       closedUntil: closedUntil(place.unavailableUntil, today),
                       kind: kinds.get(place.id) ?? null,
                       legendaryCard: legendaryPlaceIds.has(place.id),
+                      eventCard: eventCardPlaceIds.has(place.id),
                     }))}
                   />
                 ) : (
@@ -539,6 +559,7 @@ export default async function CollectionPage({
                           ...place,
                           closedUntil: closedUntil(place.unavailableUntil, today),
                           legendaryCard: legendaryPlaceIds.has(place.id),
+                          eventCard: eventCardPlaceIds.has(place.id),
                         }}
                         state={null}
                       />
