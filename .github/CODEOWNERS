@@ -262,7 +262,6 @@
 /src/app/past-visit-message.tsx    @MariuszSkowron
 /src/app/past-visit.module.css     @MariuszSkowron
 /tests/app/past-visit-date-fields.test.ts @MariuszSkowron
-/tests/app/place-card-link.test.ts @MariuszSkowron
 # Test wyglądu i dostępności: czyści wizyty i listę „Chcę zobaczyć” konta demo
 /e2e/appearance.spec.ts            @MariuszSkowron
 
@@ -290,9 +289,9 @@
 /tests/integration/home-return-access.test.ts @MariuszSkowron
 /e2e/home-return.spec.ts           @MariuszSkowron
 # „W okolicy” (E12-3): lokalizacja urządzenia jest czytana tylko po kliknięciu i nie opuszcza
-# przeglądarki; ten test pilnuje tej granicy (sam komponent leży w /src/app/home/)
+# przeglądarki; te testy pilnują tej granicy (sam komponent leży w /src/app/home/)
 /e2e/nearby.spec.ts                @MariuszSkowron
-/tests/app/nearby-collections.test.ts @MariuszSkowron
+/tests/app/collections-to-discover.test.ts @MariuszSkowron
 
 # Wyszukiwarka publiczna (E12-2): granica „tylko opublikowane” (kolekcje i miejsca z publicznych
 # kolekcji zatwierdzonych organizacji); test dostępu jest w /tests/integration/
