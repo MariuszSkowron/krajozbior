@@ -81,9 +81,19 @@ async function removeCollection(): Promise<void> {
 
   await client.connect();
   try {
+    // Only a draft is deleted (the guard of the time of an event): the cleanup of an announced or
+    // a cancelled event switches the two triggers off for this transaction, as events-notice.spec.ts.
+    await client.query("begin");
+    for (const trigger of ["collection_events_a_time", "collection_events_ab_state"]) {
+      await client.query(`alter table public.collection_events disable trigger ${trigger}`);
+    }
     await client.query("delete from public.collection_events where collection_id = $1", [
       collectionId,
     ]);
+    for (const trigger of ["collection_events_a_time", "collection_events_ab_state"]) {
+      await client.query(`alter table public.collection_events enable trigger ${trigger}`);
+    }
+    await client.query("commit");
     await client.query("delete from public.collection_places where collection_id = $1", [
       collectionId,
     ]);
@@ -251,33 +261,100 @@ for (const enabled of [false, true]) {
 
       // The announcement: not offered while the switch is off, done while it is on.
       if (enabled) {
-        await item.getByRole("button", { name: "Ogłoś" }).click();
-        await expect(status(events, "Wydarzenie ogłoszone.")).toBeVisible();
-        await expect(item.getByText("Ogłoszone")).toBeVisible();
+        // The question before the announcement: "Wróć" sends nothing.
+        const announceQuestion = item.getByRole("dialog", { name: "Ogłosić wydarzenie?" });
+        const announcements: string[] = [];
 
-        await item.getByRole("button", { name: "Odwołaj" }).click();
+        page.on("request", (request) => {
+          if (request.method() === "POST" && request.url().endsWith("/announce")) {
+            announcements.push(request.url());
+          }
+        });
+
+        await item.getByRole("button", { name: "Ogłoś", exact: true }).click();
+        await expect(
+          announceQuestion.getByText(
+            "Odkrywcy zobaczą je na stronie kolekcji. Ogłoszonego wydarzenia nie usuniesz, możesz je tylko odwołać.",
+          ),
+        ).toBeVisible();
+        await announceQuestion.getByRole("button", { name: "Wróć" }).click();
+        await expect(announceQuestion).toBeHidden();
+        expect(announcements).toHaveLength(0);
+        await expect(item.getByText("Szkic")).toBeVisible();
+
+        // After the confirmation the whole card is locked until the answer arrives (the answer
+        // is held here, so the state is checked, not the time), and a second click sends nothing.
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+
+        await page.route("**/events/*/announce", async (route) => {
+          await gate;
+          await route.continue();
+        });
+        await item.getByRole("button", { name: "Ogłoś", exact: true }).click();
+        await announceQuestion.getByRole("button", { name: "Ogłoś wydarzenie" }).click();
+
+        const announcing = item.getByRole("button", { name: "Ogłaszam…" });
+
+        await expect(announcing).toHaveAttribute("aria-disabled", "true");
+        await expect(item.getByRole("button", { name: "Edytuj" })).toHaveAttribute(
+          "aria-disabled",
+          "true",
+        );
+        await announcing.click();
+        release();
+        await page.unroute("**/events/*/announce");
+
+        // The result stays in the card, and the focus goes to its heading.
+        await expect(status(item, "Wydarzenie ogłoszone.")).toBeVisible();
+        await expect(item.getByText("Ogłoszone", { exact: true })).toBeVisible();
+        await expect(item.getByRole("heading", { name: "Noc Muzeów" })).toBeFocused();
+        expect(announcements).toHaveLength(1);
+
+        // An announced event cannot be deleted, only cancelled.
+        await expect(item.getByRole("button", { name: "Usuń" })).toHaveCount(0);
+
+        await item.getByRole("button", { name: "Odwołaj", exact: true }).click();
 
         const dialog = item.getByRole("dialog", { name: "Odwołać wydarzenie?" });
 
         await expect(dialog.getByText("Odwołania nie cofniesz.")).toBeVisible();
         await dialog.getByRole("button", { name: "Odwołaj wydarzenie" }).click();
-        await expect(status(events, "Wydarzenie odwołane.")).toBeVisible();
-        await expect(item.getByText("Odwołane")).toBeVisible();
+        await expect(status(item, "Wydarzenie odwołane.")).toBeVisible();
+        await expect(item.getByText("Odwołane", { exact: true })).toBeVisible();
+        await expect(item.getByRole("heading", { name: "Noc Muzeów" })).toBeFocused();
         await expect(item.getByRole("button", { name: "Edytuj" })).toHaveCount(0);
+        await expect(item.getByRole("button", { name: "Usuń" })).toHaveCount(0);
+
+        // The scope no longer changes: the places are listed read-only.
+        await item.getByRole("button", { name: `Pokaż miejsca (${MUSEUMS - 1})` }).click();
+        await expect(item.getByRole("checkbox")).toHaveCount(0);
+        await expect(
+          item.getByRole("list").getByRole("listitem").filter({ hasText: "Muzeum 1" }).first(),
+        ).toBeVisible();
+        await item.getByRole("button", { name: "Ukryj miejsca" }).click();
+        await expect(
+          item.getByRole("button", { name: `Pokaż miejsca (${MUSEUMS - 1})` }),
+        ).toBeVisible();
       } else {
         await expect(item.getByRole("button", { name: "Ogłoś" })).toHaveCount(0);
         await expect(events.getByText("Ogłaszanie wydarzeń jest wyłączone.")).toBeVisible();
         await expect(events.getByRole("alert")).toHaveCount(0);
         await expect(item.getByText("Szkic")).toBeVisible();
 
-        // A draft is deleted after a question.
+        // A draft is deleted after a question; the result and the focus are in the section.
         await item.getByRole("button", { name: "Usuń" }).click();
         await item
-          .getByRole("dialog", { name: "Usunąć wydarzenie?" })
-          .getByRole("button", { name: "Usuń wydarzenie" })
+          .getByRole("dialog", { name: "Usunąć szkic?" })
+          .getByRole("button", { name: "Usuń szkic" })
           .click();
-        await expect(status(events, "Wydarzenie usunięte.")).toBeVisible();
+        await expect(status(events, "Szkic usunięty.")).toBeVisible();
         await expect(events.getByTestId("event-item")).toHaveCount(0);
+        await expect(
+          events.getByRole("heading", { name: "Wydarzenia z kartą specjalną" }),
+        ).toBeFocused();
       }
     });
 

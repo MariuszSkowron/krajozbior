@@ -532,7 +532,29 @@ describe("routes of events of a curator", () => {
       });
 
       expect(extended.status).toBe(200);
-      expect((await remove(made)).status).toBe(409);
+
+      const removed = await remove(made);
+
+      expect(removed.status).toBe(409);
+      expect(await removed.json()).toMatchObject({ reason: "event_not_draft" });
+      expect((await statusOf(made.eventId))?.status).toBe("announced");
+    });
+
+    it("refuses to delete an announced event before its start and a cancelled one (only a draft is deleted)", async () => {
+      const announced = await announcedAllPlaces();
+      const removedAnnounced = await remove(announced);
+
+      expect(removedAnnounced.status).toBe(409);
+      expect(await removedAnnounced.json()).toMatchObject({ reason: "event_not_draft" });
+      expect((await statusOf(announced.eventId))?.status).toBe("announced");
+
+      expect((await cancel(announced, { version: announced.version })).status).toBe(200);
+
+      const removedCancelled = await remove(announced);
+
+      expect(removedCancelled.status).toBe(409);
+      expect(await removedCancelled.json()).toMatchObject({ reason: "event_not_draft" });
+      expect((await statusOf(announced.eventId))?.status).toBe("cancelled");
     });
 
     it("refuses to change or cancel an ended event", async () => {

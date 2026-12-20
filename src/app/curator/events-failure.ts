@@ -34,6 +34,7 @@ const REASONS: Readonly<Record<string, string>> = {
   events_disabled: "Ogłaszanie wydarzeń jest wyłączone. Szkic zostaje zapisany.",
   overlapping_event: "W tym czasie kolekcja ma już ogłoszone wydarzenie.",
   event_started: "Wydarzenie już trwa. Możesz tylko przedłużyć jego koniec albo je odwołać.",
+  event_not_draft: "Ogłoszone wydarzenie możesz tylko odwołać.",
   draft_started: "Początek szkicu już minął. Szkic możesz tylko usunąć.",
   event_ended: "Wydarzenie już się skończyło.",
   event_cancelled: "Wydarzenie jest odwołane. Odwołania nie cofniesz.",

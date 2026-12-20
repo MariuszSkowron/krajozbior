@@ -179,7 +179,10 @@ export function canExtendEnd(window: EventWindow, newEndsAt: Date): boolean {
   );
 }
 
-/** A draft may always be deleted; any other event only before it starts (D-E6-10). */
-export function canDeleteEvent(status: EventStatus, phase: EventPhase): boolean {
-  return status === "draft" || phase === "upcoming";
+/**
+ * Only a draft is deleted, at any time (E6, fixes before the first event, P-3). An announced
+ * event was public, so it is only cancelled: the notice of the cancellation reaches the explorers.
+ */
+export function canDeleteEvent(status: EventStatus): boolean {
+  return status === "draft";
 }
