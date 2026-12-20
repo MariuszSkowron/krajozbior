@@ -25,7 +25,7 @@ export const DEFAULT_PREVIEW_IMAGE: PreviewImage = {
   url: "/og-default.jpg",
   width: 1200,
   height: 630,
-  alt: "Zamek w Kórniku i logo Krajozbióru",
+  alt: "Zamek w Kórniku i logo Krajozbioru",
 };
 
 const OG_LONG_SIDE = 1200;

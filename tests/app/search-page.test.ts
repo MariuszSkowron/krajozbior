@@ -64,7 +64,7 @@ describe("the metadata of the search page (SEO PR-A)", () => {
     const all = await meta({});
 
     expect(all.description).toBe(
-      "Kolekcje zamków, cerkwi, synagog, wież i rezerwatów w całej Polsce, według krain i tematów. Każda ma listę miejsc do odwiedzenia.",
+      "Kolekcje zamków, cerkwi, synagog, wież i rezerwatów w całej Polsce, według krain i tematów.",
     );
     expect(all.openGraph).toMatchObject({
       title: "Wszystkie kolekcje — Krajozbiór",
@@ -76,7 +76,7 @@ describe("the metadata of the search page (SEO PR-A)", () => {
     const region = await meta({ region: "malopolskie" });
 
     expect(region.description).toBe(
-      "Województwo małopolskie: kolekcje zamków, cerkwi, wież i innych zabytków, każda z listą miejsc do odwiedzenia.",
+      "Województwo małopolskie: kolekcje zamków, cerkwi, wież i innych ciekawych miejsc.",
     );
     expect(region.openGraph).toMatchObject({ url: "/search?region=malopolskie" });
   });

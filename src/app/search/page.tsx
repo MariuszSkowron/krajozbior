@@ -69,8 +69,8 @@ export async function generateMetadata({
   // The description and the preview describe the list the page points to, never a phrase.
   const description =
     region === undefined
-      ? "Kolekcje zamków, cerkwi, synagog, wież i rezerwatów w całej Polsce, według krain i tematów. Każda ma listę miejsc do odwiedzenia."
-      : `Województwo ${REGION_LABELS[region].toLowerCase()}: kolekcje zamków, cerkwi, wież i innych zabytków, każda z listą miejsc do odwiedzenia.`;
+      ? "Kolekcje zamków, cerkwi, synagog, wież i rezerwatów w całej Polsce, według krain i tematów."
+      : `Województwo ${REGION_LABELS[region].toLowerCase()}: kolekcje zamków, cerkwi, wież i innych ciekawych miejsc.`;
   const canonical = region === undefined ? "/search" : `/search?region=${region}`;
 
   return {
