@@ -4,20 +4,60 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: wydanie konkursowe z 29 listopada 2026 roku jest opisane niżej jako 1.0.0, a `package.json` ma wersję 1.0.0. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu tej zmiany.
+Stan formalny: wydanie konkursowe z 29 listopada 2026 roku jest opisane niżej jako 1.0.0, a `package.json` ma wersję 1.1.0 (wydanie 1.1.0 z 21 grudnia 2026 roku opisano niżej). Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu tej zmiany.
 
 ## [Nieopublikowane]
 
-Zmiany scalone po wydaniu konkursowym, tego samego dnia:
+## [1.1.0] — 2026-12-21
 
-- Dokumentacja dla oceniających po wydaniu: stan z 29 listopada, sprawdzenie w pięć minut i mapa wymogów konkursu (#159).
+Wydanie wdrożone na serwer 21 grudnia 2026 roku. Najważniejsza zmiana to karty legendarne: wydarzenia z kartą specjalną, które kurator ogłasza, a odkrywca zdobywa wizytą na miejscu i znajduje w Skrytce. Do tego nowe wersje regulaminu i polityki prywatności, nowe logo, opisy stron i podgląd linków oraz dużo poprawek zabezpieczeń.
+
+### Dodano
+
+- Karty legendarne, podstawa: baza wydarzeń z kartą specjalną z zasadami dostępu i strażnikami w bazie (#195) oraz przyznawanie karty przy wizycie z dziennym limitem i wykrywaniem niemożliwej podróży (#201).
+- Karty legendarne po stronie odkrywcy: komunikat o karcie po wizycie na miejscu (#202), Skrytka z kartami i scena odsłonięcia karty (#205), karty na stronie kolekcji, w „Moich kolekcjach” i w profilu (#208), pasek wydarzenia na stronie kolekcji i miejsca z zapowiedzią na stronie głównej (#198) oraz ekrany z miejscami dającymi kartę, posiadaczem karty, opisem wydarzenia i Skrytką jako poczekalnią (#227).
+- Karty legendarne po stronie kuratora: ogłaszanie wydarzeń, masowy wybór miejsc i przełącznik (#197), usuwanie tylko szkiców, pytanie przed ogłoszeniem i stan karty po akcji (#225) oraz ostrzeżenia w formularzu wydarzenia: bez nagród za kartę i z oznaczaniem miejsc kultu (#217).
+- Narzędzia operatora do kart: cofanie kart przyznanych przez błąd (#203), tryb polecenia wdrożenia z podglądem liczby i bez hasła w poleceniu (#218), procedura postępowania i spis miejsc wrażliwych w diagnozie (#219). Włączenie ogłaszania wydarzeń z kartą specjalną na serwerze (#223) i pomiar obciążenia przyznawania kart (#206).
+- Regulamin i polityka prywatności w wersji 1.2 przed wprowadzeniem kart, z wykazem zmian przy akceptacji i dostępem do poprzednich wersji (#199); obowiązują od dnia wdrożenia (#200).
+- Miejsce tymczasowo zamknięte: data i komunikat w edytorze kuratora, informacja dla odkrywcy i brak polecania zamkniętych miejsc (#174), z poprawionymi tekstami (#179).
+- Dzienny e-mail dla zespołu o nowych zgłoszeniach problemów z miejscami (#173, #180).
+- Nowe logo w nagłówku i ikonach (#190) oraz emblemat kategorii „Krajozbiór” z nowym znakiem marki (#191).
+- Wyszukiwarki i udostępnianie: plik `robots.txt`, mapa witryny i adresy kanoniczne (#224) oraz opisy stron i podgląd linków po udostępnieniu (#226).
+- Zaplecze roli kuratora: wnioski, decyzje administratora i odebranie roli (#155); dostęp pokazowy do panelu kuratora dla oceniających, nadawany i odbierany jednym poleceniem wdrożenia (#164).
+- Polecenie wypisujące kod logowania konta demo na lokalnym podglądzie, na potrzeby przeglądów w przeglądarce (#181).
+
+### Zmieniono
+
 - Rozmyte tło za zdjęciem na kartach kolekcji i aktualności oraz strona miejsca w dwóch kolumnach, bez wystawania poza okno (#160).
 - Nowy Profil ze Skrytką obok panelu konta, równe pola zdjęć w aktualnościach, miniatury aktualności na Starcie i nowa ikona „Moich kolekcji” w menu (#161).
-- Opis początku projektu i sprawdzone dowody wymogów konkursu w dokumentacji dla oceniających (#162).
 - Pierwsze wdrożenie z klienta połączeń w Windows i sprawdzanie stanu bazy bez fałszywych błędów w dzienniku (#163).
-- Zaplecze roli kuratora: wnioski, decyzje administratora i odebranie roli (#155).
-- Dostęp pokazowy do panelu kuratora dla oceniających, nadawany i odbierany jednym poleceniem wdrożenia (#164).
-- Wersja 1.0.0 w `package.json` i aktualny opis skryptu statusów przeglądu.
+- Lokalne środowisko testowe mówi, na co czeka, i sprawdza pamięć oraz gotowość bazy przed startem (#182).
+- Aktualizacje bibliotek z Dependabota, w tym Next.js do 16.5.3, Storybook 11, Vitest 5.1 i better-auth 1.7.29: #177, #207, #209, #214, #215, #220, #221, #228, #229.
+- Mocniejsze testy: strażnik regulaminu z wyjątkami tras w pliku (#193), test nagłówka kolekcji przyjmujący datę bez zera (#184), porządek w pliku właścicieli kodu (#222).
+
+### Naprawiono
+
+- Nagłówek mieści się w jednym rzędzie na każdej szerokości ekranu (#192).
+- Zasłona karty nie powtarza słowa „Krajozbiór” dla kategorii Krajozbiór (#216).
+- Panel kuratora: bez martwego przycisku „Ogłoś”, z jasną etykietą oznaczenia miejsca i poprawnymi tekstami błędów (#204); prawdziwe komunikaty dla kuratora i zapisana kolekcja po rejestracji ze strony kolekcji (#196).
+- Edytor kuratora i komunikat o zamknięciu miejsca odrzucają niewidoczne znaki (#187).
+- Spójne słowa i czytelniejsze ekrany przy miejscu tymczasowo zamkniętym oraz jeden odczyt stanu dla czytnika ekranu (#179, #180).
+
+### Bezpieczeństwo
+
+- Zapisy wymagają zaakceptowanego regulaminu także po stronie serwera (#188).
+- Akcja serwera wywołana z obcej strony dostaje ciche 403 zamiast błędu 500 w dzienniku (#189).
+- Zmiana roli kończy sesje, a aplikacja sprawdza rolę połączenia z bazą; dodano testy widoków i funkcji bazy (#186).
+- E-mail do administratora przy każdym zalogowaniu na jego konto (#185).
+- Nocne sprzątanie usuwa wygasłe sesje i stare liczniki logowania, zgodnie z polityką prywatności (#183).
+- Usunięte podatności w zależnościach deweloperskich; `npm audit` pokazuje 0 (#194).
+- Aktualizacje Next.js z poprawkami bezpieczeństwa w wersjach 16.5.2 i 16.5.3 (#229, wcześniej #214 i #221).
+
+### Dokumentacja
+
+- Dokumentacja dla oceniających po wydaniu: stan z 29 listopada, sprawdzenie w pięć minut, mapa wymogów konkursu (#159) oraz opis początku projektu z dowodami wymogów (#162).
+- Pełny zapis przeglądu specyfikacji kolejnego epiku i zadania dla oceniających (#172); aktualne zasady stanowisk i testów dla agentów (#166).
+- Wersja 1.1.0 w `package.json`.
 
 ## [1.0.0] — 2026-11-29
 
