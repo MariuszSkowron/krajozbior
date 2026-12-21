@@ -86,16 +86,16 @@ test.describe("aktualności dla gościa", () => {
       await insert(PAST, "event", "", "2020-01-01", null);
       await insert(MARKUP, "guide", MARKUP_BODY, null, null);
       await insert(WITHDRAWN, "guide", "", null, null);
-      // The first editorial place with an address in a published collection of an approved
-      // organization (the public link of a news item, as the read requires; the foreign key needs
-      // the place of the same organization).
-      await client.query(
+      // The first place with an address in a published collection of an approved organization
+      // (the public link of a news item, as the read requires). The foreign key needs the news item
+      // of the same organization as the place: the seed gives addresses only to the places of the
+      // sample collection of the first demo organization, not to editorial ones.
+      const inserted = await client.query(
         `insert into public.news_posts
            (organization_id, slug, kind, title, lead, body, event_starts_on, event_ends_on, status, place_id)
-         select $1, $2, 'event', $3, 'Krótki tekst aktualności testowej.', '', '2099-06-01', null, 'published', pl.id
+         select pl.organization_id, $1, 'event', $2, 'Krótki tekst aktualności testowej.', '', '2099-06-01', null, 'published', pl.id
            from public.places pl
-          where pl.organization_id = $1
-            and pl.address <> ''
+          where pl.address <> ''
             and exists (
               select
                 from public.collection_places cp
@@ -105,8 +105,12 @@ test.describe("aktualności dla gościa", () => {
             )
           order by pl.id
           limit 1`,
-        [org.id, AT_PLACE.slug, AT_PLACE.title],
+        [AT_PLACE.slug, AT_PLACE.title],
       );
+
+      if (inserted.rowCount !== 1) {
+        throw new Error("No public place with an address: run seed:demo first");
+      }
       // Wycofanie wyzwalacz publikacji przepuszcza tylko jako zmianę stanu istniejącego wiersza.
       await client.query("update public.news_posts set status = 'withdrawn' where slug = $1", [
         WITHDRAWN.slug,
