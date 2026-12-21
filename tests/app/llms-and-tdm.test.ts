@@ -72,12 +72,13 @@ describe("TDM reservation (TDMRep)", () => {
   it("is not replaced by a page: no page sets `other` metadata (shallow merge)", () => {
     const found: string[] = [];
     const walk = (directory: string) => {
-      for (const name of readdirSync(directory)) {
-        const path = join(directory, name);
+      // The entry type comes with the listing (no separate stat before the read).
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const path = join(directory, entry.name);
 
-        if (statSync(path).isDirectory()) {
+        if (entry.isDirectory()) {
           walk(path);
-        } else if (/\.tsx?$/.test(name) && /^\s*other:/m.test(readFileSync(path, "utf8"))) {
+        } else if (/\.tsx?$/.test(entry.name) && /^\s*other:/m.test(readFileSync(path, "utf8"))) {
           found.push(path);
         }
       }
