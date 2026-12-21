@@ -6,6 +6,7 @@
 export const EVENT_REFUSALS = [
   "overlapping_event",
   "event_started",
+  "event_not_draft",
   "event_ended",
   "event_cancelled",
   "event_state_changed",
@@ -23,6 +24,7 @@ export type EventRefusal = (typeof EVENT_REFUSALS)[number];
 const BY_CONSTRAINT: Readonly<Record<string, EventRefusal>> = {
   collection_events_overlap: "overlapping_event",
   collection_events_started: "event_started",
+  collection_events_not_draft: "event_not_draft",
   collection_event_places_started: "event_started",
   collection_event_places_cancelled: "event_cancelled",
   collection_events_ended: "event_ended",

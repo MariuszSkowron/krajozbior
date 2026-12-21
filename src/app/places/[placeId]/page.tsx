@@ -14,6 +14,12 @@ import {
   getPublishedCollection,
   getPublishedPlace,
 } from "@/features/catalog/application/public-catalog";
+import {
+  metaDescription,
+  ogCoverDescription,
+  ogDescription,
+  ogImageUrl,
+} from "@/features/catalog/domain/collection-cover";
 import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { closedUntil } from "@/features/catalog/domain/place-availability";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
@@ -31,6 +37,10 @@ import { formatPastVisitDate } from "@/features/visits/domain/past-visit-request
 import { getVisitDeps } from "@/features/visits/infrastructure/visit-deps";
 import { isWantedPlace } from "@/features/want-to-see/application/want-to-see";
 import { getWantToSeeDeps } from "@/features/want-to-see/infrastructure/want-to-see-deps";
+import { listMyHeldEventIds } from "@/features/cards/application/cards";
+import { MY_CARDS_PATH } from "@/features/cards/domain/stash-texts";
+import { getCardsDeps } from "@/features/cards/infrastructure/cards-deps";
+import type { Actor } from "@/features/identity/domain/actor";
 import { getPlaceEvents } from "@/features/events/application/public-events";
 import {
   placeEventNotice,
@@ -39,6 +49,7 @@ import {
 } from "@/features/events/domain/event-notice";
 import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
 import { isEventsAnnounceEnabled, isPlaceReportsEnabled } from "@/lib/config/env";
+import { pageOpenGraph, photoPreviewImage, SITE_DESCRIPTION } from "@/lib/seo/page-metadata";
 import { warsawToday } from "@/lib/time/warsaw-today";
 
 import { EventBars, EventPlaceExcluded } from "../../event-notice/event-bar";
@@ -189,6 +200,7 @@ async function loadVisit(place: PublishedPlace) {
 
     return {
       kind: "explorer",
+      actor,
       progress,
       savedSlugs: new Set(
         place.collections.filter(({ id }) => savedIds.has(id)).map(({ slug }) => slug),
@@ -224,26 +236,98 @@ async function loadEventNotice(
   eventsRead: ReturnType<typeof startEventsRead>,
   audience: EventAudience,
   unavailableUntil: string | null,
+  actor: Actor | null,
 ): Promise<PlaceEventNotice> {
   const view = await eventsRead;
   const now = new Date();
 
-  return view === null
-    ? { kind: "none" }
-    : placeEventNotice(
-        { ...view, closedUntil: closedUntil(unavailableUntil, warsawToday(now)) },
-        {
-          now,
-          announceEnabled: isEventsAnnounceEnabled(),
-          audience,
-        },
-      );
+  if (view === null) {
+    return { kind: "none" };
+  }
+
+  const place = { ...view, closedUntil: closedUntil(unavailableUntil, warsawToday(now)) };
+  const context = { now, announceEnabled: isEventsAnnounceEnabled(), audience };
+  const notice = placeEventNotice(place, context);
+
+  if (notice.kind !== "bars" || actor === null || !context.announceEnabled) {
+    return notice;
+  }
+
+  // The state of the owner (P-2; class PRIV): asked only about the bars that are shown (at most
+  // `EVENT_BARS_LIMIT`), then the bars are built again with it. A failed read leaves the bars as
+  // for a person without the card (R8).
+  const shown = notice.bars.filter((bar) => !bar.cancelled).map((bar) => bar.id);
+
+  if (shown.length === 0) {
+    return notice;
+  }
+
+  try {
+    const answer = await listMyHeldEventIds(actor, shown, getCardsDeps());
+
+    return answer.status === "ok" && answer.value.size > 0
+      ? placeEventNotice({ ...place, held: answer.value }, context)
+      : notice;
+  } catch (error) {
+    logReadFailure("Place held events read", error);
+
+    return notice;
+  }
 }
+
+/** The description of a preview is at most this long (summary together with the credit of the photo). */
+const OG_TOTAL_MAX = 200;
+const PLACE_CREDIT_WORDS = { prefix: "Fot. ", bare: "Zdjęcie" } as const;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const result = await load((await params).placeId);
 
-  return result.status === "ok" ? { title: `${result.value.name} — Krajozbiór` } : {};
+  if (result.status !== "ok") {
+    return {};
+  }
+
+  const place = result.value;
+  const title = `${place.name} — Krajozbiór`;
+  // The address without `?kolekcja=` and `?sprawdz=`: the same place under one address.
+  const path = `/places/${place.id}`;
+  // The description of the page is the description of the place, not the slogan of the site
+  // (every place would show the same text in a search result); a place without one keeps the
+  // slogan from `layout.tsx`.
+  const summary = metaDescription(place.description);
+  const withSummary = summary === "" ? {} : { description: summary };
+  const alternates = { canonical: path };
+  const cover = place.cover;
+  const image = ogImageUrl(process.env.BETTER_AUTH_URL, cover);
+
+  if (cover === null || image === null) {
+    // No photo (or no known public address): the default image of the site.
+    return {
+      title,
+      ...withSummary,
+      alternates,
+      ...pageOpenGraph({ title, description: summary === "" ? SITE_DESCRIPTION : summary, path }),
+    };
+  }
+
+  // The preview carries the credit of the photo (a licence of the CC family requires the author),
+  // as on the page of a collection: the description is shortened so the credit stays whole.
+  const description = ogDescription(
+    place.description,
+    ogCoverDescription(cover, PLACE_CREDIT_WORDS),
+    OG_TOTAL_MAX,
+  );
+
+  return {
+    title,
+    ...withSummary,
+    alternates,
+    ...pageOpenGraph({
+      title,
+      description,
+      path,
+      image: photoPreviewImage(image, cover, cover.altText),
+    }),
+  };
 }
 
 export default async function PlacePage({
@@ -272,6 +356,7 @@ export default async function PlacePage({
     eventsRead,
     visit.kind === "guest" ? "guest" : visit.kind === "explorer" ? "signed_in" : "unknown",
     place.unavailableUntil,
+    visit.kind === "explorer" ? visit.actor : null,
   );
   // The collection the explorer came from (the banner of the start page) names the place number in
   // the head: "Miejsce 1 z 13 · …"; without a known one, the first (alphabetically).
@@ -350,7 +435,9 @@ export default async function PlacePage({
             today={warsawToday(new Date())}
           />
           <PlaceAccessNotice restriction={place.accessRestriction} />
-          {eventNotice.kind === "bars" ? <EventBars bars={eventNotice.bars} /> : null}
+          {eventNotice.kind === "bars" ? (
+            <EventBars bars={eventNotice.bars} heldHref={MY_CARDS_PATH} />
+          ) : null}
           {eventNotice.kind === "excluded" ? (
             <EventPlaceExcluded sentence={eventNotice.sentence} />
           ) : null}

@@ -81,9 +81,19 @@ async function removeCollection(): Promise<void> {
 
   await client.connect();
   try {
+    // Only a draft is deleted (the guard of the time of an event): the cleanup of an announced or
+    // a cancelled event switches the two triggers off for this transaction, as events-notice.spec.ts.
+    await client.query("begin");
+    for (const trigger of ["collection_events_a_time", "collection_events_ab_state"]) {
+      await client.query(`alter table public.collection_events disable trigger ${trigger}`);
+    }
     await client.query("delete from public.collection_events where collection_id = $1", [
       collectionId,
     ]);
+    for (const trigger of ["collection_events_a_time", "collection_events_ab_state"]) {
+      await client.query(`alter table public.collection_events enable trigger ${trigger}`);
+    }
+    await client.query("commit");
     await client.query("delete from public.collection_places where collection_id = $1", [
       collectionId,
     ]);
@@ -146,6 +156,30 @@ const section = (page: Page) => page.getByRole("region", { name: "Wydarzenia z k
 const status = (scope: Locator, text: string) =>
   scope.getByRole("status").filter({ hasText: text });
 
+// Records, at the moment each `<dialog>` is opened with `showModal`, the text of the element its
+// `aria-labelledby` points at (the name a screen reader reads when the window opens).
+async function recordDialogTitles(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __dialogTitles: string[] };
+
+    w.__dialogTitles = [];
+
+    const original = HTMLDialogElement.prototype.showModal;
+
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      const id = this.getAttribute("aria-labelledby");
+
+      w.__dialogTitles.push(
+        (id ? document.getElementById(id)?.textContent : null)?.trim() ?? "(no title)",
+      );
+      original.call(this);
+    };
+  });
+}
+
+const openedWithTitles = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __dialogTitles: string[] }).__dialogTitles);
+
 async function fillNewEvent(page: Page, name: string, offset: number) {
   const events = section(page);
 
@@ -174,6 +208,7 @@ for (const enabled of [false, true]) {
       page,
     }) => {
       test.setTimeout(120_000);
+      await recordDialogTitles(page);
       await signInAsCurator(page);
 
       const editor = `/curator/collections/${collectionId}`;
@@ -251,34 +286,175 @@ for (const enabled of [false, true]) {
 
       // The announcement: not offered while the switch is off, done while it is on.
       if (enabled) {
-        await item.getByRole("button", { name: "Ogłoś" }).click();
-        await expect(status(events, "Wydarzenie ogłoszone.")).toBeVisible();
-        await expect(item.getByText("Ogłoszone")).toBeVisible();
+        // The picker stays open on purpose: it must be gone after the cancellation.
+        await expect(item.getByRole("checkbox").first()).toBeVisible();
 
-        await item.getByRole("button", { name: "Odwołaj" }).click();
+        // The question before the announcement: "Wróć" sends nothing.
+        const announceQuestion = item.getByRole("dialog", { name: "Ogłosić wydarzenie?" });
+        const announcements: string[] = [];
+
+        page.on("request", (request) => {
+          if (request.method() === "POST" && request.url().endsWith("/announce")) {
+            announcements.push(request.url());
+          }
+        });
+
+        await item.getByRole("button", { name: "Ogłoś", exact: true }).click();
+        await expect(announceQuestion).toBeVisible();
+        // The title recorded at the moment of `showModal` is the one of this question: the locator
+        // above retries, so only the record proves the window did not open with the previous one.
+        expect(await openedWithTitles(page)).toEqual(["Ogłosić wydarzenie?"]);
+        await expect(
+          announceQuestion.getByText(
+            "Odkrywcy zobaczą je na stronie kolekcji. Ogłoszonego wydarzenia nie usuniesz, możesz je tylko odwołać.",
+          ),
+        ).toBeVisible();
+        await announceQuestion.getByRole("button", { name: "Wróć" }).click();
+        await expect(announceQuestion).toBeHidden();
+        expect(announcements).toHaveLength(0);
+        await expect(item.getByText("Szkic")).toBeVisible();
+
+        // After the confirmation the whole card is locked until the answer arrives (the answer
+        // is held here, so the state is checked, not the time), and a second click sends nothing.
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+
+        await page.route("**/events/*/announce", async (route) => {
+          await gate;
+          await route.continue();
+        });
+        await item.getByRole("button", { name: "Ogłoś", exact: true }).click();
+        await announceQuestion.getByRole("button", { name: "Ogłoś wydarzenie" }).click();
+
+        const announcing = item.getByRole("button", { name: "Ogłaszam…" });
+
+        await expect(announcing).toHaveAttribute("aria-disabled", "true");
+        await expect(item.getByRole("button", { name: "Edytuj" })).toHaveAttribute(
+          "aria-disabled",
+          "true",
+        );
+        // Playwright treats `aria-disabled` as not enabled, so the click is forced: it sends nothing.
+        await announcing.click({ force: true });
+        release();
+
+        // The result stays in the card.
+        await expect(status(item, "Wydarzenie ogłoszone.")).toBeVisible();
+        await page.unroute("**/events/*/announce");
+        await expect(item.getByText("Ogłoszone", { exact: true })).toBeVisible();
+        // The result is in and the card shows the new state: the focus is on the heading of the card.
+        await expect(item.getByRole("heading", { name: "Noc Muzeów" })).toBeFocused();
+        expect(announcements).toHaveLength(1);
+
+        // An announced event cannot be deleted, only cancelled.
+        await expect(item.getByRole("button", { name: "Usuń" })).toHaveCount(0);
+
+        await item.getByRole("button", { name: "Odwołaj", exact: true }).click();
 
         const dialog = item.getByRole("dialog", { name: "Odwołać wydarzenie?" });
 
+        await expect(dialog).toBeVisible();
+        // Opened for "Ogłoś", "Ogłoś" (confirmed), and now "Odwołaj": each with its own title.
+        expect(await openedWithTitles(page)).toEqual([
+          "Ogłosić wydarzenie?",
+          "Ogłosić wydarzenie?",
+          "Odwołać wydarzenie?",
+        ]);
+        // A destructive question starts on "Wróć".
+        await expect(dialog.getByRole("button", { name: "Wróć" })).toBeFocused();
         await expect(dialog.getByText("Odwołania nie cofniesz.")).toBeVisible();
         await dialog.getByRole("button", { name: "Odwołaj wydarzenie" }).click();
-        await expect(status(events, "Wydarzenie odwołane.")).toBeVisible();
-        await expect(item.getByText("Odwołane")).toBeVisible();
+        await expect(status(item, "Wydarzenie odwołane.")).toBeVisible();
+        await expect(item.getByText("Odwołane", { exact: true })).toBeVisible();
+        await expect(item.getByRole("heading", { name: "Noc Muzeów" })).toBeFocused();
+        // The picker of places is gone with the cancellation, the button too.
+        await expect(item.getByRole("checkbox")).toHaveCount(0);
+        await expect(item.getByRole("button", { name: "Zapisz miejsca" })).toHaveCount(0);
+        await expect(item.getByRole("button", { name: "Miejsca", exact: true })).toHaveCount(0);
         await expect(item.getByRole("button", { name: "Edytuj" })).toHaveCount(0);
+        await expect(item.getByRole("button", { name: "Usuń" })).toHaveCount(0);
+
+        // The scope no longer changes: the places are listed read-only.
+        await item.getByRole("button", { name: `Pokaż miejsca (${MUSEUMS - 1})` }).click();
+        await expect(item.getByRole("checkbox")).toHaveCount(0);
+        await expect(
+          item.getByRole("list").getByRole("listitem").filter({ hasText: "Muzeum 1" }).first(),
+        ).toBeVisible();
+        await item.getByRole("button", { name: "Ukryj miejsca" }).click();
+        await expect(
+          item.getByRole("button", { name: `Pokaż miejsca (${MUSEUMS - 1})` }),
+        ).toBeVisible();
       } else {
         await expect(item.getByRole("button", { name: "Ogłoś" })).toHaveCount(0);
         await expect(events.getByText("Ogłaszanie wydarzeń jest wyłączone.")).toBeVisible();
         await expect(events.getByRole("alert")).toHaveCount(0);
         await expect(item.getByText("Szkic")).toBeVisible();
 
-        // A draft is deleted after a question.
+        // A draft is deleted after a question; the result and the focus are in the section.
         await item.getByRole("button", { name: "Usuń" }).click();
-        await item
-          .getByRole("dialog", { name: "Usunąć wydarzenie?" })
-          .getByRole("button", { name: "Usuń wydarzenie" })
-          .click();
-        await expect(status(events, "Wydarzenie usunięte.")).toBeVisible();
+        const deleteQuestion = item.getByRole("dialog", { name: "Usunąć szkic?" });
+
+        await expect(deleteQuestion.getByRole("button", { name: "Wróć" })).toBeFocused();
+        await deleteQuestion.getByRole("button", { name: "Usuń szkic" }).click();
+        await expect(status(events, "Szkic usunięty.")).toBeVisible();
         await expect(events.getByTestId("event-item")).toHaveCount(0);
+        await expect(
+          events.getByRole("heading", { name: "Wydarzenia z kartą specjalną" }),
+        ).toBeFocused();
       }
+    });
+
+    test("the lock of the card goes off after 10 s without the refreshed data, the focus stays", async ({
+      page,
+    }) => {
+      test.skip(!enabled, "needs announcing switched on");
+      test.setTimeout(120_000);
+      // The clock is installed before the page loads, so the timer of the lock is a fake one.
+      await page.clock.install();
+      await signInAsCurator(page);
+      await page.goto(`/curator/collections/${collectionId}`);
+      await waitForHydration(page);
+
+      const events = section(page);
+      const form = await fillNewEvent(page, "Noc Zegara", 45);
+
+      await form.getByRole("button", { name: "Zapisz szkic" }).click();
+      await expect(status(events, "Zapisano szkic wydarzenia")).toBeVisible();
+
+      const item = events.getByTestId("event-item").filter({ hasText: "Noc Zegara" });
+
+      await item.getByRole("button", { name: "Miejsca" }).click();
+      await item.getByRole("checkbox", { name: /^Muzeum 1\b/ }).check();
+      await item.getByRole("button", { name: "Zapisz miejsca" }).click();
+      await expect(item.getByText("Wybrane miejsca: 1.")).toBeVisible();
+
+      // The answer of the server is faked (204), so the event keeps its version: the refreshed data
+      // never shows a new state, and only the 10 s limit can take the lock off.
+      await page.route("**/events/*/announce", (route) => route.fulfill({ status: 204 }));
+      await item.getByRole("button", { name: "Ogłoś", exact: true }).click();
+      await item
+        .getByRole("dialog", { name: "Ogłosić wydarzenie?" })
+        .getByRole("button", { name: "Ogłoś wydarzenie" })
+        .click();
+
+      // The answer of the server is in, the new data is not: the card stays locked.
+      await expect(status(item, "Wydarzenie ogłoszone.")).toBeVisible();
+      await expect(item.getByRole("button", { name: "Edytuj" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+
+      await page.clock.fastForward(10_000);
+
+      // After the limit the lock only goes off; the focus is not moved to the heading.
+      await expect(item.getByRole("button", { name: "Edytuj" })).not.toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await expect(item.getByRole("heading", { name: "Noc Zegara" })).not.toBeFocused();
+
+      await page.unrouteAll({ behavior: "ignoreErrors" });
     });
 
     test("accessibility of the panel with the form and the choice of places, in both themes", async ({

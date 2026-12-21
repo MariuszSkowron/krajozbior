@@ -8,6 +8,7 @@ import type { PlaceThumb as PlaceThumbData } from "@/features/catalog/applicatio
 import { CARDS_IN_COLLECTION_TEXTS } from "@/features/cards/domain/stash-texts";
 import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { closedBadge } from "@/features/catalog/domain/place-availability";
+import { EVENT_PLACE_CARD_MARK } from "@/features/events/domain/event-notice";
 
 import styles from "./album.module.css";
 import { PlaceThumb } from "./place-thumb";
@@ -22,6 +23,8 @@ export type TilePlace = {
   closedUntil?: string | null;
   /** Odkrywca ma tu legendarną kartę (E6-5): kafelek dostaje znak z tekstem. Tylko dla właściciela karty. */
   legendaryCard?: boolean;
+  /** Wizyta tu da kartę wiodącego wydarzenia (P-1): znak „Daje kartę”, ten sam styl, sam tekst. */
+  eventCard?: boolean;
 };
 
 // Stan miejsca dla odkrywcy: odwiedzone na miejscu, z przeszłości albo jeszcze nie. Gość nie ma
@@ -111,6 +114,11 @@ export function PlaceTile({
         {place.legendaryCard === true ? (
           <span className={styles.legendaryMark} data-testid="place-legendary-mark">
             {CARDS_IN_COLLECTION_TEXTS.placeMark}
+          </span>
+        ) : null}
+        {place.eventCard === true ? (
+          <span className={styles.legendaryMark} data-testid="place-event-card-mark">
+            {EVENT_PLACE_CARD_MARK}
           </span>
         ) : null}
         {note === undefined ? null : <span className={styles.stateRow}>{note}</span>}

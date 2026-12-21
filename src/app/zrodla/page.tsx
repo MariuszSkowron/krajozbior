@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { pageOpenGraph } from "@/lib/seo/page-metadata";
+
 import { DocumentToc } from "../legal/document-toc";
 import styles from "./zrodla.module.css";
 
@@ -15,8 +17,15 @@ const TOC_ITEMS = [
 // Strona „Źródła danych” (spec kolekcji właściciela, 5.7): publiczna, bez logowania. Mówi, skąd
 // pochodzą dane o miejscach, na jakich licencjach i że wydawcy danych nie odpowiadają za
 // aplikację. Opis dotyczy rodzajów źródeł; podpis konkretnego miejsca stoi na jego stronie.
+const TITLE = "Źródła danych — Krajozbiór";
+const DESCRIPTION =
+  "Skąd pochodzą dane o miejscach: rejestr zabytków NID, Wikidane, OpenStreetMap, Wikipedia i Wikimedia Commons, z licencjami.";
+
 export const metadata: Metadata = {
-  title: "Źródła danych — Krajozbiór",
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/zrodla" },
+  ...pageOpenGraph({ title: TITLE, description: DESCRIPTION, path: "/zrodla" }),
 };
 
 // Miesiąc pobrania danych ze źródeł. Aktualizuj tę stałą przy każdym wgraniu nowych danych

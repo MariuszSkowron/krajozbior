@@ -43,6 +43,12 @@ describe("describeEventFailure", () => {
     );
   });
 
+  it("says that an announced event can only be cancelled when a delete is refused", () => {
+    expect(describeEventFailure(409, { reason: "event_not_draft" }).message).toBe(
+      "Ogłoszone wydarzenie możesz tylko odwołać.",
+    );
+  });
+
   it("keeps the text of a running event for an announced one", () => {
     expect(describeEventFailure(409, { reason: "event_started" }).message).toContain("trwa");
   });

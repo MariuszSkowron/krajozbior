@@ -178,7 +178,10 @@ describe("a legal page", () => {
 
   it("is open to search engines: version 1.1 is final, so there is no noindex", () => {
     for (const page of LEGAL_PAGES) {
-      expect(legalMetadata(page.slug)).toEqual({ title: `${page.title} — Krajozbiór` });
+      expect(legalMetadata(page.slug)).toEqual({
+        title: `${page.title} — Krajozbiór`,
+        alternates: { canonical: page.path },
+      });
     }
   });
 });

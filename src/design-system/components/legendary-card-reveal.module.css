@@ -226,6 +226,18 @@
   border: 0;
 }
 
+/* Widoczny region ogłoszeń (`statusText`): zdanie pod kartą, nad przyciskami. Pusty zostaje w
+   drzewie dla czytnika, ale nie zajmuje wiersza ani odstępu. */
+.status {
+  margin: 0;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.status:empty {
+  position: absolute;
+}
+
 /*
  * Ograniczony ruch wymuszony atrybutem (historie i testy): ta sama reguła co w theme.css, bez
  * emulacji w przeglądarce. Karta pokazuje stan końcowy od razu, z nieruchomym wzorem.

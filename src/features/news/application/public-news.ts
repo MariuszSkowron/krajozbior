@@ -6,7 +6,7 @@ import {
   isNewsSlug,
   type NewsFilter,
 } from "../domain/news-view";
-import type { NewsReadDeps, PublicNewsCard, PublicNewsItem } from "./news-read-types";
+import type { NewsReadDeps, PublicNewsCard, PublicNewsItem, SitemapNews } from "./news-read-types";
 
 // The public reading of news (E7-R3). Always the guest context (D-T4): a signed-in
 // curator or administrator gets exactly what a guest gets, so no draft, no withdrawn
@@ -47,6 +47,14 @@ export async function listLatestNews(
   const rows = await deps.withGuestContext((tx) => deps.repository.listPublished(tx, null, limit));
 
   return rows.map((row) => ({ ...row, verification: verificationOf(row.organization.slug) }));
+}
+
+/** Addresses of all published items for the sitemap (guest context, newest first, at most `limit`). */
+export async function listSitemapNews(
+  limit: number,
+  deps: NewsReadDeps,
+): Promise<readonly SitemapNews[]> {
+  return deps.withGuestContext((tx) => deps.repository.listSitemap(tx, limit));
 }
 
 export type PublicNewsResult =

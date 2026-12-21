@@ -6,6 +6,8 @@ import "@/design-system/tokens/tokens.css";
 import "@/design-system/theme/theme.css";
 
 import { Logo } from "@/design-system/components/logo";
+import { pageOpenGraph, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo/page-metadata";
+import { siteUrl } from "@/lib/site-url";
 
 import styles from "./app-shell.module.css";
 import { geist, geistMono, instrumentSerif } from "./fonts";
@@ -19,11 +21,18 @@ import { requestTheme, themeColor } from "./shell/theme";
 import { ThemeSwitch } from "./shell/theme-switch";
 import { shellAccount } from "./shell/shell-account";
 
-export const metadata: Metadata = {
-  title: "Krajozbiór",
-  description:
-    "Zbuduj własną mapę Polski: zamki, wieże, synagogi i cerkwie w gotowych kolekcjach. Zapisuj miejsca, które Cię zachwyciły.",
-};
+// `metadataBase` turns the relative addresses of the pages (`alternates.canonical`) into absolute
+// ones. It is read at run time (the image is built without the setting), hence a function.
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: new URL(siteUrl()),
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    // The preview of a link for the pages that set none of their own (legal texts, login); the
+    // pages with a preview of their own replace it (shallow merge), through the same function.
+    ...pageOpenGraph({ title: SITE_NAME, description: SITE_DESCRIPTION }),
+  };
+}
 
 // The bar colour of the browser follows the theme cookie, so the viewport is dynamic.
 export async function generateViewport(): Promise<Viewport> {

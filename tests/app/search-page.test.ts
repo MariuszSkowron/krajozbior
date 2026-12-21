@@ -29,7 +29,66 @@ vi.mock("next/form", async () => {
   };
 });
 
-const { default: SearchPage } = await import("@/app/search/page");
+const { default: SearchPage, generateMetadata } = await import("@/app/search/page");
+
+describe("the metadata of the search page (SEO PR-A)", () => {
+  const meta = (params: Record<string, string>) =>
+    generateMetadata({ searchParams: Promise.resolve(params) });
+
+  it("is indexed without a phrase and points to its own address", async () => {
+    const metadata = await meta({});
+
+    expect(metadata.alternates?.canonical).toBe("/search");
+    expect(metadata.robots).toBeUndefined();
+  });
+
+  it("keeps a region list as its own page", async () => {
+    const metadata = await meta({ region: "pomorskie" });
+
+    expect(metadata.alternates?.canonical).toBe("/search?region=pomorskie");
+    expect(metadata.robots).toBeUndefined();
+  });
+
+  it("keeps the results of a phrase out of search results but follows their links", async () => {
+    const metadata = await meta({ q: "zamek", region: "pomorskie" });
+
+    expect(metadata.robots).toEqual({ index: false, follow: true });
+    expect(metadata.alternates?.canonical).toBe("/search?region=pomorskie");
+  });
+
+  it("ignores an unknown region in the canonical address", async () => {
+    expect((await meta({ region: "nie-ma" })).alternates?.canonical).toBe("/search");
+  });
+
+  it("has its own description and a preview (SEO PR-B), not the slogan of the site", async () => {
+    const all = await meta({});
+
+    expect(all.description).toBe(
+      "Kolekcje zamków, cerkwi, synagog, wież i rezerwatów w całej Polsce, według krain i tematów.",
+    );
+    expect(all.openGraph).toMatchObject({
+      title: "Wszystkie kolekcje — Krajozbiór",
+      description: all.description,
+      url: "/search",
+      images: [{ url: "/og-default.jpg" }],
+    });
+
+    const region = await meta({ region: "malopolskie" });
+
+    expect(region.description).toBe(
+      "Województwo małopolskie: kolekcje zamków, cerkwi, wież i innych ciekawych miejsc.",
+    );
+    expect(region.openGraph).toMatchObject({ url: "/search?region=malopolskie" });
+  });
+
+  it("describes the list, not the phrase, on a page of results", async () => {
+    const metadata = await meta({ q: "zamek" });
+
+    expect(metadata.title).toBe("Wyniki dla „zamek” — Krajozbiór");
+    expect(metadata.description).not.toContain("zamek");
+    expect(metadata.openGraph?.url).toBe("/search");
+  });
+});
 
 function card(title: string, kind: "land" | "theme", extra: Record<string, unknown> = {}) {
   return {

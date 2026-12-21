@@ -916,6 +916,39 @@ export const postgresCatalogRepository: CatalogRepository = {
     return rows.map(toRecentCollection);
   },
 
+  async listSitemapCollections(tx: TransactionContext, limit) {
+    const rows = await tx.em.execute<
+      { slug: string; updatedAt: Date | string; region: string; extraRegions: unknown }[]
+    >(
+      `select c.slug, c.updated_at as "updatedAt", c.region, c.extra_regions as "extraRegions"
+         from public.collections c
+         join public.organizations o on o.id = c.organization_id
+        where ${publishedCollection}
+        order by c.slug
+        limit ?`,
+      [limit],
+    );
+
+    return rows.map(({ slug, updatedAt, region, extraRegions }) => ({
+      slug,
+      updatedAt: new Date(updatedAt),
+      regions: knownRegions([region, ...knownRegions(extraRegions)]),
+    }));
+  },
+
+  async listSitemapPlaces(tx: TransactionContext, limit) {
+    const rows = await tx.em.execute<{ id: string; updatedAt: Date | string }[]>(
+      `select p.id, p.updated_at as "updatedAt"
+         from public.places p
+        where ${placeInPublicCollection}
+        order by p.id
+        limit ?`,
+      [limit],
+    );
+
+    return rows.map(({ id, updatedAt }) => ({ id, updatedAt: new Date(updatedAt) }));
+  },
+
   async listCollectionsPublishedSince(tx: TransactionContext, since, limit) {
     const rows = await tx.em.execute<(CollectionCardRow & { firstPublishedAt: Date | string })[]>(
       `select ${collectionCardColumns}, c.first_published_at as "firstPublishedAt"

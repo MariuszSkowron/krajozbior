@@ -171,16 +171,124 @@ describe("public reading of events with a special card", () => {
       const events = await listCollectionEvents(made.collectionId, deps());
 
       expect(ids(events)).toEqual([eventId]);
-      // Nothing of the organization, the version, the attendance or the scope.
+      // Nothing of the organization, the version or the attendance; the scope reaches the page as
+      // the places that give the card (D-W11-1, D-W11-2), the description as it was written.
       expect(Object.keys(events[0]!).sort()).toEqual([
+        "cardPlaceIds",
+        "description",
         "endsAt",
         "id",
         "name",
+        "scope",
         "startsAt",
         "status",
       ]);
       expect(events[0]!.startsAt).toBeInstanceOf(Date);
       expect(events[0]!.status).toBe("announced");
+      expect(events[0]!.scope).toBe("all_places");
+      expect(events[0]!.description).toBeNull();
+      expect([...(events[0]!.cardPlaceIds ?? [])].sort()).toEqual([...made.placeIds].sort());
+    });
+
+    it("gives the description and the places of the scope of an announced event (selected places)", async () => {
+      const made = await collectionOf(curA, orgA, 4);
+      const [first, second] = made.placeIds;
+      const eventId = await newEvent(curA, made, orgA, {
+        scope: "selected_places",
+        places: [first!, second!],
+      });
+
+      await as(
+        curA,
+        `update public.collection_events set description = ?, version = version + 1
+          where id = ? returning id`,
+        ["Spacer z latarnią\nZbiórka przy bramie", eventId],
+      );
+
+      const [event] = await listCollectionEvents(made.collectionId, deps());
+
+      expect(event?.scope).toBe("selected_places");
+      expect(event?.description).toBe("Spacer z latarnią\nZbiórka przy bramie");
+      expect([...(event?.cardPlaceIds ?? [])].sort()).toEqual([first, second].sort());
+    });
+
+    it("leaves a marked place and a place that left the collection out of the places that give the card, with both scopes", async () => {
+      const made = await collectionOf(curA, orgA, 4);
+      const [worship, left, plain, other] = made.placeIds;
+      const selected = await newEvent(curA, made, orgA, {
+        scope: "selected_places",
+        places: [worship!, left!, plain!],
+      });
+      const all = await newEvent(curA, made, orgA, {
+        scope: "all_places",
+        starts: "3 days",
+        ends: "74 hours",
+      });
+
+      await as(curA, `update public.places set event_exclusion = 'worship' where id = ?`, [
+        worship,
+      ]);
+      await as(
+        curA,
+        `delete from public.collection_places where collection_id = ? and place_id = ?`,
+        [made.collectionId, left],
+      );
+
+      const events = await listCollectionEvents(made.collectionId, deps());
+      const cardPlaces = (id: string) =>
+        [...(events.find((event) => event.id === id)?.cardPlaceIds ?? [])].sort();
+
+      expect(cardPlaces(selected)).toEqual([plain]);
+      expect(cardPlaces(all)).toEqual([plain, other].sort());
+    });
+
+    it("gives neither a scope nor a description nor places for a cancelled event", async () => {
+      const made = await collectionOf(curA, orgA, 2);
+      const eventId = await newEvent(curA, made, orgA, {
+        scope: "selected_places",
+        places: [made.placeIds[0]!],
+      });
+
+      await as(
+        curA,
+        `update public.collection_events set description = 'Opis', version = version + 1
+          where id = ? returning id`,
+        [eventId],
+      );
+      await cancel(curA, eventId);
+
+      const [event] = await listCollectionEvents(made.collectionId, deps());
+
+      expect(event).toMatchObject({
+        status: "cancelled",
+        scope: null,
+        description: null,
+        cardPlaceIds: null,
+      });
+    });
+
+    it("never reads the scope or the description of a draft, also in the context of its curator", async () => {
+      const made = await collectionOf(curA, orgA, 2);
+
+      await newEvent(curA, made, orgA, {
+        announce: false,
+        scope: "selected_places",
+        places: [made.placeIds[0]!],
+      });
+
+      // The page reads as a guest: the draft of the own organization is not in the answer.
+      expect(await listCollectionEvents(made.collectionId, deps())).toEqual([]);
+      expect(
+        await runInUserContext(app.em, asActor(curA), (tx) =>
+          postgresEventsReadRepository.listCollectionEvents(
+            tx,
+            made.collectionId,
+            new Date(),
+            3,
+            1,
+          ),
+        ),
+      ).toEqual([]);
     });
 
     it("hides a draft from a guest, from the curator of another organization and from an explorer", async () => {
@@ -241,6 +349,33 @@ describe("public reading of events with a special card", () => {
 
       expect(ids(events)).toEqual([cancelled, running].sort());
       expect(events.find((event) => event.id === cancelled)!.status).toBe("cancelled");
+    });
+
+    it("keeps an announced event on the list when three cancelled ones start earlier (Q5)", async () => {
+      const made = await collectionOf(curA, orgA);
+      const earlier: string[] = [];
+
+      // Announced events of a collection do not overlap: one hour each, an hour apart.
+      for (let index = 0; index < 3; index += 1) {
+        earlier.push(
+          await newEvent(curA, made, orgA, {
+            starts: `${index * 2 + 1} hours`,
+            ends: `${index * 2 + 2} hours`,
+          }),
+        );
+      }
+
+      const announced = await newEvent(curA, made, orgA, { starts: "3 days", ends: "74 hours" });
+
+      for (const eventId of earlier) {
+        await cancel(curA, eventId);
+      }
+
+      const events = await listCollectionEvents(made.collectionId, deps());
+
+      // The announced event is first, then at most one cancelled event: the nearest.
+      expect(events.map((event) => event.id)).toEqual([announced, earlier[0]]);
+      expect(events.map((event) => event.status)).toEqual(["announced", "cancelled"]);
     });
 
     it("answers an address that is not an id with nothing and never reads", async () => {
@@ -309,6 +444,31 @@ describe("public reading of events with a special card", () => {
       const marked = await getPlaceEvents(first!, deps());
 
       expect(marked?.events.length).toBe(12);
+    });
+
+    it("keeps an announced event on the list when twelve cancelled ones start earlier (Q5)", async () => {
+      const made = await collectionOf(curA, orgA, 2);
+      const earlier: string[] = [];
+
+      for (let index = 0; index < 12; index += 1) {
+        earlier.push(
+          await newEvent(curA, made, orgA, {
+            starts: `${index * 2 + 1} hours`,
+            ends: `${index * 2 + 2} hours`,
+          }),
+        );
+      }
+
+      const announced = await newEvent(curA, made, orgA, { starts: "5 days", ends: "122 hours" });
+
+      for (const eventId of earlier) {
+        await cancel(curA, eventId);
+      }
+
+      const view = await getPlaceEvents(made.placeIds[0]!, deps());
+
+      expect(view?.events.map((event) => event.id)).toEqual([announced, earlier[0]]);
+      expect(view?.events.map((event) => event.status)).toEqual(["announced", "cancelled"]);
     });
 
     it("returns the mark of the place and no event of a collection the place is not in", async () => {

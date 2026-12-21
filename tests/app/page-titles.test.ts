@@ -28,8 +28,22 @@ vi.mock("@/app/request-organizations", () => ({ getApprovedOrganizations: async 
 vi.mock("@/features/catalog/infrastructure/catalog-deps", () => ({ getCatalogDeps: () => ({}) }));
 
 describe("tab titles", () => {
+  it("@/app/layout has the title „Krajozbiór” and the public address as metadataBase", async () => {
+    const { generateMetadata } = await import("@/app/layout");
+    const metadata = generateMetadata();
+
+    expect(metadata.title).toBe("Krajozbiór");
+    expect(metadata.metadataBase).toBeInstanceOf(URL);
+    // The preview of a link for the pages without one of their own (legal texts, login).
+    expect(metadata.openGraph).toMatchObject({
+      siteName: "Krajozbiór",
+      locale: "pl_PL",
+      images: [{ url: "/og-default.jpg", width: 1200, height: 630 }],
+    });
+    expect(metadata.openGraph).not.toHaveProperty("url");
+  }, 30_000);
+
   it.each([
-    ["@/app/layout", "Krajozbiór"],
     ["@/app/not-found", "Nie znaleziono — Krajozbiór"],
     ["@/app/regulamin/page", "Regulamin — Krajozbiór"],
     ["@/app/polityka-prywatnosci/page", "Polityka prywatności — Krajozbiór"],

@@ -65,6 +65,15 @@ describe("news list page", () => {
     expect(listPage.metadata).toMatchObject({ title: "Aktualności — Krajozbiór" });
   });
 
+  it("has a preview of its own link with the default image (SEO PR-B)", () => {
+    expect(listPage.metadata.openGraph).toMatchObject({
+      title: "Aktualności — Krajozbiór",
+      description: "Nowości od Krajozbioru i organizacji, które prowadzą kolekcje.",
+      url: "/news",
+      images: [{ url: "/og-default.jpg" }],
+    });
+  });
+
   it("shows the subtitle of the editorial version, the filters and the count", async () => {
     mocks.list.mockResolvedValue([card(), card({ slug: "drugi", title: "Drugi" })]);
 
@@ -353,7 +362,7 @@ describe("news item page", () => {
     expect(mocks.logFailure).toHaveBeenCalledWith("Public news read", expect.any(Error));
   });
 
-  it("builds the metadata of an article from the title and the lead, without a canonical address", async () => {
+  it("builds the metadata of an article from the title and the lead, with a canonical address", async () => {
     mocks.item.mockResolvedValue({ status: "ok", value: full({ title: "Jak zbierać" }) });
 
     const metadata = await itemPage.generateMetadata({ params: Promise.resolve({ slug: next() }) });
@@ -367,9 +376,71 @@ describe("news item page", () => {
         description: "Krótki tekst.",
         locale: "pl_PL",
         publishedTime: "2026-11-20T10:00:00.000Z",
+        siteName: "Krajozbiór",
+        url: expect.stringMatching(/^\/news\//),
+        // Without a photo: the default image of the site (SEO PR-B).
+        images: [{ url: "/og-default.jpg", width: 1200, height: 630 }],
       },
+      twitter: { card: "summary_large_image", description: "Krótki tekst." },
     });
-    expect(metadata.alternates).toBeUndefined();
+    expect(metadata.alternates).toEqual({ canonical: "/news/jak-zbierac" });
+  });
+
+  it("uses the photo of the item in the preview, with its credit on the card of X", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://krajozbior.example");
+    mocks.item.mockResolvedValue({
+      status: "ok",
+      value: full({
+        cover: {
+          photoId: "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b",
+          width: 1600,
+          height: 900,
+          altText: "Latarnia nad morzem",
+          authorText: "Fikcyjny Autor",
+          sourceKind: "commons_import",
+          licenseLabel: "CC BY 4.0",
+        },
+      }),
+    });
+
+    const metadata = await itemPage.generateMetadata({ params: Promise.resolve({ slug: next() }) });
+
+    vi.unstubAllEnvs();
+    expect(metadata.openGraph?.images).toEqual([
+      {
+        url: "https://krajozbior.example/media/p/0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b/og",
+        width: 1200,
+        height: 675,
+        alt: "Latarnia nad morzem",
+      },
+    ]);
+    expect(metadata.twitter).toMatchObject({
+      description: "Okładka: fot. Fikcyjny Autor, CC BY 4.0, Wikimedia Commons",
+    });
+  });
+
+  it("keeps the default image when the item has a photo but the site does not know its address", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "");
+    mocks.item.mockResolvedValue({
+      status: "ok",
+      value: full({
+        cover: {
+          photoId: "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b",
+          width: 1600,
+          height: 900,
+          altText: "Latarnia",
+          authorText: "A",
+          sourceKind: "own",
+          licenseLabel: "CC BY 4.0",
+        },
+      }),
+    });
+
+    const metadata = await itemPage.generateMetadata({ params: Promise.resolve({ slug: next() }) });
+
+    vi.unstubAllEnvs();
+    expect(metadata.openGraph?.images).toMatchObject([{ url: "/og-default.jpg" }]);
+    expect(metadata.twitter).toMatchObject({ description: "Krótki tekst." });
   });
 
   it("gives default metadata, not an error, when the item is missing or the read fails", async () => {

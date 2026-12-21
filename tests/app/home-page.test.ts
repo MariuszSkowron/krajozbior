@@ -65,7 +65,26 @@ vi.mock("next/server", () => ({ connection: mocks.connection }));
 // The save button of the nudge is a client component; here it only has to render.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-const { default: HomePage } = await import("@/app/page");
+const { default: HomePage, metadata: homeMetadata } = await import("@/app/page");
+
+describe("the metadata of the home page (SEO PR-A, PR-B)", () => {
+  it("points to the address without parameters", () => {
+    expect(homeMetadata.alternates?.canonical).toBe("/");
+  });
+
+  it("has a title with the words people search for, and a preview with the default image", () => {
+    expect(homeMetadata.title).toBe("Krajozbiór — kolekcje zabytków i ciekawych miejsc w Polsce");
+    expect(homeMetadata.openGraph).toMatchObject({
+      type: "website",
+      siteName: "Krajozbiór",
+      locale: "pl_PL",
+      url: "/",
+      title: "Krajozbiór — kolekcje zabytków i ciekawych miejsc w Polsce",
+      images: [{ url: "/og-default.jpg", width: 1200, height: 630 }],
+    });
+    expect(homeMetadata.twitter).toMatchObject({ card: "summary_large_image" });
+  });
+});
 
 const id = "11111111-1111-4111-8111-111111111111";
 
@@ -211,7 +230,7 @@ describe("announcement of events with a special card (E6-2)", () => {
     expect(section).toContain("poniedziałek, 23 listopada, 10:00–18:00");
     expect(section).toContain('href="/collections/wiezyce"');
     expect(section).toContain(
-      "Zaloguj się ponownie w tygodniu przed wydarzeniem, a wizytę potwierdzisz bez czekania na kod.",
+      "Przed wydarzeniem zaloguj się ponownie: na miejscu nie poczekasz na kod z e-maila.",
     );
     // Facts only: no countdown and no pressure.
     expect(section).not.toMatch(/ostatnia szansa|zostało|pozostało/i);
@@ -233,7 +252,7 @@ describe("announcement of events with a special card (E6-2)", () => {
     const html = await render();
 
     expect(html).toContain("Noc Muzeów");
-    expect(html).not.toContain("Zaloguj się ponownie w tygodniu");
+    expect(html).not.toContain("Przed wydarzeniem zaloguj się ponownie");
   });
 
   it("invites to sign in again once when one event runs and another is still to come", async () => {
@@ -253,7 +272,7 @@ describe("announcement of events with a special card (E6-2)", () => {
     });
 
     const html = await render();
-    const sentence = "Zaloguj się ponownie w tygodniu przed wydarzeniem";
+    const sentence = "Przed wydarzeniem zaloguj się ponownie";
 
     expect(html).toContain("Dni Wieżyc");
     expect(html).toContain("Noc Muzeów");

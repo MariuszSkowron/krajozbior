@@ -473,8 +473,9 @@ export async function deleteEvent(
   }
 
   return inEvent<null>(admitted.actor, collectionId, eventId, deps, async ({ tx, event }) => {
-    if (!canDeleteEvent(event.status, eventPhase(event, deps.now()))) {
-      return conflict("event_started");
+    // The status comes first: a running or an upcoming announced event gets the same refusal.
+    if (!canDeleteEvent(event.status)) {
+      return conflict("event_not_draft");
     }
 
     const deleted = await deps.events.deleteEvent(tx, event.id);

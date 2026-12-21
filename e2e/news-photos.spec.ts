@@ -563,8 +563,22 @@ test.describe("aktualności ze zdjęciami", () => {
     await context.close();
   });
 
-  test("podgląd linku wpisu ma og:image tylko ze zdjęciem", async ({ page }) => {
+  test("podgląd linku wpisu bez zdjęcia ma obraz domyślny, a ze zdjęciem — zdjęcie", async ({
+    page,
+    baseURL,
+  }) => {
     await page.goto(`/news/${NO_PHOTO.slug}`);
-    await expect(page.locator('meta[property="og:image"]')).toHaveCount(0);
+    await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+      "content",
+      `${baseURL}/og-default.jpg`,
+    );
+
+    await page.goto(`/news/${WITH_PHOTO.slug}`);
+    await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
+    await expect(page.locator('meta[property="og:image"]')).not.toHaveAttribute(
+      "content",
+      `${baseURL}/og-default.jpg`,
+    );
   });
 });

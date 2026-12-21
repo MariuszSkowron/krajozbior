@@ -35,6 +35,26 @@ export type StashCardRow = Readonly<{
   placeId: string | null;
 }>;
 
+/** A sealed card of the waiting room (Q2) before the collection is looked at as a guest. */
+export type SealedCardRow = StashCardRow & Readonly<{ collectionId: string | null }>;
+
+/**
+ * A card that waits in the stash (D-W11-11, D-W11-12). `collectionSlug` is the address of the
+ * collection the card came from while that collection is public; otherwise `null` (withdrawn,
+ * removed, organization suspended, or the card has no collection any more).
+ */
+export type SealedCard = StashCard & Readonly<{ collectionSlug: string | null }>;
+
+export type SealedStash = Readonly<{
+  /** Newest first, at most MAX_CARDS_LISTED, sealed only. */
+  cards: readonly SealedCard[];
+  /** More sealed cards exist than are listed. */
+  truncated: boolean;
+}>;
+
+/** Only numbers (E6-Q17): all the cards of the account, and those that are still sealed. */
+export type CardCounts = Readonly<{ total: number; sealed: number }>;
+
 /** What the guest context says about a place of a card: it is public, with its first photo. */
 export type PublicPlaceOfCard = Readonly<{ cover: PlaceCover | null }>;
 
@@ -61,8 +81,30 @@ export interface CardsRepository {
     collectionId: string,
     limit: number,
   ): Promise<readonly StashCardRow[]>;
-  /** How many cards the actor owns, sealed or opened (the number on the profile, E6-Q17). */
-  countCards(tx: TransactionContext): Promise<number>;
+  /**
+   * The actor's own cards that are still sealed (`opened_at is null`), newest first, at most
+   * `limit` rows (D-W11-11): the filter stands in the read, so an old sealed card is never pushed
+   * out by newer opened ones and no opened card leaves the database.
+   */
+  listSealedCards(tx: TransactionContext, limit: number): Promise<readonly SealedCardRow[]>;
+  /**
+   * The numbers on the profile (E6-Q17, D-W11-13): how many cards the actor owns, and how many of
+   * them are still sealed.
+   */
+  countCards(tx: TransactionContext): Promise<CardCounts>;
+  /**
+   * Meant for the guest context: of the given collections, the address (`slug`) of those that are
+   * public now (published, approved organization). A collection that is not in the map is not.
+   */
+  findPublicCollections(
+    tx: TransactionContext,
+    collectionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>>;
+  /**
+   * Of the given events, those the actor has a card of (D-W11-4): a subset of the input, nothing
+   * about the cards of others. A card without an event (`event_id` is null) never matches.
+   */
+  listHeldEventIds(tx: TransactionContext, eventIds: readonly string[]): Promise<readonly string[]>;
   /**
    * Meant for the guest context: of the given places, those that are public now, with their first
    * public photo (what a guest sees; a hidden or not ready photo never shows, also not to the

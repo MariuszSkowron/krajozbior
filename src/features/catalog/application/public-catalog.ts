@@ -20,6 +20,8 @@ import type {
   PublishedPlace,
   RecentCollection,
   RelatedCollection,
+  SitemapCollection,
+  SitemapPlace,
 } from "./catalog-types";
 
 // Public reads for everyone, a guest included (D-T4): always in the guest
@@ -215,6 +217,25 @@ export async function listNearbyCandidates(deps: CatalogDeps): Promise<readonly 
   return deps.withGuestContext((tx) =>
     deps.repository.listNearbyCandidates(tx, MAX_COLLECTIONS_PER_LIST),
   );
+}
+
+/**
+ * Addresses of all public collections and places for the sitemap (SEO PR-A), in one guest
+ * transaction, so a signed-in curator gets what a guest gets: no draft, no withdrawn collection,
+ * nothing of a suspended organization and nothing of an explorer's own collections (those live in
+ * another table). At most `limit` rows of each kind; the caller keeps the whole file under the
+ * limit of the sitemap standard.
+ */
+export async function listSitemapCatalog(
+  deps: CatalogDeps,
+  limit: number,
+): Promise<
+  Readonly<{ collections: readonly SitemapCollection[]; places: readonly SitemapPlace[] }>
+> {
+  return deps.withGuestContext(async (tx) => ({
+    collections: await deps.repository.listSitemapCollections(tx, limit),
+    places: await deps.repository.listSitemapPlaces(tx, limit),
+  }));
 }
 
 export async function getPublishedPlace(

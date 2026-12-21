@@ -5,13 +5,20 @@ import { useEffect, useRef, useState } from "react";
 
 import { LegendaryCardReveal } from "@/design-system/components/legendary-card-reveal";
 import { LegendaryEmblem } from "@/design-system/components/legendary-emblems";
-import { STASH_TEXTS, stashSceneLabel } from "@/features/cards/domain/stash-texts";
+import {
+  MY_CARDS_PATH,
+  STASH_TEXTS,
+  cardMovedToCollection,
+  sealedListHeading,
+  stashSceneLabel,
+} from "@/features/cards/domain/stash-texts";
 import { cardContent, type CardView } from "@/features/cards/ui/card-view";
 
 import styles from "./stash.module.css";
 
-// Karta w skrytce: ten sam widok co w „Moich kolekcjach” i na stronie kolekcji (`CardView`).
-export type StashCardView = CardView;
+// Karta w skrytce: ten sam widok co w „Moich kolekcjach” i na stronie kolekcji (`CardView`), z
+// adresem kolekcji, do której karta trafi po odsłonięciu (`null`: kolekcja nie jest publiczna).
+export type StashCardView = CardView & Readonly<{ collectionSlug: string | null }>;
 export { cardContent };
 
 /** Zapisuje odsłonięcie karty; `true`, gdy serwer je przyjął, `false` przy odmowie albo błędzie sieci. */
@@ -23,11 +30,6 @@ export async function postOpen(id: string, fetcher: typeof fetch = fetch): Promi
   } catch {
     return false;
   }
-}
-
-/** Klucz sceny: zmiana po nieudanym zapisie ustawia kartę z powrotem pod zasłoną. */
-export function sceneKey(id: string, failures: number): string {
-  return `${id}:${failures}`;
 }
 
 /** Po błędzie zapisu fokus wraca na scenę tylko, gdy odkrywca nadal ogląda tę samą kartę. */
@@ -44,19 +46,61 @@ export function nextSealed(
   return cards.find((card) => card.id !== exceptId && !opened.has(card.id)) ?? null;
 }
 
-// Skrytka odkrywcy (E6-4): scena odsłonięcia jednej karty i pod nią lista wszystkich. Na starcie
-// scena pokazuje pierwszą kartę do odsłonięcia (albo najnowszą, gdy wszystkie są odsłonięte).
-// Odsłonięcie karty (`onReveal`) wysyła `POST /api/me/cards/{id}/open`; scena nie czeka na
-// odpowiedź, a gdy zapis się nie uda, mówi o tym jednym zdaniem (karta zostaje do odsłonięcia).
+/** Karty, które dalej czekają: odsłonięta w tej wizycie znika z listy, ale zostaje na scenie. */
+export function waitingCards(
+  cards: readonly StashCardView[],
+  opened: ReadonlySet<string>,
+): readonly StashCardView[] {
+  return cards.filter((card) => !opened.has(card.id));
+}
+
+/**
+ * Zdanie w regionie `role="status"`: po nieudanym zapisie karta czeka dalej, po odsłonięciu scena
+ * mówi, dokąd karta trafiła (T-16); poza tym region jest pusty.
+ */
+export function stashStatusMessage(
+  active: StashCardView,
+  opened: ReadonlySet<string>,
+  saveFailed: boolean,
+): string {
+  if (saveFailed) {
+    return STASH_TEXTS.openFailed;
+  }
+
+  return opened.has(active.id) ? cardMovedToCollection(active.collectionTitle) : "";
+}
+
+/** Dokąd prowadzi „Zobacz w kolekcji”: do kart na stronie kolekcji albo do „Moich kolekcji”. */
+export function collectionLinkOf(card: StashCardView): { href: string; label: string } {
+  return card.collectionSlug === null
+    ? { href: MY_CARDS_PATH, label: STASH_TEXTS.myCollectionsAction }
+    : {
+        href: `/collections/${card.collectionSlug}#twoje-karty`,
+        label: STASH_TEXTS.collectionAction,
+      };
+}
+
+// Skrytka odkrywcy to poczekalnia (E6-4, Q2): scena odsłonięcia jednej karty i pod nią lista kart,
+// które jeszcze czekają; serwer przysyła tylko zakryte. Na starcie scena pokazuje kartę wskazaną
+// w adresie (`?karta=`, gdy jest wśród zakrytych), inaczej pierwszą. Odsłonięcie karty
+// (`onReveal`) wysyła `POST /api/me/cards/{id}/open`; scena nie czeka na odpowiedź i mówi, dokąd
+// karta trafiła. Odsłonięta karta zostaje na scenie, ale znika z listy. Gdy zapis się nie uda,
+// scena mówi o tym jednym zdaniem, a karta wraca pod zasłonę i na listę.
 export function StashView({
   cards,
   truncated,
-}: Readonly<{ cards: readonly StashCardView[]; truncated: boolean }>) {
-  const [opened, setOpened] = useState<ReadonlySet<string>>(
-    () => new Set(cards.filter((card) => card.opened).map((card) => card.id)),
-  );
+  hasOpenedCards,
+  startCardId = null,
+}: Readonly<{
+  cards: readonly StashCardView[];
+  truncated: boolean;
+  /** Konto ma odsłonięte karty (wariant pustej skrytki z drogą do „Moich kolekcji”). */
+  hasOpenedCards: boolean;
+  startCardId?: string | null;
+}>) {
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
   const [activeId, setActiveId] = useState<string | null>(
-    () => (cards.find((card) => !card.opened) ?? cards[0])?.id ?? null,
+    () => (cards.find((card) => card.id === startCardId) ?? cards[0])?.id ?? null,
   );
   const [saveFailed, setSaveFailed] = useState(false);
   const [failures, setFailures] = useState(0);
@@ -102,7 +146,15 @@ export function StashView({
   }
 
   if (active === null) {
-    return (
+    return hasOpenedCards ? (
+      <section className={styles.empty} aria-labelledby="stash-empty">
+        <h2 id="stash-empty">{STASH_TEXTS.emptyOpenedHeading}</h2>
+        <p>{STASH_TEXTS.emptyOpenedBody}</p>
+        <Link className="button button--primary" href={MY_CARDS_PATH}>
+          {STASH_TEXTS.emptyOpenedAction}
+        </Link>
+      </section>
+    ) : (
       <section className={styles.empty} aria-labelledby="stash-empty">
         <h2 id="stash-empty">{STASH_TEXTS.emptyHeading}</h2>
         <p>{STASH_TEXTS.emptyBody}</p>
@@ -114,6 +166,8 @@ export function StashView({
   }
 
   const upcoming = nextSealed(cards, opened, active.id);
+  const waiting = waitingCards(cards, opened);
+  const collectionLink = collectionLinkOf(active);
 
   return (
     <>
@@ -125,15 +179,22 @@ export function StashView({
         tabIndex={-1}
       >
         <LegendaryCardReveal
-          key={sceneKey(active.id, failures)}
+          key={active.id}
+          resetToken={failures}
           kicker={null}
           card={cardContent(active)}
-          initialState={opened.has(active.id) ? "revealed" : "sealed"}
+          initialState="sealed"
+          // Jedyny region ogłoszeń sceny (stały, pusty na starcie), nad przyciskami: po odsłonięciu
+          // mówi, dokąd karta trafiła, po nieudanym zapisie — że karta czeka dalej.
+          statusText={stashStatusMessage(active, opened, saveFailed)}
           onReveal={() => {
             void markOpened(active.id);
           }}
           actions={
             <>
+              <Link className="button button--primary" href={collectionLink.href}>
+                {collectionLink.label}
+              </Link>
               {active.placeId === null ? null : (
                 <Link className="button button--outline" href={`/places/${active.placeId}`}>
                   {STASH_TEXTS.placeAction}
@@ -142,7 +203,7 @@ export function StashView({
               {upcoming === null ? null : (
                 <button
                   type="button"
-                  className="button button--primary"
+                  className="button button--outline"
                   onClick={() => select(upcoming.id)}
                 >
                   {STASH_TEXTS.nextAction}
@@ -152,44 +213,35 @@ export function StashView({
           }
         />
       </div>
-      {/* Region stoi w drzewie od początku (pusty), żeby czytnik ogłosił tekst wpisany później. */}
-      <p className={styles.failed} role="status">
-        {saveFailed ? STASH_TEXTS.openFailed : ""}
-      </p>
-
-      <section aria-labelledby="stash-list">
-        <h2 id="stash-list">{`${STASH_TEXTS.listHeading} (${cards.length})`}</h2>
-        <ul className={styles.list}>
-          {cards.map((card) => (
-            <li key={card.id}>
-              <button
-                type="button"
-                className={styles.item}
-                aria-current={card.id === active.id ? "true" : undefined}
-                onClick={() => select(card.id)}
-              >
-                {opened.has(card.id) ? null : (
+      {waiting.length === 0 ? null : (
+        <section aria-labelledby="stash-list">
+          <h2 id="stash-list">{sealedListHeading(waiting.length)}</h2>
+          <ul className={styles.list}>
+            {waiting.map((card) => (
+              <li key={card.id}>
+                <button
+                  type="button"
+                  className={styles.item}
+                  aria-current={card.id === active.id ? "true" : undefined}
+                  onClick={() => select(card.id)}
+                >
                   <span className={`theme-dark ${styles.itemEmblem}`} aria-hidden="true">
                     <LegendaryEmblem category={card.category} />
                   </span>
-                )}
-                <span className={styles.itemText}>
-                  <span className={styles.itemName}>{card.eventName}</span>
-                  <span className={styles.itemPlace}>{card.placeName}</span>
-                  {opened.has(card.id) ? (
-                    <span className={styles.itemStatus}>{card.dateLabel}</span>
-                  ) : (
+                  <span className={styles.itemText}>
+                    <span className={styles.itemName}>{card.eventName}</span>
+                    <span className={styles.itemPlace}>{card.placeName}</span>
                     <span className={`${styles.itemStatus} ${styles.itemSealed}`}>
                       {STASH_TEXTS.statusSealed}
                     </span>
-                  )}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {truncated ? <p className={styles.note}>{STASH_TEXTS.truncated}</p> : null}
-      </section>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {truncated ? <p className={styles.note}>{STASH_TEXTS.truncated}</p> : null}
+        </section>
+      )}
     </>
   );
 }

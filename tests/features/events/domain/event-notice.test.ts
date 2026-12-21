@@ -9,16 +9,23 @@ import {
   EVENT_CARD_SENTENCE,
   EVENT_DAYLIGHT_SENTENCE,
   EVENT_GUEST_SIGNUP_SENTENCE,
+  EVENT_HELD_SENTENCE,
   EVENT_NIGHT_SENTENCE,
+  EVENT_NO_CARD_PLACE_SENTENCE,
+  EVENT_ONE_CARD_SENTENCE,
   EVENT_PLACE_CLOSED_SENTENCE,
   EVENT_PLACE_EXCLUDED_SENTENCE,
   HOME_EVENTS_LIMIT,
+  collectionCardPlaceIds,
   collectionEventBars,
   eventBarModel,
   formatEventWhen,
+  givesCardDuring,
   homeEventItems,
   isInAnnounceHorizon,
   placeEventNotice,
+  type CardPlace,
+  type CollectionEvent,
   type EventNoticeContext,
   type PlaceEvent,
   type PublicEvent,
@@ -129,7 +136,9 @@ describe("eventBarModel", () => {
       label: EVENT_BAR_LABEL,
       name: "Noc Muzeów",
       when: "sobota, 12 grudnia, 10:00–18:00",
-      lines: [EVENT_CARD_SENTENCE],
+      description: null,
+      lines: [EVENT_CARD_SENTENCE, EVENT_ONE_CARD_SENTENCE],
+      held: false,
       cancelled: false,
     });
   });
@@ -148,14 +157,16 @@ describe("eventBarModel", () => {
   it("adds the safety sentence for an event that touches the night", () => {
     expect(eventBarModel(NIGHT_EVENT, context())?.lines).toEqual([
       EVENT_CARD_SENTENCE,
+      EVENT_ONE_CARD_SENTENCE,
       EVENT_NIGHT_SENTENCE,
     ]);
   });
 
   it("adds the daylight sentence when the night event also covers the day", () => {
-    // Right after the card sentence it refers to; the safety sentence closes the list.
+    // Right after the card sentences it refers to; the safety sentence closes the list.
     expect(eventBarModel(MIXED_EVENT, context())?.lines).toEqual([
       EVENT_CARD_SENTENCE,
+      EVENT_ONE_CARD_SENTENCE,
       EVENT_DAYLIGHT_SENTENCE,
       EVENT_NIGHT_SENTENCE,
     ]);
@@ -202,7 +213,65 @@ describe("eventBarModel", () => {
     const cancelled = eventBarModel({ ...NIGHT_EVENT, status: "cancelled" }, context());
 
     expect(bar?.cancelled).toBe(false);
-    expect(cancelled).toMatchObject({ label: EVENT_CANCELLED_LABEL, lines: [], cancelled: true });
+    expect(cancelled).toMatchObject({
+      label: EVENT_CANCELLED_LABEL,
+      description: null,
+      lines: [],
+      held: false,
+      cancelled: true,
+    });
+  });
+
+  it("says the sentence of the owner of the card instead of the sentences about the card", () => {
+    const bar = eventBarModel(MIXED_EVENT, context(), { held: true });
+
+    expect(bar?.held).toBe(true);
+    expect(bar?.lines).toEqual([EVENT_HELD_SENTENCE, EVENT_NIGHT_SENTENCE]);
+    // The state of the owner is part of the promise of a card: nothing with the switch off.
+    expect(
+      eventBarModel(DAY_EVENT, context({ announceEnabled: false }), { held: true }),
+    ).toMatchObject({ held: false, lines: [] });
+  });
+
+  it("gives the description of an announced event and never that of a cancelled one", () => {
+    expect(
+      eventBarModel(DAY_EVENT, context(), { description: "Spacer z latarnią" })?.description,
+    ).toBe("Spacer z latarnią");
+    expect(
+      eventBarModel({ ...DAY_EVENT, status: "cancelled" }, context(), { description: "x" })
+        ?.description,
+    ).toBeNull();
+  });
+
+  it("says how many places give the card when only some do (T-01, T-02)", () => {
+    const some = (matching: number, leading: boolean) =>
+      eventBarModel(DAY_EVENT, context(), { count: { matching, total: 10, leading } })?.lines;
+
+    expect(some(2, true)).toEqual([
+      "Kartę legendarną dają tylko oznaczone niżej miejsca: 2 z 10.",
+      EVENT_ONE_CARD_SENTENCE,
+    ]);
+    expect(some(1, true)).toEqual([
+      "Kartę legendarną daje tylko jedno miejsce tej kolekcji, oznaczone niżej.",
+      EVENT_ONE_CARD_SENTENCE,
+    ]);
+    expect(some(2, false)).toEqual([
+      "Kartę legendarną dają tylko wybrane miejsca tej kolekcji: 2 z 10.",
+      EVENT_ONE_CARD_SENTENCE,
+    ]);
+    expect(some(1, false)).toEqual([
+      "Kartę legendarną daje tylko jedno miejsce tej kolekcji.",
+      EVENT_ONE_CARD_SENTENCE,
+    ]);
+    // Every place gives it: the plain sentence about a visit, no number.
+    expect(some(10, true)).toEqual([EVENT_CARD_SENTENCE, EVENT_ONE_CARD_SENTENCE]);
+  });
+
+  it("says that no place gives the card today, without the sentence about one card (T-04)", () => {
+    expect(
+      eventBarModel(MIXED_EVENT, context(), { count: { matching: 0, total: 10, leading: true } })
+        ?.lines,
+    ).toEqual([EVENT_NO_CARD_PLACE_SENTENCE, EVENT_NIGHT_SENTENCE]);
   });
 
   it("shows nothing once the event is over", () => {
@@ -212,12 +281,30 @@ describe("eventBarModel", () => {
   });
 });
 
+const collectionEvent = (
+  startsAt: string,
+  endsAt: string,
+  extra: Partial<CollectionEvent> = {},
+): CollectionEvent => ({
+  ...event(startsAt, endsAt, extra),
+  scope: "selected_places",
+  description: null,
+  cardPlaceIds: null,
+  ...extra,
+});
+
+// Ten places of a collection; `p0`… `p9`, none closed.
+const TEN_PLACES: CardPlace[] = Array.from({ length: 10 }, (_, index) => ({
+  id: `p${index}`,
+  closedUntil: null,
+}));
+
 describe("collectionEventBars", () => {
   it("skips ended events and keeps at most the limit", () => {
     const events = [
-      event("2026-12-06T08:00:00Z", "2026-12-06T10:00:00Z", { id: "old" }),
+      collectionEvent("2026-12-06T08:00:00Z", "2026-12-06T10:00:00Z", { id: "old" }),
       ...Array.from({ length: EVENT_BARS_LIMIT + 2 }, (_, index) =>
-        event("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", { id: `e${index}` }),
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", { id: `e${index}` }),
       ),
     ];
 
@@ -225,6 +312,264 @@ describe("collectionEventBars", () => {
 
     expect(bars).toHaveLength(EVENT_BARS_LIMIT);
     expect(bars.map((bar) => bar.id)).not.toContain("old");
+  });
+
+  it("puts the description under the name of an announced event only", () => {
+    const bars = collectionEventBars(
+      [
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          id: "a",
+          description: "Spacer z latarnią\nZbiórka przy bramie",
+        }),
+        collectionEvent("2026-12-13T09:00:00Z", "2026-12-13T17:00:00Z", {
+          id: "c",
+          status: "cancelled",
+          description: "Ukryty",
+        }),
+      ],
+      context(),
+    );
+
+    expect(bars.map((bar) => bar.description)).toEqual([
+      "Spacer z latarnią\nZbiórka przy bramie",
+      null,
+    ]);
+  });
+
+  it("counts the places that give the card: some, one, none, all (Q1, any scope)", () => {
+    const bars = (cardPlaceIds: string[], scope: CollectionEvent["scope"]) =>
+      collectionEventBars(
+        [
+          collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+            cardPlaceIds,
+            scope,
+          }),
+        ],
+        context(),
+        { places: TEN_PLACES },
+      )[0]?.lines;
+
+    expect(bars(["p1", "p2"], "selected_places")?.[0]).toBe(
+      "Kartę legendarną dają tylko oznaczone niżej miejsca: 2 z 10.",
+    );
+    // "All places" with a marked place (it is not in `cardPlaceIds`): 9 of 10.
+    expect(
+      bars(
+        TEN_PLACES.slice(1).map((place) => place.id),
+        "all_places",
+      )?.[0],
+    ).toBe("Kartę legendarną dają tylko oznaczone niżej miejsca: 9 z 10.");
+    expect(bars(["p3"], "selected_places")?.[0]).toBe(
+      "Kartę legendarną daje tylko jedno miejsce tej kolekcji, oznaczone niżej.",
+    );
+    expect(bars([], "selected_places")).toEqual([EVENT_NO_CARD_PLACE_SENTENCE]);
+    expect(
+      bars(
+        TEN_PLACES.map((place) => place.id),
+        "all_places",
+      ),
+    ).toEqual([EVENT_CARD_SENTENCE, EVENT_ONE_CARD_SENTENCE]);
+    expect(
+      bars(
+        TEN_PLACES.map((place) => place.id),
+        "selected_places",
+      ),
+    ).toEqual([EVENT_CARD_SENTENCE, EVENT_ONE_CARD_SENTENCE]);
+  });
+
+  it("does not count a place whose closure takes the card, and counts one that reopens in time", () => {
+    const places: CardPlace[] = [
+      { id: "p0", closedUntil: "2026-12-12" },
+      { id: "p1", closedUntil: "2026-12-11" },
+      { id: "p2", closedUntil: null },
+    ];
+    const lines = collectionEventBars(
+      [
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          cardPlaceIds: ["p0", "p1", "p2"],
+        }),
+      ],
+      context(),
+      { places },
+    )[0]?.lines;
+
+    expect(lines?.[0]).toBe("Kartę legendarną dają tylko oznaczone niżej miejsca: 2 z 3.");
+  });
+
+  it("gives the second announced event the plain number and the leading one the pointer", () => {
+    const bars = collectionEventBars(
+      [
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          id: "first",
+          cardPlaceIds: ["p1", "p2"],
+        }),
+        collectionEvent("2026-12-19T09:00:00Z", "2026-12-19T17:00:00Z", {
+          id: "second",
+          cardPlaceIds: ["p3", "p4", "p5"],
+        }),
+      ],
+      context(),
+      { places: TEN_PLACES },
+    );
+
+    expect(bars.map((bar) => bar.lines[0])).toEqual([
+      "Kartę legendarną dają tylko oznaczone niżej miejsca: 2 z 10.",
+      "Kartę legendarną dają tylko wybrane miejsca tej kolekcji: 3 z 10.",
+    ]);
+  });
+
+  it("does not take a cancelled event for the leading one", () => {
+    const bars = collectionEventBars(
+      [
+        collectionEvent("2026-12-11T09:00:00Z", "2026-12-11T17:00:00Z", {
+          id: "c",
+          status: "cancelled",
+        }),
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          id: "a",
+          cardPlaceIds: ["p1"],
+        }),
+      ],
+      context(),
+      { places: TEN_PLACES },
+    );
+
+    expect(bars[1]?.lines[0]).toBe(
+      "Kartę legendarną daje tylko jedno miejsce tej kolekcji, oznaczone niżej.",
+    );
+  });
+
+  it("says the sentence of the owner for the event whose card is held", () => {
+    const bars = collectionEventBars(
+      [
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          id: "a",
+          cardPlaceIds: ["p1"],
+        }),
+        collectionEvent("2026-12-19T09:00:00Z", "2026-12-19T17:00:00Z", {
+          id: "b",
+          cardPlaceIds: ["p2", "p3"],
+        }),
+      ],
+      context(),
+      { places: TEN_PLACES, held: new Set(["a"]) },
+    );
+
+    expect(bars[0]).toMatchObject({ held: true, lines: [EVENT_HELD_SENTENCE] });
+    expect(bars[1]?.held).toBe(false);
+    expect(bars[1]?.lines).toContain(EVENT_ONE_CARD_SENTENCE);
+  });
+
+  it("says nothing about the card, the count or the owner with the switch off", () => {
+    const bars = collectionEventBars(
+      [
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          description: "Opis",
+          cardPlaceIds: ["p1"],
+        }),
+      ],
+      context({ announceEnabled: false }),
+      { places: TEN_PLACES, held: new Set(["e1"]) },
+    );
+
+    expect(bars[0]).toMatchObject({
+      label: EVENT_BAR_LABEL_NO_CARD,
+      description: "Opis",
+      held: false,
+      lines: [],
+    });
+  });
+});
+
+describe("givesCardDuring", () => {
+  const upcoming = event("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z");
+  const running = event("2026-12-06T10:00:00Z", "2026-12-06T14:00:00Z");
+
+  it("gives the card to a place that is open", () => {
+    expect(givesCardDuring(upcoming, null, NOW)).toBe(true);
+    expect(givesCardDuring(running, null, NOW)).toBe(true);
+  });
+
+  it("refuses it while the event runs and the place is closed today", () => {
+    expect(givesCardDuring(running, "2026-12-07", NOW)).toBe(false);
+  });
+
+  it("asks nothing of a place for an event that is over", () => {
+    const over = event("2026-12-06T08:00:00Z", "2026-12-06T10:00:00Z");
+
+    expect(givesCardDuring(over, "2026-12-20", NOW)).toBe(true);
+  });
+
+  it("refuses it before the start only when the closure reaches the day of the start", () => {
+    expect(givesCardDuring(upcoming, "2026-12-12", NOW)).toBe(false);
+    expect(givesCardDuring(upcoming, "2026-12-20", NOW)).toBe(false);
+    expect(givesCardDuring(upcoming, "2026-12-11", NOW)).toBe(true);
+  });
+});
+
+describe("collectionCardPlaceIds", () => {
+  const leading = (cardPlaceIds: string[] | null, extra: Partial<CollectionEvent> = {}) =>
+    collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+      id: "lead",
+      cardPlaceIds,
+      ...extra,
+    });
+  const ids = (set: ReadonlySet<string>) => [...set].sort();
+
+  it("marks the places of the leading event when only some give the card", () => {
+    expect(ids(collectionCardPlaceIds([leading(["p1", "p2"])], TEN_PLACES, context()))).toEqual([
+      "p1",
+      "p2",
+    ]);
+  });
+
+  it("marks nothing when every place gives the card, none does or the list is unknown", () => {
+    const all = TEN_PLACES.map((place) => place.id);
+
+    expect(collectionCardPlaceIds([leading(all)], TEN_PLACES, context()).size).toBe(0);
+    expect(collectionCardPlaceIds([leading([])], TEN_PLACES, context()).size).toBe(0);
+    expect(collectionCardPlaceIds([leading(null)], TEN_PLACES, context()).size).toBe(0);
+    expect(collectionCardPlaceIds([], TEN_PLACES, context()).size).toBe(0);
+  });
+
+  it("leaves out a place closed through the start and marks the rest (Q1)", () => {
+    const places: CardPlace[] = [
+      { id: "p0", closedUntil: "2026-12-12" },
+      { id: "p1", closedUntil: null },
+      { id: "p2", closedUntil: null },
+    ];
+
+    expect(ids(collectionCardPlaceIds([leading(["p0", "p1", "p2"])], places, context()))).toEqual([
+      "p1",
+      "p2",
+    ]);
+  });
+
+  it("goes by the leading event only: the first announced one, not a cancelled one before it", () => {
+    const events = [
+      collectionEvent("2026-12-11T09:00:00Z", "2026-12-11T17:00:00Z", {
+        id: "c",
+        status: "cancelled",
+        cardPlaceIds: null,
+      }),
+      leading(["p1"]),
+      collectionEvent("2026-12-19T09:00:00Z", "2026-12-19T17:00:00Z", {
+        id: "later",
+        cardPlaceIds: ["p5", "p6"],
+      }),
+    ];
+
+    expect(ids(collectionCardPlaceIds(events, TEN_PLACES, context()))).toEqual(["p1"]);
+  });
+
+  it("marks nothing for the owner of the leading card and with the switch off", () => {
+    expect(
+      collectionCardPlaceIds([leading(["p1"])], TEN_PLACES, context(), new Set(["lead"])).size,
+    ).toBe(0);
+    expect(
+      collectionCardPlaceIds([leading(["p1"])], TEN_PLACES, context({ announceEnabled: false }))
+        .size,
+    ).toBe(0);
   });
 });
 
@@ -354,6 +699,22 @@ describe("placeEventNotice", () => {
     expect(
       placeEventNotice({ exclusion: "none", closedUntil: null, events: [running] }, context()).kind,
     ).toBe("bars");
+  });
+
+  it("gives the bar of the event whose card is held the sentence of the owner", () => {
+    const notice = placeEventNotice(
+      {
+        exclusion: "none",
+        events: [placeEvent({ id: "mine" }), placeEvent({ id: "other" })],
+        held: new Set(["mine"]),
+      },
+      context(),
+    );
+    const bars = notice.kind === "bars" ? notice.bars : [];
+
+    expect(bars.map((bar) => bar.held)).toEqual([true, false]);
+    expect(bars[0]?.lines[0]).toBe(EVENT_HELD_SENTENCE);
+    expect(bars[1]?.lines).toEqual([EVENT_CARD_SENTENCE, EVENT_ONE_CARD_SENTENCE]);
   });
 
   it("does not tell it with the switch off, before the start or for a cancelled event", () => {

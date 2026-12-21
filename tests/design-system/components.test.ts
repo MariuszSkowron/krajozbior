@@ -448,6 +448,35 @@ describe("LegendaryCardReveal", () => {
     expect(html).toContain('data-state="sealed"');
   });
 
+  it("statusText: jeden stały region aria-live z widocznym zdaniem, bez drugiego ogłoszenia, przed przyciskami", () => {
+    const html = render(
+      createElement(LegendaryCardReveal, {
+        card: sampleCard,
+        initialState: "revealed",
+        statusText: "Karta trafiła do kolekcji X.",
+        actions: createElement("button", { type: "button" }, "Zobacz w kolekcji"),
+      }),
+    );
+
+    expect(html.match(/aria-live=/g)).toHaveLength(1);
+    expect(html).toMatch(/aria-live="polite"[^>]*>Karta trafiła do kolekcji X\.<\/div>/);
+    expect(html.indexOf("Karta trafiła")).toBeLessThan(html.indexOf("Zobacz w kolekcji"));
+
+    // Pusty tekst: region stoi w drzewie, pusty.
+    const empty = render(createElement(LegendaryCardReveal, { card: sampleCard, statusText: "" }));
+
+    expect(empty).toMatch(/aria-live="polite"[^>]*><\/div>/);
+  });
+
+  it("resetToken: pierwszy render zostaje pod zasłoną i nie dokłada drugiego regionu", () => {
+    const html = render(
+      createElement(LegendaryCardReveal, { card: sampleCard, statusText: "x", resetToken: 3 }),
+    );
+
+    expect(html).toContain('data-state="sealed"');
+    expect(html.match(/aria-live=/g)).toHaveLength(1);
+  });
+
   it("scena jest zawsze nocna (klasa theme-dark na korzeniu)", () => {
     const html = render(createElement(LegendaryCardReveal, { card: sampleCard }));
 

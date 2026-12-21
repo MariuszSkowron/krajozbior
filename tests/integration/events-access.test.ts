@@ -1095,9 +1095,14 @@ describe("events with a special card", () => {
 
       // A cancelled running event stays as it is.
       expect(await sqlState(change("status = 'announced'"))).toBe("23514");
-      expect(
-        await sqlState(app$(curA, `delete from public.collection_events where id = $1`, [eventId])),
-      ).toBe("23514");
+      const refusedDelete = await failure(
+        app$(curA, `delete from public.collection_events where id = $1`, [eventId]),
+      );
+
+      expect([refusedDelete.code, refusedDelete.constraint]).toEqual([
+        "23514",
+        "collection_events_not_draft",
+      ]);
     });
 
     it("keeps the length limits when the end moves later, and freezes an ended event", async () => {
@@ -1135,14 +1140,30 @@ describe("events with a special card", () => {
           set,
         ).toBe("23514");
       }
-      expect(
-        await sqlState(app$(curA, `delete from public.collection_events where id = $1`, [ended])),
-      ).toBe("23514");
+      const refusedEndedDelete = await failure(
+        app$(curA, `delete from public.collection_events where id = $1`, [ended]),
+      );
+
+      expect([refusedEndedDelete.code, refusedEndedDelete.constraint]).toEqual([
+        "23514",
+        "collection_events_not_draft",
+      ]);
     });
 
-    it("lets a not yet started event change freely and be deleted with its scope", async () => {
+    it("lets a not yet started event change freely, but refuses to delete it (only a draft is deleted)", async () => {
       const { collectionId, placeIds } = await seedCollection(orgA, 3);
       const eventId = await announcedEvent(collectionId, orgA, placeIds);
+      const cancelledId = await announcedEvent(collectionId, orgA, placeIds, {
+        starts: "20 days",
+        ends: "21 days",
+      });
+
+      await app$(
+        curA,
+        `update public.collection_events set status = 'cancelled', version = version + 1
+          where id = $1`,
+        [cancelledId],
+      );
 
       expect(
         await app$(
@@ -1154,12 +1175,23 @@ describe("events with a special card", () => {
           [eventId],
         ),
       ).toHaveLength(1);
-      expect(
-        await app$(curA, `delete from public.collection_events where id = $1 returning id`, [
-          eventId,
-        ]),
-      ).toHaveLength(1);
-      expect(await scopeCount(eventId)).toBe(0);
+      const scopeBefore = await scopeCount(eventId);
+
+      // An announced event and a cancelled one, both before the start: the database refuses.
+      for (const id of [eventId, cancelledId]) {
+        const refused = await failure(
+          app$(curA, `delete from public.collection_events where id = $1`, [id]),
+        );
+
+        expect([refused.code, refused.constraint], id).toEqual([
+          "23514",
+          "collection_events_not_draft",
+        ]);
+        expect(await eventExists(id)).toBe(true);
+      }
+
+      expect(await scopeCount(eventId)).toBe(scopeBefore);
+      expect(scopeBefore).toBeGreaterThan(0);
     });
 
     it("deletes a draft with a past date, and a draft collection with such a draft", async () => {
