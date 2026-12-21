@@ -4,6 +4,7 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
+import { jsonLdBlocks } from "../tests/support/e2e-json-ld";
 
 // E12-1: the home page of a guest and of a signed-in explorer. The sign-out messages and
 // the phone layout need no database. The rest needs a migrated, seeded database like the
@@ -130,6 +131,15 @@ async function cleanUp() {
     users,
   );
 }
+
+test("the start page describes the site and its publisher in structured data", async ({ page }) => {
+  await page.goto("/");
+
+  const blocks = await jsonLdBlocks(page);
+
+  expect(blocks.map((block) => block["@type"])).toEqual(["WebSite", "Organization"]);
+  expect(blocks[0]).toMatchObject({ name: "Krajozbiór", inLanguage: "pl" });
+});
 
 test("a successful sign-out is confirmed in a status region", async ({ page }) => {
   await page.goto("/?wylogowano=1");

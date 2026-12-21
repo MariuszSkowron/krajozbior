@@ -27,7 +27,10 @@ import {
 } from "@/features/identity/domain/login-entry";
 import { isNewExplorerAccount } from "@/features/identity/domain/role-home";
 import { CONTACT_ADDRESSES } from "@/features/legal/domain/legal-pages";
+import { JsonLdScript } from "@/lib/seo/json-ld-script";
 import { HOME_TITLE, pageOpenGraph, SITE_DESCRIPTION } from "@/lib/seo/page-metadata";
+import { homeJsonLd } from "@/lib/seo/structured-data";
+import { siteUrl } from "@/lib/site-url";
 import { listMyUpcomingEvents } from "@/features/events/application/public-events";
 import { homeEventItems } from "@/features/events/domain/event-notice";
 import { isEventsAnnounceEnabled } from "@/lib/config/env";
@@ -367,6 +370,9 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
+      {homeJsonLd(siteUrl()).map((data) => (
+        <JsonLdScript key={String(data["@type"])} data={data} />
+      ))}
       {accountDeleted ? (
         <p role="status" className={styles.status}>
           Twoje konto zostało usunięte.

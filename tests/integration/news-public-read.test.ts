@@ -404,7 +404,7 @@ describe("public reading of news (E7-R3)", () => {
 
       expect(await read({ collectionId: published.id, placeId: publicPlace })).toMatchObject({
         collection: { slug: published.slug, title: "Kolekcja opublikowana" },
-        place: { id: publicPlace, name: "Miejsce publiczne" },
+        place: { id: publicPlace, name: "Miejsce publiczne", address: expect.any(String) },
       });
       expect(await read({ collectionId: draft.id, placeId: draftOnlyPlace })).toMatchObject({
         collection: null,

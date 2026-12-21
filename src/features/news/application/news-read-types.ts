@@ -37,7 +37,7 @@ export type PublicNewsItem = Omit<PublicNewsCard, "cover"> &
     /** Only a published collection of an approved organization is returned. */
     collection: Readonly<{ slug: string; title: string }> | null;
     /** Only a place of a published collection of an approved organization is returned. */
-    place: Readonly<{ id: string; name: string }> | null;
+    place: Readonly<{ id: string; name: string; address: string }> | null;
   }>;
 
 // One address of the sitemap (SEO PR-A): the slug and the last change of the content.
