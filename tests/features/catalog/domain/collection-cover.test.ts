@@ -59,10 +59,10 @@ describe("cardCoverImage (E4-3)", () => {
 describe("ogImageUrl (E4-3)", () => {
   it("builds the absolute address of the og size under the origin of the service", () => {
     expect(ogImageUrl("https://krajozbior.example/", { photoId: ID })).toBe(
-      `https://krajozbior.example/media/p/${ID}/og`,
+      `https://krajozbior.example/media/p/${ID}/og?v=2`,
     );
     expect(ogImageUrl("http://127.0.0.1:3100/ścieżka?x=1", { photoId: ID })).toBe(
-      `http://127.0.0.1:3100/media/p/${ID}/og`,
+      `http://127.0.0.1:3100/media/p/${ID}/og?v=2`,
     );
   });
 

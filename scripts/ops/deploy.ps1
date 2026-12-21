@@ -26,7 +26,8 @@
 #                     collections to publish, and after "tak" the load also publishes them.
 #   -Mode zdjecia     photos from Wikimedia Commons (spec 5.11.5, E4-2z): `photos:fetch` in the
 #                     `ops` container (volume krajozbior-media), optional -PhotoLimit,
-#                     -PhotoRetryFailed, -PhotoRefetchMissing. One connection, only the `ops`
+#                     -PhotoRetryFailed, -PhotoRefetchMissing, -PhotoRegenOg (recount of the
+#                     preview images `og.jpg` to 1200x630, SEO PR-D). One connection, only the `ops`
 #                     role password in the payload, no question (the command only adds files for
 #                     rows already in the database and can be repeated).
 #   -Mode jury        demo access to the curator panel for the jury of the competition: a menu
@@ -52,6 +53,9 @@
 # of the connection, never in arguments. The report (no secrets, no IP or e-mail addresses) goes
 # to ReportDir from serwer.conf (the code folder's .data/deploy/, which the agent reads).
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
+# [CmdletBinding()] states explicitly what the mandatory parameters already enforced: an unknown
+# parameter (a newer wdroz.ps1 against an older commit) is an error.
+[CmdletBinding()]
 param(
   [string]$SecretsDir = '',
   [Parameter(Mandatory = $true)]
@@ -68,7 +72,8 @@ param(
   [switch]$ImportPublish,
   [int]$PhotoLimit = 0,
   [switch]$PhotoRetryFailed,
-  [switch]$PhotoRefetchMissing
+  [switch]$PhotoRefetchMissing,
+  [switch]$PhotoRegenOg
 )
 
 Set-StrictMode -Version Latest
@@ -112,8 +117,8 @@ if ($Mode -eq 'aktualnosci' -and -not $NewsFile) {
     'odswiez ja (new-deploy-secrets.ps1 -OdswiezWdroz, docs/deployment.md "Publikowanie aktualnosci"). Nic nie zrobiono.')
 }
 if ($Mode -ne 'aktualnosci' -and $NewsFile) { throw '-NewsFile dziala tylko w trybie aktualnosci.' }
-if ($Mode -ne 'zdjecia' -and ($PhotoLimit -ne 0 -or $PhotoRetryFailed -or $PhotoRefetchMissing)) {
-  throw '-PhotoLimit, -PhotoRetryFailed i -PhotoRefetchMissing dzialaja tylko w trybie zdjecia.'
+if ($Mode -ne 'zdjecia' -and ($PhotoLimit -ne 0 -or $PhotoRetryFailed -or $PhotoRefetchMissing -or $PhotoRegenOg)) {
+  throw '-PhotoLimit, -PhotoRetryFailed, -PhotoRefetchMissing i -PhotoRegenOg dzialaja tylko w trybie zdjecia.'
 }
 if ($PhotoLimit -ne 0 -and -not (Test-PhotoLimit $PhotoLimit)) { throw '-PhotoLimit musi byc liczba od 1 do 5000.' }
 if (-not (Test-CommitSha $Sha)) { throw 'Nieprawidlowy commit (oczekiwane 40 znakow 0-9a-f).' }
@@ -355,6 +360,7 @@ switch ($Mode) {
     if ($PhotoLimit -ne 0) { $plain.KZ_PHOTO_LIMIT = [string]$PhotoLimit }
     if ($PhotoRetryFailed) { $plain.KZ_PHOTO_RETRY_FAILED = '1' }
     if ($PhotoRefetchMissing) { $plain.KZ_PHOTO_REFETCH_MISSING = '1' }
+    if ($PhotoRegenOg) { $plain.KZ_PHOTO_REGEN_OG = '1' }
     $plain.KZ_REASON = New-PhotosReason
     # The ops password only (photos:fetch writes as krajozbior_ops): no owner password.
     $vault = Open-Vault

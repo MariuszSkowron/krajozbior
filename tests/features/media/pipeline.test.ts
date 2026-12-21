@@ -183,15 +183,31 @@ describe("potok obróbki zdjęć (prawdziwy sharp)", () => {
   });
 
   it(
-    "do og:image dokłada JPEG 1200 px w budżecie 200 KB",
+    "do og:image dokłada JPEG 1200×630 w budżecie 200 KB",
     async () => {
       const input = await noiseImage(2400, 1600, 20).jpeg({ quality: 90 }).toBuffer();
       const result = await processImage(input, { ogJpeg: true });
       expect(result.og).toBeDefined();
       const og = await sharp(result.og).metadata();
       expect(og.format).toBe("jpeg");
-      expect(Math.max(og.width ?? 0, og.height ?? 0)).toBe(1200);
+      expect([og.width, og.height]).toEqual([1200, 630]);
       expect(result.og?.length).toBeLessThanOrEqual(MAX_OG_BYTES);
+    },
+    SLOW,
+  );
+
+  it(
+    "og:image ze zdjęcia pionowego i małego też ma dokładnie 1200×630",
+    async () => {
+      for (const [width, height] of [
+        [800, 1200],
+        [700, 650],
+      ] as const) {
+        const input = await noiseImage(width, height, 8).jpeg({ quality: 90 }).toBuffer();
+        const result = await processImage(input, { ogJpeg: true, minShortSide: 0 });
+        const og = await sharp(result.og).metadata();
+        expect([og.width, og.height]).toEqual([1200, 630]);
+      }
     },
     SLOW,
   );

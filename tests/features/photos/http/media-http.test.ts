@@ -41,6 +41,7 @@ describe("handleMediaRequest", () => {
     const open = vi.fn(async () => ({
       body: new Response("jpeg-bytes").body!,
       length: 10,
+      version: "1000-10",
     }));
 
     getDeps.mockReturnValue({
@@ -51,7 +52,11 @@ describe("handleMediaRequest", () => {
       files: { open },
     });
 
-    const response = await handleMediaRequest(request(), ["p", ID, "og"]);
+    // The version parameter of the og:image address (`?v=2`) never reaches the file choice.
+    const response = await handleMediaRequest(
+      new Request(`http://localhost/media/p/${ID}/og?v=2`),
+      ["p", ID, "og"],
+    );
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/jpeg");

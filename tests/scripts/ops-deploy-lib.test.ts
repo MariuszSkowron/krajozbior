@@ -576,6 +576,38 @@ describe("mode import: checks on the owner's computer (F-K6)", () => {
     expect(secrets).toContain("$newTemplate = Join-Path $PSScriptRoot 'wdroz.template.ps1'");
     expect(secrets).toContain('"$starterFile.poprzedni-$(Get-Date');
   });
+
+  psIt(
+    "wdroz.ps1 and deploy.ps1 refuse an unknown switch instead of ignoring it (old copy, new switch)",
+    () => {
+      for (const [file, extra] of [
+        ["wdroz.template.ps1", []],
+        ["deploy.ps1", ["-Mode", "commit", "-Sha", "0000000"]],
+      ] as const) {
+        const text = readFileSync(join(OPS_DIR, file), "utf8");
+
+        expect(text).toMatch(/\[CmdletBinding\(\)\]\s*\r?\nparam\(/);
+
+        // The binding fails before any line of the script body runs: nothing is read or started.
+        const result = spawnSync(
+          powershell ?? "pwsh",
+          [
+            "-NoProfile",
+            "-NonInteractive",
+            "-File",
+            join(OPS_DIR, file),
+            ...extra,
+            "-PrzelacznikKtorego",
+            "Nie-Ma",
+          ],
+          { encoding: "utf8" },
+        );
+
+        expect(result.status, `${file}: ${result.stdout}`).not.toBe(0);
+        expect(`${result.stdout}${result.stderr}`).toMatch(/PrzelacznikKtorego/);
+      }
+    },
+  );
 });
 
 describe("mode aktualnosci: checks on the owner's computer (E7-R2b)", () => {
@@ -846,6 +878,14 @@ describe("mode zdjecia: photos from Commons (E4-2z)", () => {
     ).toBe(
       "Pobrane zdjecia: 5. Nieudane: 0. Pominiete: 0. Zostalo do pobrania: 0. Przywrocone do kolejki: 4.",
     );
+    // The recount of the preview images (-PrzeliczOg) adds its own numbers.
+    expect(
+      psJson<string>(
+        `Format-PhotosSummary ${psString(JSON.stringify({ outcome: "applied", fetched: 0, failed: 0, skipped: 0, remaining: 0, reasons: {}, requeued: 0, ogCreated: 40, ogFailed: 2 }))}`,
+      ),
+    ).toBe(
+      "Pobrane zdjecia: 0. Nieudane: 0. Pominiete: 0. Zostalo do pobrania: 0. Obrazy podgladu: nowe 40, nieudane 2.",
+    );
     expect(
       psJson<string>(
         `Format-PhotosSummary ${psString(JSON.stringify({ outcome: "applied", fetched: 1, failed: 0, skipped: 9, remaining: 9, reasons: {}, stoppedBy: "space_unreadable" }))}`,
@@ -885,7 +925,11 @@ describe("mode zdjecia: photos from Commons (E4-2z)", () => {
     expect(starter).toContain("'-PhotoLimit'");
     expect(starter).toContain("'-PhotoRetryFailed'");
     expect(starter).toContain("'-PhotoRefetchMissing'");
-    expect(starter).toContain("-Limit, -PonowBledy i -OdtworzBrakujace dzialaja tylko z -Zdjecia");
+    expect(starter).toContain("'-PhotoRegenOg'");
+    expect(mode).toContain("KZ_PHOTO_REGEN_OG");
+    expect(starter).toContain(
+      "-Limit, -PonowBledy, -OdtworzBrakujace i -PrzeliczOg dzialaja tylko z -Zdjecia",
+    );
   });
 });
 

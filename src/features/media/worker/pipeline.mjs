@@ -13,6 +13,7 @@ import {
   MIN_LONG_SIDE,
   MIN_QUALITY,
   MIN_SHORT_SIDE,
+  OG_HEIGHT,
   OG_LONG_SIDE,
   QUALITY_STEP,
   RESHRINK_QUALITY,
@@ -126,7 +127,10 @@ async function encodeMainFile(input, longestSide) {
 }
 
 /**
- * JPEG 1200 px do `og:image` z pliku głównego (WebP, który sami wytworzyliśmy); budżet 200 KB.
+ * JPEG 1200×630 do `og:image` z pliku głównego (WebP, który sami wytworzyliśmy); budżet 200 KB.
+ * Zawsze dokładnie 1200×630 (proporcja podglądu linku): `cover` z kadrem na najbardziej wyrazistym
+ * fragmencie (`attention`, nie środek), bo zabytek rzadko stoi w środku kadru; mniejsze zdjęcie
+ * jest powiększane, żeby wymiar zgadzał się z `og:image:width/height` na stronach.
  * @param {Buffer} main
  */
 export async function encodeOgJpeg(main) {
@@ -134,9 +138,9 @@ export async function encodeOgJpeg(main) {
     const data = await sharp(main, { limitInputPixels: MAX_INPUT_PIXELS, failOn: "error" })
       .resize({
         width: OG_LONG_SIDE,
-        height: OG_LONG_SIDE,
-        fit: "inside",
-        withoutEnlargement: true,
+        height: OG_HEIGHT,
+        fit: "cover",
+        position: "attention",
       })
       .flatten({ background: "#ffffff" })
       .jpeg({ quality, mozjpeg: true })

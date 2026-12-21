@@ -82,7 +82,7 @@ describe("proces potomny obróbki zdjęć", () => {
     const meta = await sharp(og).metadata();
 
     expect(meta.format).toBe("jpeg");
-    expect(meta.width).toBe(1200);
+    expect([meta.width, meta.height]).toEqual([1200, 630]);
     expect(og.length).toBeLessThanOrEqual(200 * 1024);
     expect(await readdir(tmpDirectory)).toEqual([]);
   }, 60_000);

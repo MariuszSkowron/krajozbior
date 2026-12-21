@@ -7,7 +7,7 @@
 //
 // Uruchomienie (na serwerze przez kontener `ops`):
 //   npm run photos:fetch -- --operator <etykieta> --reason <powód> [--limit <n>]
-//     [--org-slug <slug>] [--retry-failed] [--refetch-missing] [--backfill-og]
+//     [--org-slug <slug>] [--retry-failed] [--refetch-missing] [--backfill-og] [--regen-og]
 import { isAbsolute } from "node:path";
 
 import { Client } from "pg";

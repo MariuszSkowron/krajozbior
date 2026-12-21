@@ -12,7 +12,7 @@ import type { TransactionContext } from "@/lib/db/user-context";
 const request = { photoId: "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b", size: "main" } as const;
 const KEY = "5a6b7c8d-1111-4222-8333-444455556666";
 const tx = {} as TransactionContext;
-const file: PhotoFile = { body: new ReadableStream<Uint8Array>(), length: 7 };
+const file: PhotoFile = { body: new ReadableStream<Uint8Array>(), length: 7, version: "1-7" };
 
 function makeDeps(over: {
   guest?: string | null;
@@ -92,6 +92,63 @@ describe("servePhoto", () => {
     const denied = makeDeps({ guest: null });
 
     expect(await servePhoto(request, etag, denied.deps)).toEqual({ status: "not_found" });
+  });
+
+  it("ties the og ETag to the file version: other content under the same key is not a 304", async () => {
+    const og = { photoId: request.photoId, size: "og" } as const;
+    const first: PhotoFile = {
+      body: new ReadableStream<Uint8Array>(),
+      length: 7,
+      version: "1000-7",
+    };
+    const second: PhotoFile = {
+      body: new ReadableStream<Uint8Array>(),
+      length: 9,
+      version: "2000-9",
+    };
+    const before = await servePhoto(
+      og,
+      null,
+      makeDeps({ guest: KEY, files: { open: async () => first } }).deps,
+    );
+
+    expect(before).toMatchObject({ status: "ok", etag: photoEtag(KEY, "og", "1000-7") });
+
+    const etag = photoEtag(KEY, "og", "1000-7");
+    const regenerated = makeDeps({ guest: KEY, files: { open: async () => second } });
+
+    // The client holds the old ETag; the file was replaced: the full body, not 304.
+    expect(await servePhoto(og, etag, regenerated.deps)).toMatchObject({
+      status: "ok",
+      etag: photoEtag(KEY, "og", "2000-9"),
+    });
+
+    // Unchanged file: 304, and the opened stream is closed.
+    const cancel = vi.fn(async () => undefined);
+    const unchanged: PhotoFile = {
+      body: { cancel } as unknown as ReadableStream<Uint8Array>,
+      length: 7,
+      version: "1000-7",
+    };
+
+    expect(
+      await servePhoto(
+        og,
+        etag,
+        makeDeps({ guest: KEY, files: { open: async () => unchanged } }).deps,
+      ),
+    ).toMatchObject({ status: "not_modified", etag });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers not_found for og to a denied guest without opening the file", async () => {
+    const open = vi.fn(async () => file);
+    const { deps } = makeDeps({ guest: null, files: { open } });
+
+    expect(await servePhoto({ ...request, size: "og" }, '"x"', deps)).toEqual({
+      status: "not_found",
+    });
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("answers not_found, never an error, when MEDIA_ROOT is missing", async () => {

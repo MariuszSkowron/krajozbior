@@ -50,7 +50,10 @@ import {
 } from "@/features/events/domain/event-notice";
 import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
 import { isEventsAnnounceEnabled, isPlaceReportsEnabled } from "@/lib/config/env";
+import { JsonLdScript } from "@/lib/seo/json-ld-script";
 import { pageOpenGraph, photoPreviewImage, SITE_DESCRIPTION } from "@/lib/seo/page-metadata";
+import { placeJsonLd } from "@/lib/seo/structured-data";
+import { siteUrl } from "@/lib/site-url";
 import { warsawToday } from "@/lib/time/warsaw-today";
 
 import { EventBars, EventPlaceExcluded } from "../../event-notice/event-bar";
@@ -344,7 +347,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       title,
       description,
       path,
-      image: photoPreviewImage(image, cover, cover.altText),
+      image: photoPreviewImage(image, cover.altText),
     }),
   };
 }
@@ -406,6 +409,7 @@ export default async function PlacePage({
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
+      <JsonLdScript data={placeJsonLd(place, siteUrl(), process.env.BETTER_AUTH_URL)} />
       <CollectionContext active={fromSavedCollection} />
       <div className={styles.top}>
         <header className={styles.head}>

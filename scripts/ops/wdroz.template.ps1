@@ -18,7 +18,7 @@
 #       -Publikuj (D-68): the preview lists the collections with "publish": true, and after
 #       "tak" they are published together with the load (without it: drafts only)
 #   ... wdroz.ps1 -Aktualnosci <full path of an aktualnosci-<name>.ndjson file>   news of the team
-#   ... wdroz.ps1 -Zdjecia [-Limit <n>] [-PonowBledy] [-OdtworzBrakujace]   photos from Commons
+#   ... wdroz.ps1 -Zdjecia [-Limit <n>] [-PonowBledy] [-OdtworzBrakujace] [-PrzeliczOg]   photos from Commons
 #   ... wdroz.ps1 -Jury      demo access to the curator panel for the jury (menu: grant, suspend,
 #       resume, revoke, report, suspend all)
 #   ... wdroz.ps1 -CofnijKarty   legendary cards of one event taken back after a reported mistake:
@@ -26,6 +26,9 @@
 #       of this command), shows the number of cards and takes them back only after "tak"
 # Without -Commit the newest origin/main is used.
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
+# [CmdletBinding()]: an unknown switch is an error, never silently ignored (without it the
+# switch lands in $args and an old copy of this script would run a different operation).
+[CmdletBinding()]
 param(
   [string]$Commit = '',
   [switch]$Bootstrap,
@@ -43,7 +46,8 @@ param(
   [switch]$CofnijKarty,
   [int]$Limit = 0,
   [switch]$PonowBledy,
-  [switch]$OdtworzBrakujace
+  [switch]$OdtworzBrakujace,
+  [switch]$PrzeliczOg
 )
 
 Set-StrictMode -Version Latest
@@ -64,8 +68,8 @@ if ($CofnijKarty) { $modes += 'cofnij-karty' }
 if ($modes.Count -gt 1) { throw 'Podaj jeden tryb naraz.' }
 if ($OrgSlug -ne '' -and $Import -eq '') { throw '-OrgSlug dziala tylko z -Import <plik>.' }
 if ($Publikuj -and $Import -eq '') { throw '-Publikuj dziala tylko z -Import <plik>.' }
-if (($Limit -ne 0 -or $PonowBledy -or $OdtworzBrakujace) -and -not $Zdjecia) {
-  throw '-Limit, -PonowBledy i -OdtworzBrakujace dzialaja tylko z -Zdjecia.'
+if (($Limit -ne 0 -or $PonowBledy -or $OdtworzBrakujace -or $PrzeliczOg) -and -not $Zdjecia) {
+  throw '-Limit, -PonowBledy, -OdtworzBrakujace i -PrzeliczOg dzialaja tylko z -Zdjecia.'
 }
 if ($Limit -ne 0 -and ($Limit -lt 1 -or $Limit -gt 5000)) { throw '-Limit musi byc liczba od 1 do 5000.' }
 if ($modes.Count -eq 0) {
@@ -130,6 +134,7 @@ if ($mode -eq 'zdjecia') {
   if ($Limit -ne 0) { $deployArgs += @('-PhotoLimit', [string]$Limit) }
   if ($PonowBledy) { $deployArgs += '-PhotoRetryFailed' }
   if ($OdtworzBrakujace) { $deployArgs += '-PhotoRefetchMissing' }
+  if ($PrzeliczOg) { $deployArgs += '-PhotoRegenOg' }
 }
 & powershell @deployArgs
 exit $LASTEXITCODE

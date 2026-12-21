@@ -46,6 +46,25 @@ describe("createDiskPhotoReader og size (E4-3)", () => {
     expect(await readAll(file!.body)).toBe("og-bytes");
   });
 
+  it("reports another version when the og file is replaced under the same key", async () => {
+    const key = "8d9e0f1a-3333-4444-8555-666677778888";
+    const directory = join(root, "p", "8d", key);
+
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, "og.jpg"), "old");
+
+    const reader = createDiskPhotoReader(root);
+    const before = await reader.open(key, "og");
+
+    await before!.body.cancel();
+    writeFileSync(join(directory, "og.jpg"), "new-and-longer");
+
+    const after = await reader.open(key, "og");
+
+    await after!.body.cancel();
+    expect(after!.version).not.toBe(before!.version);
+  });
+
   it("is null when there is no og file, and never makes one from the main file (S1)", async () => {
     const key = "9e0f1a2b-4444-4555-8666-777788889999";
     const directory = join(root, "p", "9e", key);

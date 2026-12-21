@@ -52,7 +52,10 @@ import {
 } from "@/features/events/domain/event-notice";
 import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
 import { isEventsAnnounceEnabled } from "@/lib/config/env";
+import { JsonLdScript } from "@/lib/seo/json-ld-script";
 import { pageOpenGraph, photoPreviewImage, SITE_DESCRIPTION } from "@/lib/seo/page-metadata";
+import { collectionJsonLd } from "@/lib/seo/structured-data";
+import { siteUrl } from "@/lib/site-url";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
 import { warsawToday } from "@/lib/time/warsaw-today";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
@@ -307,7 +310,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       title,
       description,
       path,
-      image: photoPreviewImage(image, cover, cover.placeName),
+      image: photoPreviewImage(image, cover.placeName),
     }),
   };
 }
@@ -385,6 +388,7 @@ export default async function CollectionPage({
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
+      <JsonLdScript data={collectionJsonLd(collection, siteUrl(), process.env.BETTER_AUTH_URL)} />
       <CollectionContext active={album.kind === "explorer" && album.saved} />
       <CollectionCover
         cover={collection.cover}

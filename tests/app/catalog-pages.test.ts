@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SITE_DESCRIPTION } from "@/lib/seo/page-metadata";
 
+import { jsonLdOf, withoutJsonLd } from "../support/json-ld-html";
+
 const mocks = vi.hoisted(() => ({
   collection: vi.fn(),
   related: vi.fn(),
@@ -304,7 +306,7 @@ describe("public catalog pages", () => {
       siteName: "Krajozbiór",
       locale: "pl_PL",
       url: "/collections/kolekcja-a1b2c3",
-      images: [{ url: expect.stringContaining("/og"), width: 1200, height: 800, alt: "Most" }],
+      images: [{ url: expect.stringContaining("/og"), width: 1200, height: 630, alt: "Most" }],
     });
     expect(metadata.twitter).toMatchObject({ card: "summary_large_image" });
     expect(Array.from(description).length).toBeLessThanOrEqual(200);
@@ -510,9 +512,9 @@ describe("public catalog pages", () => {
       vi.unstubAllEnvs();
       expect(metadata.openGraph?.images).toEqual([
         {
-          url: "https://krajozbior.example/media/p/0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b/og",
+          url: "https://krajozbior.example/media/p/0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b/og?v=2",
           width: 1200,
-          height: 800,
+          height: 630,
           alt: "Most Tczewski od strony rzeki",
         },
       ]);
@@ -528,7 +530,7 @@ describe("public catalog pages", () => {
       expect(metadata.twitter).toMatchObject({ card: "summary_large_image" });
     });
 
-    it("does not enlarge a small photo and keeps only the credit when the place has no description", async () => {
+    it("gives a portrait photo the same 1200x630 preview and keeps only the credit when the place has no description", async () => {
       vi.stubEnv("BETTER_AUTH_URL", "https://krajozbior.example");
       const metadata = await metadataOf({
         cover: { ...cover, width: 800, height: 1000 },
@@ -536,7 +538,7 @@ describe("public catalog pages", () => {
       });
 
       vi.unstubAllEnvs();
-      expect(metadata.openGraph?.images).toMatchObject([{ width: 800, height: 1000 }]);
+      expect(metadata.openGraph?.images).toMatchObject([{ width: 1200, height: 630 }]);
       expect(metadata.openGraph?.description).toBe(
         "Fot. Fikcyjny Autor, CC BY-SA 4.0, Wikimedia Commons",
       );
@@ -610,6 +612,21 @@ describe("public catalog pages", () => {
     afterEach(() => {
       vi.useRealTimers();
       vi.unstubAllEnvs();
+    });
+
+    it("gives the collection and the place their structured data (SEO PR-C)", async () => {
+      const [collectionBlock, ...rest] = jsonLdOf(await renderCollection());
+
+      expect(rest).toHaveLength(0);
+      expect(collectionBlock).toMatchObject({
+        "@type": "CollectionPage",
+        mainEntity: { numberOfItems: collection.places.length },
+      });
+
+      const [placeBlock, ...placeRest] = jsonLdOf(await renderPlace());
+
+      expect(placeRest).toHaveLength(0);
+      expect(placeBlock).toMatchObject({ "@type": "Place", name: place.name });
     });
 
     it("shows the bar on a collection page, the label above the name, with the card and night sentences", async () => {
@@ -1693,12 +1710,15 @@ describe("public catalog pages", () => {
       thumb: null,
     };
     const outsider = "55555555-5555-4555-8555-555555555555";
+    // Without the structured data, which lists every place whatever the filter hides.
     const render = async (query: Record<string, string | string[] | undefined> = {}) =>
-      renderToStaticMarkup(
-        await collectionPage.default({
-          params: Promise.resolve({ slug: next() }),
-          searchParams: Promise.resolve(query),
-        }),
+      withoutJsonLd(
+        renderToStaticMarkup(
+          await collectionPage.default({
+            params: Promise.resolve({ slug: next() }),
+            searchParams: Promise.resolve(query),
+          }),
+        ),
       );
     const kindsOf = (visits: [string, "on_site" | "past"][]) => ({
       status: "ok",
