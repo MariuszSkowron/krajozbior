@@ -11,7 +11,12 @@ import { CONTACT_EMAIL } from "@/features/legal/domain/legal-pages";
 import type { PublicNewsItem } from "@/features/news/application/news-read-types";
 
 import { jsonLd, present, type JsonLdObject } from "./json-ld";
-import { previewImageSize, SITE_DESCRIPTION, SITE_NAME } from "./page-metadata";
+import {
+  PHOTO_PREVIEW_HEIGHT,
+  PHOTO_PREVIEW_WIDTH,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+} from "./page-metadata";
 
 // The builders of the structured data of the public pages (SEO PR-C). Each takes the same record
 // the page shows to a guest, and the public address of the site (`siteUrl()`), and returns the
@@ -39,9 +44,7 @@ function publisher(origin: string): JsonLdObject {
  */
 function imageObject(
   publicBase: string | undefined,
-  photo: Readonly<
-    Pick<PlaceCover, "photoId" | "width" | "height" | "altText" | "authorText" | "licenseUrl">
-  >,
+  photo: Readonly<Pick<PlaceCover, "photoId" | "altText" | "authorText" | "licenseUrl">>,
 ): JsonLdObject | undefined {
   const url = ogImageUrl(publicBase, photo);
 
@@ -49,14 +52,13 @@ function imageObject(
     return undefined;
   }
 
-  const { width, height } = previewImageSize(photo.width, photo.height);
-
+  // The same size as `og:image` (`photoPreviewImage`): the preview file is always 1200×630.
   return {
     "@type": "ImageObject",
     contentUrl: url,
     url,
-    width,
-    height,
+    width: PHOTO_PREVIEW_WIDTH,
+    height: PHOTO_PREVIEW_HEIGHT,
     ...present({
       caption: photo.altText,
       creditText: photo.authorText.trim(),
