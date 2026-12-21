@@ -10,7 +10,10 @@ import { getPublicNews } from "@/features/news/application/public-news";
 import { NEWS_KIND_LABELS, showUpdatedNote } from "@/features/news/domain/news";
 import { formatNewsDate, newsBodyParagraphs, newsDateTime } from "@/features/news/domain/news-view";
 import { getNewsReadDeps } from "@/features/news/infrastructure/news-read-deps";
+import { JsonLdScript } from "@/lib/seo/json-ld-script";
 import { pageOpenGraph, photoPreviewImage } from "@/lib/seo/page-metadata";
+import { newsJsonLd } from "@/lib/seo/structured-data";
+import { siteUrl } from "@/lib/site-url";
 
 import {
   NewsBody,
@@ -133,26 +136,37 @@ export default async function NewsItemPage({ params }: { params: Params }) {
   // Ze zdjęciem: okładka jak na stronie kolekcji (rodzaj i `h1` na zdjęciu, krótki podpis pod nią),
   // tekst w czytelnej kolumnie. Bez zdjęcia: nagłówek tekstowy, bez pustej okładki (T-6). Link
   // powrotu jest w obu układach na samej górze, nad okładką albo nad nadtytułem.
+  // The structured data stays outside `<article>`: it is not part of the text of the item.
+  const structuredData = newsJsonLd(item, siteUrl(), process.env.BETTER_AUTH_URL).map((data) => (
+    <JsonLdScript key={String(data["@type"])} data={data} />
+  ));
+
   if (item.cover !== null) {
     return (
-      <article>
-        <div className={`content-width-wide ${styles.coverFrame}`}>
-          {back}
-          <CollectionCover cover={item.cover} eyebrow={NEWS_KIND_LABELS[item.kind]}>
-            <h1>{item.title}</h1>
-          </CollectionCover>
-        </div>
-        <div className={`content-width ${styles.article}`}>{rest}</div>
-      </article>
+      <>
+        {structuredData}
+        <article>
+          <div className={`content-width-wide ${styles.coverFrame}`}>
+            {back}
+            <CollectionCover cover={item.cover} eyebrow={NEWS_KIND_LABELS[item.kind]}>
+              <h1>{item.title}</h1>
+            </CollectionCover>
+          </div>
+          <div className={`content-width ${styles.article}`}>{rest}</div>
+        </article>
+      </>
     );
   }
 
   return (
-    <article className={`content-width ${styles.article}`}>
-      {back}
-      <NewsKicker card={item} />
-      <h1>{item.title}</h1>
-      {rest}
-    </article>
+    <>
+      {structuredData}
+      <article className={`content-width ${styles.article}`}>
+        {back}
+        <NewsKicker card={item} />
+        <h1>{item.title}</h1>
+        {rest}
+      </article>
+    </>
   );
 }

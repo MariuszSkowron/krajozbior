@@ -44,6 +44,7 @@ type ItemRow = CardRow &
     collectionTitle: string | null;
     placeId: string | null;
     placeName: string | null;
+    placeAddress: string | null;
   };
 
 const cardColumns = `n.slug, n.kind, n.title, n.lead, n.published_at as "publishedAt",
@@ -175,7 +176,8 @@ export const postgresNewsReadRepository: NewsReadRepository = {
     const rows = await tx.em.execute<ItemRow[]>(
       `select ${cardColumns}, n.body, n.content_updated_at as "contentUpdatedAt",
               c.slug as "collectionSlug", c.title as "collectionTitle",
-              p.id as "placeId", p.name as "placeName", ${coverCreditColumns("nc", "photoTitle")},
+              p.id as "placeId", p.name as "placeName", p.address as "placeAddress",
+              ${coverCreditColumns("nc", "photoTitle")},
               nc.place_id as "coverPlaceId", cpl.name as "coverPlaceName"
          from public.news_posts n
          join public.organizations o on o.id = n.organization_id
@@ -200,9 +202,9 @@ export const postgresNewsReadRepository: NewsReadRepository = {
           ? null
           : { slug: row.collectionSlug, title: row.collectionTitle },
       place:
-        row.placeId === null || row.placeName === null
+        row.placeId === null || row.placeName === null || row.placeAddress === null
           ? null
-          : { id: row.placeId, name: row.placeName },
+          : { id: row.placeId, name: row.placeName, address: row.placeAddress },
       cover: toCreditCover(row),
     };
   },
