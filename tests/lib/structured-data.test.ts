@@ -284,4 +284,12 @@ describe("newsJsonLd", () => {
     expect(nodes[0]).toMatchObject({ "@type": "NewsArticle" });
     expect(JSON.stringify(nodes)).not.toContain("Lesko");
   });
+
+  it("an event at a place without an address is only an article (never an empty address)", () => {
+    const nodes = newsJsonLd({ ...item, place: { ...item.place!, address: "" } }, ORIGIN, BASE);
+
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0]).toMatchObject({ "@type": "NewsArticle" });
+    expect(JSON.stringify(nodes)).not.toContain('"address"');
+  });
 });

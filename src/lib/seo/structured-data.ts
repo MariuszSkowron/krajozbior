@@ -182,9 +182,15 @@ export function newsJsonLd(
     }),
   ];
 
-  // Google needs a location with an address for an event; without a published place there is
-  // no such location, so the item stays a plain article.
-  if (item.kind === "event" && item.eventStartsOn !== null && item.place !== null) {
+  // Google needs a location with an address for an event; without a published place that has an
+  // address there is no such location, so the item stays a plain article.
+  const placeAddress = item.place === null ? "" : formatPlaceAddress(item.place.address).trim();
+  if (
+    item.kind === "event" &&
+    item.eventStartsOn !== null &&
+    item.place !== null &&
+    placeAddress !== ""
+  ) {
     nodes.push(
       jsonLd("Event", {
         name: item.title,
@@ -199,7 +205,7 @@ export function newsJsonLd(
           "@type": "Place",
           name: item.place.name,
           url: `${origin}/places/${item.place.id}`,
-          address: formatPlaceAddress(item.place.address),
+          address: placeAddress,
         },
         ...present({ endDate: item.eventEndsOn ?? undefined, image }),
       }),
