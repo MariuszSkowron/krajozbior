@@ -28,25 +28,19 @@ export const DEFAULT_PREVIEW_IMAGE: PreviewImage = {
   alt: "Zamek w Kórniku i logo Krajozbioru",
 };
 
-const OG_LONG_SIDE = 1200;
-
 /**
- * The size of the preview file of a photo: the long side is 1200 px, a smaller photo is not
- * enlarged (the same rule as the worker that makes the file, `fit: "inside"`).
+ * The preview file of a photo (`/media/p/<id>/og`) is always 1200×630, cropped from the photo by
+ * the media worker (SEO PR-D). Files made before that stay 1200 px wide with the original
+ * proportion until the operator recounts them (`photos:fetch --regen-og`, `docs/deployment.md`).
  */
-export function previewImageSize(width: number, height: number): { width: number; height: number } {
-  const scale = Math.min(1, OG_LONG_SIDE / Math.max(width, height));
+export const PHOTO_PREVIEW_WIDTH = 1200;
+export const PHOTO_PREVIEW_HEIGHT = 630;
 
-  return { width: Math.round(width * scale), height: Math.round(height * scale) };
-}
-
-/** The preview image of a photo: its address (`null` when the site does not know its own address) and size. */
-export function photoPreviewImage(
-  url: string | null,
-  photo: Readonly<{ width: number; height: number }>,
-  alt: string,
-): PreviewImage | null {
-  return url === null ? null : { url, ...previewImageSize(photo.width, photo.height), alt };
+/** The preview image of a photo: its address (`null` when the site does not know its own address). */
+export function photoPreviewImage(url: string | null, alt: string): PreviewImage | null {
+  return url === null
+    ? null
+    : { url, width: PHOTO_PREVIEW_WIDTH, height: PHOTO_PREVIEW_HEIGHT, alt };
 }
 
 type PageOpenGraphInput = Readonly<{

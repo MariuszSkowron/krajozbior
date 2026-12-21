@@ -63,7 +63,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       title,
       description: lead,
       path,
-      image: cover === null ? null : photoPreviewImage(image, cover, cover.altText),
+      image: cover === null ? null : photoPreviewImage(image, cover.altText),
       publishedTime: publishedAt.toISOString(),
       ...(cover === null || image === null
         ? {}

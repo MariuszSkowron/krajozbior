@@ -666,6 +666,7 @@ kz_mode_zdjecia() {
   [ -z "${KZ_PHOTO_LIMIT:-}" ] || args+=(--limit "$KZ_PHOTO_LIMIT")
   [ "${KZ_PHOTO_RETRY_FAILED:-}" != "1" ] || args+=(--retry-failed)
   [ "${KZ_PHOTO_REFETCH_MISSING:-}" != "1" ] || args+=(--refetch-missing)
+  [ "${KZ_PHOTO_REGEN_OG:-}" != "1" ] || args+=(--regen-og)
   kz_step "pobieranie zdjec z Wikimedia Commons (wpis w dzienniku operacji; moze potrwac kilka minut)"
   local status=0
   kz_ops photos:fetch -- "${args[@]}" || status=$?

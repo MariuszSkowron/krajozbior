@@ -846,6 +846,14 @@ describe("mode zdjecia: photos from Commons (E4-2z)", () => {
     ).toBe(
       "Pobrane zdjecia: 5. Nieudane: 0. Pominiete: 0. Zostalo do pobrania: 0. Przywrocone do kolejki: 4.",
     );
+    // The recount of the preview images (-PrzeliczOg) adds its own numbers.
+    expect(
+      psJson<string>(
+        `Format-PhotosSummary ${psString(JSON.stringify({ outcome: "applied", fetched: 0, failed: 0, skipped: 0, remaining: 0, reasons: {}, requeued: 0, ogCreated: 40, ogFailed: 2 }))}`,
+      ),
+    ).toBe(
+      "Pobrane zdjecia: 0. Nieudane: 0. Pominiete: 0. Zostalo do pobrania: 0. Obrazy podgladu: nowe 40, nieudane 2.",
+    );
     expect(
       psJson<string>(
         `Format-PhotosSummary ${psString(JSON.stringify({ outcome: "applied", fetched: 1, failed: 0, skipped: 9, remaining: 9, reasons: {}, stoppedBy: "space_unreadable" }))}`,
@@ -885,7 +893,11 @@ describe("mode zdjecia: photos from Commons (E4-2z)", () => {
     expect(starter).toContain("'-PhotoLimit'");
     expect(starter).toContain("'-PhotoRetryFailed'");
     expect(starter).toContain("'-PhotoRefetchMissing'");
-    expect(starter).toContain("-Limit, -PonowBledy i -OdtworzBrakujace dzialaja tylko z -Zdjecia");
+    expect(starter).toContain("'-PhotoRegenOg'");
+    expect(mode).toContain("KZ_PHOTO_REGEN_OG");
+    expect(starter).toContain(
+      "-Limit, -PonowBledy, -OdtworzBrakujace i -PrzeliczOg dzialaja tylko z -Zdjecia",
+    );
   });
 });
 

@@ -46,6 +46,8 @@ describe("proxy coverage and caching", () => {
     "/next.svg",
     "/robots.txt",
     "/.well-known/security.txt",
+    "/.well-known/tdmrep.json",
+    "/llms.txt",
     "/fonts/inter.woff2",
   ])("skips %s", (url) => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);

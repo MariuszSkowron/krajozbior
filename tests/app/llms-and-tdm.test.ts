@@ -1,0 +1,82 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { GET } from "@/app/llms.txt/route";
+import robots from "@/app/robots";
+import { llmsText } from "@/lib/seo/llms-text";
+
+describe("/llms.txt", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("is Markdown with absolute addresses from the public address setting", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://krajozbior.pl");
+    const response = GET();
+    const text = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(text.startsWith("# Krajozbiór\n\n> ")).toBe(true);
+    for (const page of ["search", "news", "zrodla", "zasady", "regulamin", "sitemap.xml"]) {
+      expect(text).toContain(`](https://krajozbior.pl/${page})`);
+    }
+    expect(text).not.toMatch(/\]\((?!https:\/\/krajozbior\.pl\/)/);
+  });
+
+  it("does not claim that municipalities and organizations already publish, and cites the terms", () => {
+    const text = llmsText("https://krajozbior.pl");
+
+    expect(text).toContain("dziś redakcja serwisu, a w przyszłości także gminy");
+    expect(text).toContain("regulamin, rozdział 11 ust. 3");
+  });
+
+  it("lists only pages that exist", () => {
+    for (const page of ["search", "news", "zrodla", "zasady", "regulamin"]) {
+      expect(statSync(join(process.cwd(), "src", "app", page)).isDirectory()).toBe(true);
+    }
+  });
+
+  it("is not closed by robots.txt, like the TDM file", () => {
+    const rules = [robots().rules].flat();
+    const closed = rules
+      .filter((rule) => rule.allow === "/")
+      .flatMap((rule) => [rule.disallow ?? []].flat());
+
+    for (const path of ["/llms.txt", "/.well-known/tdmrep.json", "/sitemap.xml"]) {
+      expect(closed.some((rule) => path.startsWith(rule.replace(/\*/g, "")))).toBe(false);
+    }
+  });
+});
+
+describe("TDM reservation (TDMRep)", () => {
+  it("is declared for the whole site in /.well-known/tdmrep.json", () => {
+    const file = JSON.parse(
+      readFileSync(join(process.cwd(), "public", ".well-known", "tdmrep.json"), "utf8"),
+    );
+
+    expect(file).toEqual([{ location: "/*", "tdm-reservation": 1 }]);
+  });
+
+  it("is not replaced by a page: no page sets `other` metadata (shallow merge)", () => {
+    const found: string[] = [];
+    const walk = (directory: string) => {
+      for (const name of readdirSync(directory)) {
+        const path = join(directory, name);
+
+        if (statSync(path).isDirectory()) {
+          walk(path);
+        } else if (/\.tsx?$/.test(name) && /^\s*other:/m.test(readFileSync(path, "utf8"))) {
+          found.push(path);
+        }
+      }
+    };
+
+    walk(join(process.cwd(), "src", "app"));
+    // The layout is the one place that sets it.
+    expect(found.map((path) => path.replace(/\\/g, "/").split("/src/app/")[1])).toEqual([
+      "layout.tsx",
+    ]);
+  });
+});

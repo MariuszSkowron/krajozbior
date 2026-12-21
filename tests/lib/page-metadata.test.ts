@@ -8,7 +8,6 @@ import {
   SITE_DESCRIPTION,
   pageOpenGraph,
   photoPreviewImage,
-  previewImageSize,
 } from "@/lib/seo/page-metadata";
 
 describe("pageOpenGraph", () => {
@@ -72,19 +71,13 @@ describe("pageOpenGraph", () => {
   });
 });
 
-describe("previewImageSize and photoPreviewImage", () => {
-  it("scales the long side down to 1200 px like the worker, and never enlarges", () => {
-    expect(previewImageSize(2400, 1600)).toEqual({ width: 1200, height: 800 });
-    expect(previewImageSize(1600, 2400)).toEqual({ width: 800, height: 1200 });
-    expect(previewImageSize(1000, 667)).toEqual({ width: 1000, height: 667 });
-  });
-
-  it("gives no image when the address is unknown", () => {
-    expect(photoPreviewImage(null, { width: 10, height: 10 }, "a")).toBeNull();
-    expect(photoPreviewImage("https://x.pl/og", { width: 600, height: 400 }, "a")).toEqual({
+describe("photoPreviewImage", () => {
+  it("gives no image when the address is unknown, otherwise a 1200x630 one", () => {
+    expect(photoPreviewImage(null, "a")).toBeNull();
+    expect(photoPreviewImage("https://x.pl/og", "a")).toEqual({
       url: "https://x.pl/og",
-      width: 600,
-      height: 400,
+      width: 1200,
+      height: 630,
       alt: "a",
     });
   });

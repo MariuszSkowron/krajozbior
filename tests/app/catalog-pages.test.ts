@@ -299,7 +299,7 @@ describe("public catalog pages", () => {
       siteName: "Krajozbiór",
       locale: "pl_PL",
       url: "/collections/kolekcja-a1b2c3",
-      images: [{ url: expect.stringContaining("/og"), width: 1200, height: 800, alt: "Most" }],
+      images: [{ url: expect.stringContaining("/og"), width: 1200, height: 630, alt: "Most" }],
     });
     expect(metadata.twitter).toMatchObject({ card: "summary_large_image" });
     expect(Array.from(description).length).toBeLessThanOrEqual(200);
@@ -507,7 +507,7 @@ describe("public catalog pages", () => {
         {
           url: "https://krajozbior.example/media/p/0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b/og",
           width: 1200,
-          height: 800,
+          height: 630,
           alt: "Most Tczewski od strony rzeki",
         },
       ]);
@@ -523,7 +523,7 @@ describe("public catalog pages", () => {
       expect(metadata.twitter).toMatchObject({ card: "summary_large_image" });
     });
 
-    it("does not enlarge a small photo and keeps only the credit when the place has no description", async () => {
+    it("gives a portrait photo the same 1200x630 preview and keeps only the credit when the place has no description", async () => {
       vi.stubEnv("BETTER_AUTH_URL", "https://krajozbior.example");
       const metadata = await metadataOf({
         cover: { ...cover, width: 800, height: 1000 },
@@ -531,7 +531,7 @@ describe("public catalog pages", () => {
       });
 
       vi.unstubAllEnvs();
-      expect(metadata.openGraph?.images).toMatchObject([{ width: 800, height: 1000 }]);
+      expect(metadata.openGraph?.images).toMatchObject([{ width: 1200, height: 630 }]);
       expect(metadata.openGraph?.description).toBe(
         "Fot. Fikcyjny Autor, CC BY-SA 4.0, Wikimedia Commons",
       );

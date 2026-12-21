@@ -9,6 +9,7 @@ export const SHRINK_FACTOR: number;
 export const THUMB_WIDTH: number;
 export const THUMB_QUALITY: number;
 export const OG_LONG_SIDE: number;
+export const OG_HEIGHT: number;
 export const MAX_OG_BYTES: number;
 export const MIN_SHORT_SIDE: number;
 export const MAX_INPUT_PIXELS: number;

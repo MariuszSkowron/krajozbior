@@ -241,6 +241,18 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.config\krajozbior-de
 - Raport: `<data>-zdjecia.log` w folderze raportów. Pokaz (`-Target showcase`) nie zna tego trybu.
 - Nowa wersja `wdroz.ps1` (z przełącznikiem `-Zdjecia`): właściciel odświeża ją poleceniem `new-deploy-secrets.ps1 -OdswiezWdroz` (jedno odświeżenie wystarcza także dla `-Import`).
 
+**Przeliczenie obrazów podglądu linków (`-PrzeliczOg`, SEO PR-D).** Obraz podglądu zdjęcia (`/media/p/<id>/og`) ma wymiar 1200×630 (proporcja podglądu w Facebooku, Messengerze i WhatsAppie), przycięty ze zdjęcia na jego najbardziej wyrazistym fragmencie (`fit: cover`, `position: attention`; pionowe i małe zdjęcia też dają 1200×630). Nowe zdjęcia dostają taki obraz od razu. Zdjęcia pobrane wcześniej mają stary obraz (1200 px szerokości, proporcja zdjęcia), więc po wdrożeniu tej zmiany trzeba je przeliczyć jednym poleceniem (to samo `-Zdjecia`, z dodatkowym przełącznikiem):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.config\krajozbior-deploy\wdroz.ps1" -Zdjecia -PrzeliczOg [-Limit <n>]
+```
+
+- Najpierw odśwież `wdroz.ps1`: `new-deploy-secrets.ps1 -OdswiezWdroz` (stara kopia zgłosi nieznany parametr `-PrzeliczOg` i nic nie zrobi). Serwer musi też działać na wersji z tą zmianą (`-Commit <sha>`); starsza wersja odpowie błędem argumentów (kod 2) i nic nie zmieni.
+- Polecenie przechodzi po zdjęciach ze stanem „gotowe”, jedno naraz, i zastępuje tylko plik `og.jpg`, którego wymiar jest inny niż 1200×630. Pliki `main` i `w400` nie są ruszane, a zapis jest atomowy: przy błędzie zostaje stary obraz. Plik już przeliczony jest pomijany, więc polecenie jest bezpieczne do powtarzania, a ukończony przebieg nic nie zmienia.
+- Bez `-Limit` działa domyślny limit (300 zdjęć na przebieg). Podsumowanie mówi „Obrazy podgladu: nowe N, nieudane M”: powtarzaj polecenie, aż „nowe” spadnie do 0. Wpis do dziennika operacji (`photos_fetch`) ma te liczby i `regen_og`.
+- Przełącznik uruchamia także zwykłe pobieranie zdjęć w tym samym przebiegu (czekające wiersze dostaną pliki z obrazem w nowym wymiarze). Do czasu przeliczenia strony podają wymiar 1200×630, a stary plik ma inną proporcję; Facebook tylko lekko przytnie podgląd. Po przeliczeniu odśwież podgląd w debuggerze udostępniania Facebooka (dane w jego pamięci podręcznej trzeba zeskrobać ponownie).
+- Raport: `<data>-zdjecia.log`. Pokaz (`-Target showcase`) nie zna tego trybu.
+
 ### Dostęp pokazowy dla jury (`-Jury`)
 
 Osoba z jury, która poprosi o dostęp, dostaje rolę kuratora na własny adres e-mail we własnej organizacji pokazowej. Jedno polecenie robi wszystko: pyta, co zrobić, a potem o adres, jeśli jest potrzebny.

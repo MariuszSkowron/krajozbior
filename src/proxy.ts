@@ -64,6 +64,6 @@ export const config = {
   // page path may contain a dot (`/u/jan.kowalski`) and must still get
   // `private, no-store`. A new kind of public asset adds its extension here.
   matcher: [
-    "/((?!api(?:/|$)|media/|_next/|.*\\.(?:ico|png|jpe?g|gif|svg|webp|avif|txt|xml|webmanifest|css|js|map|woff2?)$).*)",
+    "/((?!api(?:/|$)|media/|_next/|.*\\.(?:ico|png|jpe?g|gif|svg|webp|avif|txt|xml|json|webmanifest|css|js|map|woff2?)$).*)",
   ],
 };
