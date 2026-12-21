@@ -158,14 +158,27 @@ describe("profile page", () => {
     const link = /<a [^>]*data-testid="vault-sealed"[^>]*>Do odsłonięcia: 2<\/a>/.exec(vault)?.[0];
 
     expect(link).toContain('href="/my/stash"');
-    // The number is the main button of the panel, above the welcome card button, which is
-    // secondary (outline) then.
+    // The number is the main button of the panel, in a block of its own below the welcome card
+    // and its button (K5-02), which is secondary (outline).
     expect(link).toContain("button--primary");
     expect(vault).toContain('data-testid="vault-link"');
-    expect(vault.indexOf('data-testid="vault-sealed"')).toBeLessThan(
-      vault.indexOf('data-testid="vault-link"'),
+    expect(vault.indexOf('data-testid="vault-link"')).toBeLessThan(
+      vault.indexOf('data-testid="vault-sealed"'),
     );
     expect(/<a [^>]*data-testid="vault-link"[^>]*>/.exec(vault)?.[0]).toContain("button--outline");
+    // Nothing stands between the welcome card, its button and the end of their group.
+    const group = vault.slice(
+      vault.indexOf("vaultCard"),
+      vault.indexOf('data-testid="vault-cards"'),
+    );
+
+    expect(group).toContain('data-testid="vault-link"');
+    expect(group).not.toContain('data-testid="vault-sealed"');
+    expect(
+      vault.slice(vault.indexOf('data-testid="vault-cards"')).indexOf('data-testid="vault-sealed"'),
+    ).toBeGreaterThan(0);
+    // Two of three wait: the one opened card has its link below the button of the waiting ones.
+    expect(vault).toContain("Zobacz karty legendarne (1)");
 
     // All opened, no cards, an unreadable count: no link.
     for (const counted of [
@@ -182,6 +195,41 @@ describe("profile page", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     expect(renderToStaticMarkup(await MyPage())).not.toContain("vault-sealed");
+  });
+
+  it("leads from the vault to the opened cards, with their number, only when some are opened (T-27, PW-3)", async () => {
+    mocks.countCards.mockResolvedValue({ status: "ok", value: { total: 2, sealed: 1 } });
+
+    const both = renderToStaticMarkup(await MyPage());
+    const vault = both.slice(both.indexOf('data-testid="profile-vault"'), both.indexOf("<nav"));
+    const opened =
+      /<a [^>]*data-testid="vault-opened"[^>]*>Zobacz karty legendarne \(1\)<\/a>/.exec(vault)?.[0];
+
+    expect(opened).toContain('href="/my/collections#karty-legendarne"');
+    expect(opened).toContain("button--outline");
+    expect(vault).toContain("Do odsłonięcia: 1");
+    expect(vault.indexOf("vault-sealed")).toBeLessThan(vault.indexOf("vault-opened"));
+
+    // Only opened cards: the link without the number of waiting ones.
+    mocks.countCards.mockResolvedValue({ status: "ok", value: { total: 3, sealed: 0 } });
+
+    const onlyOpened = renderToStaticMarkup(await MyPage());
+
+    expect(onlyOpened).toContain("Zobacz karty legendarne (3)");
+    expect(onlyOpened).not.toContain("vault-sealed");
+
+    // No cards and an unreadable count: no block at all, and no line above the welcome card.
+    for (const counted of [
+      { status: "ok", value: { total: 0, sealed: 0 } },
+      { status: "unauthenticated" },
+    ]) {
+      mocks.countCards.mockResolvedValue(counted);
+
+      const html = renderToStaticMarkup(await MyPage());
+
+      expect(html).not.toContain("vault-cards");
+      expect(html).not.toContain("vault-opened");
+    }
   });
 
   it("leaves only the cards tile out when the count cannot be read, and logs the class only", async () => {

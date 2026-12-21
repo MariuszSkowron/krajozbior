@@ -29,7 +29,12 @@ import { logFailure } from "@/lib/log-failure";
 import { getRequestProfile } from "@/app/request-profile";
 import { avatarLetter, formatDisplayName } from "@/features/profile/domain/display-name";
 import { countMyCards } from "@/features/cards/application/cards";
-import { MY_CARDS_PATH, STASH_PATH, sealedCardsNote } from "@/features/cards/domain/stash-texts";
+import {
+  MY_CARDS_PATH,
+  STASH_PATH,
+  openedCardsLink,
+  sealedCardsNote,
+} from "@/features/cards/domain/stash-texts";
 import { getCardsDeps } from "@/features/cards/infrastructure/cards-deps";
 import { getMyStats } from "@/features/profile/application/stats";
 import { formatKm } from "@/features/profile/domain/stats";
@@ -91,6 +96,9 @@ export default async function MyPage({
   } catch (error) {
     logFailure("Profile legendary cards", error);
   }
+
+  // The opened cards (PW-3): all minus those that still wait in the stash; no new read.
+  const openedCards = legendaryCards === null ? 0 : legendaryCards.total - legendaryCards.sealed;
 
   // The approved organizations make the account a curator. A failed lookup only leaves the
   // curator row out; the rest of the profile stays usable (like the statistics).
@@ -244,19 +252,8 @@ export default async function MyPage({
                 data-testid="vault-overlay"
               />
             </div>
+            {/* Karta powitalna i jej przycisk są jedną grupą: nic nie stoi między nimi (K5-02). */}
             <div className={styles.vaultButton}>
-              {/* Karty, które czekają na odsłonięcie, są w skrytce: to główna czynność panelu,
-                  więc przycisk główny nad kartą powitalną. Bez nich i przy błędzie odczytu liczb
-                  odnośnika nie ma, a karta powitalna zostaje bez zmian. */}
-              {legendaryCards !== null && legendaryCards.sealed > 0 ? (
-                <Link
-                  className="button button--primary"
-                  href={STASH_PATH}
-                  data-testid="vault-sealed"
-                >
-                  {sealedCardsNote(legendaryCards.sealed)}
-                </Link>
-              ) : null}
               <Link
                 className={`button button--outline ${styles.vaultButtonLink}`}
                 href={welcomePath("/my")}
@@ -265,6 +262,32 @@ export default async function MyPage({
                 {`Obejrzyj kartę powitalną: ${WELCOME_TEXTS.eventName}`}
               </Link>
             </div>
+            {/* Karty legendarne to osobny blok pod kartą powitalną, z kreską i odstępem, żeby
+                przycisk „Do odsłonięcia” nie wyglądał na podpis karty powitalnej (K5-02). Karty
+                czekające w skrytce to główna czynność (przycisk główny); odsłonięte mają odnośnik
+                do „Moich kolekcji” (PW-3). Bez kart i przy błędzie odczytu liczb bloku nie ma. */}
+            {legendaryCards !== null && (legendaryCards.sealed > 0 || openedCards > 0) ? (
+              <div className={styles.vaultCards} data-testid="vault-cards">
+                {legendaryCards.sealed > 0 ? (
+                  <Link
+                    className="button button--primary"
+                    href={STASH_PATH}
+                    data-testid="vault-sealed"
+                  >
+                    {sealedCardsNote(legendaryCards.sealed)}
+                  </Link>
+                ) : null}
+                {openedCards > 0 ? (
+                  <Link
+                    className={`button button--outline ${styles.vaultButtonLink}`}
+                    href={MY_CARDS_PATH}
+                    data-testid="vault-opened"
+                  >
+                    {openedCardsLink(openedCards)}
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
           </section>
         )}
       </div>
