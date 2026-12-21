@@ -257,7 +257,19 @@ export function VisitConfirmation({
     return () => visitRefreshing.set(false);
   }, [refreshing]);
 
-  // The flag "this visit gave a card" lives as long as this place page (K5-01).
+  // The flag "this visit gave a card" lives until the page is read again (K5-01): the bar that
+  // became the bar of the owner mounts in that very render and keeps the value it saw. It goes off
+  // right after, so a page opened by a client navigation (R9) never starts with it. It also goes
+  // off when the component leaves the page before the refresh ends.
+  const wasRefreshing = useRef(false);
+
+  useEffect(() => {
+    if (wasRefreshing.current && !refreshing) {
+      freshCardFlag.set(false);
+    }
+
+    wasRefreshing.current = refreshing;
+  }, [refreshing]);
   useLayoutEffect(() => () => freshCardFlag.set(false), []);
 
   // A visit from the past saved in the box below makes an old refusal of the location stale

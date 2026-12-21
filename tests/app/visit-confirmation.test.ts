@@ -12,6 +12,9 @@ const store = vi.hoisted(() => ({
   layoutEffects: [] as (() => (() => void) | void)[],
 }));
 
+// Whether the page is being read again (`useTransition` pending): a test flips it by hand.
+const transition = vi.hoisted(() => ({ pending: false }));
+
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
   useState: (initial: unknown) => {
@@ -44,7 +47,7 @@ vi.mock("react", async (importOriginal) => ({
   useLayoutEffect: (effect: () => (() => void) | void) => {
     store.layoutEffects.push(effect);
   },
-  useTransition: () => [false, (action: () => void) => action()],
+  useTransition: () => [transition.pending, (action: () => void) => action()],
 }));
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -75,6 +78,7 @@ beforeEach(() => {
   store.effects = [];
   store.layoutEffects = [];
   router.refresh.mockClear();
+  transition.pending = false;
 });
 
 describe("VisitConfirmation after a saved visit", () => {
@@ -669,6 +673,25 @@ describe("the flag 'this visit gave a card' (K5-01)", () => {
 
     expect(router.refresh).toHaveBeenCalledTimes(1);
     expect(set).not.toHaveBeenCalled();
+    set.mockRestore();
+  });
+
+  it("goes off as soon as the page has been read again, so a client navigation starts without it (R9)", () => {
+    const set = vi.spyOn(freshCardFlag, "set");
+    const renderWith = (pending: boolean) => {
+      transition.pending = pending;
+      store.cursor = 0;
+      store.refCursor = 0;
+      store.effects = [];
+      VisitConfirmation({ placeId: "p1", initialWanted: false });
+      store.effects.forEach((effect) => effect());
+    };
+
+    renderWith(false);
+    renderWith(true);
+    expect(set).not.toHaveBeenCalled();
+    renderWith(false);
+    expect(set).toHaveBeenCalledWith(false);
     set.mockRestore();
   });
 

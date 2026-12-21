@@ -221,9 +221,9 @@ function EventItem({
   const [listOpen, setListOpen] = useState(false);
   const [asking, setAsking] = useState<Question>("cancel");
   const [sent, setSent] = useState<Question>("announce");
-  const [cardFeedback, setCardFeedback] = useState<Feedback | null>(
-    arrival === null ? null : { kind: "success", message: arrival },
-  );
+  // Empty at the mount, also on a card that has just appeared: a live region announces text that
+  // comes into an existing region, not text that is inserted together with it.
+  const [cardFeedback, setCardFeedback] = useState<Feedback | null>(null);
   const [announced, setAnnounced] = useState(0);
   // The version of the event the request was sent for; while the card still shows it, the
   // refreshed data has not arrived (the version rises with every change), so the card stays locked.
@@ -240,6 +240,7 @@ function EventItem({
   const savedResult = useRef<{ version: number; message: string } | null>(null);
   const arrivalPending = useRef(arrival !== null);
   const feedbackRef = useRef<HTMLDivElement>(null);
+  const panelsRef = useRef<HTMLDivElement>(null);
 
   // The timer of the lock does not outlive the card.
   useEffect(
@@ -254,6 +255,11 @@ function EventItem({
   // The result of a save (edit, places) as the card shows it once the new version is on the screen:
   // the panel folds, the message stands in the region of the card (K5-03).
   const showSaved = (message: string) => {
+    // The panel is about to fold: a focus inside it would fall on the page, so it goes to the card.
+    if (panelsRef.current?.contains(document.activeElement)) {
+      headingRef.current?.focus();
+    }
+
     setPanel("none");
     setCardFeedback({ kind: "success", message });
     setAnnounced((count) => count + 1);
@@ -282,15 +288,18 @@ function EventItem({
   // A card that has just appeared after "Zapisz szkic" takes the message of the save and the
   // focus, and brings the message into the window (K5-03, D-K5-2).
   useEffect(() => {
-    if (!arrivalPending.current) {
+    if (!arrivalPending.current || arrival === null) {
       return;
     }
 
     arrivalPending.current = false;
+    // The region is already in the card, empty: the text put in now is announced.
+    setCardFeedback({ kind: "success", message: arrival });
+    setAnnounced((count) => count + 1);
     headingRef.current?.focus();
     feedbackRef.current?.scrollIntoView({ block: "nearest" });
     onArrived?.();
-  }, [onArrived]);
+  }, [arrival, onArrived]);
 
   const span = { startsAt: new Date(event.startsAt), endsAt: new Date(event.endsAt) };
   const phase = eventPhase(span, now);
@@ -544,28 +553,30 @@ function EventItem({
         </ul>
       ) : null}
       {/* A panel shows only while its action is still allowed: after the cancellation none is left. */}
-      {panel === "edit" && canEdit ? (
-        <EventForm
-          collectionId={collectionId}
-          collectionTitle={collectionTitle}
-          event={event}
-          endOnly={rule === "extend_end_only"}
-          onSaved={saved}
-          onCancel={() => setPanel("none")}
-          busy={busy}
-        />
-      ) : null}
-      {panel === "places" && canPlaces ? (
-        <EventPlaces
-          collectionId={collectionId}
-          eventId={event.id}
-          version={event.version}
-          placeIds={event.placeIds}
-          places={places}
-          onSaved={saved}
-          busy={busy}
-        />
-      ) : null}
+      <div ref={panelsRef} className={eventStyles.panels}>
+        {panel === "edit" && canEdit ? (
+          <EventForm
+            collectionId={collectionId}
+            collectionTitle={collectionTitle}
+            event={event}
+            endOnly={rule === "extend_end_only"}
+            onSaved={saved}
+            onCancel={() => setPanel("none")}
+            busy={busy}
+          />
+        ) : null}
+        {panel === "places" && canPlaces ? (
+          <EventPlaces
+            collectionId={collectionId}
+            eventId={event.id}
+            version={event.version}
+            placeIds={event.placeIds}
+            places={places}
+            onSaved={saved}
+            busy={busy}
+          />
+        ) : null}
+      </div>
       <dialog ref={dialogRef} className={styles.dialog} aria-labelledby={`${event.id}-ask`}>
         <h2 id={`${event.id}-ask`}>{dialogText.title}</h2>
         <p>{dialogText.text}</p>
