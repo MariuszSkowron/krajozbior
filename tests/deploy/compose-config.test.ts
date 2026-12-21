@@ -178,6 +178,14 @@ describe("server configuration (deploy/compose.yaml)", () => {
     expect(config.services.app?.environment?.FEATURE_PLACE_REPORTS).toBe("true");
   });
 
+  dockerComposeIt("switches event announcements on for the app only (E6, W-5)", () => {
+    const config = composeConfig(SERVER, ["--profile", "ops"]);
+
+    expect(config.services.app?.environment?.EVENTS_ANNOUNCE_ENABLED).toBe("true");
+    // The operator container never announces events, so it does not get the switch.
+    expect(config.services.ops?.environment?.EVENTS_ANNOUNCE_ENABLED).toBeUndefined();
+  });
+
   dockerComposeIt("publishes ports only for the proxy", () => {
     const config = composeConfig(SERVER, ["--profile", "ops"]);
 

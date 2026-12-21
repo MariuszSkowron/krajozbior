@@ -140,7 +140,7 @@ Polecenie czyta tylko `DATABASE_OPS_URL` (wpis `ops:revoke-cards` w `kz_ops_env_
 
 Ogłaszanie wydarzeń z kartą specjalną steruje jedna zmienna, `EVENTS_ANNOUNCE_ENABLED`: włącza ją tylko dokładna wartość `true` (każda inna, także brak, to wyłączone). Przy wyłączonej kurator zapisuje szkice, ale nie ma przycisku „Ogłoś”.
 
-**Włączanie i wyłączanie.** Zmienną ustawia się tak jak zgłaszanie problemów z miejscem (`FEATURE_PLACE_REPORTS`): w `deploy/compose.yaml`, w sekcji `environment` usługi `app`, przez PR i zwykłe wdrożenie. Nie edytuje się pliku `.env.production` na serwerze. Wartość z `compose.yaml` ma pierwszeństwo przed plikiem. Do `.env.example` właściciel dopisuje tę zmienną jako opisaną i wyłączoną (do tego czasu wpisu tam nie ma). Wyłączenie **nie zatrzymuje kart w już ogłoszonych wydarzeniach**: te działają do końca swojego okna.
+**Włączanie i wyłączanie.** Zmienną ustawia się tak jak zgłaszanie problemów z miejscem (`FEATURE_PLACE_REPORTS`): w `deploy/compose.yaml`, w sekcji `environment` usługi `app`, przez PR i zwykłe wdrożenie. Nie edytuje się pliku `.env.production` na serwerze. Wartość z `compose.yaml` ma pierwszeństwo przed plikiem. Na serwerze ogłaszanie jest włączone (`EVENTS_ANNOUNCE_ENABLED: "true"`); w `.env.example` tej zmiennej nie ma, a lokalnie bez niej ogłaszanie jest wyłączone. Wyłączenie **nie zatrzymuje kart w już ogłoszonych wydarzeniach**: te działają do końca swojego okna.
 
 **Awaryjne zatrzymanie** (karty przyznawane przez błąd albo nadużycie kuratora):
 

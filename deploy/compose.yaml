@@ -81,9 +81,13 @@ services:
     # (E4-1 zmieni to na odczyt i zapis). Zły stan katalogu tylko ostrzega w logu przy starcie.
     # Zgłaszanie problemów z miejscem (D-66): na serwerze włączone, więc przełącznik nie zależy od
     # pliku `.env.production`; wyłączenie to zmiana tej linii i wdrożenie.
+    # Ogłaszanie wydarzeń z kartą specjalną (E6, W-5): tak samo włączone tutaj; wyłączenie to zmiana
+    # tej linii na "false" i wdrożenie. Wyłączenie nie zatrzymuje kart w już ogłoszonych wydarzeniach
+    # (procedura awaryjna: docs/deployment.md).
     environment:
       MEDIA_ROOT: /var/lib/krajozbior/media
       FEATURE_PLACE_REPORTS: "true"
+      EVENTS_ANNOUNCE_ENABLED: "true"
     volumes:
       - media:/var/lib/krajozbior/media:ro
     depends_on:
