@@ -26,6 +26,11 @@
   border-radius: var(--radius-md);
 }
 
+/* Wrapper of the open panel (edit, places): only to know where the focus is, no box of its own. */
+.panels {
+  display: contents;
+}
+
 .itemHead {
   display: flex;
   flex-wrap: wrap;

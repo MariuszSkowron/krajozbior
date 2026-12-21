@@ -341,6 +341,7 @@ export default async function CollectionPage({
   const today = warsawToday(new Date());
   const eventPlaces: CardPlace[] = collection.places.map((place) => ({
     id: place.id,
+    name: place.name,
     closedUntil: closedUntil(place.unavailableUntil, today),
   }));
   const { bars: eventBars, cardPlaceIds: eventCardPlaceIds } = await loadEventBars(
@@ -471,7 +472,7 @@ export default async function CollectionPage({
           </p>
         ) : null}
       </div>
-      <EventBars bars={eventBars} heldHref={heldHref} />
+      <EventBars bars={eventBars} heldHref={heldHref} collectionSlug={collection.slug} />
       {/* Karty widzi wyłącznie ich właściciel (PRIV): sekcja jest tylko w widoku odkrywcy i tylko
           gdy ma tu co najmniej jedną kartę. Ten sam warunek ma znak „Karta legendarna” na
           kafelku miejsca (`legendaryPlaceIds`, E6-S4). */}

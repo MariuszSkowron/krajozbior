@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 
 const { EventForm } = await import("@/app/curator/events-form");
 
-const render = (endOnly = false) =>
+const render = (endOnly = false, busy = false) =>
   renderToStaticMarkup(
     createElement(EventForm, {
       collectionId: "c1",
@@ -29,6 +29,7 @@ const render = (endOnly = false) =>
         : undefined,
       onSaved: () => undefined,
       onCancel: () => undefined,
+      busy,
     }),
   );
 
@@ -38,6 +39,30 @@ function describedBy(html: string, tag: RegExp) {
 
   return (opening.match(/aria-describedby="([^"]*)"/)?.[1] ?? "").split(" ");
 }
+
+describe("the save button while the owner waits for the refreshed data (K5-03, T-28)", () => {
+  it("says Zapisz szkic and is enabled when nothing is going on", () => {
+    const html = render();
+
+    expect(html).toContain(">Zapisz szkic</button>");
+    expect(html).toMatch(/<button type="submit"[^>]*aria-disabled="false"/);
+  });
+
+  it("says Zapisuję… and is disabled while the owner waits for the new data", () => {
+    const html = render(false, true);
+
+    expect(html).toContain(">Zapisuję…</button>");
+    expect(html).not.toContain(">Zapisz szkic</button>");
+    expect(html).toMatch(/<button type="submit"[^>]*aria-disabled="true"/);
+  });
+
+  it("says the same for the save of changes of an event", () => {
+    const html = render(true, true);
+
+    expect(html).toContain(">Zapisuję…</button>");
+    expect(render(true)).toContain(">Zapisz zmiany</button>");
+  });
+});
 
 describe("the rules in the event form (PS6-01)", () => {
   const html = render();

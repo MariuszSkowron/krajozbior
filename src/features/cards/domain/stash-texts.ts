@@ -53,6 +53,11 @@ export const CARDS_IN_COLLECTION_TEXTS = {
   placeMark: "Karta legendarna",
 } as const;
 
+/** Profil, panel „Skrytka”: odnośnik do odsłoniętych kart w „Moich kolekcjach” (T-27, PW-3). */
+export function openedCardsLink(count: number): string {
+  return `Zobacz karty legendarne (${count})`;
+}
+
 /** „Moje kolekcje”: zasłonięte karty nie wchodzą do rzędu, więc jedno zdanie liczy je i prowadzi do skrytki. */
 export function sealedCardsNote(count: number): string {
   return `Do odsłonięcia: ${count}`;

@@ -26,7 +26,12 @@ vi.mock("@/features/events/infrastructure/events-read-deps", () => ({
 }));
 vi.mock("@/features/events/application/public-events", () => ({
   listCollectionEvents: mocks.collectionEvents,
-  getPlaceEvents: mocks.placeEvents,
+  // The view of a place has `others` (PW-1); a test that does not care leaves it out.
+  getPlaceEvents: async (...args: unknown[]) => {
+    const view = await mocks.placeEvents(...args);
+
+    return view === null ? null : { others: [], ...view };
+  },
 }));
 vi.mock("@/features/catalog/application/public-catalog", () => ({
   getPublishedCollection: mocks.collection,
@@ -651,6 +656,32 @@ describe("public catalog pages", () => {
       expect(html).not.toContain("Wizyta na miejscu w tym czasie daje kartę legendarną.");
       expect(html.match(/data-testid="place-event-card-mark"/g)).toHaveLength(2);
       expect(html).toContain("Daje kartę");
+      // The bar names the two places right after the sentence, as links in the context of the
+      // collection, in the order of the page (PW-2, T-22).
+      const row = /data-testid="event-card-places">(.*?)<\/p>/.exec(html)?.[1] ?? "";
+
+      expect(row).toContain("Miejsca z kartą: ");
+      expect(row).toContain(`>Miejsce 2</a> i <a href="/places/${tenPlaces[7]!.id}?kolekcja=`);
+      expect(html.indexOf("2 z 10.")).toBeLessThan(html.indexOf("event-card-places"));
+    });
+
+    it("names no places when 6 of 10 give the card, nor when all do (PW-2)", async () => {
+      mocks.collectionEvents.mockResolvedValue([
+        {
+          ...night,
+          scope: "selected_places",
+          cardPlaceIds: tenPlaces.slice(0, 6).map((p) => p.id),
+        },
+      ]);
+
+      const six = await renderCollection({ ...collection, places: tenPlaces, placeCount: 10 });
+
+      expect(six).toContain("Kartę legendarną dają tylko oznaczone niżej miejsca: 6 z 10.");
+      expect(six).not.toContain("event-card-places");
+
+      mocks.collectionEvents.mockResolvedValue([night]);
+
+      expect(await renderCollection()).not.toContain("event-card-places");
     });
 
     it("counts with the scope all places too, when one place does not give the card (Q1)", async () => {
@@ -827,6 +858,95 @@ describe("public catalog pages", () => {
         expect(html.match(/Jedna karta na osobę\./g)).toHaveLength(1);
       });
 
+      // An event whose card this place does not give, as the read of the place page returns it.
+      const outside = {
+        ...night,
+        collectionSlug: "muzea",
+        collectionTitle: "Muzea na szlaku",
+        cardPlaces: [
+          { id: "p-a", name: "Zamek", unavailableUntil: null },
+          { id: "p-b", name: "Baszta", unavailableUntil: null },
+        ],
+      };
+
+      it("shows a place outside the scope the bar with 'To miejsce nie daje karty.' and where the card is (PW-1)", async () => {
+        mocks.placeEvents.mockResolvedValue({ exclusion: "none", events: [], others: [outside] });
+
+        const html = await renderPlace();
+
+        expect(html).toContain("To miejsce nie daje karty.");
+        expect(html).toContain("Miejsca z kartą: ");
+        expect(html).toContain('<a href="/places/p-a?kolekcja=muzea">Zamek</a> i ');
+        // No promise of a card on a place that gives none.
+        expect(html).not.toContain("Jedna karta na osobę.");
+        expect(html).not.toContain("Wizyta na miejscu w tym czasie daje kartę legendarną.");
+      });
+
+      it("sends to the collection when more than five places give the card, and says nothing with the switch off", async () => {
+        const many = Array.from({ length: 7 }, (_, index) => ({
+          id: `p${index}`,
+          name: `Miejsce ${index}`,
+          unavailableUntil: null,
+        }));
+
+        mocks.placeEvents.mockResolvedValue({
+          exclusion: "none",
+          events: [],
+          others: [{ ...outside, cardPlaces: many }],
+        });
+
+        const html = await renderPlace();
+
+        expect(html).toMatch(
+          /Miejsca z kartą znajdziesz w kolekcji <a href="\/collections\/muzea">Muzea na szlaku<\/a>\./,
+        );
+        expect(html).not.toContain("Miejsce 0");
+
+        vi.stubEnv("EVENTS_ANNOUNCE_ENABLED", "");
+
+        expect(await renderPlace()).not.toContain("To miejsce nie daje karty.");
+      });
+
+      it("counts a closure of a place that gives the card the way the collection page does", async () => {
+        mocks.placeEvents.mockResolvedValue({
+          exclusion: "none",
+          events: [],
+          others: [
+            {
+              ...outside,
+              startsAt: new Date("2026-12-06T10:00:00Z"),
+              endsAt: new Date("2026-12-06T14:00:00Z"),
+              cardPlaces: [{ id: "p-a", name: "Zamek", unavailableUntil: "2026-12-30" }],
+            },
+          ],
+        });
+
+        // The only place that gives the card is closed while the event runs.
+        expect(await renderPlace()).toContain("Dziś żadne miejsce tej kolekcji nie daje karty.");
+      });
+
+      it("tells the owner of the card of an event outside the scope that it is held, and asks about it (R13)", async () => {
+        signIn();
+        mocks.visited.mockResolvedValue({
+          status: "ok",
+          value: { onSite: false, past: null },
+        });
+        mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+        mocks.held.mockResolvedValue({ status: "ok", value: new Set(["ev-night"]) });
+        mocks.placeEvents.mockResolvedValue({ exclusion: "none", events: [], others: [outside] });
+
+        const html = await renderPlace();
+
+        expect(mocks.held).toHaveBeenCalledWith(
+          { id: "u1", role: "user" },
+          ["ev-night"],
+          expect.anything(),
+        );
+        expect(html).toContain("Masz już kartę z tego wydarzenia.");
+        expect(html).not.toContain("Miejsca z kartą: ");
+        expect(html).not.toContain("To miejsce nie daje karty.");
+      });
+
       it("keeps the bars of the place page when the read of the state fails or finds nothing", async () => {
         signIn();
         mocks.visited.mockResolvedValue({
@@ -950,6 +1070,53 @@ describe("public catalog pages", () => {
 
       expect(html).not.toContain("event-bar");
       expect(html).toContain("To miejsce nie bierze udziału w wydarzeniu z kartą specjalną.");
+    });
+
+    it("adds under the sentence of a marked place where the card is given, or that it is held (R14, R13)", async () => {
+      const running = {
+        ...night,
+        startsAt: new Date("2026-12-06T10:00:00Z"),
+        endsAt: new Date("2026-12-06T14:00:00Z"),
+      };
+
+      mocks.placeEvents.mockResolvedValue({
+        exclusion: "memorial",
+        events: [{ ...running, includesPlace: true }],
+        others: [
+          {
+            ...running,
+            collectionSlug: "muzea",
+            collectionTitle: "Muzea na szlaku",
+            cardPlaces: [{ id: "p-a", name: "Zamek", unavailableUntil: null }],
+          },
+        ],
+      });
+
+      const html = await renderPlace();
+
+      expect(html).toContain("To miejsce nie bierze udziału w wydarzeniu z kartą specjalną.");
+      expect(html).toContain('Miejsce z kartą: <a href="/places/p-a?kolekcja=muzea">Zamek</a>.');
+
+      // The owner of the card reads that instead (the marked place also reads the state).
+      mocks.actor.mockResolvedValue({ id: "u1", role: "user" });
+      mocks.progress.mockResolvedValue({
+        status: "ok",
+        value: { saved: false, progress: { kind: "empty" } },
+      });
+      mocks.kinds.mockResolvedValue({ status: "ok", value: [] });
+      mocks.visited.mockResolvedValue({ status: "ok", value: { onSite: false, past: null } });
+      mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+      mocks.held.mockResolvedValue({ status: "ok", value: new Set(["ev-night"]) });
+
+      const mine = await renderPlace();
+
+      expect(mocks.held).toHaveBeenCalledWith(
+        { id: "u1", role: "user" },
+        ["ev-night"],
+        expect.anything(),
+      );
+      expect(mine).toContain("Masz już kartę z tego wydarzenia.");
+      expect(mine).not.toContain("Miejsce z kartą:");
     });
 
     it("leaves the place page whole when the events read fails or the place is not public", async () => {

@@ -15,7 +15,13 @@ import {
   EVENT_ONE_CARD_SENTENCE,
   EVENT_PLACE_CLOSED_SENTENCE,
   EVENT_PLACE_EXCLUDED_SENTENCE,
+  EVENT_CARD_PLACES_IN_COLLECTION,
+  EVENT_CARD_PLACES_LISTED,
+  EVENT_NO_CARD_LINK_LABEL,
+  EVENT_PLACE_NOT_GIVING_SENTENCE,
   HOME_EVENTS_LIMIT,
+  eventNoCardLine,
+  cardPlacesLabel,
   collectionCardPlaceIds,
   collectionEventBars,
   eventBarModel,
@@ -23,10 +29,13 @@ import {
   givesCardDuring,
   homeEventItems,
   isInAnnounceHorizon,
+  joinPolish,
+  listSeparator,
   placeEventNotice,
   type CardPlace,
   type CollectionEvent,
   type EventNoticeContext,
+  type OtherPlaceEvent,
   type PlaceEvent,
   type PublicEvent,
 } from "@/features/events/domain/event-notice";
@@ -140,6 +149,9 @@ describe("eventBarModel", () => {
       lines: [EVENT_CARD_SENTENCE, EVENT_ONE_CARD_SENTENCE],
       held: false,
       cancelled: false,
+      cardPlaces: null,
+      collection: null,
+      linkSlug: null,
     });
   });
 
@@ -163,12 +175,12 @@ describe("eventBarModel", () => {
   });
 
   it("adds the daylight sentence when the night event also covers the day", () => {
-    // Right after the card sentences it refers to; the safety sentence closes the list.
+    // After the night sentence it refers to ("też za dnia"), not right after "one card" (N1).
     expect(eventBarModel(MIXED_EVENT, context())?.lines).toEqual([
       EVENT_CARD_SENTENCE,
       EVENT_ONE_CARD_SENTENCE,
-      EVENT_DAYLIGHT_SENTENCE,
       EVENT_NIGHT_SENTENCE,
+      EVENT_DAYLIGHT_SENTENCE,
     ]);
   });
 
@@ -296,8 +308,116 @@ const collectionEvent = (
 // Ten places of a collection; `p0`… `p9`, none closed.
 const TEN_PLACES: CardPlace[] = Array.from({ length: 10 }, (_, index) => ({
   id: `p${index}`,
+  name: `Miejsce ${index}`,
   closedUntil: null,
 }));
+
+describe("the Polish list of names (T-22)", () => {
+  it("joins one, two and three names with a comma and an 'i' before the last one", () => {
+    expect(joinPolish(["A"])).toBe("A");
+    expect(joinPolish(["A", "B"])).toBe("A i B");
+    expect(joinPolish(["A", "B", "C"])).toBe("A, B i C");
+    expect(joinPolish([])).toBe("");
+    expect(listSeparator(0, 3)).toBe("");
+    expect(listSeparator(1, 3)).toBe(", ");
+    expect(listSeparator(2, 3)).toBe(" i ");
+  });
+
+  it("says Miejsce for one place and Miejsca for more", () => {
+    expect(cardPlacesLabel(1)).toBe("Miejsce z kartą:");
+    expect(cardPlacesLabel(3)).toBe("Miejsca z kartą:");
+  });
+});
+
+describe("collectionEventBars names the places that give the card (PW-2, R15, R16)", () => {
+  const bar = (
+    cardPlaceIds: string[],
+    options: { scope?: CollectionEvent["scope"]; context?: Partial<EventNoticeContext> } = {},
+    held?: ReadonlySet<string>,
+  ) =>
+    collectionEventBars(
+      [
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          id: "a",
+          cardPlaceIds,
+          scope: options.scope ?? "selected_places",
+        }),
+      ],
+      context(options.context),
+      { places: TEN_PLACES, held },
+    )[0];
+
+  it("lists three places of ten in the order of the page", () => {
+    expect(bar(["p7", "p2", "p5"])?.cardPlaces).toEqual([
+      { id: "p2", name: "Miejsce 2" },
+      { id: "p5", name: "Miejsce 5" },
+      { id: "p7", name: "Miejsce 7" },
+    ]);
+  });
+
+  it("lists one place, and at most the limit", () => {
+    expect(bar(["p3"])?.cardPlaces).toEqual([{ id: "p3", name: "Miejsce 3" }]);
+    expect(bar(["p0", "p1", "p2", "p3", "p4"])?.cardPlaces).toHaveLength(EVENT_CARD_PLACES_LISTED);
+    expect(bar(["p0", "p1", "p2", "p3", "p4", "p5"])?.cardPlaces).toBeNull();
+  });
+
+  it("lists nothing when all, none, the owner, the switch off or the count is unknown", () => {
+    expect(
+      bar(
+        TEN_PLACES.map((place) => place.id),
+        { scope: "all_places" },
+      )?.cardPlaces,
+    ).toBeNull();
+    expect(bar([])?.cardPlaces).toBeNull();
+    expect(bar(["p1", "p2"], {}, new Set(["a"]))?.cardPlaces).toBeNull();
+    expect(bar(["p1", "p2"], { context: { announceEnabled: false } })?.cardPlaces).toBeNull();
+
+    const unknown = collectionEventBars(
+      [collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", { cardPlaceIds: ["p1"] })],
+      context(),
+    );
+
+    expect(unknown[0]?.cardPlaces).toBeNull();
+  });
+
+  it("names the places of an event that is not the leading one too (R16)", () => {
+    const bars = collectionEventBars(
+      [
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          id: "first",
+          cardPlaceIds: ["p1"],
+        }),
+        collectionEvent("2026-12-19T09:00:00Z", "2026-12-19T17:00:00Z", {
+          id: "second",
+          cardPlaceIds: ["p3", "p4"],
+        }),
+      ],
+      context(),
+      { places: TEN_PLACES },
+    );
+
+    expect(bars[1]?.cardPlaces?.map((place) => place.name)).toEqual(["Miejsce 3", "Miejsce 4"]);
+  });
+
+  it("does not name a place whose closure takes the card", () => {
+    const places: CardPlace[] = [
+      { id: "p0", name: "A", closedUntil: "2026-12-12" },
+      { id: "p1", name: "B", closedUntil: null },
+      { id: "p2", name: "C", closedUntil: null },
+    ];
+    const bars = collectionEventBars(
+      [
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          cardPlaceIds: ["p0", "p1"],
+        }),
+      ],
+      context(),
+      { places },
+    );
+
+    expect(bars[0]?.cardPlaces).toEqual([{ id: "p1", name: "B" }]);
+  });
+});
 
 describe("collectionEventBars", () => {
   it("skips ended events and keeps at most the limit", () => {
@@ -379,9 +499,9 @@ describe("collectionEventBars", () => {
 
   it("does not count a place whose closure takes the card, and counts one that reopens in time", () => {
     const places: CardPlace[] = [
-      { id: "p0", closedUntil: "2026-12-12" },
-      { id: "p1", closedUntil: "2026-12-11" },
-      { id: "p2", closedUntil: null },
+      { id: "p0", name: "A", closedUntil: "2026-12-12" },
+      { id: "p1", name: "B", closedUntil: "2026-12-11" },
+      { id: "p2", name: "C", closedUntil: null },
     ];
     const lines = collectionEventBars(
       [
@@ -534,9 +654,9 @@ describe("collectionCardPlaceIds", () => {
 
   it("leaves out a place closed through the start and marks the rest (Q1)", () => {
     const places: CardPlace[] = [
-      { id: "p0", closedUntil: "2026-12-12" },
-      { id: "p1", closedUntil: null },
-      { id: "p2", closedUntil: null },
+      { id: "p0", name: "A", closedUntil: "2026-12-12" },
+      { id: "p1", name: "B", closedUntil: null },
+      { id: "p2", name: "C", closedUntil: null },
     ];
 
     expect(ids(collectionCardPlaceIds([leading(["p0", "p1", "p2"])], places, context()))).toEqual([
@@ -633,6 +753,8 @@ describe("placeEventNotice", () => {
     expect(placeEventNotice({ exclusion: "worship", events: [running] }, context())).toEqual({
       kind: "excluded",
       sentence: EVENT_PLACE_EXCLUDED_SENTENCE,
+      followUp: null,
+      noCard: null,
     });
   });
 
@@ -642,7 +764,12 @@ describe("placeEventNotice", () => {
         { exclusion: "none", closedUntil: "2026-12-20", events: [running] },
         context(),
       ),
-    ).toEqual({ kind: "excluded", sentence: EVENT_PLACE_CLOSED_SENTENCE });
+    ).toEqual({
+      kind: "excluded",
+      sentence: EVENT_PLACE_CLOSED_SENTENCE,
+      followUp: null,
+      noCard: null,
+    });
     expect(EVENT_PLACE_CLOSED_SENTENCE).toBe("To miejsce nie daje karty legendarnej.");
     // A marked place keeps its own sentence, also when it is closed.
     expect(
@@ -650,7 +777,12 @@ describe("placeEventNotice", () => {
         { exclusion: "worship", closedUntil: "2026-12-20", events: [running] },
         context(),
       ),
-    ).toEqual({ kind: "excluded", sentence: EVENT_PLACE_EXCLUDED_SENTENCE });
+    ).toEqual({
+      kind: "excluded",
+      sentence: EVENT_PLACE_EXCLUDED_SENTENCE,
+      followUp: null,
+      noCard: null,
+    });
   });
 
   it("gives a place closed through the start of an event the same sentence, not a bar with a card", () => {
@@ -660,7 +792,12 @@ describe("placeEventNotice", () => {
         { exclusion: "none", closedUntil: "2026-12-12", events: [placeEvent()] },
         context(),
       ),
-    ).toEqual({ kind: "excluded", sentence: EVENT_PLACE_CLOSED_SENTENCE });
+    ).toEqual({
+      kind: "excluded",
+      sentence: EVENT_PLACE_CLOSED_SENTENCE,
+      followUp: null,
+      noCard: null,
+    });
     // A cancelled event is not an event to promise a card for.
     expect(
       placeEventNotice(
@@ -733,6 +870,319 @@ describe("placeEventNotice", () => {
         context(),
       ),
     ).toEqual({ kind: "none" });
+  });
+});
+
+describe("placeEventNotice: events whose card the place does not give (PW-1)", () => {
+  const given = (count: number): CardPlace[] =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `g${index}`,
+      name: `Miejsce ${index}`,
+      closedUntil: null,
+    }));
+  const other = (extra: Partial<OtherPlaceEvent> = {}): OtherPlaceEvent => ({
+    ...event("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", { id: "o1" }),
+    collectionSlug: "muzea",
+    collectionTitle: "Muzea na szlaku",
+    cardPlaces: given(2),
+    ...extra,
+  });
+  // 10:00-14:00 on the 6th Polish time: it runs at NOW.
+  const runningOther = (extra: Partial<OtherPlaceEvent> = {}) =>
+    other({
+      id: "r1",
+      startsAt: at("2026-12-06T10:00:00Z"),
+      endsAt: at("2026-12-06T14:00:00Z"),
+      ...extra,
+    });
+  const placeEvent = (extra: Partial<PlaceEvent> = {}): PlaceEvent => ({
+    ...DAY_EVENT,
+    includesPlace: true,
+    ...extra,
+  });
+  const notice = (
+    others: readonly OtherPlaceEvent[],
+    extra: {
+      exclusion?: "none" | "worship";
+      closedUntil?: string | null;
+      events?: PlaceEvent[];
+      held?: ReadonlySet<string>;
+      context?: Partial<EventNoticeContext>;
+    } = {},
+  ) =>
+    placeEventNotice(
+      {
+        exclusion: extra.exclusion ?? "none",
+        closedUntil: extra.closedUntil,
+        events: extra.events ?? [],
+        others,
+        held: extra.held,
+      },
+      context(extra.context),
+    );
+  const barsOf = (result: ReturnType<typeof notice>) => (result.kind === "bars" ? result.bars : []);
+
+  it("shows the bar with 'To miejsce nie daje karty.' and the names of the places that do (T-22, T-23)", () => {
+    const bars = barsOf(notice([other()]));
+
+    expect(bars).toHaveLength(1);
+    expect(bars[0]).toMatchObject({
+      id: "o1",
+      label: EVENT_BAR_LABEL,
+      name: "Noc Muzeów",
+      lines: [EVENT_PLACE_NOT_GIVING_SENTENCE],
+      held: false,
+      cardPlaces: [
+        { id: "g0", name: "Miejsce 0" },
+        { id: "g1", name: "Miejsce 1" },
+      ],
+      collection: null,
+      linkSlug: "muzea",
+    });
+    expect(EVENT_PLACE_NOT_GIVING_SENTENCE).toBe("To miejsce nie daje karty.");
+  });
+
+  it("says no sentence about the card, 'one card', the night or signing up (no promise of a card)", () => {
+    // A night event for a guest, a week ahead: the bar of a place that gives the card would say all of it.
+    const night = other({
+      startsAt: at("2026-12-12T21:00:00Z"),
+      endsAt: at("2026-12-13T05:00:00Z"),
+    });
+    const bars = barsOf(notice([night], { context: { audience: "guest" } }));
+
+    expect(bars[0]?.lines).toEqual([EVENT_PLACE_NOT_GIVING_SENTENCE]);
+  });
+
+  it("shows a running event and an upcoming one, not a cancelled or an ended one", () => {
+    const bars = barsOf(
+      notice([
+        runningOther(),
+        other({ id: "up" }),
+        other({ id: "cancelled", status: "cancelled" }),
+        other({
+          id: "ended",
+          startsAt: at("2026-12-06T08:00:00Z"),
+          endsAt: at("2026-12-06T10:00:00Z"),
+        }),
+      ]),
+    );
+
+    expect(bars.map((bar) => bar.id)).toEqual(["r1", "up"]);
+  });
+
+  it("sends to the collection when more than five places give the card (T-24), names them up to five", () => {
+    const six = barsOf(notice([other({ cardPlaces: given(6) })]))[0];
+    const five = barsOf(notice([other({ cardPlaces: given(5) })]))[0];
+
+    expect(six?.cardPlaces).toBeNull();
+    expect(six?.collection).toEqual({ slug: "muzea", title: "Muzea na szlaku" });
+    expect(five?.cardPlaces).toHaveLength(5);
+    expect(five?.collection).toBeNull();
+    expect(
+      EVENT_CARD_PLACES_IN_COLLECTION.before + "X" + EVENT_CARD_PLACES_IN_COLLECTION.after,
+    ).toBe("Miejsca z kartą znajdziesz w kolekcji X.");
+  });
+
+  it("says T-04 when no place gives the card today, also when closures take the rest", () => {
+    const none = barsOf(notice([other({ cardPlaces: [] })]))[0];
+    const closed = barsOf(
+      notice([
+        runningOther({
+          cardPlaces: [
+            { id: "g0", name: "A", closedUntil: "2026-12-20" },
+            { id: "g1", name: "B", closedUntil: "2026-12-20" },
+          ],
+        }),
+      ]),
+    )[0];
+
+    expect(none?.lines).toEqual([EVENT_NO_CARD_PLACE_SENTENCE]);
+    expect(none?.cardPlaces).toBeNull();
+    expect(closed?.lines).toEqual([EVENT_NO_CARD_PLACE_SENTENCE]);
+  });
+
+  it("does not name a place closed through the start of an upcoming event, names one that reopens first", () => {
+    const bar = barsOf(
+      notice([
+        other({
+          cardPlaces: [
+            { id: "g0", name: "A", closedUntil: "2026-12-12" },
+            { id: "g1", name: "B", closedUntil: "2026-12-11" },
+          ],
+        }),
+      ]),
+    )[0];
+
+    expect(bar?.cardPlaces).toEqual([{ id: "g1", name: "B" }]);
+  });
+
+  it("puts the bars of the events that give the card first, at most three in all (R12)", () => {
+    const bars = barsOf(
+      notice([other({ id: "o1" }), other({ id: "o2" })], {
+        events: [placeEvent({ id: "c1" }), placeEvent({ id: "c2" })],
+      }),
+    );
+
+    expect(bars.map((bar) => bar.id)).toEqual(["c1", "c2", "o1"]);
+  });
+
+  it("gives the owner of the card the sentence of the owner, with no list (R13)", () => {
+    const bars = barsOf(notice([other()], { held: new Set(["o1"]) }));
+
+    expect(bars[0]).toMatchObject({
+      held: true,
+      lines: [EVENT_HELD_SENTENCE],
+      cardPlaces: null,
+      collection: null,
+    });
+    // Also with more than five places: no link to a collection that gives nothing to the owner.
+    expect(
+      barsOf(notice([other({ cardPlaces: given(7) })], { held: new Set(["o1"]) }))[0]?.collection,
+    ).toBeNull();
+  });
+
+  it("promises nothing with the switch off: no bar, no line after a visit", () => {
+    const off = notice([runningOther()], { context: { announceEnabled: false } });
+
+    expect(off).toEqual({ kind: "none" });
+  });
+
+  describe("the line after a visit that gave no card (R11, T-25)", () => {
+    const noCardOf = (result: ReturnType<typeof notice>) =>
+      result.kind === "none" ? null : result.noCard;
+
+    it("names the running event and its collection", () => {
+      expect(noCardOf(notice([runningOther()]))).toEqual({
+        eventName: "Noc Muzeów",
+        collectionSlug: "muzea",
+      });
+      expect(eventNoCardLine("Noc Muzeów")).toBe(
+        "To miejsce nie daje karty z wydarzenia Noc Muzeów.",
+      );
+      expect(EVENT_NO_CARD_LINK_LABEL).toBe("Miejsca z kartą");
+    });
+
+    it("takes the first running event, not an upcoming one", () => {
+      expect(noCardOf(notice([other({ id: "up" })]))).toBeNull();
+      expect(
+        noCardOf(notice([other({ id: "up" }), runningOther({ id: "r2", name: "Drugie" })]))
+          ?.eventName,
+      ).toBe("Drugie");
+    });
+
+    it("has none when no place gives the card, when it is held, or for a cancelled event (finding 2, R13)", () => {
+      expect(noCardOf(notice([runningOther({ cardPlaces: [] })]))).toBeNull();
+      expect(
+        noCardOf(
+          notice([
+            runningOther({ cardPlaces: [{ id: "g0", name: "A", closedUntil: "2026-12-20" }] }),
+          ]),
+        ),
+      ).toBeNull();
+      expect(noCardOf(notice([runningOther()], { held: new Set(["r1"]) }))).toBeNull();
+      expect(noCardOf(notice([runningOther({ status: "cancelled" })]))).toBeNull();
+    });
+
+    it("looks only at the events whose bar is shown", () => {
+      const result = notice([other({ id: "o1" }), runningOther({ id: "r1" })], {
+        events: [placeEvent({ id: "c1" }), placeEvent({ id: "c2" })],
+      });
+
+      // Three bars fit: c1, c2 and o1; the running event r1 is cut off and says nothing.
+      expect(barsOf(result).map((bar) => bar.id)).toEqual(["c1", "c2", "o1"]);
+      expect(noCardOf(result)).toBeNull();
+    });
+  });
+
+  describe("a marked place under its sentence (R14)", () => {
+    const followUpOf = (result: ReturnType<typeof notice>) =>
+      result.kind === "excluded" ? result.followUp : undefined;
+    // A marked place has every announced event of its collection among its events; this one runs.
+    const runs = [
+      placeEvent({
+        id: "r1",
+        startsAt: at("2026-12-06T10:00:00Z"),
+        endsAt: at("2026-12-06T14:00:00Z"),
+      }),
+    ];
+
+    it("names the places that give the card, or sends to the collection", () => {
+      expect(followUpOf(notice([runningOther()], { exclusion: "worship", events: runs }))).toEqual({
+        eventId: "r1",
+        held: false,
+        cardPlaces: [
+          { id: "g0", name: "Miejsce 0" },
+          { id: "g1", name: "Miejsce 1" },
+        ],
+        collection: null,
+        linkSlug: "muzea",
+      });
+      expect(
+        followUpOf(
+          notice([runningOther({ cardPlaces: given(8) })], { exclusion: "worship", events: runs }),
+        ),
+      ).toMatchObject({
+        held: false,
+        cardPlaces: null,
+        collection: { slug: "muzea", title: "Muzea na szlaku" },
+      });
+    });
+
+    it("tells the owner of the card that the card is held instead of the list (R13)", () => {
+      expect(
+        followUpOf(
+          notice([runningOther()], {
+            exclusion: "worship",
+            events: runs,
+            held: new Set(["r1"]),
+          }),
+        ),
+      ).toMatchObject({ eventId: "r1", held: true, cardPlaces: null, collection: null });
+    });
+
+    it("adds nothing when no place gives the card, and the sentence stays as it was", () => {
+      const result = notice([runningOther({ cardPlaces: [] })], {
+        exclusion: "worship",
+        events: runs,
+      });
+
+      expect(result).toEqual({
+        kind: "excluded",
+        sentence: EVENT_PLACE_EXCLUDED_SENTENCE,
+        followUp: null,
+        noCard: null,
+      });
+    });
+
+    it("says the line after a visit for the running event, and nothing before the start", () => {
+      expect(notice([runningOther()], { exclusion: "worship", events: runs })).toMatchObject({
+        noCard: { eventName: "Noc Muzeów", collectionSlug: "muzea" },
+      });
+      // Nothing runs: the place has no sentence at all, as before.
+      expect(
+        notice([other()], { exclusion: "worship", events: [placeEvent({ id: "o1" })] }),
+      ).toEqual({ kind: "none" });
+    });
+
+    it("stays the same for a place closed for a time, whatever the others", () => {
+      expect(
+        notice([runningOther()], {
+          closedUntil: "2026-12-20",
+          events: [
+            placeEvent({
+              id: "run",
+              startsAt: at("2026-12-06T10:00:00Z"),
+              endsAt: at("2026-12-06T14:00:00Z"),
+            }),
+          ],
+        }),
+      ).toEqual({
+        kind: "excluded",
+        sentence: EVENT_PLACE_CLOSED_SENTENCE,
+        followUp: null,
+        noCard: null,
+      });
+    });
   });
 });
 

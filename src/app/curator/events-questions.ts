@@ -27,6 +27,9 @@ export const QUESTIONS: Readonly<
   },
 };
 
+/** The label of "Zapisz szkic", "Zapisz zmiany" and "Zapisz miejsca" while the save runs (T-28). */
+export const SAVE_PENDING_LABEL = "Zapisuję…";
+
 export const PENDING_LABELS: Readonly<Record<Question, string>> = {
   announce: "Ogłaszam…",
   cancel: "Odwołuję…",

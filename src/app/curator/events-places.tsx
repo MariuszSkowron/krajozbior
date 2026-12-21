@@ -20,6 +20,7 @@ import { callApi } from "./curator-api";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
 import { describeEventFailure } from "./events-failure";
+import { SAVE_PENDING_LABEL } from "./events-questions";
 import eventStyles from "./events.module.css";
 
 type EventPlacesProps = Readonly<{
@@ -31,6 +32,8 @@ type EventPlacesProps = Readonly<{
   /** The places of the collection, in its order. */
   places: readonly PickerPlace[];
   onSaved: (message: string) => void;
+  /** The card waits for the refreshed data: the button keeps saying "Zapisuję…" (K5-03, T-28). */
+  busy?: boolean;
 }>;
 
 const EXCLUDED_NOTE = "Miejsce kultu, pamięci lub teren wojskowy — bez kart";
@@ -46,6 +49,7 @@ export function EventPlaces({
   placeIds,
   places,
   onSaved,
+  busy = false,
 }: EventPlacesProps) {
   const router = useRouter();
   const uid = useId();
@@ -95,7 +99,7 @@ export function EventPlaces({
   }
 
   async function save() {
-    if (pending) {
+    if (pending || busy) {
       return;
     }
 
@@ -114,8 +118,8 @@ export function EventPlaces({
     if (result.ok) {
       setReported(result.value.version);
       setFeedback(null);
+      // The card refreshes the data and shows the result (K5-03): the picker does not.
       onSaved(`Zapisano miejsca wydarzenia: ${count}.`);
-      router.refresh();
     } else {
       setFeedback(failed(result.failure));
     }
@@ -225,10 +229,10 @@ export function EventPlaces({
         <button
           type="button"
           className={`button button--primary ${styles.pending}`}
-          aria-disabled={pending}
+          aria-disabled={pending || busy}
           onClick={save}
         >
-          Zapisz miejsca
+          {pending || busy ? SAVE_PENDING_LABEL : "Zapisz miejsca"}
         </button>
       </div>
     </div>

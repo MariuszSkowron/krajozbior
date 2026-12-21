@@ -21,6 +21,14 @@ describe("describeEventFailure", () => {
     expect(failure.stale).toBe(false);
   });
 
+  it("does not tell a draft owner to cancel an event that cannot be cancelled (N5)", () => {
+    const failure = describeEventFailure(409, { error: "conflict", reason: "scope_empty" });
+
+    expect(failure.message).toBe(
+      "Wydarzenie musi mieć co najmniej jedno miejsce. Wybierz miejsca.",
+    );
+  });
+
   it("asks to refresh the page when the state of the event changed, and marks the view stale", () => {
     const failure = describeEventFailure(409, { error: "conflict", reason: "event_state_changed" });
 

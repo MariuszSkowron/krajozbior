@@ -42,7 +42,20 @@ export function eventCardPlacesSentence(count: number, total: number, leading: b
     : `Kartę legendarną dają tylko wybrane miejsca tej kolekcji: ${count} z ${total}.`;
 }
 
-/** For a window that covers both night and day hours; follows the sentence about the card. */
+/** The bar of an event on the page of a place outside its scope (T-23, PW-1). */
+export const EVENT_PLACE_NOT_GIVING_SENTENCE = "To miejsce nie daje karty.";
+/** Before and after the title of the collection, which is a link (T-24, more than five places). */
+export const EVENT_CARD_PLACES_IN_COLLECTION = {
+  before: "Miejsca z kartą znajdziesz w kolekcji ",
+  after: ".",
+} as const;
+/** After a visit that gave no card while an event runs (T-25) and its link (T-26). */
+export function eventNoCardLine(eventName: string): string {
+  return `To miejsce nie daje karty z wydarzenia ${eventName}.`;
+}
+export const EVENT_NO_CARD_LINK_LABEL = "Miejsca z kartą";
+
+/** For a window that covers both night and day hours; follows the night sentence. */
 export const EVENT_DAYLIGHT_SENTENCE = "Kartę dostaniesz też za dnia, w godzinach wydarzenia.";
 /** The constant safety sentence of an event whose window touches 22:00-06:00 (E6-Q16). */
 export const EVENT_NIGHT_SENTENCE =
@@ -67,6 +80,27 @@ export const EVENT_ANNOUNCE_HORIZON_MS = 7 * 24 * 60 * 60 * 1000;
 /** At most this many events are read for one collection or place, and for the home page. */
 export const EVENT_BARS_LIMIT = 3;
 export const HOME_EVENTS_LIMIT = 5;
+/** A bar names the places that give the card when there are at most this many (T-22, PW-2). */
+export const EVENT_CARD_PLACES_LISTED = 5;
+
+/** The line with the names of the places that give the card (T-22); the names are links. */
+export function cardPlacesLabel(count: number): string {
+  return count === 1 ? "Miejsce z kartą:" : "Miejsca z kartą:";
+}
+
+/** What stands before the item of a Polish list: nothing, a comma, or "i" before the last one. */
+export function listSeparator(index: number, length: number): string {
+  if (index === 0) {
+    return "";
+  }
+
+  return index === length - 1 ? " i " : ", ";
+}
+
+/** "A", "A i B", "A, B i C". */
+export function joinPolish(items: readonly string[]): string {
+  return items.map((item, index) => `${listSeparator(index, items.length)}${item}`).join("");
+}
 
 export type PublicEventStatus = "announced" | "cancelled";
 
@@ -95,6 +129,7 @@ export type CollectionEvent = PublicEvent &
 /** A place of the collection page as the card marks need it. */
 export type CardPlace = Readonly<{
   id: string;
+  name: string;
   /** The last day of the closure ("YYYY-MM-DD", Polish day) when the place is closed today. */
   closedUntil: string | null;
 }>;
@@ -123,13 +158,34 @@ export type EventBarModel = Readonly<{
    */
   held: boolean;
   cancelled: boolean;
+  /**
+   * The places that give the card, named in a line right after the first sentence (T-22, PW-2):
+   * only when 1 to `EVENT_CARD_PLACES_LISTED` of them are a part of the collection.
+   */
+  cardPlaces: readonly PlaceName[] | null;
+  /**
+   * More than `EVENT_CARD_PLACES_LISTED` places give the card: the bar of a place outside the
+   * scope sends to the collection (T-24, PW-1). `null` everywhere else.
+   */
+  collection: Readonly<{ slug: string; title: string }> | null;
+  /** The collection the names of `cardPlaces` are links in (the bar of a place outside the scope). */
+  linkSlug: string | null;
 }>;
+
+/** A place that gives the card, as a bar names it; the page links it with `placeHref`. */
+export type PlaceName = Readonly<{ id: string; name: string }>;
 
 /**
  * How many places of the collection give the card of an event: `matching` of `total`. `leading`
  * is the first announced event of the page (D-W11-3): only its bar points at the marked tiles.
+ * `places` are the matching ones in the order of the page, when the bar may name them.
  */
-type CardPlaceCount = Readonly<{ matching: number; total: number; leading: boolean }>;
+type CardPlaceCount = Readonly<{
+  matching: number;
+  total: number;
+  leading: boolean;
+  places?: readonly PlaceName[];
+}>;
 
 type BarOptions = Readonly<{
   description?: string | null;
@@ -217,10 +273,14 @@ export function eventBarModel(
       lines: [],
       held: false,
       cancelled: true,
+      cardPlaces: null,
+      collection: null,
+      linkSlug: null,
     };
   }
 
   const lines: string[] = [];
+  let cardPlaces: readonly PlaceName[] | null = null;
   const night = coversNight(event);
   // The sentences about the card (and the state of its owner) are said only with the switch on.
   const held = context.announceEnabled && options.held === true;
@@ -232,21 +292,35 @@ export function eventBarModel(
     if (count !== null && count.matching === 0) {
       lines.push(EVENT_NO_CARD_PLACE_SENTENCE);
     } else {
+      const some = count !== null && count.matching < count.total;
+
       lines.push(
-        count === null || count.matching >= count.total
+        count === null || !some
           ? EVENT_CARD_SENTENCE
           : eventCardPlacesSentence(count.matching, count.total, count.leading),
         EVENT_ONE_CARD_SENTENCE,
       );
 
-      if (night && coversDaytime(event)) {
-        lines.push(EVENT_DAYLIGHT_SENTENCE);
+      if (some && count.matching <= EVENT_CARD_PLACES_LISTED && count.places !== undefined) {
+        cardPlaces = count.places;
       }
     }
   }
 
   if (night) {
     lines.push(EVENT_NIGHT_SENTENCE);
+  }
+
+  // "Też za dnia" refers to the night sentence, so it stands after it (N1); not for the owner
+  // of the card, not without a card sentence.
+  if (
+    night &&
+    coversDaytime(event) &&
+    context.announceEnabled &&
+    !held &&
+    !(count !== null && count.matching === 0)
+  ) {
+    lines.push(EVENT_DAYLIGHT_SENTENCE);
   }
 
   if (
@@ -264,6 +338,9 @@ export function eventBarModel(
     lines,
     held,
     cancelled: false,
+    cardPlaces,
+    collection: null,
+    linkSlug: null,
   };
 }
 
@@ -300,10 +377,163 @@ export function givesCardDuring(
 
 export type PlaceEvent = PublicEvent & Readonly<{ includesPlace: boolean }>;
 
+/**
+ * An announced event whose card the place does not give (outside the scope, or marked), with the
+ * places of its collection that do (PW-1, D-K5-4); `closedUntil` is as on the collection page.
+ */
+export type OtherPlaceEvent = PublicEvent &
+  Readonly<{
+    collectionSlug: string;
+    collectionTitle: string;
+    cardPlaces: readonly CardPlace[];
+  }>;
+
+/** A running event whose card the place does not give: the line after a visit says so (T-25). */
+export type NoCardEvent = Readonly<{ eventName: string; collectionSlug: string }>;
+
+/**
+ * What a marked place says under its sentence while an event runs (R14): the owner of the card
+ * is told so (R13), the others where the card is given (T-22 or T-24, as in `EventBarModel`).
+ */
+export type ExcludedFollowUp = Readonly<{
+  /** The event the lines are about: the page asks whether the explorer holds its card. */
+  eventId: string;
+  held: boolean;
+  cardPlaces: readonly PlaceName[] | null;
+  collection: Readonly<{ slug: string; title: string }> | null;
+  linkSlug: string;
+}>;
+
 export type PlaceEventNotice =
   | Readonly<{ kind: "none" }>
-  | Readonly<{ kind: "excluded"; sentence: string }>
-  | Readonly<{ kind: "bars"; bars: readonly EventBarModel[] }>;
+  | Readonly<{
+      kind: "excluded";
+      sentence: string;
+      followUp: ExcludedFollowUp | null;
+      noCard: NoCardEvent | null;
+    }>
+  | Readonly<{
+      kind: "bars";
+      bars: readonly EventBarModel[];
+      noCard: NoCardEvent | null;
+    }>;
+
+/** The places of an event that give its card now (closures counted, as on the collection page). */
+function givingPlaces(event: OtherPlaceEvent, now: Date): readonly CardPlace[] {
+  return event.cardPlaces.filter((place) => givesCardDuring(event, place.closedUntil, now));
+}
+
+/**
+ * The bar of an announced event whose card the place does not give (R10, T-23): no sentence about
+ * a card, "one card", the night or signing up (it is no promise of a card), only where it is
+ * given: up to five names (T-22), a link to the collection (T-24), or T-04 when no place gives it
+ * today. The explorer who holds the card is told so instead (R13, T-03).
+ */
+function otherEventBar(
+  event: OtherPlaceEvent,
+  context: EventNoticeContext,
+  held: boolean,
+): EventBarModel | null {
+  if (
+    !context.announceEnabled ||
+    event.status !== "announced" ||
+    eventPhase(event, context.now) === "ended"
+  ) {
+    return null;
+  }
+
+  return {
+    id: event.id,
+    label: EVENT_BAR_LABEL,
+    name: event.name,
+    when: formatEventWhen(event, context.now),
+    description: null,
+    lines: [
+      held
+        ? EVENT_HELD_SENTENCE
+        : givingPlaces(event, context.now).length === 0
+          ? EVENT_NO_CARD_PLACE_SENTENCE
+          : EVENT_PLACE_NOT_GIVING_SENTENCE,
+    ],
+    held,
+    cancelled: false,
+    ...whereIsTheCard(event, context.now, held),
+    linkSlug: event.collectionSlug,
+  };
+}
+
+/**
+ * Where the card of the event is given, for someone who has not got it: the names of up to five
+ * places (T-22) or the collection when there are more (T-24). The owner gets neither (R13).
+ */
+function whereIsTheCard(
+  event: OtherPlaceEvent,
+  now: Date,
+  held: boolean,
+): Pick<EventBarModel, "cardPlaces" | "collection"> {
+  const giving = givingPlaces(event, now);
+
+  if (held || giving.length === 0) {
+    return { cardPlaces: null, collection: null };
+  }
+
+  return giving.length <= EVENT_CARD_PLACES_LISTED
+    ? { cardPlaces: giving.map(({ id, name }) => ({ id, name })), collection: null }
+    : {
+        cardPlaces: null,
+        collection: { slug: event.collectionSlug, title: event.collectionTitle },
+      };
+}
+
+/**
+ * The first running event among `candidates` that the explorer does not hold and whose card some
+ * place gives today: after a visit that gave no card the page says where the card is (R11). An
+ * event with no giving place would send to a collection where nothing gives it (review, finding 2).
+ */
+function runningNoCard(
+  candidates: readonly OtherPlaceEvent[],
+  held: ReadonlySet<string>,
+  context: EventNoticeContext,
+): NoCardEvent | null {
+  const event = candidates.find(
+    (candidate) =>
+      candidate.status === "announced" &&
+      eventPhase(candidate, context.now) === "running" &&
+      !held.has(candidate.id) &&
+      givingPlaces(candidate, context.now).length > 0,
+  );
+
+  return event === undefined
+    ? null
+    : { eventName: event.name, collectionSlug: event.collectionSlug };
+}
+
+/** What a marked place adds under its sentence (R14), from the first running event with a giving place. */
+function excludedFollowUp(
+  others: readonly OtherPlaceEvent[],
+  held: ReadonlySet<string>,
+  context: EventNoticeContext,
+): ExcludedFollowUp | null {
+  const event = others.find(
+    (candidate) =>
+      candidate.status === "announced" &&
+      eventPhase(candidate, context.now) === "running" &&
+      givingPlaces(candidate, context.now).length > 0,
+  );
+
+  if (event === undefined) {
+    return null;
+  }
+
+  const isHeld = held.has(event.id);
+
+  return {
+    eventId: event.id,
+    held: isHeld,
+    ...whereIsTheCard(event, context.now, isHeld),
+    linkSlug: event.collectionSlug,
+  };
+}
 
 /**
  * What the place page says about events (E6-S5, E6-P1 A). A marked place never has a bar with a
@@ -320,6 +550,8 @@ export function placeEventNotice(
     /** The last day of the closure ("YYYY-MM-DD", Polish day) when the place is closed today. */
     closedUntil?: string | null;
     events: readonly PlaceEvent[];
+    /** The events whose card the place does not give (PW-1); absent when they were not read. */
+    others?: readonly OtherPlaceEvent[];
     /** Ids of the events whose card the signed-in explorer has (P-2): their bar says so. */
     held?: ReadonlySet<string>;
   }>,
@@ -327,6 +559,8 @@ export function placeEventNotice(
 ): PlaceEventNotice {
   const marked = place.exclusion !== "none";
   const closedUntil = place.closedUntil ?? null;
+  const others = place.others ?? [];
+  const held = place.held ?? new Set<string>();
 
   if (marked || closedUntil !== null) {
     const announced = place.events.filter((event) => event.status === "announced");
@@ -339,12 +573,23 @@ export function placeEventNotice(
 
     if (marked) {
       return running && context.announceEnabled
-        ? { kind: "excluded", sentence: EVENT_PLACE_EXCLUDED_SENTENCE }
+        ? {
+            kind: "excluded",
+            sentence: EVENT_PLACE_EXCLUDED_SENTENCE,
+            followUp: excludedFollowUp(others, held, context),
+            noCard: runningNoCard(others, held, context),
+          }
         : { kind: "none" };
     }
 
+    // A closed place is the reason there is no card, not the scope: no line about it after a visit.
     if ((running || closedAtStart) && context.announceEnabled) {
-      return { kind: "excluded", sentence: EVENT_PLACE_CLOSED_SENTENCE };
+      return {
+        kind: "excluded",
+        sentence: EVENT_PLACE_CLOSED_SENTENCE,
+        followUp: null,
+        noCard: null,
+      };
     }
 
     if (running) {
@@ -352,13 +597,30 @@ export function placeEventNotice(
     }
   }
 
-  const bars = place.events
-    .filter((event) => event.includesPlace)
-    .map((event) => eventBarModel(event, context, { held: place.held?.has(event.id) === true }))
-    .filter((bar): bar is EventBarModel => bar !== null)
-    .slice(0, EVENT_BARS_LIMIT);
+  // First the bars of the events that give the card here, then those that do not (R12).
+  const otherBars = others
+    .map((event) => ({ event, bar: otherEventBar(event, context, held.has(event.id)) }))
+    .filter((item): item is { event: OtherPlaceEvent; bar: EventBarModel } => item.bar !== null);
+  const bars = [
+    ...place.events
+      .filter((event) => event.includesPlace)
+      .map((event) => eventBarModel(event, context, { held: held.has(event.id) }))
+      .filter((bar): bar is EventBarModel => bar !== null),
+    ...otherBars.map((item) => item.bar),
+  ].slice(0, EVENT_BARS_LIMIT);
+  const shownIds = new Set(bars.map((bar) => bar.id));
 
-  return bars.length === 0 ? { kind: "none" } : { kind: "bars", bars };
+  return bars.length === 0
+    ? { kind: "none" }
+    : {
+        kind: "bars",
+        bars,
+        noCard: runningNoCard(
+          otherBars.filter((item) => shownIds.has(item.event.id)).map((item) => item.event),
+          held,
+          context,
+        ),
+      };
 }
 
 /** The announced events of a collection page that have not ended, in the order of the page. */
@@ -368,21 +630,21 @@ function liveAnnounced(events: readonly CollectionEvent[], now: Date): readonly 
   );
 }
 
-/** The places of the page that give the card of the event (D-W11-2, R4), by their ids. */
+/** The places of the page that give the card of the event (D-W11-2, R4), in the order of the page. */
 function cardPlacesOf(
   event: CollectionEvent,
   places: readonly CardPlace[],
   now: Date,
-): readonly string[] | null {
+): readonly CardPlace[] | null {
   if (event.cardPlaceIds === null) {
     return null;
   }
 
   const inScope = new Set(event.cardPlaceIds);
 
-  return places
-    .filter((place) => inScope.has(place.id) && givesCardDuring(event, place.closedUntil, now))
-    .map((place) => place.id);
+  return places.filter(
+    (place) => inScope.has(place.id) && givesCardDuring(event, place.closedUntil, now),
+  );
 }
 
 /**
@@ -408,7 +670,12 @@ export function collectionEventBars(
         count:
           places === null || matching === null
             ? null
-            : { matching: matching.length, total: places.length, leading: event === leading },
+            : {
+                matching: matching.length,
+                total: places.length,
+                leading: event === leading,
+                places: matching.map(({ id, name }) => ({ id, name })),
+              },
       });
     })
     .filter((bar): bar is EventBarModel => bar !== null)
@@ -436,7 +703,7 @@ export function collectionCardPlaceIds(
 
   return matching === null || matching.length === 0 || matching.length >= places.length
     ? new Set()
-    : new Set(matching);
+    : new Set(matching.map((place) => place.id));
 }
 
 export type HomeEventItem = Readonly<{

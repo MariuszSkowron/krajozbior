@@ -482,13 +482,322 @@ describe("public reading of events with a special card", () => {
 
       const view = await getPlaceEvents(made.placeIds[0]!, deps());
 
-      expect(view).toEqual({ exclusion: "memorial", events: [] });
+      expect(view).toEqual({ exclusion: "memorial", events: [], others: [] });
     });
 
     it("gives nothing for a place that lies in no public collection", async () => {
       const draft = await f.draftCollection(curA, orgA, 1);
 
       expect(await getPlaceEvents(draft.placeIds[0]!, deps())).toBeNull();
+    });
+  });
+
+  // PW-1, D-K5-4: the events whose card the place does not give, with the places that do. Only
+  // public data: the guest context, announced events of a published collection of an approved
+  // organization, and places that are in the scope, still in the collection and not marked.
+  describe("place page: the events whose card the place does not give (PW-1)", () => {
+    const name = (placeId: string, text: string) =>
+      as(curA, `update public.places set name = ? where id = ? returning id`, [text, placeId]);
+    const othersOf = async (placeId: string) =>
+      (await getPlaceEvents(placeId, deps()))?.others ?? [];
+
+    it("lists the event for a place outside its scope, with the places that give the card", async () => {
+      const made = await collectionOf(curA, orgA, 4);
+      const [a, b, c, d] = made.placeIds as [string, string, string, string];
+
+      await name(a, "Zamek");
+      await name(b, "Baszta");
+      await name(c, "Młyn");
+      await name(d, "Stodoła");
+
+      const eventId = await newEvent(curA, made, orgA, {
+        scope: "selected_places",
+        // Chosen out of the order of the collection: the answer follows the collection.
+        places: [c, a],
+      });
+      const [other] = await othersOf(d);
+
+      expect(other).toMatchObject({ id: eventId, status: "announced" });
+      expect(other!.collectionTitle).toBe("Kolekcja");
+      expect(other!.collectionSlug).toMatch(/^kolekcja-\d+$/);
+      expect(other!.cardPlaces.map((place) => place.name)).toEqual(["Zamek", "Młyn"]);
+      expect(Object.keys(other!).sort()).toEqual([
+        "cardPlaces",
+        "collectionSlug",
+        "collectionTitle",
+        "endsAt",
+        "id",
+        "name",
+        "startsAt",
+        "status",
+      ]);
+
+      // A place in the scope has the event among its own, and it is not an "other" one.
+      expect(await othersOf(a)).toEqual([]);
+      expect((await getPlaceEvents(a, deps()))?.events.map((event) => event.id)).toEqual([eventId]);
+    });
+
+    it("lists nothing for an unmarked place when the scope is all places", async () => {
+      const made = await collectionOf(curA, orgA, 2);
+
+      await newEvent(curA, made, orgA, { scope: "all_places" });
+
+      expect(await othersOf(made.placeIds[0]!)).toEqual([]);
+    });
+
+    it("lists the event for a marked place even with all places, and leaves the marked place out", async () => {
+      const made = await collectionOf(curA, orgA, 3);
+      const [marked, open, other] = made.placeIds as [string, string, string];
+
+      await name(open, "Otwarte");
+      await name(other, "Inne");
+      await name(marked, "Kościół");
+      await admin$(`update public.places set event_exclusion = 'worship' where id = $1`, [marked]);
+
+      const eventId = await newEvent(curA, made, orgA, { scope: "all_places" });
+      const [listed] = await othersOf(marked);
+
+      expect(listed?.id).toBe(eventId);
+      expect(listed?.cardPlaces.map((place) => place.name)).toEqual(["Otwarte", "Inne"]);
+    });
+
+    it("does not list a marked place or a place taken out of the collection among those that give the card", async () => {
+      const made = await collectionOf(curA, orgA, 4);
+      const [first, marked, gone, outside] = made.placeIds as [string, string, string, string];
+
+      await name(first, "Zostaje");
+
+      const eventId = await newEvent(curA, made, orgA, {
+        scope: "selected_places",
+        places: [first, marked, gone],
+      });
+
+      // Marked and taken out of the collection after they were chosen: the rows of the scope stay.
+      await admin$(`update public.places set event_exclusion = 'memorial' where id = $1`, [marked]);
+      await admin$(`delete from public.collection_places where place_id = $1`, [gone]);
+
+      const [listed] = await othersOf(outside);
+
+      expect(listed?.id).toBe(eventId);
+      expect(listed?.cardPlaces.map((place) => place.id)).toEqual([first]);
+    });
+
+    it("gives the last day of a closure as YYYY-MM-DD, and none for an open place", async () => {
+      const made = await collectionOf(curA, orgA, 3);
+      const [closed, open, outside] = made.placeIds as [string, string, string];
+
+      await admin$(
+        `update public.places
+            set unavailable_until = public.app_warsaw_date(now()) + 10,
+                unavailable_reason = 'works', unavailable_message = 'Trwa remont dachu wieży.'
+          where id = $1`,
+        [closed],
+      );
+      await newEvent(curA, made, orgA, { scope: "selected_places", places: [closed, open] });
+
+      const [listed] = await othersOf(outside);
+      const byId = Object.fromEntries(
+        (listed?.cardPlaces ?? []).map((place) => [place.id, place.unavailableUntil]),
+      );
+
+      expect(byId[open]).toBeNull();
+      expect(byId[closed]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it("keeps the order of the collection and the limit of places read, open places first", async () => {
+      const made = await collectionOf(curA, orgA, 2);
+
+      // 70 more places in the collection after the first two; all are in the scope of the event.
+      const extra: string[] = [];
+
+      for (let position = 3; position <= 72; position += 1) {
+        const [row] = await admin$<{ id: string }>(
+          `insert into public.places (organization_id, name, latitude, longitude, visit_radius_m)
+           values ($1, $2, 54.0, 18.0, 200) returning id`,
+          [orgA, `Miejsce ${position}`],
+        );
+
+        await admin$(
+          `insert into public.collection_places (collection_id, place_id, organization_id, position)
+           values ($1, $2, $3, $4)`,
+          [made.collectionId, row!.id, orgA, position],
+        );
+        extra.push(row!.id);
+      }
+
+      // The first place of the collection is closed; the read still names 60 places, open first.
+      await admin$(
+        `update public.places
+            set unavailable_until = public.app_warsaw_date(now()) + 10,
+                unavailable_reason = 'works', unavailable_message = 'Trwa remont dachu wieży.'
+          where id = $1`,
+        [made.placeIds[0]],
+      );
+      await newEvent(curA, made, orgA, {
+        scope: "selected_places",
+        places: [...made.placeIds.slice(0, 1), ...extra.slice(0, 69)],
+      });
+
+      const [listed] = await othersOf(made.placeIds[1]!);
+      const positions = (listed?.cardPlaces ?? []).map((place) => place.name);
+
+      expect(positions).toHaveLength(60);
+      // Open places first: the closed place at the top of the collection fell out of the cap.
+      expect(listed?.cardPlaces.some((place) => place.id === made.placeIds[0])).toBe(false);
+    });
+
+    it("does not count a closure that has ended as a closed place when the limit cuts the list", async () => {
+      const made = await collectionOf(curA, orgA, 2);
+      const extra: string[] = [];
+
+      for (let position = 3; position <= 72; position += 1) {
+        const [row] = await admin$<{ id: string }>(
+          `insert into public.places (organization_id, name, latitude, longitude, visit_radius_m)
+           values ($1, $2, 54.0, 18.0, 200) returning id`,
+          [orgA, `Miejsce ${position}`],
+        );
+
+        await admin$(
+          `insert into public.collection_places (collection_id, place_id, organization_id, position)
+           values ($1, $2, $3, $4)`,
+          [made.collectionId, row!.id, orgA, position],
+        );
+        extra.push(row!.id);
+      }
+
+      // The first place had a closure that ended yesterday: it is open, so its position decides.
+      // The trigger refuses a last day in the past, so it is off for this one update only.
+      await admin$(`alter table public.places disable trigger places_unavailability`);
+      try {
+        await admin$(
+          `update public.places
+              set unavailable_until = public.app_warsaw_date(now()) - 1,
+                  unavailable_reason = 'works', unavailable_message = 'Remont się skończył.'
+            where id = $1`,
+          [made.placeIds[0]],
+        );
+      } finally {
+        await admin$(`alter table public.places enable trigger places_unavailability`);
+      }
+      await newEvent(curA, made, orgA, {
+        scope: "selected_places",
+        places: [...made.placeIds.slice(0, 1), ...extra.slice(0, 69)],
+      });
+
+      const [listed] = await othersOf(made.placeIds[1]!);
+
+      expect(listed?.cardPlaces).toHaveLength(60);
+      expect(listed?.cardPlaces[0]?.id).toBe(made.placeIds[0]);
+    });
+
+    it("leaves out the events of a withdrawn collection of a place that is also in a published one", async () => {
+      const first = await collectionOf(curA, orgA, 2);
+      const second = await collectionOf(curA, orgA, 1);
+      const [shared] = first.placeIds as [string];
+      const [other] = first.placeIds.slice(1) as [string];
+
+      // The place is also in the second collection, whose event has the scope "selected places"
+      // without this place, so it would be listed as "other" if the collection were published.
+      await admin$(
+        `insert into public.collection_places (collection_id, place_id, organization_id, position)
+         values ($1, $2, $3, 5)`,
+        [second.collectionId, shared, orgA],
+      );
+      await newEvent(curA, second, orgA, {
+        scope: "selected_places",
+        places: [second.placeIds[0]!],
+      });
+      expect((await othersOf(shared)).map((event) => event.collectionTitle)).toHaveLength(1);
+
+      await f.setStatus(curA, second.collectionId, "draft");
+
+      expect(await othersOf(shared)).toEqual([]);
+
+      // The same read in the context of the curator, whose policy also shows the events of the
+      // withdrawn collection: only the condition of the query keeps it out of the public view.
+      const asCurator: EventsReadDeps = {
+        ...deps(),
+        withGuestContext: (work) => runInUserContext(app.em, asActor(curA), work),
+      };
+
+      expect((await getPlaceEvents(shared, asCurator))?.others).toEqual([]);
+      expect(await getPlaceEvents(other, deps())).not.toBeNull();
+      expect(await getPlaceEvents(shared, deps())).not.toBeNull();
+    });
+
+    it("leaves out drafts, cancelled and ended events, a withdrawn collection and a suspended organization", async () => {
+      const made = await collectionOf(curA, orgA, 2);
+      const [inside, outside] = made.placeIds as [string, string];
+      const options = { scope: "selected_places" as const, places: [inside] };
+      const draft = await newEvent(curA, made, orgA, { ...options, announce: false });
+      const cancelled = await newEvent(curA, made, orgA, {
+        ...options,
+        starts: "2 days",
+        ends: "50 hours",
+      });
+      const ended = await newEvent(curA, made, orgA, {
+        ...options,
+        starts: "3 days",
+        ends: "74 hours",
+      });
+      const live = await newEvent(curA, made, orgA, {
+        ...options,
+        starts: "5 days",
+        ends: "122 hours",
+      });
+
+      await cancel(curA, cancelled);
+      await moveWindow(ended, "-5 hours", "-3 hours");
+
+      // The curator of the organization reads the draft (policy), the public reading never returns it.
+      expect(
+        await as(curA, `select id from public.collection_events where id = ?`, [draft]),
+      ).toHaveLength(1);
+      expect((await othersOf(outside)).map((event) => event.id)).toEqual([live]);
+
+      await f.setStatus(curA, made.collectionId, "draft");
+      expect(await getPlaceEvents(outside, deps())).toBeNull();
+      await f.setStatus(curA, made.collectionId, "published");
+
+      await f.suspendOrganization(orgA);
+      expect(await getPlaceEvents(outside, deps())).toBeNull();
+      await f.approveOrganization(orgA);
+      expect((await othersOf(outside)).map((event) => event.id)).toEqual([live]);
+    });
+
+    it("keeps the events of another organization's collection apart", async () => {
+      const mine = await collectionOf(curA, orgA, 2);
+      const theirs = await collectionOf(curB, orgB, 2);
+
+      await newEvent(curB, theirs, orgB, {
+        scope: "selected_places",
+        places: [theirs.placeIds[0]!],
+      });
+
+      expect(await othersOf(mine.placeIds[0]!)).toEqual([]);
+      expect((await othersOf(theirs.placeIds[1]!)).map((event) => event.collectionTitle)).toEqual([
+        "Kolekcja",
+      ]);
+    });
+
+    it("lists at most three events, by start", async () => {
+      const made = await collectionOf(curA, orgA, 2);
+      const ids4: string[] = [];
+
+      for (let index = 0; index < 4; index += 1) {
+        ids4.push(
+          await newEvent(curA, made, orgA, {
+            scope: "selected_places",
+            places: [made.placeIds[0]!],
+            starts: `${index * 2 + 1} hours`,
+            ends: `${index * 2 + 2} hours`,
+          }),
+        );
+      }
+
+      expect((await othersOf(made.placeIds[1]!)).map((event) => event.id)).toEqual(
+        ids4.slice(0, 3),
+      );
     });
   });
 

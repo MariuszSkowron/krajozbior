@@ -32,6 +32,7 @@ import { fieldHints } from "./failure-message";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
 import { describeEventFailure } from "./events-failure";
+import { SAVE_PENDING_LABEL } from "./events-questions";
 import eventStyles from "./events.module.css";
 
 /** An event as the panel gets it from the server: instants as ISO text. */
@@ -56,8 +57,14 @@ type EventFormProps = Readonly<{
   event?: PanelEvent;
   /** A running event only gets a later end (D-E6-4): the other fields are not shown. */
   endOnly?: boolean;
-  onSaved: (message: string) => void;
+  /**
+   * The save went through. The owner refreshes the data (the form no longer does), and a new event
+   * comes with the id the server gave it, so the owner can tell when its card is on the list.
+   */
+  onSaved: (message: string, eventId?: string) => void;
   onCancel: () => void;
+  /** The owner waits for the refreshed data: the button keeps saying "Zapisuję…" (K5-03, T-28). */
+  busy?: boolean;
 }>;
 
 const FIELDS = {
@@ -96,6 +103,7 @@ export function EventForm({
   endOnly = false,
   onSaved,
   onCancel,
+  busy = false,
 }: EventFormProps) {
   const router = useRouter();
   const uid = useId();
@@ -140,7 +148,7 @@ export function EventForm({
   async function submit(submitEvent: FormEvent<HTMLFormElement>) {
     submitEvent.preventDefault();
 
-    if (pending) {
+    if (pending || busy) {
       return;
     }
 
@@ -174,14 +182,14 @@ export function EventForm({
         };
     const result =
       event === undefined
-        ? await callApi(
+        ? await callApi<{ id?: string } | null>(
             "POST",
             `/api/curator/collections/${collectionId}/events`,
             "collection",
             body,
             describeEventFailure,
           )
-        : await callApi(
+        : await callApi<{ id?: string } | null>(
             "PATCH",
             `/api/curator/collections/${collectionId}/events/${event.id}`,
             "collection",
@@ -193,14 +201,15 @@ export function EventForm({
 
     if (result.ok) {
       setFeedback(null);
+      // The owner refreshes the data and shows the result at the event (K5-03): the form does not.
       onSaved(
         event === undefined
           ? scope === "selected_places"
             ? "Zapisano szkic wydarzenia. Wybierz jego miejsca."
             : "Zapisano szkic wydarzenia."
           : "Zapisano zmiany wydarzenia.",
+        result.value?.id,
       );
-      router.refresh();
     } else {
       setFeedback(failed(result.failure));
     }
@@ -421,9 +430,13 @@ export function EventForm({
         <button
           type="submit"
           className={`button button--primary ${styles.pending}`}
-          aria-disabled={pending}
+          aria-disabled={pending || busy}
         >
-          {event === undefined ? "Zapisz szkic" : "Zapisz zmiany"}
+          {pending || busy
+            ? SAVE_PENDING_LABEL
+            : event === undefined
+              ? "Zapisz szkic"
+              : "Zapisz zmiany"}
         </button>
         <button type="button" className="button button--outline" onClick={onCancel}>
           Anuluj

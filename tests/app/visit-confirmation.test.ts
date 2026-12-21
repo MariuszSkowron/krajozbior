@@ -9,7 +9,11 @@ const store = vi.hoisted(() => ({
   refs: [] as { current: unknown }[],
   refCursor: 0,
   effects: [] as (() => void)[],
+  layoutEffects: [] as (() => (() => void) | void)[],
 }));
+
+// Whether the page is being read again (`useTransition` pending): a test flips it by hand.
+const transition = vi.hoisted(() => ({ pending: false }));
 
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
@@ -39,17 +43,23 @@ vi.mock("react", async (importOriginal) => ({
     store.effects.push(effect);
   },
   // The flag that hides the stale list of collections is covered in stale-collections.test.ts.
-  useLayoutEffect: () => undefined,
-  useTransition: () => [false, (action: () => void) => action()],
+  // The layout effects are collected too: a test runs them to see what their cleanup does.
+  useLayoutEffect: (effect: () => (() => void) | void) => {
+    store.layoutEffects.push(effect);
+  },
+  useTransition: () => [transition.pending, (action: () => void) => action()],
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 // The hook needs a React render; in these tests the page is already hydrated.
 const hydration = vi.hoisted(() => ({ hydrated: true }));
 
 vi.mock("@/app/use-hydrated", () => ({ useHydrated: () => hydration.hydrated }));
 
 const { VisitConfirmation } = await import("@/app/places/[placeId]/visit-confirmation");
+const { freshCardFlag } = await import("@/app/event-notice/fresh-card-flag");
 
 type Node = {
   props: {
@@ -66,6 +76,9 @@ beforeEach(() => {
   store.refs = [];
   store.refCursor = 0;
   store.effects = [];
+  store.layoutEffects = [];
+  router.refresh.mockClear();
+  transition.pending = false;
 });
 
 describe("VisitConfirmation after a saved visit", () => {
@@ -399,6 +412,51 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     expect((message?.props as { role?: string }).role).toBe("status");
   });
 
+  describe("a visit that gave no card while an event of the collection runs (PW-1, R11)", () => {
+    const noCardEvent = { eventName: "Noc Muzeów", collectionSlug: "muzea" };
+    const lineOf = (root: ReactElement) =>
+      flatten(root).find(
+        (node) =>
+          (node.props as { "data-testid"?: string })?.["data-testid"] === "visit-no-card-line",
+      );
+
+    it("says so in the status region, with a link to the places that give the card (T-25, T-26)", () => {
+      store.values = [{ kind: "recorded", collections: [], cardLines: [] }];
+
+      const root = VisitConfirmation({ placeId: "p1", initialWanted: false, noCardEvent });
+      const line = lineOf(root);
+      const message = flatten(root).find(
+        (node) => (node.props as { id?: string })?.id === "wizyta-zapisana",
+      );
+      const link = flatten(line).find((node) => (node.props as { href?: string })?.href);
+
+      expect(textOf(line)).toBe(
+        "To miejsce nie daje karty z wydarzenia Noc Muzeów. Miejsca z kartą",
+      );
+      expect((link?.props as { href: string }).href).toBe("/collections/muzea");
+      expect(textOf(link)).toBe("Miejsca z kartą");
+      expect((message?.props as { role?: string }).role).toBe("status");
+      expect(flatten(message).includes(line as never)).toBe(true);
+    });
+
+    it("says nothing when the visit gave a card line, when there is no such event, or before the visit", () => {
+      store.values = [
+        { kind: "recorded", collections: [], cardLines: ["Masz nową kartę: Noc Muzeów"] },
+      ];
+      expect(
+        lineOf(VisitConfirmation({ placeId: "p1", initialWanted: false, noCardEvent })),
+      ).toBeUndefined();
+
+      store.values = [{ kind: "recorded", collections: [], cardLines: [] }];
+      expect(lineOf(VisitConfirmation({ placeId: "p1", initialWanted: false }))).toBeUndefined();
+
+      store.values = [{ kind: "idle" }];
+      expect(
+        lineOf(VisitConfirmation({ placeId: "p1", initialWanted: false, noCardEvent })),
+      ).toBeUndefined();
+    });
+  });
+
   it("falls back to the progress of the answer before the page is read again", () => {
     store.values = [
       {
@@ -554,4 +612,98 @@ describe("VisitConfirmation opened from the start page (check at once)", () => {
       expect(store.values[0]).toEqual({ kind: "idle" });
     },
   );
+});
+
+describe("the flag 'this visit gave a card' (K5-01)", () => {
+  // A visit on the spot: the button's check runs from the effect of `checkNow`, the browser gives a
+  // position and the server answers with `answer`.
+  async function visitWith(answer: object) {
+    const set = vi.spyOn(freshCardFlag, "set");
+
+    hydration.hydrated = true;
+    vi.stubGlobal("window", {
+      location: { href: "https://krajozbior.test/places/p1?sprawdz=1" },
+      history: { state: null, replaceState: vi.fn() },
+    });
+    vi.stubGlobal("navigator", {
+      geolocation: {
+        getCurrentPosition: (done: (position: object) => void) =>
+          done({ coords: { latitude: 54, longitude: 18, accuracy: 10 } }),
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ status: 201, json: async () => answer })),
+    );
+
+    VisitConfirmation({ placeId: "p1", initialWanted: false, checkNow: true });
+    store.effects.forEach((effect) => effect());
+    // The position, the request and the answer are promises: let them all settle.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    vi.unstubAllGlobals();
+
+    return set;
+  }
+
+  const recorded = {
+    result: "recorded",
+    collections: [],
+    cardsAlreadyHeld: [],
+    cardsWithheld: null,
+  };
+
+  it("is set before the page is read again when the visit gave a new card", async () => {
+    const set = await visitWith({ ...recorded, cards: [{ id: "c1", eventName: "Noc Muzeów" }] });
+
+    expect(set).toHaveBeenCalledWith(true);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(set.mock.invocationCallOrder[0]!).toBeLessThan(
+      router.refresh.mock.invocationCallOrder[0]!,
+    );
+    set.mockRestore();
+  });
+
+  it("is not set when the visit gave no card, even if one was already held", async () => {
+    const set = await visitWith({
+      ...recorded,
+      cards: [],
+      cardsAlreadyHeld: [{ eventName: "Noc Muzeów" }],
+    });
+
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(set).not.toHaveBeenCalled();
+    set.mockRestore();
+  });
+
+  it("goes off as soon as the page has been read again, so a client navigation starts without it (R9)", () => {
+    const set = vi.spyOn(freshCardFlag, "set");
+    const renderWith = (pending: boolean) => {
+      transition.pending = pending;
+      store.cursor = 0;
+      store.refCursor = 0;
+      store.effects = [];
+      VisitConfirmation({ placeId: "p1", initialWanted: false });
+      store.effects.forEach((effect) => effect());
+    };
+
+    renderWith(false);
+    renderWith(true);
+    expect(set).not.toHaveBeenCalled();
+    renderWith(false);
+    expect(set).toHaveBeenCalledWith(false);
+    set.mockRestore();
+  });
+
+  it("goes off when the component leaves the page (the next place starts without it)", () => {
+    const set = vi.spyOn(freshCardFlag, "set");
+
+    VisitConfirmation({ placeId: "p1", initialWanted: false });
+
+    const cleanups = store.layoutEffects.map((effect) => effect());
+
+    cleanups.forEach((cleanup) => (typeof cleanup === "function" ? cleanup() : undefined));
+    expect(set).toHaveBeenCalledWith(false);
+    set.mockRestore();
+  });
 });

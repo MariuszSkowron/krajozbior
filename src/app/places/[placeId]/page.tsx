@@ -45,6 +45,7 @@ import { getPlaceEvents } from "@/features/events/application/public-events";
 import {
   placeEventNotice,
   type EventAudience,
+  type NoCardEvent,
   type PlaceEventNotice,
 } from "@/features/events/domain/event-notice";
 import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
@@ -248,18 +249,36 @@ async function loadEventNotice(
     return { kind: "none" };
   }
 
-  const place = { ...view, closedUntil: closedUntil(unavailableUntil, warsawToday(now)) };
+  const today = warsawToday(now);
+  const place = {
+    ...view,
+    closedUntil: closedUntil(unavailableUntil, today),
+    // The closures of the places that give the card are counted like on the collection page.
+    others: view.others.map((other) => ({
+      ...other,
+      cardPlaces: other.cardPlaces.map(({ id, name, unavailableUntil: until }) => ({
+        id,
+        name,
+        closedUntil: closedUntil(until, today),
+      })),
+    })),
+  };
   const context = { now, announceEnabled: isEventsAnnounceEnabled(), audience };
   const notice = placeEventNotice(place, context);
 
-  if (notice.kind !== "bars" || actor === null || !context.announceEnabled) {
+  if (notice.kind === "none" || actor === null || !context.announceEnabled) {
     return notice;
   }
 
-  // The state of the owner (P-2; class PRIV): asked only about the bars that are shown (at most
-  // `EVENT_BARS_LIMIT`), then the bars are built again with it. A failed read leaves the bars as
-  // for a person without the card (R8).
-  const shown = notice.bars.filter((bar) => !bar.cancelled).map((bar) => bar.id);
+  // The state of the owner (P-2; class PRIV): asked only about the events shown (at most
+  // `EVENT_BARS_LIMIT` bars, or the one event a marked place says more about, R13, R14), then the
+  // notice is built again with it. A failed read leaves it as for a person without the card (R8).
+  const shown =
+    notice.kind === "bars"
+      ? notice.bars.filter((bar) => !bar.cancelled).map((bar) => bar.id)
+      : notice.followUp === null
+        ? []
+        : [notice.followUp.eventId];
 
   if (shown.length === 0) {
     return notice;
@@ -443,12 +462,13 @@ export default async function PlacePage({
             <EventBars bars={eventNotice.bars} heldHref={MY_CARDS_PATH} />
           ) : null}
           {eventNotice.kind === "excluded" ? (
-            <EventPlaceExcluded sentence={eventNotice.sentence} />
+            <EventPlaceExcluded sentence={eventNotice.sentence} followUp={eventNotice.followUp} />
           ) : null}
           <VisitSection
             place={place}
             visit={visit}
             checkNow={wantsImmediateCheck(query[PLACE_CHECK_PARAM])}
+            noCardEvent={eventNotice.kind === "none" ? null : eventNotice.noCard}
           />
           <div>
             <dl className={styles.facts}>
@@ -518,10 +538,12 @@ function VisitSection({
   place,
   visit,
   checkNow,
+  noCardEvent,
 }: {
   place: PublishedPlace;
   visit: Awaited<ReturnType<typeof loadVisit>>;
   checkNow: boolean;
+  noCardEvent: NoCardEvent | null;
 }) {
   return (
     <section className={styles.visit} aria-labelledby="wizyta">
@@ -556,6 +578,7 @@ function VisitSection({
           radiusM={place.visitRadiusM}
           checkNow={checkNow}
           closedUntil={closedUntil(place.unavailableUntil, warsawToday(new Date()))}
+          noCardEvent={noCardEvent}
         />
       ) : visit.kind === "unavailable" ? (
         <p className={albumStyles.feedback}>

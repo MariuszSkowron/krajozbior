@@ -333,10 +333,24 @@
   border-color: var(--color-text-secondary);
 }
 
+/* Karty legendarne: blok pod kartą powitalną i jej przyciskiem (K5-02), oddzielony kreską i
+   odstępem (co najmniej --space-lg), żeby „Do odsłonięcia” nie wyglądało na podpis karty. */
+.vaultCards {
+  display: grid;
+  justify-items: center;
+  justify-self: center;
+  gap: var(--space-sm);
+  padding-block-start: var(--space-md);
+  border-block-start: 1px solid var(--color-border-subtle);
+  text-align: center;
+  /* Z odstępem panelu (--space-lg) blok stoi wyraźnie dalej niż 24 px od przycisku karty. */
+  margin-block-start: var(--space-xs);
+}
+
 @media (min-width: 48rem) {
   .vaultPanel {
     grid-template-columns: 18rem minmax(0, 1fr);
-    grid-template-rows: 1fr auto auto 1fr;
+    grid-template-rows: 1fr auto auto auto 1fr;
     column-gap: var(--space-xl);
     row-gap: var(--space-md);
     justify-items: start;
@@ -345,7 +359,7 @@
 
   .vaultCard {
     grid-column: 1;
-    grid-row: 1 / span 4;
+    grid-row: 1 / span 5;
     transform: rotate(-1.5deg);
   }
 
@@ -361,6 +375,13 @@
     grid-column: 2;
     grid-row: 3;
     justify-self: center;
+  }
+
+  /* Odstęp wiersza to --space-md; razem z tym marginesem blok stoi wyraźnie dalej niż --space-lg. */
+  .vaultCards {
+    grid-column: 2;
+    grid-row: 4;
+    margin-block-start: var(--space-md);
   }
 }
 
@@ -391,6 +412,12 @@
   .vaultButton {
     grid-column: 1;
     grid-row: 3;
+  }
+
+  .vaultCards {
+    grid-column: 1;
+    grid-row: 4;
+    margin-block-start: var(--space-md);
   }
 }
 

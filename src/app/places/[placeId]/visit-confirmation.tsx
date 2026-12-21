@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 
+import { freshCardFlag } from "@/app/event-notice/fresh-card-flag";
 import { useHydrated } from "@/app/use-hydrated";
 import { CollectionProgress } from "@/design-system/components/collection-progress";
 import { VisitMark } from "@/design-system/components/visit-mark";
@@ -11,6 +12,11 @@ import { nextGoalParts, visitRecordedText } from "@/features/album/domain/next-p
 import { progressCounts, type Progress } from "@/features/album/domain/progress";
 import { STASH_PATH, STASH_TEXTS } from "@/features/cards/domain/stash-texts";
 import { closedBadge } from "@/features/catalog/domain/place-availability";
+import {
+  EVENT_NO_CARD_LINK_LABEL,
+  eventNoCardLine,
+  type NoCardEvent,
+} from "@/features/events/domain/event-notice";
 import {
   geolocationProblemMessage,
   visitCardLines,
@@ -48,6 +54,11 @@ type Props = {
   checkNow?: boolean;
   /** Last day of the closure when the place is closed today: said beside the button. */
   closedUntil?: string | null;
+  /**
+   * A running event whose card this place does not give and the explorer does not hold (PW-1,
+   * R11): a visit that gave no card says so and where the card is given.
+   */
+  noCardEvent?: NoCardEvent | null;
 };
 
 export type AfterVisit = Readonly<{
@@ -215,6 +226,7 @@ export function VisitConfirmation({
   showPastMark = true,
   checkNow = false,
   closedUntil = null,
+  noCardEvent = null,
 }: Props) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
@@ -244,6 +256,21 @@ export function VisitConfirmation({
 
     return () => visitRefreshing.set(false);
   }, [refreshing]);
+
+  // The flag "this visit gave a card" lives until the page is read again (K5-01): the bar that
+  // became the bar of the owner mounts in that very render and keeps the value it saw. It goes off
+  // right after, so a page opened by a client navigation (R9) never starts with it. It also goes
+  // off when the component leaves the page before the refresh ends.
+  const wasRefreshing = useRef(false);
+
+  useEffect(() => {
+    if (wasRefreshing.current && !refreshing) {
+      freshCardFlag.set(false);
+    }
+
+    wasRefreshing.current = refreshing;
+  }, [refreshing]);
+  useLayoutEffect(() => () => freshCardFlag.set(false), []);
 
   // A visit from the past saved in the box below makes an old refusal of the location stale
   // ("Nie mamy zgody…", "Sprawdź ponownie"): the screen starts again from the state of the page.
@@ -350,6 +377,12 @@ export function VisitConfirmation({
             }),
             stashLink: answer.cards.length > 0,
           });
+          // Nowa karta: zanim strona się odświeży, pasek wydarzenia nie mówi jeszcze „Masz już
+          // kartę…” (jedyną drogą do karty jest wtedy odnośnik w komunikacie, K5-01).
+          if (answer.cards.length > 0) {
+            freshCardFlag.set(true);
+          }
+
           // Do końca odczytu strony lista „Kolekcje z tym miejscem” jest ukryta (stare liczniki).
           startRefresh(() => router.refresh());
         } else {
@@ -463,7 +496,14 @@ export function VisitConfirmation({
                   </p>
                 ) : null}
               </div>
-            ) : null}
+            ) : noCardEvent === null ? null : (
+              <p className={styles.cardLine} data-testid="visit-no-card-line">
+                {eventNoCardLine(noCardEvent.eventName)}{" "}
+                <Link href={`/collections/${noCardEvent.collectionSlug}`}>
+                  {EVENT_NO_CARD_LINK_LABEL}
+                </Link>
+              </p>
+            )}
           </div>
         ) : null}
         {whatNext(items)}

@@ -233,12 +233,37 @@ for (const enabled of [false, true]) {
       await expect(form.getByText("najpóźniej 7 dni przed startem")).toHaveCount(0);
       await expectNoAccessibilityViolations(page);
 
-      await form.getByRole("button", { name: "Zapisz szkic" }).click();
-      await expect(status(events, "Zapisano szkic wydarzenia")).toBeVisible();
-
       const item = events.getByTestId("event-item").filter({ hasText: "Noc Muzeów" });
 
-      await expect(item.getByText("Szkic")).toBeVisible();
+      // K5-03: the refresh after the save is held here, so the state is checked, not the time. The
+      // form stays and says "Zapisuję…" until the card of the new event is on the list.
+      let releaseRefresh: () => void = () => undefined;
+      const refreshGate = new Promise<void>((resolve) => {
+        releaseRefresh = resolve;
+      });
+
+      await page.route("**/*_rsc=*", async (route) => {
+        await refreshGate;
+        await route.continue();
+      });
+      await form.getByRole("button", { name: "Zapisz szkic" }).click();
+
+      const saving = form.getByRole("button", { name: "Zapisuję…" });
+
+      await expect(saving).toHaveAttribute("aria-disabled", "true");
+      await expect(item).toHaveCount(0);
+      releaseRefresh();
+
+      // The result stands at the new event, in the window, and the focus is on its heading.
+      const arrivalStatus = status(item, "Zapisano szkic wydarzenia");
+
+      await expect(arrivalStatus).toBeVisible();
+      await expect(arrivalStatus).toBeInViewport({ ratio: 1 });
+      await expect(item.getByRole("heading", { name: "Noc Muzeów" })).toBeFocused();
+      await expect(form).toHaveCount(0);
+      await page.unroute("**/*_rsc=*");
+
+      await expect(item.getByText("Szkic", { exact: true })).toBeVisible();
       await expect(item.getByText("Wybrane miejsca: 0.")).toBeVisible();
 
       // The bulk choice of places.
@@ -276,17 +301,45 @@ for (const enabled of [false, true]) {
       await expect(counter).toContainText(`Zaznaczono ${MUSEUMS - 1} z ${PLACES} miejsc`);
       await expectNoAccessibilityViolations(page);
 
-      await item.getByRole("button", { name: "Zapisz miejsca" }).click();
-      await expect(status(events, `Zapisano miejsca wydarzenia: ${MUSEUMS - 1}.`)).toBeVisible();
-      await expect(item.getByText(`Wybrane miejsca: ${MUSEUMS - 1}.`)).toBeVisible();
+      // K5-03: while the card waits for the new version it is locked and the button says
+      // "Zapisuję…" (the refresh is held); then the picker folds and the result stands in the card.
+      let releasePlaces: () => void = () => undefined;
+      const placesGate = new Promise<void>((resolve) => {
+        releasePlaces = resolve;
+      });
 
-      // The filter of the state shows what was saved.
+      await page.route("**/*_rsc=*", async (route) => {
+        await placesGate;
+        await route.continue();
+      });
+      await item.getByRole("button", { name: "Zapisz miejsca" }).click();
+      await expect(item.getByRole("button", { name: "Zapisuję…" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await expect(item.getByRole("button", { name: "Edytuj" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      releasePlaces();
+
+      const placesStatus = status(item, `Zapisano miejsca wydarzenia: ${MUSEUMS - 1}.`);
+
+      await expect(placesStatus).toBeVisible();
+      await expect(placesStatus).toBeInViewport({ ratio: 1 });
+      await expect(item.getByRole("heading", { name: "Noc Muzeów" })).toBeFocused();
+      await expect(item.getByRole("checkbox")).toHaveCount(0);
+      await expect(item.getByText(`Wybrane miejsca: ${MUSEUMS - 1}.`)).toBeVisible();
+      await page.unroute("**/*_rsc=*");
+
+      // The filter of the state shows what was saved (the picker is opened again).
+      await item.getByRole("button", { name: "Miejsca", exact: true }).click();
       await item.getByLabel("Pokaż").selectOption("selected");
       await expect(list.getByRole("listitem")).toHaveCount(MUSEUMS - 1);
 
       // The announcement: not offered while the switch is off, done while it is on.
       if (enabled) {
-        // The picker stays open on purpose: it must be gone after the cancellation.
+        // The picker stays open here on purpose: it must be gone after the cancellation.
         await expect(item.getByRole("checkbox").first()).toBeVisible();
 
         // The question before the announcement: "Wróć" sends nothing.
@@ -312,7 +365,7 @@ for (const enabled of [false, true]) {
         await announceQuestion.getByRole("button", { name: "Wróć" }).click();
         await expect(announceQuestion).toBeHidden();
         expect(announcements).toHaveLength(0);
-        await expect(item.getByText("Szkic")).toBeVisible();
+        await expect(item.getByText("Szkic", { exact: true })).toBeVisible();
 
         // After the confirmation the whole card is locked until the answer arrives (the answer
         // is held here, so the state is checked, not the time), and a second click sends nothing.
@@ -389,7 +442,7 @@ for (const enabled of [false, true]) {
         await expect(item.getByRole("button", { name: "Ogłoś" })).toHaveCount(0);
         await expect(events.getByText("Ogłaszanie wydarzeń jest wyłączone.")).toBeVisible();
         await expect(events.getByRole("alert")).toHaveCount(0);
-        await expect(item.getByText("Szkic")).toBeVisible();
+        await expect(item.getByText("Szkic", { exact: true })).toBeVisible();
 
         // A draft is deleted after a question; the result and the focus are in the section.
         await item.getByRole("button", { name: "Usuń" }).click();
@@ -420,10 +473,10 @@ for (const enabled of [false, true]) {
       const form = await fillNewEvent(page, "Noc Zegara", 45);
 
       await form.getByRole("button", { name: "Zapisz szkic" }).click();
-      await expect(status(events, "Zapisano szkic wydarzenia")).toBeVisible();
 
       const item = events.getByTestId("event-item").filter({ hasText: "Noc Zegara" });
 
+      await expect(status(item, "Zapisano szkic wydarzenia")).toBeVisible();
       await item.getByRole("button", { name: "Miejsca" }).click();
       await item.getByRole("checkbox", { name: /^Muzeum 1\b/ }).check();
       await item.getByRole("button", { name: "Zapisz miejsca" }).click();

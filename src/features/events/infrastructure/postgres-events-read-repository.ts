@@ -4,6 +4,8 @@ import { MAX_PLACES_PER_COLLECTION } from "@/features/catalog/domain/limits";
 import type { EventExclusion } from "@/features/catalog/domain/place";
 import { publishedCollection } from "@/features/catalog/infrastructure/public-visibility";
 
+import type { TransactionContext } from "@/lib/db/user-context";
+
 import type { EventsReadRepository } from "../application/events-read-types";
 import { EVENT_BARS_LIMIT, type PublicEventStatus } from "../domain/event-notice";
 
@@ -34,10 +36,95 @@ function toEvent(row: EventRow) {
   };
 }
 
+// "The place gives the card of the event" (D-W11-2, R4): not marked, and in the scope (every place
+// of the collection for "all places"). One fragment for the collection page and the place page, so
+// the two count the same places (D-K5-4). The event is `e`, the row of the collection's place `cp`,
+// the place `p`; the collection and the event are checked by the caller.
+const placeGivesCard = `p.event_exclusion = 'none'
+                and (e.scope = 'all_places' or exists (
+                  select
+                    from public.collection_event_places ep
+                   where ep.event_id = e.id and ep.place_id = cp.place_id
+                ))`;
+
+// How many places that give the card the place page reads for one event: it names at most five and
+// says "more than five", so a few dozen are plenty; open places come first when there are more.
+const CARD_PLACES_READ_LIMIT = 60;
+
 type CollectionEventRow = EventRow & {
   scope: "all_places" | "selected_places" | null;
   description: string | null;
 };
+
+// The announced events of the public collections of the place whose card the place does not give
+// (PW-1, D-K5-4): an unmarked place outside their scope, and every event for a marked one. The same
+// transaction as the events of the place. Then, for them, the places of the collection that do
+// give the card (the same fragment as the collection page).
+async function findOtherEvents(
+  tx: TransactionContext,
+  placeId: string,
+  now: Date,
+  unmarked: boolean,
+  includesPlace: string,
+) {
+  const rows = await tx.em.execute<
+    (EventRow & { collectionSlug: string; collectionTitle: string })[]
+  >(
+    `select ${eventColumns}, c.slug as "collectionSlug", c.title as "collectionTitle"
+       from public.collection_places cp
+       join public.collections c on c.id = cp.collection_id
+       join public.organizations o on o.id = c.organization_id
+       join public.collection_events e on e.collection_id = c.id
+      where cp.place_id = ? and ${publishedCollection}
+        and e.status = 'announced' and e.ends_at > ?
+        and not (?::boolean and ${includesPlace})
+      order by e.starts_at, e.id
+      limit ?`,
+    [placeId, now, unmarked, placeId, EVENT_BARS_LIMIT],
+  );
+
+  if (rows.length === 0) {
+    return [];
+  }
+
+  // Open places first, so the cap never hides the ones that surely give the card; the order of the
+  // collection is restored below.
+  const placeRows = await tx.em.execute<
+    { eventId: string; placeId: string; name: string; unavailableUntil: string | null }[]
+  >(
+    `select ranked."eventId", ranked."placeId", ranked.name, ranked."unavailableUntil"
+       from (
+         select e.id as "eventId", p.id as "placeId", p.name,
+                to_char(p.unavailable_until, 'YYYY-MM-DD') as "unavailableUntil",
+                cp.position,
+                row_number() over (
+                  partition by e.id
+                  order by coalesce(p.unavailable_until >= public.app_warsaw_date(now()), false),
+                           cp.position, cp.place_id
+                ) as pos
+           from public.collection_events e
+           join public.collections c on c.id = e.collection_id
+           join public.organizations o on o.id = c.organization_id
+           join public.collection_places cp on cp.collection_id = e.collection_id
+           join public.places p on p.id = cp.place_id
+          where e.id in (${rows.map(() => "?").join(", ")}) and e.status = 'announced'
+            and ${publishedCollection}
+            and ${placeGivesCard}
+       ) ranked
+      where ranked.pos <= ?
+      order by ranked."eventId", ranked.position, ranked."placeId"`,
+    [...rows.map((row) => row.id), CARD_PLACES_READ_LIMIT],
+  );
+
+  return rows.map((row) => ({
+    ...toEvent(row),
+    collectionSlug: row.collectionSlug,
+    collectionTitle: row.collectionTitle,
+    cardPlaces: placeRows
+      .filter((placeRow) => placeRow.eventId === row.id)
+      .map(({ placeId: id, name, unavailableUntil }) => ({ id, name, unavailableUntil })),
+  }));
+}
 
 export const postgresEventsReadRepository: EventsReadRepository = {
   async listCollectionEvents(tx, collectionId, now, limit, cancelledLimit) {
@@ -75,12 +162,7 @@ export const postgresEventsReadRepository: EventsReadRepository = {
                join public.places p on p.id = cp.place_id
               where e.id in (${announcedIds.map(() => "?").join(", ")}) and e.status = 'announced'
                 and ${publishedCollection}
-                and p.event_exclusion = 'none'
-                and (e.scope = 'all_places' or exists (
-                  select
-                    from public.collection_event_places ep
-                   where ep.event_id = e.id and ep.place_id = cp.place_id
-                ))
+                and ${placeGivesCard}
               order by e.id, cp.place_id
               limit ?`,
             [...announcedIds, MAX_PLACES_PER_COLLECTION * EVENT_BARS_LIMIT],
@@ -162,6 +244,7 @@ export const postgresEventsReadRepository: EventsReadRepository = {
     return {
       exclusion: place.eventExclusion,
       events: rows.map((row) => ({ ...toEvent(row), includesPlace: row.includesPlace })),
+      others: await findOtherEvents(tx, placeId, now, onlyIncluding, includesPlace),
     };
   },
 

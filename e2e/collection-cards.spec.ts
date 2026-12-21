@@ -391,6 +391,23 @@ test.describe("legendary cards of the explorer in collections and on the profile
       "/my/collections#karty-legendarne",
     );
     await expect(pageA.getByTestId("vault-sealed")).toHaveText("Do odsłonięcia: 1");
+    // The opened card has its own link in the vault (PW-3), below the waiting one.
+    await expect(pageA.getByTestId("vault-opened")).toHaveText("Zobacz karty legendarne (1)");
+    await expect(pageA.getByTestId("vault-opened")).toHaveAttribute(
+      "href",
+      "/my/collections#karty-legendarne",
+    );
+
+    // K5-02: on a phone the waiting-cards button stands apart from the welcome card and its button,
+    // at least --space-lg (24 px) below the button of the welcome card.
+    await pageA.setViewportSize({ width: 390, height: 844 });
+
+    const welcomeBox = (await pageA.getByTestId("vault-link").boundingBox())!;
+    const sealedBox = (await pageA.getByTestId("vault-sealed").boundingBox())!;
+    const cardsBlock = (await pageA.getByTestId("vault-cards").boundingBox())!;
+
+    expect(sealedBox.y).toBeGreaterThan(welcomeBox.y + welcomeBox.height);
+    expect(cardsBlock.y - (welcomeBox.y + welcomeBox.height)).toBeGreaterThanOrEqual(24);
     await pageA.getByTestId("vault-sealed").click();
     await expect(pageA).toHaveURL(/\/my\/stash$/);
     await pageA.context().close();
