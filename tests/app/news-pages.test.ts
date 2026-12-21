@@ -310,7 +310,7 @@ describe("news item page", () => {
         title: "</script><script>alert(1)</script>",
         kind: "event",
         eventStartsOn: "2099-05-01",
-        place: { id: "p1", name: "Latarnia" },
+        place: { id: "p1", name: "Latarnia", address: "Tczew" },
       }),
     });
 
@@ -343,7 +343,11 @@ describe("news item page", () => {
       status: "ok",
       value: full({
         collection: { slug: "mosty-a1b2c3", title: "Mosty" },
-        place: { id: "22222222-2222-4222-8222-222222222222", name: "Most Tczewski" },
+        place: {
+          id: "22222222-2222-4222-8222-222222222222",
+          name: "Most Tczewski",
+          address: "Tczew",
+        },
       }),
     });
 
@@ -366,7 +370,9 @@ describe("news item page", () => {
 
     mocks.item.mockResolvedValue({
       status: "ok",
-      value: full({ place: { id: "22222222-2222-4222-8222-222222222222", name: "Most" } }),
+      value: full({
+        place: { id: "22222222-2222-4222-8222-222222222222", name: "Most", address: "Tczew" },
+      }),
     });
 
     const onlyPlace = await item();

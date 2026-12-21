@@ -69,7 +69,14 @@ describe("homeJsonLd", () => {
       "@id": `${ORIGIN}/#organization`,
       name: "Krajozbiór",
       email: "kontakt@krajozbior.pl",
-      logo: `${ORIGIN}/apple-icon.png`,
+      logo: { "@type": "ImageObject", url: `${ORIGIN}/apple-icon.png` },
+    });
+    expect(site).toMatchObject({
+      publisher: {
+        "@id": `${ORIGIN}/#organization`,
+        name: "Krajozbiór",
+        logo: { url: `${ORIGIN}/apple-icon.png` },
+      },
     });
   });
 });
@@ -206,7 +213,7 @@ describe("newsJsonLd", () => {
     body: "",
     contentUpdatedAt: new Date("2026-12-11T08:00:00Z"),
     collection: null,
-    place: { id: "p1", name: "Latarnia" },
+    place: { id: "p1", name: "Latarnia", address: "Lesko, gm. Lesko, woj. podkarpackie" },
   } as unknown as PublicNewsItem;
 
   it("gives an article and an event with dates, status and the place", () => {
@@ -219,7 +226,11 @@ describe("newsJsonLd", () => {
       datePublished: "2026-12-10T08:00:00.000Z",
       dateModified: "2026-12-11T08:00:00.000Z",
       author: { name: "Redakcja" },
-      publisher: { "@id": `${ORIGIN}/#organization` },
+      publisher: {
+        "@id": `${ORIGIN}/#organization`,
+        name: "Krajozbiór",
+        logo: { "@type": "ImageObject", url: `${ORIGIN}/apple-icon.png` },
+      },
     });
     expect(event).toMatchObject({
       "@type": "Event",
@@ -227,7 +238,12 @@ describe("newsJsonLd", () => {
       endDate: "2027-04-18",
       eventStatus: "https://schema.org/EventScheduled",
       eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-      location: { "@type": "Place", name: "Latarnia", url: `${ORIGIN}/places/p1` },
+      location: {
+        "@type": "Place",
+        name: "Latarnia",
+        url: `${ORIGIN}/places/p1`,
+        address: "Lesko, woj. podkarpackie",
+      },
       organizer: { name: "Redakcja" },
     });
   });
@@ -255,10 +271,17 @@ describe("newsJsonLd", () => {
     expect(newsJsonLd({ ...item, eventStartsOn: null }, ORIGIN, BASE)).toHaveLength(1);
   });
 
-  it("an event without an end day or a place has neither", () => {
-    const event = newsJsonLd({ ...item, eventEndsOn: null, place: null }, ORIGIN, BASE)[1]!;
+  it("an event without an end day has no end date", () => {
+    const event = newsJsonLd({ ...item, eventEndsOn: null }, ORIGIN, BASE)[1]!;
 
     expect(event).not.toHaveProperty("endDate");
-    expect(event).not.toHaveProperty("location");
+  });
+
+  it("an event without a published place is only an article (no location, no unknown address)", () => {
+    const nodes = newsJsonLd({ ...item, place: null }, ORIGIN, BASE);
+
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0]).toMatchObject({ "@type": "NewsArticle" });
+    expect(JSON.stringify(nodes)).not.toContain("Lesko");
   });
 });

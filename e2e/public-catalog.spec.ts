@@ -117,11 +117,17 @@ test.describe("public catalog pages", () => {
       name: DEMO_TITLE,
       mainEntity: { "@type": "ItemList", numberOfItems: 3 },
     });
+    // The list holds exactly the places of the page, in its order.
+    const pageHrefs = await places.evaluateAll((links) =>
+      links.map((link) => new URL((link as HTMLAnchorElement).href).pathname),
+    );
+
+    expect(pageHrefs).toHaveLength(3);
     expect(
       (
         collectionLd as { mainEntity: { itemListElement: { url: string }[] } }
       ).mainEntity.itemListElement.map((item) => new URL(item.url).pathname),
-    ).toEqual(expect.arrayContaining([expect.stringMatching(/^\/places\/[0-9a-f-]{36}$/)]));
+    ).toEqual(pageHrefs);
     await expectNoAccessibilityViolations(page);
 
     // On a desktop screen a click on the card opens the panel (E12-4; e2e/collection-album.spec.ts),

@@ -20,8 +20,17 @@ import { previewImageSize, SITE_DESCRIPTION, SITE_NAME } from "./page-metadata";
 
 const LANGUAGE = "pl";
 
+function logoUrl(origin: string): string {
+  return `${origin}/apple-icon.png`;
+}
+
 function publisher(origin: string): JsonLdObject {
-  return { "@type": "Organization", "@id": `${origin}/#organization` };
+  return {
+    "@type": "Organization",
+    "@id": `${origin}/#organization`,
+    name: SITE_NAME,
+    logo: { "@type": "ImageObject", url: logoUrl(origin) },
+  };
 }
 
 /**
@@ -76,7 +85,7 @@ export function homeJsonLd(origin: string): JsonLdObject[] {
       "@id": `${origin}/#organization`,
       name: SITE_NAME,
       url: `${origin}/`,
-      logo: `${origin}/apple-icon.png`,
+      logo: { "@type": "ImageObject", url: logoUrl(origin) },
       email: CONTACT_EMAIL,
     }),
   ];
@@ -173,7 +182,9 @@ export function newsJsonLd(
     }),
   ];
 
-  if (item.kind === "event" && item.eventStartsOn !== null) {
+  // Google needs a location with an address for an event; without a published place there is
+  // no such location, so the item stays a plain article.
+  if (item.kind === "event" && item.eventStartsOn !== null && item.place !== null) {
     nodes.push(
       jsonLd("Event", {
         name: item.title,
@@ -184,18 +195,13 @@ export function newsJsonLd(
         eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
         organizer: organization,
         inLanguage: LANGUAGE,
-        ...present({
-          endDate: item.eventEndsOn ?? undefined,
-          image,
-          location:
-            item.place === null
-              ? undefined
-              : {
-                  "@type": "Place",
-                  name: item.place.name,
-                  url: `${origin}/places/${item.place.id}`,
-                },
-        }),
+        location: {
+          "@type": "Place",
+          name: item.place.name,
+          url: `${origin}/places/${item.place.id}`,
+          address: formatPlaceAddress(item.place.address),
+        },
+        ...present({ endDate: item.eventEndsOn ?? undefined, image }),
       }),
     );
   }
