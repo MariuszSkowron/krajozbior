@@ -67,6 +67,27 @@ export const EVENT_ANNOUNCE_HORIZON_MS = 7 * 24 * 60 * 60 * 1000;
 /** At most this many events are read for one collection or place, and for the home page. */
 export const EVENT_BARS_LIMIT = 3;
 export const HOME_EVENTS_LIMIT = 5;
+/** A bar names the places that give the card when there are at most this many (T-22, PW-2). */
+export const EVENT_CARD_PLACES_LISTED = 5;
+
+/** The line with the names of the places that give the card (T-22); the names are links. */
+export function cardPlacesLabel(count: number): string {
+  return count === 1 ? "Miejsce z kartą:" : "Miejsca z kartą:";
+}
+
+/** What stands before the item of a Polish list: nothing, a comma, or "i" before the last one. */
+export function listSeparator(index: number, length: number): string {
+  if (index === 0) {
+    return "";
+  }
+
+  return index === length - 1 ? " i " : ", ";
+}
+
+/** "A", "A i B", "A, B i C". */
+export function joinPolish(items: readonly string[]): string {
+  return items.map((item, index) => `${listSeparator(index, items.length)}${item}`).join("");
+}
 
 export type PublicEventStatus = "announced" | "cancelled";
 
@@ -95,6 +116,7 @@ export type CollectionEvent = PublicEvent &
 /** A place of the collection page as the card marks need it. */
 export type CardPlace = Readonly<{
   id: string;
+  name: string;
   /** The last day of the closure ("YYYY-MM-DD", Polish day) when the place is closed today. */
   closedUntil: string | null;
 }>;
@@ -123,13 +145,27 @@ export type EventBarModel = Readonly<{
    */
   held: boolean;
   cancelled: boolean;
+  /**
+   * The places that give the card, named in a line right after the first sentence (T-22, PW-2):
+   * only when 1 to `EVENT_CARD_PLACES_LISTED` of them are a part of the collection.
+   */
+  cardPlaces: readonly PlaceName[] | null;
 }>;
+
+/** A place that gives the card, as a bar names it; the page links it with `placeHref`. */
+export type PlaceName = Readonly<{ id: string; name: string }>;
 
 /**
  * How many places of the collection give the card of an event: `matching` of `total`. `leading`
  * is the first announced event of the page (D-W11-3): only its bar points at the marked tiles.
+ * `places` are the matching ones in the order of the page, when the bar may name them.
  */
-type CardPlaceCount = Readonly<{ matching: number; total: number; leading: boolean }>;
+type CardPlaceCount = Readonly<{
+  matching: number;
+  total: number;
+  leading: boolean;
+  places?: readonly PlaceName[];
+}>;
 
 type BarOptions = Readonly<{
   description?: string | null;
@@ -217,10 +253,12 @@ export function eventBarModel(
       lines: [],
       held: false,
       cancelled: true,
+      cardPlaces: null,
     };
   }
 
   const lines: string[] = [];
+  let cardPlaces: readonly PlaceName[] | null = null;
   const night = coversNight(event);
   // The sentences about the card (and the state of its owner) are said only with the switch on.
   const held = context.announceEnabled && options.held === true;
@@ -232,12 +270,18 @@ export function eventBarModel(
     if (count !== null && count.matching === 0) {
       lines.push(EVENT_NO_CARD_PLACE_SENTENCE);
     } else {
+      const some = count !== null && count.matching < count.total;
+
       lines.push(
-        count === null || count.matching >= count.total
+        count === null || !some
           ? EVENT_CARD_SENTENCE
           : eventCardPlacesSentence(count.matching, count.total, count.leading),
         EVENT_ONE_CARD_SENTENCE,
       );
+
+      if (some && count.matching <= EVENT_CARD_PLACES_LISTED && count.places !== undefined) {
+        cardPlaces = count.places;
+      }
     }
   }
 
@@ -272,6 +316,7 @@ export function eventBarModel(
     lines,
     held,
     cancelled: false,
+    cardPlaces,
   };
 }
 
@@ -376,21 +421,21 @@ function liveAnnounced(events: readonly CollectionEvent[], now: Date): readonly 
   );
 }
 
-/** The places of the page that give the card of the event (D-W11-2, R4), by their ids. */
+/** The places of the page that give the card of the event (D-W11-2, R4), in the order of the page. */
 function cardPlacesOf(
   event: CollectionEvent,
   places: readonly CardPlace[],
   now: Date,
-): readonly string[] | null {
+): readonly CardPlace[] | null {
   if (event.cardPlaceIds === null) {
     return null;
   }
 
   const inScope = new Set(event.cardPlaceIds);
 
-  return places
-    .filter((place) => inScope.has(place.id) && givesCardDuring(event, place.closedUntil, now))
-    .map((place) => place.id);
+  return places.filter(
+    (place) => inScope.has(place.id) && givesCardDuring(event, place.closedUntil, now),
+  );
 }
 
 /**
@@ -416,7 +461,12 @@ export function collectionEventBars(
         count:
           places === null || matching === null
             ? null
-            : { matching: matching.length, total: places.length, leading: event === leading },
+            : {
+                matching: matching.length,
+                total: places.length,
+                leading: event === leading,
+                places: matching.map(({ id, name }) => ({ id, name })),
+              },
       });
     })
     .filter((bar): bar is EventBarModel => bar !== null)
@@ -444,7 +494,7 @@ export function collectionCardPlaceIds(
 
   return matching === null || matching.length === 0 || matching.length >= places.length
     ? new Set()
-    : new Set(matching);
+    : new Set(matching.map((place) => place.id));
 }
 
 export type HomeEventItem = Readonly<{

@@ -15,7 +15,9 @@ import {
   EVENT_ONE_CARD_SENTENCE,
   EVENT_PLACE_CLOSED_SENTENCE,
   EVENT_PLACE_EXCLUDED_SENTENCE,
+  EVENT_CARD_PLACES_LISTED,
   HOME_EVENTS_LIMIT,
+  cardPlacesLabel,
   collectionCardPlaceIds,
   collectionEventBars,
   eventBarModel,
@@ -23,6 +25,8 @@ import {
   givesCardDuring,
   homeEventItems,
   isInAnnounceHorizon,
+  joinPolish,
+  listSeparator,
   placeEventNotice,
   type CardPlace,
   type CollectionEvent,
@@ -140,6 +144,7 @@ describe("eventBarModel", () => {
       lines: [EVENT_CARD_SENTENCE, EVENT_ONE_CARD_SENTENCE],
       held: false,
       cancelled: false,
+      cardPlaces: null,
     });
   });
 
@@ -296,8 +301,116 @@ const collectionEvent = (
 // Ten places of a collection; `p0`… `p9`, none closed.
 const TEN_PLACES: CardPlace[] = Array.from({ length: 10 }, (_, index) => ({
   id: `p${index}`,
+  name: `Miejsce ${index}`,
   closedUntil: null,
 }));
+
+describe("the Polish list of names (T-22)", () => {
+  it("joins one, two and three names with a comma and an 'i' before the last one", () => {
+    expect(joinPolish(["A"])).toBe("A");
+    expect(joinPolish(["A", "B"])).toBe("A i B");
+    expect(joinPolish(["A", "B", "C"])).toBe("A, B i C");
+    expect(joinPolish([])).toBe("");
+    expect(listSeparator(0, 3)).toBe("");
+    expect(listSeparator(1, 3)).toBe(", ");
+    expect(listSeparator(2, 3)).toBe(" i ");
+  });
+
+  it("says Miejsce for one place and Miejsca for more", () => {
+    expect(cardPlacesLabel(1)).toBe("Miejsce z kartą:");
+    expect(cardPlacesLabel(3)).toBe("Miejsca z kartą:");
+  });
+});
+
+describe("collectionEventBars names the places that give the card (PW-2, R15, R16)", () => {
+  const bar = (
+    cardPlaceIds: string[],
+    options: { scope?: CollectionEvent["scope"]; context?: Partial<EventNoticeContext> } = {},
+    held?: ReadonlySet<string>,
+  ) =>
+    collectionEventBars(
+      [
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          id: "a",
+          cardPlaceIds,
+          scope: options.scope ?? "selected_places",
+        }),
+      ],
+      context(options.context),
+      { places: TEN_PLACES, held },
+    )[0];
+
+  it("lists three places of ten in the order of the page", () => {
+    expect(bar(["p7", "p2", "p5"])?.cardPlaces).toEqual([
+      { id: "p2", name: "Miejsce 2" },
+      { id: "p5", name: "Miejsce 5" },
+      { id: "p7", name: "Miejsce 7" },
+    ]);
+  });
+
+  it("lists one place, and at most the limit", () => {
+    expect(bar(["p3"])?.cardPlaces).toEqual([{ id: "p3", name: "Miejsce 3" }]);
+    expect(bar(["p0", "p1", "p2", "p3", "p4"])?.cardPlaces).toHaveLength(EVENT_CARD_PLACES_LISTED);
+    expect(bar(["p0", "p1", "p2", "p3", "p4", "p5"])?.cardPlaces).toBeNull();
+  });
+
+  it("lists nothing when all, none, the owner, the switch off or the count is unknown", () => {
+    expect(
+      bar(
+        TEN_PLACES.map((place) => place.id),
+        { scope: "all_places" },
+      )?.cardPlaces,
+    ).toBeNull();
+    expect(bar([])?.cardPlaces).toBeNull();
+    expect(bar(["p1", "p2"], {}, new Set(["a"]))?.cardPlaces).toBeNull();
+    expect(bar(["p1", "p2"], { context: { announceEnabled: false } })?.cardPlaces).toBeNull();
+
+    const unknown = collectionEventBars(
+      [collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", { cardPlaceIds: ["p1"] })],
+      context(),
+    );
+
+    expect(unknown[0]?.cardPlaces).toBeNull();
+  });
+
+  it("names the places of an event that is not the leading one too (R16)", () => {
+    const bars = collectionEventBars(
+      [
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          id: "first",
+          cardPlaceIds: ["p1"],
+        }),
+        collectionEvent("2026-12-19T09:00:00Z", "2026-12-19T17:00:00Z", {
+          id: "second",
+          cardPlaceIds: ["p3", "p4"],
+        }),
+      ],
+      context(),
+      { places: TEN_PLACES },
+    );
+
+    expect(bars[1]?.cardPlaces?.map((place) => place.name)).toEqual(["Miejsce 3", "Miejsce 4"]);
+  });
+
+  it("does not name a place whose closure takes the card", () => {
+    const places: CardPlace[] = [
+      { id: "p0", name: "A", closedUntil: "2026-12-12" },
+      { id: "p1", name: "B", closedUntil: null },
+      { id: "p2", name: "C", closedUntil: null },
+    ];
+    const bars = collectionEventBars(
+      [
+        collectionEvent("2026-12-12T09:00:00Z", "2026-12-12T17:00:00Z", {
+          cardPlaceIds: ["p0", "p1"],
+        }),
+      ],
+      context(),
+      { places },
+    );
+
+    expect(bars[0]?.cardPlaces).toEqual([{ id: "p1", name: "B" }]);
+  });
+});
 
 describe("collectionEventBars", () => {
   it("skips ended events and keeps at most the limit", () => {
@@ -379,9 +492,9 @@ describe("collectionEventBars", () => {
 
   it("does not count a place whose closure takes the card, and counts one that reopens in time", () => {
     const places: CardPlace[] = [
-      { id: "p0", closedUntil: "2026-12-12" },
-      { id: "p1", closedUntil: "2026-12-11" },
-      { id: "p2", closedUntil: null },
+      { id: "p0", name: "A", closedUntil: "2026-12-12" },
+      { id: "p1", name: "B", closedUntil: "2026-12-11" },
+      { id: "p2", name: "C", closedUntil: null },
     ];
     const lines = collectionEventBars(
       [
@@ -534,9 +647,9 @@ describe("collectionCardPlaceIds", () => {
 
   it("leaves out a place closed through the start and marks the rest (Q1)", () => {
     const places: CardPlace[] = [
-      { id: "p0", closedUntil: "2026-12-12" },
-      { id: "p1", closedUntil: null },
-      { id: "p2", closedUntil: null },
+      { id: "p0", name: "A", closedUntil: "2026-12-12" },
+      { id: "p1", name: "B", closedUntil: null },
+      { id: "p2", name: "C", closedUntil: null },
     ];
 
     expect(ids(collectionCardPlaceIds([leading(["p0", "p1", "p2"])], places, context()))).toEqual([

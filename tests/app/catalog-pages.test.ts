@@ -634,6 +634,32 @@ describe("public catalog pages", () => {
       expect(html).not.toContain("Wizyta na miejscu w tym czasie daje kartę legendarną.");
       expect(html.match(/data-testid="place-event-card-mark"/g)).toHaveLength(2);
       expect(html).toContain("Daje kartę");
+      // The bar names the two places right after the sentence, as links in the context of the
+      // collection, in the order of the page (PW-2, T-22).
+      const row = /data-testid="event-card-places">(.*?)<\/p>/.exec(html)?.[1] ?? "";
+
+      expect(row).toContain("Miejsca z kartą: ");
+      expect(row).toContain(`>Miejsce 2</a> i <a href="/places/${tenPlaces[7]!.id}?kolekcja=`);
+      expect(html.indexOf("2 z 10.")).toBeLessThan(html.indexOf("event-card-places"));
+    });
+
+    it("names no places when 6 of 10 give the card, nor when all do (PW-2)", async () => {
+      mocks.collectionEvents.mockResolvedValue([
+        {
+          ...night,
+          scope: "selected_places",
+          cardPlaceIds: tenPlaces.slice(0, 6).map((p) => p.id),
+        },
+      ]);
+
+      const six = await renderCollection({ ...collection, places: tenPlaces, placeCount: 10 });
+
+      expect(six).toContain("Kartę legendarną dają tylko oznaczone niżej miejsca: 6 z 10.");
+      expect(six).not.toContain("event-card-places");
+
+      mocks.collectionEvents.mockResolvedValue([night]);
+
+      expect(await renderCollection()).not.toContain("event-card-places");
     });
 
     it("counts with the scope all places too, when one place does not give the card (Q1)", async () => {

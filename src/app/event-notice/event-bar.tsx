@@ -1,6 +1,14 @@
 import Link from "next/link";
+import { Fragment } from "react";
 
-import { EVENT_HELD_LINK_LABEL, type EventBarModel } from "@/features/events/domain/event-notice";
+import {
+  EVENT_HELD_LINK_LABEL,
+  cardPlacesLabel,
+  listSeparator,
+  type EventBarModel,
+} from "@/features/events/domain/event-notice";
+
+import { placeHref } from "../places/[placeId]/place-context";
 
 import styles from "./event-bar.module.css";
 
@@ -13,7 +21,13 @@ import styles from "./event-bar.module.css";
 export function EventBars({
   bars,
   heldHref,
-}: Readonly<{ bars: readonly EventBarModel[]; heldHref?: string }>) {
+  collectionSlug,
+}: Readonly<{
+  bars: readonly EventBarModel[];
+  heldHref?: string;
+  /** The collection the places of a bar belong to: their links keep its context (T-22). */
+  collectionSlug?: string;
+}>) {
   if (bars.length === 0) {
     return null;
   }
@@ -32,17 +46,31 @@ export function EventBars({
             </p>
           )}
           {bar.lines.map((line, index) => (
-            <p key={line} className={styles.line}>
-              {line}
-              {bar.held && index === 0 && heldHref !== undefined ? (
-                <>
-                  {" "}
-                  <Link href={heldHref} data-testid="event-held-link">
-                    {EVENT_HELD_LINK_LABEL}
-                  </Link>
-                </>
+            <Fragment key={line}>
+              <p className={styles.line}>
+                {line}
+                {bar.held && index === 0 && heldHref !== undefined ? (
+                  <>
+                    {" "}
+                    <Link href={heldHref} data-testid="event-held-link">
+                      {EVENT_HELD_LINK_LABEL}
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+              {index === 0 && bar.cardPlaces !== null && collectionSlug !== undefined ? (
+                <p className={styles.line} data-testid="event-card-places">
+                  {cardPlacesLabel(bar.cardPlaces.length)}{" "}
+                  {bar.cardPlaces.map((place, position, all) => (
+                    <Fragment key={place.id}>
+                      {listSeparator(position, all.length)}
+                      <Link href={placeHref(place.id, collectionSlug)}>{place.name}</Link>
+                    </Fragment>
+                  ))}
+                  .
+                </p>
               ) : null}
-            </p>
+            </Fragment>
           ))}
         </li>
       ))}

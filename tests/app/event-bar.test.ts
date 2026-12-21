@@ -18,6 +18,7 @@ describe("the bar of an event with a special card", () => {
             lines: ["Pierwsze zdanie.", "Drugie zdanie."],
             held: false,
             cancelled: false,
+            cardPlaces: null,
           },
         ],
       }),
@@ -38,7 +39,60 @@ describe("the bar of an event with a special card", () => {
     lines: ["Masz już kartę z tego wydarzenia."],
     held: false,
     cancelled: false,
+    cardPlaces: null,
     ...extra,
+  });
+
+  it("names the places that give the card in a line right after the first sentence (T-22)", () => {
+    const html = renderToStaticMarkup(
+      EventBars({
+        collectionSlug: "muzea",
+        bars: [
+          bar({
+            lines: [
+              "Kartę legendarną dają tylko oznaczone niżej miejsca: 3 z 20.",
+              "Jedna karta na osobę.",
+            ],
+            cardPlaces: [
+              { id: "p1", name: "Zamek" },
+              { id: "p2", name: "Baszta & Brama" },
+              { id: "p3", name: "Młyn" },
+            ],
+          }),
+        ],
+      }),
+    );
+    const row = /<p class="[^"]*line[^"]*" data-testid="event-card-places">(.*?)<\/p>/.exec(
+      html,
+    )?.[1];
+
+    expect(row).toContain("Miejsca z kartą: ");
+    expect(row).toContain('<a href="/places/p1?kolekcja=muzea">Zamek</a>, ');
+    expect(row).toContain('<a href="/places/p2?kolekcja=muzea">Baszta &amp; Brama</a> i ');
+    expect(row?.endsWith('<a href="/places/p3?kolekcja=muzea">Młyn</a>.')).toBe(true);
+    expect(html.indexOf("3 z 20.")).toBeLessThan(html.indexOf("event-card-places"));
+    expect(html.indexOf("event-card-places")).toBeLessThan(html.indexOf("Jedna karta na osobę."));
+  });
+
+  it("says Miejsce z kartą for one place, and names none without the collection or the list", () => {
+    const one = renderToStaticMarkup(
+      EventBars({
+        collectionSlug: "muzea",
+        bars: [bar({ cardPlaces: [{ id: "p1", name: "Zamek" }] })],
+      }),
+    );
+
+    expect(one).toContain("Miejsce z kartą: ");
+    expect(one).toContain(">Zamek</a>.</p>");
+
+    const noSlug = renderToStaticMarkup(
+      EventBars({ bars: [bar({ cardPlaces: [{ id: "p1", name: "Zamek" }] })] }),
+    );
+
+    expect(noSlug).not.toContain("event-card-places");
+    expect(
+      renderToStaticMarkup(EventBars({ collectionSlug: "muzea", bars: [bar({})] })),
+    ).not.toContain("event-card-places");
   });
 
   it("shows the description as plain text between the time and the sentences", () => {
