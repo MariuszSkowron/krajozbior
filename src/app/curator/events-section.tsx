@@ -25,6 +25,10 @@ import { EventPlaces } from "./events-places";
 import { PENDING_LABELS, QUESTIONS, type Question } from "./events-questions";
 import eventStyles from "./events.module.css";
 
+// How long a card (or the form of a new event) waits for the refreshed data, at most (the refresh
+// may fail).
+const SETTLE_LIMIT_MS = 10_000;
+
 type EventsSectionProps = Readonly<{
   collectionId: string;
   collectionTitle: string;
@@ -51,7 +55,24 @@ export function EventsSection({
   const [creating, setCreating] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [saved, setSaved] = useState(0);
+  // A saved new draft: its id and message, until its card is on the list and has taken the message.
+  const [arrival, setArrival] = useState<Readonly<{ eventId: string; message: string }> | null>(
+    null,
+  );
+  const [, startTransition] = useTransition();
+  const router = useRouter();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const arrivalTimer = useRef<number | null>(null);
+
+  // The timer of the way out does not outlive the section.
+  useEffect(
+    () => () => {
+      if (arrivalTimer.current !== null) {
+        window.clearTimeout(arrivalTimer.current);
+      }
+    },
+    [],
+  );
 
   const done = (message: string) => {
     setFeedback({ kind: "success", message });
@@ -63,6 +84,47 @@ export function EventsSection({
     done(message);
     headingRef.current?.focus();
   };
+
+  // "Zapisz szkic": the form stays (busy) until the card of the new event is on the list, so the
+  // result stands at the event and not above the list (K5-03, R1). When the data do not come in
+  // `SETTLE_LIMIT_MS`, the section says it itself, as after a deleted draft.
+  const draftSaved = (message: string, eventId?: string) => {
+    if (eventId === undefined) {
+      setCreating(false);
+      done(message);
+      startTransition(() => {
+        router.refresh();
+      });
+
+      return;
+    }
+
+    setArrival({ eventId, message });
+    arrivalTimer.current = window.setTimeout(() => {
+      arrivalTimer.current = null;
+      setArrival(null);
+      setCreating(false);
+      deleted(message);
+    }, SETTLE_LIMIT_MS);
+    startTransition(() => {
+      router.refresh();
+    });
+  };
+
+  const arrived = () => {
+    if (arrivalTimer.current !== null) {
+      window.clearTimeout(arrivalTimer.current);
+      arrivalTimer.current = null;
+    }
+
+    setArrival(null);
+    setCreating(false);
+  };
+
+  // The card of the saved event is on the list: the form gives way to it.
+  const waitingForCard =
+    arrival !== null && !(events ?? []).some((event) => event.id === arrival.eventId);
+  const showForm = creating && (arrival === null || waitingForCard);
 
   return (
     <section aria-labelledby="events-heading" className={styles.section}>
@@ -98,21 +160,20 @@ export function EventsSection({
                   places={places}
                   announceEnabled={announceEnabled}
                   now={new Date(nowIso)}
-                  onDone={done}
+                  arrival={arrival?.eventId === event.id ? arrival.message : null}
+                  onArrived={arrived}
                   onDeleted={deleted}
                 />
               ))}
             </ul>
           )}
-          {creating ? (
+          {showForm ? (
             <EventForm
               collectionId={collectionId}
               collectionTitle={collectionTitle}
-              onSaved={(message) => {
-                setCreating(false);
-                done(message);
-              }}
+              onSaved={draftSaved}
               onCancel={() => setCreating(false)}
+              busy={arrival !== null}
             />
           ) : (
             <div className={styles.actions}>
@@ -133,9 +194,6 @@ export function EventsSection({
 
 type Panel = "none" | "edit" | "places";
 
-// How long the card stays locked waiting for the refreshed data, at most (the refresh may fail).
-const SETTLE_LIMIT_MS = 10_000;
-
 function EventItem({
   event,
   collectionId,
@@ -143,7 +201,8 @@ function EventItem({
   places,
   announceEnabled,
   now,
-  onDone,
+  arrival,
+  onArrived,
   onDeleted,
 }: Readonly<{
   event: PanelEvent;
@@ -152,7 +211,9 @@ function EventItem({
   places: readonly PickerPlace[];
   announceEnabled: boolean;
   now: Date;
-  onDone: (message: string) => void;
+  /** The message of the save that created this event, set only on the card that has just appeared. */
+  arrival: string | null;
+  onArrived: () => void;
   onDeleted: (message: string) => void;
 }>) {
   const router = useRouter();
@@ -160,7 +221,9 @@ function EventItem({
   const [listOpen, setListOpen] = useState(false);
   const [asking, setAsking] = useState<Question>("cancel");
   const [sent, setSent] = useState<Question>("announce");
-  const [cardFeedback, setCardFeedback] = useState<Feedback | null>(null);
+  const [cardFeedback, setCardFeedback] = useState<Feedback | null>(
+    arrival === null ? null : { kind: "success", message: arrival },
+  );
   const [announced, setAnnounced] = useState(0);
   // The version of the event the request was sent for; while the card still shows it, the
   // refreshed data has not arrived (the version rises with every change), so the card stays locked.
@@ -173,6 +236,10 @@ function EventItem({
   // once the card renders newer data (or dropped when the lock goes off without it).
   const focusAfter = useRef<number | null>(null);
   const settleTimer = useRef<number | null>(null);
+  // The message of a save that waits for the new version, and the card that has just appeared.
+  const savedResult = useRef<{ version: number; message: string } | null>(null);
+  const arrivalPending = useRef(arrival !== null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
 
   // The timer of the lock does not outlive the card.
   useEffect(
@@ -183,6 +250,14 @@ function EventItem({
     },
     [],
   );
+
+  // The result of a save (edit, places) as the card shows it once the new version is on the screen:
+  // the panel folds, the message stands in the region of the card (K5-03).
+  const showSaved = (message: string) => {
+    setPanel("none");
+    setCardFeedback({ kind: "success", message });
+    setAnnounced((count) => count + 1);
+  };
 
   const settling = settlingFrom !== null && settlingFrom === event.version;
   const busy = requesting || settling;
@@ -195,7 +270,27 @@ function EventItem({
       focusAfter.current = null;
       headingRef.current?.focus();
     }
+
+    if (savedResult.current !== null && savedResult.current.version !== event.version) {
+      const { message } = savedResult.current;
+
+      savedResult.current = null;
+      showSaved(message);
+    }
   }, [event.version]);
+
+  // A card that has just appeared after "Zapisz szkic" takes the message of the save and the
+  // focus, and brings the message into the window (K5-03, D-K5-2).
+  useEffect(() => {
+    if (!arrivalPending.current) {
+      return;
+    }
+
+    arrivalPending.current = false;
+    headingRef.current?.focus();
+    feedbackRef.current?.scrollIntoView({ block: "nearest" });
+    onArrived?.();
+  }, [onArrived]);
 
   const span = { startsAt: new Date(event.startsAt), endsAt: new Date(event.endsAt) };
   const phase = eventPhase(span, now);
@@ -229,6 +324,41 @@ function EventItem({
       backRef.current?.focus();
     }
   };
+
+  // Locks the card until it shows a version newer than `version`. After the limit the lock only
+  // goes off (and the result of a save is shown); the focus stays where the user has it.
+  function lock(version: number) {
+    setSettlingFrom(version);
+    if (settleTimer.current !== null) {
+      window.clearTimeout(settleTimer.current);
+    }
+
+    settleTimer.current = window.setTimeout(() => {
+      settleTimer.current = null;
+      focusAfter.current = null;
+      setSettlingFrom(null);
+
+      if (savedResult.current !== null) {
+        const { message } = savedResult.current;
+
+        savedResult.current = null;
+        showSaved(message);
+      }
+    }, SETTLE_LIMIT_MS);
+  }
+
+  // The form or the picker has saved: the same lock and refresh as after "Ogłoś" (D-K5-1), with the
+  // panel kept open and its button saying "Zapisuję…" until the card shows the new version.
+  function saved(message: string) {
+    const version = event.version;
+
+    lock(version);
+    focusAfter.current = version;
+    savedResult.current = { version, message };
+    startTransition(() => {
+      router.refresh();
+    });
+  }
 
   // The request runs in a transition, and the refresh after it too (a state change after `await`
   // needs its own `startTransition`), so the card is locked from the click until it shows the new
@@ -264,17 +394,7 @@ function EventItem({
           return;
         }
 
-        setSettlingFrom(version);
-        if (settleTimer.current !== null) {
-          window.clearTimeout(settleTimer.current);
-        }
-
-        // After the limit the lock only goes off; the focus stays where the user has it.
-        settleTimer.current = window.setTimeout(() => {
-          settleTimer.current = null;
-          focusAfter.current = null;
-          setSettlingFrom(null);
-        }, SETTLE_LIMIT_MS);
+        lock(version);
 
         if (question === "delete") {
           onDeleted(doneMessage);
@@ -405,7 +525,9 @@ function EventItem({
           </button>
         ) : null}
       </div>
-      <FeedbackRegion feedback={cardFeedback} announceKey={announced} />
+      <div ref={feedbackRef}>
+        <FeedbackRegion feedback={cardFeedback} announceKey={announced} />
+      </div>
       {canShowPlaces && listOpen ? (
         <ul id={`${event.id}-places`} className={eventStyles.readOnlyPlaces}>
           {shownPlaces.map((place) => (
@@ -428,11 +550,9 @@ function EventItem({
           collectionTitle={collectionTitle}
           event={event}
           endOnly={rule === "extend_end_only"}
-          onSaved={(message) => {
-            setPanel("none");
-            onDone(message);
-          }}
+          onSaved={saved}
           onCancel={() => setPanel("none")}
+          busy={busy}
         />
       ) : null}
       {panel === "places" && canPlaces ? (
@@ -442,7 +562,8 @@ function EventItem({
           version={event.version}
           placeIds={event.placeIds}
           places={places}
-          onSaved={onDone}
+          onSaved={saved}
+          busy={busy}
         />
       ) : null}
       <dialog ref={dialogRef} className={styles.dialog} aria-labelledby={`${event.id}-ask`}>

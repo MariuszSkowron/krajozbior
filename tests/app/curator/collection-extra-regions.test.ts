@@ -20,6 +20,8 @@ vi.mock("@/app/curator/collection-version", () => ({
 }));
 vi.mock("@/app/curator/cover-picker", () => ({ CoverPicker: nothing }));
 vi.mock("@/app/curator/place-list", () => ({ PlaceList: nothing }));
+// The section of events reads the router (it refreshes the data after a save, K5-03).
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/app/curator/publication-controls", () => ({ PublicationControls: nothing }));
 
 const page = await import("@/app/curator/collections/[collectionId]/page");
