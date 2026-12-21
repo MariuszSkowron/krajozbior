@@ -163,12 +163,12 @@ describe("eventBarModel", () => {
   });
 
   it("adds the daylight sentence when the night event also covers the day", () => {
-    // Right after the card sentences it refers to; the safety sentence closes the list.
+    // After the night sentence it refers to ("też za dnia"), not right after "one card" (N1).
     expect(eventBarModel(MIXED_EVENT, context())?.lines).toEqual([
       EVENT_CARD_SENTENCE,
       EVENT_ONE_CARD_SENTENCE,
-      EVENT_DAYLIGHT_SENTENCE,
       EVENT_NIGHT_SENTENCE,
+      EVENT_DAYLIGHT_SENTENCE,
     ]);
   });
 

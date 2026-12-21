@@ -40,8 +40,7 @@ const REASONS: Readonly<Record<string, string>> = {
   event_cancelled: "Wydarzenie jest odwołane. Odwołania nie cofniesz.",
   starts_in_past: "Początek musi być w przyszłości.",
   collection_not_published: "Najpierw opublikuj kolekcję.",
-  scope_empty:
-    "Ogłoszone wydarzenie musi mieć co najmniej jedno miejsce. Wybierz miejsca albo odwołaj wydarzenie.",
+  scope_empty: "Wydarzenie musi mieć co najmniej jedno miejsce. Wybierz miejsca.",
   scope_not_selected: "To wydarzenie obejmuje wszystkie miejsca kolekcji.",
   not_announced: "Odwołać można tylko ogłoszone wydarzenie.",
 };

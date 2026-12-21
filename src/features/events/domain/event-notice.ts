@@ -42,7 +42,7 @@ export function eventCardPlacesSentence(count: number, total: number, leading: b
     : `Kartę legendarną dają tylko wybrane miejsca tej kolekcji: ${count} z ${total}.`;
 }
 
-/** For a window that covers both night and day hours; follows the sentence about the card. */
+/** For a window that covers both night and day hours; follows the night sentence. */
 export const EVENT_DAYLIGHT_SENTENCE = "Kartę dostaniesz też za dnia, w godzinach wydarzenia.";
 /** The constant safety sentence of an event whose window touches 22:00-06:00 (E6-Q16). */
 export const EVENT_NIGHT_SENTENCE =
@@ -238,15 +238,23 @@ export function eventBarModel(
           : eventCardPlacesSentence(count.matching, count.total, count.leading),
         EVENT_ONE_CARD_SENTENCE,
       );
-
-      if (night && coversDaytime(event)) {
-        lines.push(EVENT_DAYLIGHT_SENTENCE);
-      }
     }
   }
 
   if (night) {
     lines.push(EVENT_NIGHT_SENTENCE);
+  }
+
+  // "Też za dnia" refers to the night sentence, so it stands after it (N1); not for the owner
+  // of the card, not without a card sentence.
+  if (
+    night &&
+    coversDaytime(event) &&
+    context.announceEnabled &&
+    !held &&
+    !(count !== null && count.matching === 0)
+  ) {
+    lines.push(EVENT_DAYLIGHT_SENTENCE);
   }
 
   if (
