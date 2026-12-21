@@ -47,6 +47,7 @@ type Seeded = {
   slug: string;
   title: string;
   placeIds: string[];
+  placeNames: string[];
   markedPlaceId: string;
 };
 
@@ -68,20 +69,19 @@ async function seed(client: Client): Promise<Seeded> {
   );
   const collectionId = collection.rows[0]!.id;
   const placeIds: string[] = [];
+  const placeNames: string[] = [];
 
   for (let index = 0; index < 3; index += 1) {
+    const placeName = `Miejsce wydarzeń ${index + 1} ${suffix}`;
     const place = await client.query<{ id: string }>(
       `insert into public.places
          (organization_id, name, address, description, latitude, longitude, event_exclusion)
        values ($1, $2, $3, 'Opis miejsca testowego. Drugie zdanie opisu.', 54.1, 18.7, $4)
        returning id`,
-      [
-        organizationId,
-        `Miejsce wydarzeń ${index + 1} ${suffix}`,
-        `Ulica ${index + 1}, Gdańsk`,
-        index === 2 ? "worship" : "none",
-      ],
+      [organizationId, placeName, `Ulica ${index + 1}, Gdańsk`, index === 2 ? "worship" : "none"],
     );
+
+    placeNames.push(placeName);
 
     await client.query(
       `insert into public.collection_places (collection_id, place_id, organization_id, position)
@@ -102,14 +102,19 @@ async function seed(client: Client): Promise<Seeded> {
     slug,
     title,
     placeIds,
+    placeNames,
     markedPlaceId: placeIds[2]!,
   };
 }
 
 // Replaces the events of the test collection with one announced event, or with none. `upcoming`:
 // in two days from 22:00 to 06:00 Polish time (a night event, within the seven days of the
-// announcement); `running`: from an hour ago to three hours ahead.
-async function setEvent(kind: "upcoming" | "running" | "none") {
+// announcement); `running`: from an hour ago to three hours ahead. `scope`: "all_places", or
+// "selected_places" with the first place only (PW-1: the other places do not give the card).
+async function setEvent(
+  kind: "upcoming" | "running" | "none",
+  scope: "all_places" | "selected_places" = "all_places",
+) {
   const client = adminClient();
 
   await client.connect();
@@ -131,13 +136,32 @@ async function setEvent(kind: "upcoming" | "running" | "none") {
                at time zone 'Europe/Warsaw')`
           : `now() - interval '1 hour', now() + interval '3 hours'`;
 
-      await client.query(
+      const created = await client.query<{ id: string }>(
         `insert into public.collection_events
            (collection_id, organization_id, name, starts_at, ends_at, scope, status,
             expected_attendance)
-         values ($1, $2, 'Noc Muzeów testowa', ${window}, 'all_places', 'announced', 'up_to_100')`,
-        [seeded!.collectionId, seeded!.organizationId],
+         values ($1, $2, 'Noc Muzeów testowa', ${window}, $3, $4, 'up_to_100')
+         returning id`,
+        // An announced event needs a place in its scope: a draft first, announced after the place.
+        [
+          seeded!.collectionId,
+          seeded!.organizationId,
+          scope,
+          scope === "selected_places" ? "draft" : "announced",
+        ],
       );
+
+      if (scope === "selected_places") {
+        await client.query(
+          `insert into public.collection_event_places (event_id, place_id, organization_id)
+           values ($1, $2, $3)`,
+          [created.rows[0]!.id, seeded!.placeIds[0], seeded!.organizationId],
+        );
+        await client.query(
+          `update public.collection_events set status = 'announced' where id = $1`,
+          [created.rows[0]!.id],
+        );
+      }
     }
 
     for (const trigger of ["collection_events_a_time", "collection_events_ab_state"]) {
@@ -173,8 +197,12 @@ async function saveCollectionForExplorer(save: boolean) {
   }
 }
 
-async function signedInPage(browser: Browser, viewport: { width: number; height: number }) {
-  const context = await browser.newContext({ viewport });
+async function signedInPage(
+  browser: Browser,
+  viewport: { width: number; height: number },
+  options: Parameters<Browser["newContext"]>[0] = {},
+) {
+  const context = await browser.newContext({ viewport, ...options });
   const page = await context.newPage();
 
   await page.goto("/login?haslo=1");
@@ -281,6 +309,17 @@ test.describe("events with a special card: bar, announcement, place", () => {
     // Two of the three places give the card (the third is a place of worship, Q1): the bar says
     // how many, and exactly those two tiles carry the mark "Daje kartę" (P-1).
     await expect(bar.getByText(COUNT_SENTENCE)).toBeVisible();
+    // PW-2: right after it the bar names the two places as links (the marked one is not among them).
+    const names = bar.getByTestId("event-card-places");
+
+    await expect(names).toHaveText(
+      `Miejsca z kartą: ${seeded!.placeNames[0]} i ${seeded!.placeNames[1]}.`,
+    );
+    await expect(names.getByRole("link")).toHaveCount(2);
+    await expect(names.getByRole("link").first()).toHaveAttribute(
+      "href",
+      `/places/${seeded!.placeIds[0]}?kolekcja=${seeded!.slug}`,
+    );
     await expect(bar.getByText(ONE_CARD_SENTENCE)).toBeVisible();
     await expect(bar.getByText(CARD_SENTENCE)).toHaveCount(0);
     await expect(page.getByTestId("place-event-card-mark")).toHaveCount(2);
@@ -349,7 +388,12 @@ test.describe("events with a special card: bar, announcement, place", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/places/${seeded!.markedPlaceId}`);
     await waitForHydration(page);
-    await expect(page.getByTestId("event-place-excluded")).toHaveText(EXCLUDED_SENTENCE);
+    // The sentence stands as it was (R14); under it, where the card is given (the event is on all
+    // places, so the two unmarked ones).
+    await expect(page.getByTestId("event-place-excluded")).toContainText(EXCLUDED_SENTENCE);
+    await expect(page.getByTestId("event-card-places")).toHaveText(
+      `Miejsca z kartą: ${seeded!.placeNames[0]} i ${seeded!.placeNames[1]}.`,
+    );
     await expect(bars(page)).toHaveCount(0);
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
 
@@ -487,6 +531,181 @@ test.describe("events with a special card: bar, announcement, place", () => {
     }
   });
 
+  // PW-1: the event gives its card at the first place only; the other places say so.
+  test("a place outside the scope of the event says it gives no card and where it does (PW-1)", async ({
+    page,
+  }) => {
+    await setEvent("upcoming", "selected_places");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/places/${seeded!.placeIds[1]}`);
+    await waitForHydration(page);
+
+    const bar = bars(page).first();
+
+    await expect(bar.getByText(LABEL, { exact: true })).toBeVisible();
+    await expect(bar.getByText("To miejsce nie daje karty.", { exact: true })).toBeVisible();
+    await expect(bar.getByTestId("event-card-places")).toHaveText(
+      `Miejsce z kartą: ${seeded!.placeNames[0]}.`,
+    );
+    await expect(bar.getByTestId("event-card-places").getByRole("link")).toHaveAttribute(
+      "href",
+      `/places/${seeded!.placeIds[0]}?kolekcja=${seeded!.slug}`,
+    );
+    // No promise of a card, no night safety sentence, no invitation to sign up.
+    await expect(bar.getByText(ONE_CARD_SENTENCE)).toHaveCount(0);
+    await expect(bar.getByText(NIGHT_SENTENCE, { exact: false })).toHaveCount(0);
+    await expect(bar.getByText(SIGNUP_SENTENCE)).toHaveCount(0);
+    await inBothThemes(page, () => expectNoAccessibilityViolations(page));
+
+    // The place that gives the card has the ordinary bar.
+    await page.goto(`/places/${seeded!.placeIds[0]}`);
+    await waitForHydration(page);
+    await expect(bars(page).first().getByText(ONE_CARD_SENTENCE)).toBeVisible();
+
+    // The collection page: one place of three gives the card, and the bar names it (PW-2).
+    await page.goto(`/collections/${seeded!.slug}`);
+    await waitForHydration(page);
+    await expect(
+      bars(page)
+        .first()
+        .getByText("Kartę legendarną daje tylko jedno miejsce tej kolekcji, oznaczone niżej."),
+    ).toBeVisible();
+    await expect(bars(page).first().getByTestId("event-card-places")).toHaveText(
+      `Miejsce z kartą: ${seeded!.placeNames[0]}.`,
+    );
+  });
+
+  test("with the switch off a place outside the scope has no bar (PW-1)", async ({ browser }) => {
+    await setEvent("upcoming", "selected_places");
+
+    const context = await browser.newContext({ baseURL: disabledURL });
+    const page = await context.newPage();
+
+    await page.goto(`/places/${seeded!.placeIds[1]}`);
+    await waitForHydration(page);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("To miejsce nie daje karty.")).toHaveCount(0);
+    await expect(page.getByTestId("event-card-places")).toHaveCount(0);
+    await context.close();
+  });
+
+  test("a marked place under its sentence tells where the card is given while the event runs (R14)", async ({
+    page,
+  }) => {
+    await setEvent("running", "selected_places");
+    await page.goto(`/places/${seeded!.markedPlaceId}`);
+    await waitForHydration(page);
+
+    const excluded = page.getByTestId("event-place-excluded");
+
+    await expect(excluded).toContainText(EXCLUDED_SENTENCE);
+    await expect(excluded).toContainText(`Miejsce z kartą: ${seeded!.placeNames[0]}.`);
+  });
+
+  test("a visit that gave no card while the event runs says so, with a link to the places that give it (PW-1)", async ({
+    browser,
+  }) => {
+    await setEvent("running", "selected_places");
+
+    const page = await signedInPage(
+      browser,
+      { width: 390, height: 844 },
+      {
+        permissions: ["geolocation"],
+        geolocation: { latitude: 54.1, longitude: 18.7, accuracy: 10 },
+      },
+    );
+
+    // The answer of the visit is made here (no card, nothing held): the line comes from the page.
+    await page.route("**/api/places/*/visits", (route) =>
+      route.fulfill({
+        status: 201,
+        json: {
+          result: "recorded",
+          collections: [],
+          cards: [],
+          cardsAlreadyHeld: [],
+          cardsWithheld: null,
+        },
+      }),
+    );
+    await page.goto(`/places/${seeded!.placeIds[1]}`);
+    await waitForHydration(page);
+    await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
+
+    const line = page.getByTestId("visit-no-card-line");
+
+    await expect(line).toHaveText(
+      "To miejsce nie daje karty z wydarzenia Noc Muzeów testowa. Miejsca z kartą",
+    );
+    await expect(line.getByRole("link")).toHaveAttribute("href", `/collections/${seeded!.slug}`);
+    // It stands in the same region as the confirmation, which a screen reader reads together.
+    await expect(page.getByRole("status").filter({ has: line })).toBeVisible();
+    await page.context().close();
+  });
+
+  // K5-01: right after a visit that gave a card the page has one way to it, the link of the
+  // message; the bar says "Masz już kartę…" only after the page is loaded again.
+  test("right after a visit that gave a card the bar does not say it is held; after a reload it does (K5-01)", async ({
+    browser,
+  }) => {
+    await setEvent("running");
+
+    try {
+      const page = await signedInPage(
+        browser,
+        { width: 390, height: 844 },
+        {
+          permissions: ["geolocation"],
+          geolocation: { latitude: 54.1, longitude: 18.7, accuracy: 10 },
+        },
+      );
+
+      // The answer of the visit is made here; the card is put in the database in the same step, so
+      // that the page read after the visit already sees it (held, still under the veil).
+      await page.route("**/api/places/*/visits", async (route) => {
+        await giveCardToExplorer(true, false);
+        await route.fulfill({
+          status: 201,
+          json: {
+            result: "recorded",
+            collections: [],
+            cards: [{ id: "c1", eventName: "Noc Muzeów testowa" }],
+            cardsAlreadyHeld: [],
+            cardsWithheld: null,
+          },
+        });
+      });
+      await page.goto(`/places/${seeded!.placeIds[0]}`);
+      await waitForHydration(page);
+      await expect(bars(page).first().getByText(ONE_CARD_SENTENCE)).toBeVisible();
+      await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
+
+      const lines = page.getByTestId("visit-card-lines");
+
+      await expect(lines).toContainText("Masz nową kartę: Noc Muzeów testowa");
+      await expect(lines.getByRole("link", { name: "Odsłoń w skrytce" })).toBeVisible();
+      // The page was read again after the visit: the bar no longer promises a card ...
+      await expect(bars(page).first().getByText(ONE_CARD_SENTENCE)).toHaveCount(0);
+      // ... and says nothing of holding it: one way to the card on the screen.
+      await expect(page.getByTestId("event-held-link")).toHaveCount(0);
+      await expect(page.getByText(HELD_SENTENCE)).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Odsłoń w skrytce" })).toHaveCount(1);
+
+      await page.unroute("**/api/places/*/visits");
+      await page.reload();
+      await waitForHydration(page);
+      await expect(bars(page).first().getByText(HELD_SENTENCE)).toBeVisible();
+      await expect(bars(page).first().getByTestId("event-held-link")).toHaveAttribute(
+        "href",
+        "/my/collections#karty-legendarne",
+      );
+      await page.context().close();
+    } finally {
+      await giveCardToExplorer(false);
+    }
+  });
+
   test("an explorer who has the card of the event hears it in the bar, with a link to the card, and sees no marks (P-2)", async ({
     browser,
   }) => {
@@ -549,7 +768,8 @@ async function setDescription(text: string | null) {
 
 // A card of the event of the test collection for the demo explorer (or its removal), made as the
 // superuser: the card of a visit needs a position on the spot, which this spec does not need.
-async function giveCardToExplorer(give: boolean) {
+// `opened` false: the card still waits under the veil (opened_at null), as right after a visit.
+async function giveCardToExplorer(give: boolean, opened = true) {
   const client = adminClient();
 
   await client.connect();
@@ -572,10 +792,10 @@ async function giveCardToExplorer(give: boolean) {
            (user_id, event_id, collection_id, place_id, event_name, collection_title, place_name,
             card_category, event_starts_at, event_ends_at, granted_at, opened_at)
          select $1, e.id, e.collection_id, $3, e.name, $4, 'Miejsce testowe', 'culture_night',
-                e.starts_at, e.ends_at, now(), now()
+                e.starts_at, e.ends_at, now(), case when $5::boolean then now() end
            from public.collection_events e
           where e.collection_id = $2`,
-        [userId, seeded!.collectionId, seeded!.placeIds[0], seeded!.title],
+        [userId, seeded!.collectionId, seeded!.placeIds[0], seeded!.title, opened],
       );
       await client.query("commit");
     }

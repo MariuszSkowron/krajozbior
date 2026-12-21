@@ -263,7 +263,7 @@ for (const enabled of [false, true]) {
       await expect(form).toHaveCount(0);
       await page.unroute("**/*_rsc=*");
 
-      await expect(item.getByText("Szkic")).toBeVisible();
+      await expect(item.getByText("Szkic", { exact: true })).toBeVisible();
       await expect(item.getByText("Wybrane miejsca: 0.")).toBeVisible();
 
       // The bulk choice of places.
@@ -365,7 +365,7 @@ for (const enabled of [false, true]) {
         await announceQuestion.getByRole("button", { name: "Wróć" }).click();
         await expect(announceQuestion).toBeHidden();
         expect(announcements).toHaveLength(0);
-        await expect(item.getByText("Szkic")).toBeVisible();
+        await expect(item.getByText("Szkic", { exact: true })).toBeVisible();
 
         // After the confirmation the whole card is locked until the answer arrives (the answer
         // is held here, so the state is checked, not the time), and a second click sends nothing.
@@ -442,7 +442,7 @@ for (const enabled of [false, true]) {
         await expect(item.getByRole("button", { name: "Ogłoś" })).toHaveCount(0);
         await expect(events.getByText("Ogłaszanie wydarzeń jest wyłączone.")).toBeVisible();
         await expect(events.getByRole("alert")).toHaveCount(0);
-        await expect(item.getByText("Szkic")).toBeVisible();
+        await expect(item.getByText("Szkic", { exact: true })).toBeVisible();
 
         // A draft is deleted after a question; the result and the focus are in the section.
         await item.getByRole("button", { name: "Usuń" }).click();
