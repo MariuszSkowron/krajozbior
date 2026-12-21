@@ -4,9 +4,28 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: `package.json` ma wersję 1.1.0, czyli wydanie wdrożone 21 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
+Stan formalny: `package.json` ma wersję 1.2.0, czyli wydanie wdrożone 22 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
 
 ## [Nieopublikowane]
+
+## [1.2.0] — 2026-12-22
+
+Wydanie wdrożone na serwer 22 grudnia 2026 roku. Wyszukiwarki i asystenci AI lepiej rozumieją, co jest na stronach Krajozbioru, a linki udostępnione w komunikatorach i serwisach społecznościowych mają obraz podglądu w formacie, którego te serwisy oczekują. Ekrany wydarzeń z kartą specjalną dostały poprawki przed pierwszym prawdziwym wydarzeniem.
+
+### Dodano
+
+- Dane strukturalne dla wyszukiwarek i asystentów AI: strona główna, kolekcje, miejsca i aktualności opisują się w formacie schema.org (JSON-LD), z autorem i licencją zdjęcia; wydarzenie przy miejscu z adresem jest opisane jako wydarzenie (#231).
+- Plik `llms.txt` z krótkim opisem serwisu dla asystentów AI oraz zastrzeżenie praw do eksploracji tekstu i danych (TDMRep), z wyjątkiem treści na otwartych licencjach (#232).
+
+### Zmieniono
+
+- Obraz podglądu linku ma teraz 1200×630 pikseli i jest przycinany do najciekawszej części zdjęcia, więc podgląd na Facebooku, w WhatsAppie i podobnych miejscach nie ucina się przypadkowo. Istniejące obrazy przelicza operator po wdrożeniu (#232).
+- Wydarzenia z kartą specjalną (#234):
+  - pasek wydarzenia podaje nazwy miejsc dających kartę, gdy jest ich najwyżej pięć;
+  - strona miejsca, które karty nie daje, mówi o tym przed wizytą i po niej, a posiadacz karty widzi, że już ją ma;
+  - zaraz po zdobyciu karty strona miejsca prowadzi do niej jedną drogą;
+  - w profilu karta powitalna jest oddzielona od kart legendarnych, a panel „Skrytka” ma odnośnik do odsłoniętych kart;
+  - w panelu kuratora wynik zapisu wydarzenia pojawia się przy wydarzeniu, z komunikatem dla czytnika ekranu.
 
 ## [1.1.0] — 2026-12-21
 
