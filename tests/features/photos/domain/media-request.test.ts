@@ -85,6 +85,13 @@ describe("photoEtag and etagMatches", () => {
     );
   });
 
+  it("changes with the file version when one is given (og: same key, other content)", () => {
+    expect(photoEtag(ID, "og", "1-1")).toBe(photoEtag(ID, "og", "1-1"));
+    expect(photoEtag(ID, "og", "1-1")).not.toBe(photoEtag(ID, "og", "2-1"));
+    expect(photoEtag(ID, "og", "1-1")).not.toBe(photoEtag(ID, "og"));
+    expect(photoEtag(ID, "og", "1-1")).toMatch(/^"[0-9a-f]{16}"$/);
+  });
+
   it("matches the header the way RFC 9110 says (weak comparison, list, star)", () => {
     const etag = photoEtag(ID, "w400");
 

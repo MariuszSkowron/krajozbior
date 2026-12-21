@@ -37,7 +37,7 @@ export function createDiskPhotoReader(mediaRoot: string): PhotoFileReader {
 
         streaming = true;
 
-        return { body, length: info.size };
+        return { body, length: info.size, version: `${Math.trunc(info.mtimeMs)}-${info.size}` };
       } finally {
         // Każda ścieżka poza oddaniem strumienia (nie plik, wyjątek ze `stat`) zamyka uchwyt.
         if (!streaming) {

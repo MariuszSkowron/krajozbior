@@ -43,9 +43,20 @@ export type PhotoVisibility = "public" | "private";
 export const PUBLIC_CACHE_CONTROL = "public, max-age=86400";
 export const PRIVATE_CACHE_CONTROL = "private, no-store";
 
-/** `ETag`: pierwsze 16 znaków SHA-256 z klucza pliku i rozmiaru, nigdy sam klucz (5.4, S5). */
-export function photoEtag(storageKey: string, size: MediaSize): string {
-  const digest = createHash("sha256").update(`${storageKey}:${size}`).digest("hex");
+/** Rozmiary, których plik bywa podmieniany pod tym samym kluczem (`--regen-og`): `ETag` zależy od wersji pliku. */
+export function etagFollowsFileVersion(size: MediaSize): boolean {
+  return size === "og";
+}
+
+/**
+ * `ETag`: pierwsze 16 znaków SHA-256 z klucza pliku i rozmiaru, nigdy sam klucz (5.4, S5). Dla
+ * rozmiaru `og` dochodzi wersja pliku (czas zmiany i długość), bo przeliczenie podmienia treść pod
+ * tym samym kluczem i klient z `If-None-Match` nie może dostać `304` ze starym obrazem.
+ */
+export function photoEtag(storageKey: string, size: MediaSize, fileVersion?: string): string {
+  const input =
+    fileVersion === undefined ? `${storageKey}:${size}` : `${storageKey}:${size}:${fileVersion}`;
+  const digest = createHash("sha256").update(input).digest("hex");
 
   return `"${digest.slice(0, 16)}"`;
 }

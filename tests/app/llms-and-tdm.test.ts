@@ -25,11 +25,21 @@ describe("/llms.txt", () => {
     expect(text).not.toMatch(/\]\((?!https:\/\/krajozbior\.pl\/)/);
   });
 
-  it("does not claim that municipalities and organizations already publish, and cites the terms", () => {
+  it("says the editors prepare the collections, with no curators or future municipalities", () => {
     const text = llmsText("https://krajozbior.pl");
 
-    expect(text).toContain("dziś redakcja serwisu, a w przyszłości także gminy");
-    expect(text).toContain("regulamin, rozdział 11 ust. 3");
+    expect(text).toContain(
+      "Gotowe kolekcje zamków, cerkwi, synagog, wież, rezerwatów i innych miejsc przygotowuje redakcja serwisu. Odkrywcy zapisują kolekcje i potwierdzają wizyty na miejscu.",
+    );
+    expect(text).not.toMatch(/kurator|gmin|organizacje turystyczne|w przyszłości/i);
+  });
+
+  it("cites the terms and keeps open-licence data out of the AI training refusal", () => {
+    const text = llmsText("https://krajozbior.pl");
+
+    expect(text).toContain(
+      "(regulamin, rozdział 11 ust. 3; zastrzeżenie także w https://krajozbior.pl/.well-known/tdmrep.json). Nie dotyczy to danych na otwartych licencjach, np. z OpenStreetMap i Wikimedia Commons. Treści można cytować z odnośnikiem do strony.",
+    );
   });
 
   it("lists only pages that exist", () => {

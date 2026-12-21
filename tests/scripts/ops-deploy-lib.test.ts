@@ -576,6 +576,38 @@ describe("mode import: checks on the owner's computer (F-K6)", () => {
     expect(secrets).toContain("$newTemplate = Join-Path $PSScriptRoot 'wdroz.template.ps1'");
     expect(secrets).toContain('"$starterFile.poprzedni-$(Get-Date');
   });
+
+  psIt(
+    "wdroz.ps1 and deploy.ps1 refuse an unknown switch instead of ignoring it (old copy, new switch)",
+    () => {
+      for (const [file, extra] of [
+        ["wdroz.template.ps1", []],
+        ["deploy.ps1", ["-Mode", "commit", "-Sha", "0000000"]],
+      ] as const) {
+        const text = readFileSync(join(OPS_DIR, file), "utf8");
+
+        expect(text).toMatch(/\[CmdletBinding\(\)\]\s*\r?\nparam\(/);
+
+        // The binding fails before any line of the script body runs: nothing is read or started.
+        const result = spawnSync(
+          powershell ?? "pwsh",
+          [
+            "-NoProfile",
+            "-NonInteractive",
+            "-File",
+            join(OPS_DIR, file),
+            ...extra,
+            "-PrzelacznikKtorego",
+            "Nie-Ma",
+          ],
+          { encoding: "utf8" },
+        );
+
+        expect(result.status, `${file}: ${result.stdout}`).not.toBe(0);
+        expect(`${result.stdout}${result.stderr}`).toMatch(/PrzelacznikKtorego/);
+      }
+    },
+  );
 });
 
 describe("mode aktualnosci: checks on the owner's computer (E7-R2b)", () => {

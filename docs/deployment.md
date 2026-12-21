@@ -221,7 +221,7 @@ Kroki są te same co wyżej, z trzema różnicami:
 
 Bez `-Publikuj` tryb działa jak dotąd: wgrywa tylko szkice. Publikacji nie da się cofnąć jednym poleceniem; kolekcję wycofuje się w panelu kuratora.
 
-Wymagania: działająca wersja na serwerze musi już znać publikację z pliku (najpierw `-Commit <sha>` z tą zmianą; starsza wersja odmawia przed zapisem pliku: „najpierw wdróż nowszy commit”). **Kopia `wdroz.ps1` w folderze sekretów nie zmienia się sama:** po scaleniu tej zmiany właściciel odświeża ją poleceniem `new-deploy-secrets.ps1 -OdswiezWdroz` (z czystej kopii `<sekrety>\repo`, jak wyżej). Do czasu odświeżenia stara kopia zgłosi nieznany parametr `-Publikuj` i nic nie zrobi.
+Wymagania: działająca wersja na serwerze musi już znać publikację z pliku (najpierw `-Commit <sha>` z tą zmianą; starsza wersja odmawia przed zapisem pliku: „najpierw wdróż nowszy commit”). **Kopia `wdroz.ps1` w folderze sekretów nie zmienia się sama:** po scaleniu tej zmiany właściciel odświeża ją poleceniem `new-deploy-secrets.ps1 -OdswiezWdroz` (z czystej kopii `<sekrety>\repo`, jak wyżej). Do czasu odświeżenia stara kopia pominie `-Publikuj` bez ostrzeżenia (wczyta same szkice, bez publikacji); jeśli podgląd przed „tak” nie wymienia kolekcji do publikacji, odśwież `wdroz.ps1`.
 
 ### Pobieranie zdjęć z Commons (`-Zdjecia`)
 
@@ -247,10 +247,10 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.config\krajozbior-de
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.config\krajozbior-deploy\wdroz.ps1" -Zdjecia -PrzeliczOg [-Limit <n>]
 ```
 
-- Najpierw odśwież `wdroz.ps1`: `new-deploy-secrets.ps1 -OdswiezWdroz` (stara kopia zgłosi nieznany parametr `-PrzeliczOg` i nic nie zrobi). Serwer musi też działać na wersji z tą zmianą (`-Commit <sha>`); starsza wersja odpowie błędem argumentów (kod 2) i nic nie zmieni.
+- Najpierw odśwież `wdroz.ps1`: `new-deploy-secrets.ps1 -OdswiezWdroz`. Od tej wersji skrypt kończy się błędem na każdy nieznany przełącznik, ale **starsza kopia nieznanego przełącznika nie zgłasza**: po cichu go pomija i robi zwykłe pobieranie zdjęć. Jeśli w podsumowaniu nie ma linii „Obrazy podgladu”, przeliczenie się nie odbyło: odśwież `wdroz.ps1` i powtórz polecenie. Serwer musi też działać na wersji z tą zmianą (`-Commit <sha>`); starsza wersja odpowie błędem argumentów (kod 2) i nic nie zmieni.
 - Polecenie przechodzi po zdjęciach ze stanem „gotowe”, jedno naraz, i zastępuje tylko plik `og.jpg`, którego wymiar jest inny niż 1200×630. Pliki `main` i `w400` nie są ruszane, a zapis jest atomowy: przy błędzie zostaje stary obraz. Plik już przeliczony jest pomijany, więc polecenie jest bezpieczne do powtarzania, a ukończony przebieg nic nie zmienia.
-- Bez `-Limit` działa domyślny limit (300 zdjęć na przebieg). Podsumowanie mówi „Obrazy podgladu: nowe N, nieudane M”: powtarzaj polecenie, aż „nowe” spadnie do 0. Wpis do dziennika operacji (`photos_fetch`) ma te liczby i `regen_og`.
-- Przełącznik uruchamia także zwykłe pobieranie zdjęć w tym samym przebiegu (czekające wiersze dostaną pliki z obrazem w nowym wymiarze). Do czasu przeliczenia strony podają wymiar 1200×630, a stary plik ma inną proporcję; Facebook tylko lekko przytnie podgląd. Po przeliczeniu odśwież podgląd w debuggerze udostępniania Facebooka (dane w jego pamięci podręcznej trzeba zeskrobać ponownie).
+- Bez `-Limit` działa domyślny limit (300 zdjęć na przebieg). Podsumowanie mówi „Obrazy podgladu: nowe N, nieudane M”: powtarzaj polecenie, aż „nowe” i „nieudane” spadną do 0 (nieudane też wliczają się do limitu, więc zdjęcia, których nie da się przeliczyć, wracają w każdym przebiegu; trwale nieudane sprawdź w raporcie). Wpis do dziennika operacji (`photos_fetch`) ma te liczby i `regen_og`.
+- Przełącznik uruchamia także zwykłe pobieranie zdjęć w tym samym przebiegu (czekające wiersze dostaną pliki z obrazem w nowym wymiarze). Do czasu przeliczenia strony podają wymiar 1200×630, a stary plik ma inną proporcję; Facebook tylko lekko przytnie podgląd. Adres `og:image` zdjęć ma parametr wersji (`?v=2`), więc serwisy trzymające obraz według adresu pobiorą nowy plik, a `ETag` obrazu zależy od wersji pliku, więc przeglądarka z `If-None-Match` też go dostanie. Po przeliczeniu odśwież podgląd w debuggerze udostępniania Facebooka (dane w jego pamięci podręcznej trzeba zeskrobać ponownie).
 - Raport: `<data>-zdjecia.log`. Pokaz (`-Target showcase`) nie zna tego trybu.
 
 ### Dostęp pokazowy dla jury (`-Jury`)

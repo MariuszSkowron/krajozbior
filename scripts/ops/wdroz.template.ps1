@@ -26,6 +26,9 @@
 #       of this command), shows the number of cards and takes them back only after "tak"
 # Without -Commit the newest origin/main is used.
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
+# [CmdletBinding()]: an unknown switch is an error, never silently ignored (without it the
+# switch lands in $args and an old copy of this script would run a different operation).
+[CmdletBinding()]
 param(
   [string]$Commit = '',
   [switch]$Bootstrap,

@@ -27,6 +27,12 @@ describe("proxy coverage and caching", () => {
     // A page path with a dot is still a page: it must not leave shared caches open.
     "/u/jan.kowalski",
     "/raport.2026",
+    // Only the files under `/.well-known/` skip the proxy, not every path that ends in `.json`.
+    "/raport.json",
+    "/u/jan.json",
+    "/places/abc.json",
+    "/tdmrep.json",
+    "/foo/.well-known/tdmrep.json",
   ])("runs on the page %s", (url) => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
   });
@@ -61,6 +67,7 @@ describe("proxy coverage and caching", () => {
     "/collections/wieze-a1b2c3",
     "/collections/wieze-a1b2c3?stan=odwiedzone",
     "/nie-ma-takiej-strony",
+    "/raport.json",
   ])("keeps %s out of shared caches and lets it through", (path) => {
     const response = at(path);
 
