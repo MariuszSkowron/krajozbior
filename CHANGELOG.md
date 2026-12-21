@@ -4,7 +4,7 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: wydanie konkursowe z 29 listopada 2026 roku jest opisane niżej jako 1.0.0, a `package.json` ma wersję 1.1.0 (wydanie 1.1.0 z 21 grudnia 2026 roku opisano niżej). Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu tej zmiany.
+Stan formalny: `package.json` ma wersję 1.1.0, czyli wydanie wdrożone 21 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
 
 ## [Nieopublikowane]
 
@@ -51,7 +51,7 @@ Wydanie wdrożone na serwer 21 grudnia 2026 roku. Najważniejsza zmiana to karty
 - E-mail do administratora przy każdym zalogowaniu na jego konto (#185).
 - Nocne sprzątanie usuwa wygasłe sesje i stare liczniki logowania, zgodnie z polityką prywatności (#183).
 - Usunięte podatności w zależnościach deweloperskich; `npm audit` pokazuje 0 (#194).
-- Aktualizacje Next.js z poprawkami bezpieczeństwa w wersjach 16.5.2 i 16.5.3 (#229, wcześniej #214 i #221).
+- Aktualizacje Next.js z poprawkami bezpieczeństwa w wersjach 16.5.2 i 16.5.3 (#229).
 
 ### Dokumentacja
 
