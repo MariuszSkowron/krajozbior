@@ -442,9 +442,9 @@ describe("news item page", () => {
     vi.unstubAllEnvs();
     expect(metadata.openGraph?.images).toEqual([
       {
-        url: "https://krajozbior.example/media/p/0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b/og",
+        url: "https://krajozbior.example/media/p/0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b/og?v=2",
         width: 1200,
-        height: 675,
+        height: 630,
         alt: "Latarnia nad morzem",
       },
     ]);

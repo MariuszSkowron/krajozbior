@@ -2,6 +2,7 @@ import type { Actor } from "@/features/identity/domain/actor";
 import type { TransactionContext } from "@/lib/db/user-context";
 
 import {
+  etagFollowsFileVersion,
   etagMatches,
   photoEtag,
   type MediaRequest,
@@ -14,7 +15,12 @@ import {
 // kontekście użytkownika. Trafienie gościa oznacza zdjęcie publiczne (`public`, bez sprawdzania
 // sesji), trafienie użytkownika — zdjęcie widoczne tylko dla zespołu organizacji (`private`).
 
-export type PhotoFile = Readonly<{ body: ReadableStream<Uint8Array>; length: number }>;
+export type PhotoFile = Readonly<{
+  body: ReadableStream<Uint8Array>;
+  length: number;
+  /** Wersja treści pliku (czas zmiany i długość); wchodzi do `ETag` rozmiaru `og`. */
+  version: string;
+}>;
 
 export interface PhotoReadRepository {
   /** Klucz pliku zdjęcia gotowego do pokazania, które widzi bieżący kontekst; inaczej `null`. */
@@ -66,6 +72,26 @@ export async function servePhoto(
 
   if (found === null) {
     return NOT_FOUND;
+  }
+
+  // Rozmiar `og` jest podmieniany w miejscu (`--regen-og`), więc jego `ETag` zależy od wersji pliku:
+  // plik otwieramy przed porównaniem i przy `304` zamykamy.
+  if (etagFollowsFileVersion(request.size)) {
+    const file = deps.files === null ? null : await deps.files.open(found.storageKey, request.size);
+
+    if (file === null) {
+      return NOT_FOUND;
+    }
+
+    const etag = photoEtag(found.storageKey, request.size, file.version);
+
+    if (etagMatches(ifNoneMatch, etag)) {
+      await file.body.cancel().catch(() => undefined);
+
+      return { status: "not_modified", visibility: found.visibility, etag, size: request.size };
+    }
+
+    return { status: "ok", visibility: found.visibility, etag, size: request.size, file };
   }
 
   const etag = photoEtag(found.storageKey, request.size);

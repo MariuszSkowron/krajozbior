@@ -84,6 +84,7 @@ describe("parsePhotosFetchArgs", () => {
         retryFailed: true,
         refetchMissing: true,
         backfillOg: false,
+        regenOg: false,
         organizationSlug: "gmina-a",
       },
     });
@@ -100,6 +101,13 @@ describe("parsePhotosFetchArgs", () => {
     expect(parsePhotosFetchArgs([...REQUIRED, "--backfill-og"])).toMatchObject({
       ok: true,
       args: { backfillOg: true },
+    });
+  });
+
+  it("reads --regen-og, which implies the og backfill", () => {
+    expect(parsePhotosFetchArgs([...REQUIRED, "--regen-og"])).toMatchObject({
+      ok: true,
+      args: { backfillOg: true, regenOg: true },
     });
   });
 
@@ -164,6 +172,20 @@ describe("runPhotosFetch", () => {
     expect(fetch.storage.storeOg).toHaveBeenCalledWith("place", "k", new Uint8Array([9]));
     expect(JSON.parse(output.stdout[0]!)).toMatchObject({ ogCreated: 1, ogFailed: 0 });
     expect(entries[0]?.details).toMatchObject({ og_created: 1, og_failed: 0 });
+  });
+
+  it("replaces the og files of another size with --regen-og and notes it in the audit", async () => {
+    const { openSession, entries, fetch } = setup();
+
+    // The mocked og of the only photo is 1 byte (not a JPEG), so it counts as an old file.
+    (fetch.storage.read as ReturnType<typeof vi.fn>).mockResolvedValue(new Uint8Array([1]));
+
+    const output = await runPhotosFetch([...REQUIRED, "--regen-og"], { openSession });
+
+    expect(output.exitCode).toBe(0);
+    expect(fetch.storage.storeOg).toHaveBeenCalledWith("place", "k", new Uint8Array([9]));
+    expect(JSON.parse(output.stdout[0]!)).toMatchObject({ ogCreated: 1, ogFailed: 0 });
+    expect(entries[0]?.details).toMatchObject({ regen_og: true });
   });
 
   it("honours --limit in --backfill-og and reports stoppedBy like a normal run", async () => {

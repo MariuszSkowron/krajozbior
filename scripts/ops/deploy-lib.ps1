@@ -809,6 +809,10 @@ function Format-PhotosSummary([string]$line) {
   $requeued = Get-JsonField $o 'requeued'
   if ($null -ne $requeued -and [int]$requeued -gt 0) { $summary += ". Przywrocone do kolejki: $requeued" }
   $summary += '.'
+  $ogCreated = Get-JsonField $o 'ogCreated'
+  if ($null -ne $ogCreated) {
+    $summary += " Obrazy podgladu: nowe $ogCreated, nieudane $(Get-JsonField $o 'ogFailed')."
+  }
   if ($null -ne (Get-JsonField $o 'stoppedBy')) {
     $summary += ' Pobieranie wstrzymane: za malo wolnego miejsca na dysku albo nie da sie go odczytac.'
   }

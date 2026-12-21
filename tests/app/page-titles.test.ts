@@ -41,6 +41,8 @@ describe("tab titles", () => {
       images: [{ url: "/og-default.jpg", width: 1200, height: 630 }],
     });
     expect(metadata.openGraph).not.toHaveProperty("url");
+    // The TDM reservation (TDMRep) in a machine-readable form.
+    expect(metadata.other).toEqual({ "tdm-reservation": "1" });
   }, 30_000);
 
   it.each([

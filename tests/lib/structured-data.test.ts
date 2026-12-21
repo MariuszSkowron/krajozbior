@@ -96,9 +96,9 @@ describe("placeJsonLd", () => {
       sameAs: ["https://pl.wikipedia.org/wiki/Zamek_w_Lesku", "https://www.wikidata.org/wiki/Q123"],
       image: {
         "@type": "ImageObject",
-        contentUrl: `${BASE}/media/p/${photo.photoId}/og`,
+        contentUrl: `${BASE}/media/p/${photo.photoId}/og?v=2`,
         width: 1200,
-        height: 800,
+        height: 630,
         creditText: "Jan Kowalski",
         license: photo.licenseUrl,
         caption: "Zamek w Lesku",

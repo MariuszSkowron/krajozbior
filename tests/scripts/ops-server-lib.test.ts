@@ -1169,12 +1169,17 @@ describe("mode zdjecia: photos from Commons (remote.sh, E4-2z)", () => {
 
   bashIt("passes the limit and the two switches on, only when asked", () => {
     const result = runPhotos(
-      { KZ_PHOTO_LIMIT: "50", KZ_PHOTO_RETRY_FAILED: "1", KZ_PHOTO_REFETCH_MISSING: "1" },
+      {
+        KZ_PHOTO_LIMIT: "50",
+        KZ_PHOTO_RETRY_FAILED: "1",
+        KZ_PHOTO_REFETCH_MISSING: "1",
+        KZ_PHOTO_REGEN_OG: "1",
+      },
       `${READY}\n${opsStub(0)}`,
     );
 
     expect(result.status, result.stdout).toBe(0);
-    expect(result.stdout).toContain("--limit 50 --retry-failed --refetch-missing");
+    expect(result.stdout).toContain("--limit 50 --retry-failed --refetch-missing --regen-og");
   });
 
   bashIt("refuses a bad limit before running anything", () => {
@@ -1212,11 +1217,12 @@ describe("mode zdjecia: photos from Commons (remote.sh, E4-2z)", () => {
 
   bashIt("a switch with any value other than 1 adds no flag", () => {
     const result = runPhotos(
-      { KZ_PHOTO_RETRY_FAILED: "true", KZ_PHOTO_REFETCH_MISSING: "0" },
+      { KZ_PHOTO_RETRY_FAILED: "true", KZ_PHOTO_REFETCH_MISSING: "0", KZ_PHOTO_REGEN_OG: "0" },
       `${READY}\n${opsStub(0)}`,
     );
 
     expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).not.toContain("--regen-og");
     expect(result.stdout).not.toContain("--retry-failed");
     expect(result.stdout).not.toContain("--refetch-missing");
   });

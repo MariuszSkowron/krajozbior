@@ -410,6 +410,65 @@ describe("backfillOgFiles", () => {
     expect(storeOg).toHaveBeenCalledTimes(1);
   });
 
+  describe("with regenerate (--regen-og)", () => {
+    /** Minimal JPEG header: SOI, an APP0 segment and SOF0 with the given size. */
+    function jpegOf(width: number, height: number): Uint8Array {
+      return new Uint8Array([
+        0xff,
+        0xd8,
+        0xff,
+        0xe0,
+        0x00,
+        0x04,
+        0x00,
+        0x00,
+        0xff,
+        0xc0,
+        0x00,
+        0x11,
+        0x08,
+        height >> 8,
+        height & 255,
+        width >> 8,
+        width & 255,
+        0x03,
+      ]);
+    }
+
+    function regenSetup() {
+      const { deps, storage } = setup([], undefined, { listReady: vi.fn(async () => ready) });
+      // a: new size, b: old 1200x748, c: not a JPEG, d: no og at all.
+      const read = vi.fn(async (_kind: string, key: string, variant: string) => {
+        if (variant === "main") return new Uint8Array([5]);
+        if (key === "key-a") return jpegOf(1200, 630);
+        if (key === "key-b") return jpegOf(1200, 748);
+        if (key === "key-c") return new Uint8Array([1, 2, 3]);
+        return null;
+      });
+      const storeOg = vi.fn(async () => undefined);
+      const makeOg = vi.fn(async () => new Uint8Array([9]));
+
+      return { deps: { ...deps, storage: { ...storage, read, storeOg }, makeOg }, storeOg };
+    }
+
+    it("replaces og files of another size or unreadable, skips the 1200x630 ones", async () => {
+      const { deps, storeOg } = regenSetup();
+
+      expect(await backfillOgFiles(deps, undefined, true)).toEqual({ created: 3, failed: 0 });
+      expect(storeOg).not.toHaveBeenCalledWith("place", "key-a", expect.anything());
+      expect(storeOg).toHaveBeenCalledWith("place", "key-b", new Uint8Array([9]));
+    });
+
+    it("leaves the old og untouched when it cannot be made, and without the flag skips it", async () => {
+      const { deps, storeOg } = regenSetup();
+      const failing = { ...deps, makeOg: vi.fn().mockRejectedValue(new Error("x")) };
+
+      expect(await backfillOgFiles(failing, undefined, true)).toEqual({ created: 0, failed: 3 });
+      expect(storeOg).not.toHaveBeenCalled();
+      expect(await backfillOgFiles(deps)).toEqual({ created: 1, failed: 0 });
+    });
+  });
+
   it("stops when there is not enough free space", async () => {
     const checkSpace = vi.fn(async () => ({
       ok: false as const,

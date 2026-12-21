@@ -41,11 +41,18 @@ type ParsedArgs = Readonly<{
   retryFailed: boolean;
   refetchMissing: boolean;
   backfillOg: boolean;
+  /** `--regen-og`: jak `--backfill-og`, a do tego zastępuje `og.jpg` o wymiarze innym niż 1200×630. */
+  regenOg: boolean;
   organizationSlug?: string;
 }>;
 
 const FLAGS_WITH_VALUE = new Set(["--operator", "--reason", "--limit", "--org-slug"]);
-const FLAGS_SWITCH = new Set(["--retry-failed", "--refetch-missing", "--backfill-og"]);
+const FLAGS_SWITCH = new Set([
+  "--retry-failed",
+  "--refetch-missing",
+  "--backfill-og",
+  "--regen-og",
+]);
 
 export function parsePhotosFetchArgs(
   argv: readonly string[],
@@ -108,7 +115,8 @@ export function parsePhotosFetchArgs(
       limit,
       retryFailed: switches.has("--retry-failed"),
       refetchMissing: switches.has("--refetch-missing"),
-      backfillOg: switches.has("--backfill-og"),
+      backfillOg: switches.has("--backfill-og") || switches.has("--regen-og"),
+      regenOg: switches.has("--regen-og"),
       ...(organizationSlug === undefined ? {} : { organizationSlug }),
     },
   };
@@ -129,6 +137,7 @@ function auditDetails(
     remaining: report.remaining,
     requeued,
     retry_failed: args.retryFailed,
+    ...(args.regenOg ? { regen_og: true } : {}),
     reasons: report.reasons,
     ...(report.stoppedBy === undefined ? {} : { stopped_by: report.stoppedBy }),
     ...(backfill === null ? {} : { og_created: backfill.created, og_failed: backfill.failed }),
@@ -177,7 +186,9 @@ export async function runPhotosFetch(
       }
 
       // Uzupełnienie `og.jpg` dla zdjęć pobranych wcześniej; nowo pobrane dostają `og` w przebiegu.
-      const backfill = args.backfillOg ? await backfillOgFiles(fetch, args.limit) : null;
+      const backfill = args.backfillOg
+        ? await backfillOgFiles(fetch, args.limit, args.regenOg)
+        : null;
 
       const fetched = await fetchCommonsPhotos(fetch, {
         limit: args.limit,

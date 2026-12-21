@@ -221,7 +221,7 @@ Kroki są te same co wyżej, z trzema różnicami:
 
 Bez `-Publikuj` tryb działa jak dotąd: wgrywa tylko szkice. Publikacji nie da się cofnąć jednym poleceniem; kolekcję wycofuje się w panelu kuratora.
 
-Wymagania: działająca wersja na serwerze musi już znać publikację z pliku (najpierw `-Commit <sha>` z tą zmianą; starsza wersja odmawia przed zapisem pliku: „najpierw wdróż nowszy commit”). **Kopia `wdroz.ps1` w folderze sekretów nie zmienia się sama:** po scaleniu tej zmiany właściciel odświeża ją poleceniem `new-deploy-secrets.ps1 -OdswiezWdroz` (z czystej kopii `<sekrety>\repo`, jak wyżej). Do czasu odświeżenia stara kopia zgłosi nieznany parametr `-Publikuj` i nic nie zrobi.
+Wymagania: działająca wersja na serwerze musi już znać publikację z pliku (najpierw `-Commit <sha>` z tą zmianą; starsza wersja odmawia przed zapisem pliku: „najpierw wdróż nowszy commit”). **Kopia `wdroz.ps1` w folderze sekretów nie zmienia się sama:** po scaleniu tej zmiany właściciel odświeża ją poleceniem `new-deploy-secrets.ps1 -OdswiezWdroz` (z czystej kopii `<sekrety>\repo`, jak wyżej). Do czasu odświeżenia stara kopia pominie `-Publikuj` bez ostrzeżenia (wczyta same szkice, bez publikacji); jeśli podgląd przed „tak” nie wymienia kolekcji do publikacji, odśwież `wdroz.ps1`.
 
 ### Pobieranie zdjęć z Commons (`-Zdjecia`)
 
@@ -240,6 +240,18 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.config\krajozbior-de
 - Porządkowanie plików (`photos:sweep`) nie jest częścią tego trybu w E4-2z: polecenie powstaje w osobnej fazie, a po `-Commit` nie uruchamia się nigdy, bo tryb `-Commit` nie ma hasła `ops` (A-B3).
 - Raport: `<data>-zdjecia.log` w folderze raportów. Pokaz (`-Target showcase`) nie zna tego trybu.
 - Nowa wersja `wdroz.ps1` (z przełącznikiem `-Zdjecia`): właściciel odświeża ją poleceniem `new-deploy-secrets.ps1 -OdswiezWdroz` (jedno odświeżenie wystarcza także dla `-Import`).
+
+**Przeliczenie obrazów podglądu linków (`-PrzeliczOg`, SEO PR-D).** Obraz podglądu zdjęcia (`/media/p/<id>/og`) ma wymiar 1200×630 (proporcja podglądu w Facebooku, Messengerze i WhatsAppie), przycięty ze zdjęcia na jego najbardziej wyrazistym fragmencie (`fit: cover`, `position: attention`; pionowe i małe zdjęcia też dają 1200×630). Nowe zdjęcia dostają taki obraz od razu. Zdjęcia pobrane wcześniej mają stary obraz (1200 px szerokości, proporcja zdjęcia), więc po wdrożeniu tej zmiany trzeba je przeliczyć jednym poleceniem (to samo `-Zdjecia`, z dodatkowym przełącznikiem):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.config\krajozbior-deploy\wdroz.ps1" -Zdjecia -PrzeliczOg [-Limit <n>]
+```
+
+- Najpierw odśwież `wdroz.ps1`: `new-deploy-secrets.ps1 -OdswiezWdroz`. Od tej wersji skrypt kończy się błędem na każdy nieznany przełącznik, ale **starsza kopia nieznanego przełącznika nie zgłasza**: po cichu go pomija i robi zwykłe pobieranie zdjęć. Jeśli w podsumowaniu nie ma linii „Obrazy podgladu”, przeliczenie się nie odbyło: odśwież `wdroz.ps1` i powtórz polecenie. Serwer musi też działać na wersji z tą zmianą (`-Commit <sha>`); starsza wersja odpowie błędem argumentów (kod 2) i nic nie zmieni.
+- Polecenie przechodzi po zdjęciach ze stanem „gotowe”, jedno naraz, i zastępuje tylko plik `og.jpg`, którego wymiar jest inny niż 1200×630. Pliki `main` i `w400` nie są ruszane, a zapis jest atomowy: przy błędzie zostaje stary obraz. Plik już przeliczony jest pomijany, więc polecenie jest bezpieczne do powtarzania, a ukończony przebieg nic nie zmienia.
+- Bez `-Limit` działa domyślny limit (300 zdjęć na przebieg). Podsumowanie mówi „Obrazy podgladu: nowe N, nieudane M”: powtarzaj polecenie, aż „nowe” spadnie do 0. Jeśli „nieudane” w kolejnych przebiegach stoi na tej samej liczbie, przeliczenie jest skończone: tych zdjęć nie da się przeliczyć (nieudane wliczają się do limitu i wracają w każdym przebiegu), a raport `<data>-zdjecia.log` przekaż agentowi do diagnozy. Wpis do dziennika operacji (`photos_fetch`) ma te liczby i `regen_og`.
+- Przełącznik uruchamia także zwykłe pobieranie zdjęć w tym samym przebiegu (czekające wiersze dostaną pliki z obrazem w nowym wymiarze). Do czasu przeliczenia strony podają wymiar 1200×630, a stary plik ma inną proporcję; Facebook tylko lekko przytnie podgląd. Adres `og:image` zdjęć ma parametr wersji (`?v=2`), więc serwisy trzymające obraz według adresu pobiorą nowy plik, a `ETag` obrazu zależy od wersji pliku, więc przeglądarka z `If-None-Match` też go dostanie. Po przeliczeniu odśwież podgląd w debuggerze udostępniania Facebooka (dane w jego pamięci podręcznej trzeba zeskrobać ponownie).
+- Raport: `<data>-zdjecia.log`. Pokaz (`-Target showcase`) nie zna tego trybu.
 
 ### Dostęp pokazowy dla jury (`-Jury`)
 

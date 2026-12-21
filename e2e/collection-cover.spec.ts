@@ -294,7 +294,7 @@ test.describe("collection cover", () => {
 
     await page.goto(`/collections/${slug}`);
 
-    const expected = `${baseURL}/media/p/${photoId}/og`;
+    const expected = `${baseURL}/media/p/${photoId}/og?v=2`;
 
     await expect(page.locator('head meta[property="og:image"]')).toHaveAttribute(
       "content",
@@ -325,7 +325,8 @@ test.describe("collection cover", () => {
       published!.placeName,
     );
 
-    const og = await request.get(`/media/p/${photoId}/og`);
+    // The address from og:image, with its version parameter, serves the same file.
+    const og = await request.get(`/media/p/${photoId}/og?v=2`);
     const bytes = await og.body();
 
     expect(og.status()).toBe(200);

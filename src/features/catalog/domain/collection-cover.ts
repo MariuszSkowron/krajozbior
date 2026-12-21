@@ -150,8 +150,15 @@ export function ogImageUrl(
     return null;
   }
 
-  return `${origin}/media/p/${cover.photoId}/og`;
+  return `${origin}/media/p/${cover.photoId}/og?v=${OG_IMAGE_VERSION}`;
 }
+
+/**
+ * Wersja adresu obrazu podglądu. Serwisy z podglądem linków (Facebook, WhatsApp) trzymają obraz
+ * według adresu, więc po zmianie formatu pliku (1200×630, SEO PR-D) podnosimy liczbę i dostają
+ * nowy adres. Trasa `/media` ignoruje zapytanie: o pliku decyduje tylko ścieżka.
+ */
+export const OG_IMAGE_VERSION = 2;
 
 /**
  * Czy zdjęcie pokazać w całości (bez przycinania): panoramy i zdjęcia pionowe, czyli proporcje

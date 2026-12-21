@@ -63,7 +63,9 @@ export const config = {
   // are recognised by a closed list of asset extensions, not by "any dot": a
   // page path may contain a dot (`/u/jan.kowalski`) and must still get
   // `private, no-store`. A new kind of public asset adds its extension here.
+  // `.json` is not on the list: only the files under `/.well-known/` (the TDM reservation) skip
+  // the proxy, so a page path that happens to end in `.json` is still a page.
   matcher: [
-    "/((?!api(?:/|$)|media/|_next/|.*\\.(?:ico|png|jpe?g|gif|svg|webp|avif|txt|xml|webmanifest|css|js|map|woff2?)$).*)",
+    "/((?!api(?:/|$)|media/|_next/|\\.well-known/.*\\.json$|.*\\.(?:ico|png|jpe?g|gif|svg|webp|avif|txt|xml|webmanifest|css|js|map|woff2?)$).*)",
   ],
 };

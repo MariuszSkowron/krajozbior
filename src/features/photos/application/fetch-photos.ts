@@ -2,6 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 
 import type { MediaStorage } from "@/features/media/application/media-storage";
 import type { FreeSpaceVerdict } from "@/features/media/domain/free-space";
+import { jpegSize } from "@/features/media/domain/jpeg-size";
+import { OG_HEIGHT, OG_LONG_SIDE } from "@/features/media/domain/limits";
 import { MediaProcessingError } from "@/features/media/domain/processing-error";
 import type { ProcessedImage } from "@/features/media/infrastructure/image-processor";
 
@@ -79,6 +81,13 @@ export async function requeueMissingFiles(
   return requeued;
 }
 
+/** Czy `og.jpg` ma już wymiar 1200×630 (plik nie do odczytania uchodzi za stary i jest zastępowany). */
+function isCurrentOgSize(og: Uint8Array): boolean {
+  const size = jpegSize(og);
+
+  return size !== null && size.width === OG_LONG_SIDE && size.height === OG_HEIGHT;
+}
+
 export type OgBackfillReport = Readonly<{
   /** Zdjęcia, które dostały nowy `og.jpg`. */
   created: number;
@@ -92,10 +101,16 @@ export type OgBackfillReport = Readonly<{
  * `--backfill-og`: jednorazowe uzupełnienie `og.jpg` dla zdjęć `ready` pobranych przed E4-3.
  * Jedno zdjęcie naraz (jeden proces potomny), każdy zapis atomowy z `fsync`; zdjęcia, które już
  * mają `og.jpg`, są pomijane, więc polecenie można powtarzać.
+ *
+ * `--regen-og` (`regenerate: true`, SEO PR-D): dodatkowo zastępuje `og.jpg` o wymiarze innym niż
+ * 1200×630 (stare 1200×748 itp.) nowym, przyciętym. Plik o poprawnym wymiarze jest pomijany, więc
+ * kolejne przebiegi z `--limit` przechodzą po całości, a ukończony przebieg nic nie zmienia.
+ * Ruszany jest tylko `og.jpg` (zapis atomowy: przy błędzie zostaje stary plik); `main` i `w400` nie.
  */
 export async function backfillOgFiles(
   deps: Pick<PhotoFetchDeps, "repository" | "storage" | "makeOg" | "checkSpace">,
   limit: number = Number.POSITIVE_INFINITY,
+  regenerate = false,
 ): Promise<OgBackfillReport> {
   let created = 0;
   let failed = 0;
@@ -107,7 +122,9 @@ export async function backfillOgFiles(
     }
 
     // `read` daje `null` także dla pliku o zerowej długości (przerwany zapis), który trzeba zastąpić.
-    if ((await deps.storage.read("place", row.storageKey, "og")) !== null) {
+    const current = await deps.storage.read("place", row.storageKey, "og");
+
+    if (current !== null && !(regenerate && !isCurrentOgSize(current))) {
       continue;
     }
 

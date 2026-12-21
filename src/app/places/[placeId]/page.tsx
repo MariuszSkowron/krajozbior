@@ -328,7 +328,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       title,
       description,
       path,
-      image: photoPreviewImage(image, cover, cover.altText),
+      image: photoPreviewImage(image, cover.altText),
     }),
   };
 }

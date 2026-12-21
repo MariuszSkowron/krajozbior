@@ -28,6 +28,10 @@ export function generateMetadata(): Metadata {
     metadataBase: new URL(siteUrl()),
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
+    // Reservation of text and data mining in a machine-readable form (TDMRep, W3C): the same as
+    // chapter 11 clause 3 of the terms and `/.well-known/tdmrep.json`. A page that sets `other`
+    // itself would replace it (shallow merge): none does, a test keeps it so.
+    other: { "tdm-reservation": "1" },
     // The preview of a link for the pages that set none of their own (legal texts, login); the
     // pages with a preview of their own replace it (shallow merge), through the same function.
     ...pageOpenGraph({ title: SITE_NAME, description: SITE_DESCRIPTION }),
