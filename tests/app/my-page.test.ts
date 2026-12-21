@@ -52,7 +52,7 @@ beforeEach(() => {
   mocks.getEmail.mockReset().mockResolvedValue("anna@example.test");
   mocks.getCreatedAt.mockReset().mockResolvedValue(new Date("2026-11-20T10:00:00.000Z"));
   mocks.getApprovedOrganizations.mockReset().mockResolvedValue([]);
-  mocks.countCards.mockReset().mockResolvedValue({ status: "ok", value: 0 });
+  mocks.countCards.mockReset().mockResolvedValue({ status: "ok", value: { total: 0, sealed: 0 } });
   mocks.getMyProfile.mockReset().mockResolvedValue({ status: "ok", value: empty });
   mocks.getMyStats
     .mockReset()
@@ -137,11 +137,51 @@ describe("profile page", () => {
 
     expect(zero).toMatch(/<dt>Karty legendarne<\/dt><dd[^>]*data-testid="stat-cards">0<\/dd>/);
 
-    mocks.countCards.mockResolvedValue({ status: "ok", value: 3 });
+    mocks.countCards.mockResolvedValue({ status: "ok", value: { total: 3, sealed: 0 } });
 
-    expect(renderToStaticMarkup(await MyPage())).toMatch(
-      /<dt>Karty legendarne<\/dt><dd[^>]*data-testid="stat-cards">3<\/dd>/,
+    // From one card on the number leads to Moje kolekcje (Q2); the name says what it counts.
+    const linked = renderToStaticMarkup(await MyPage());
+    const cell = /<dd[^>]*data-testid="stat-cards">(<a [^>]*>3<\/a>)<\/dd>/.exec(linked)?.[1] ?? "";
+
+    expect(cell).toContain('href="/my/collections#karty-legendarne"');
+    expect(cell).toContain('aria-label="Karty legendarne: 3"');
+    // Zero is no link: there is nowhere to go.
+    expect(zero).not.toContain("karty-legendarne");
+  });
+
+  it("says in the vault how many cards wait to be revealed and leads to the stash, only when some do (T-09)", async () => {
+    mocks.countCards.mockResolvedValue({ status: "ok", value: { total: 3, sealed: 2 } });
+
+    const html = renderToStaticMarkup(await MyPage());
+    const vault = html.slice(html.indexOf('data-testid="profile-vault"'), html.indexOf("<nav"));
+
+    const link = /<a [^>]*data-testid="vault-sealed"[^>]*>Do odsłonięcia: 2<\/a>/.exec(vault)?.[0];
+
+    expect(link).toContain('href="/my/stash"');
+    // The number is the main button of the panel, above the welcome card button, which is
+    // secondary (outline) then.
+    expect(link).toContain("button--primary");
+    expect(vault).toContain('data-testid="vault-link"');
+    expect(vault.indexOf('data-testid="vault-sealed"')).toBeLessThan(
+      vault.indexOf('data-testid="vault-link"'),
     );
+    expect(/<a [^>]*data-testid="vault-link"[^>]*>/.exec(vault)?.[0]).toContain("button--outline");
+
+    // All opened, no cards, an unreadable count: no link.
+    for (const counted of [
+      { status: "ok", value: { total: 3, sealed: 0 } },
+      { status: "ok", value: { total: 0, sealed: 0 } },
+      { status: "unauthenticated" },
+    ]) {
+      mocks.countCards.mockResolvedValue(counted);
+
+      expect(renderToStaticMarkup(await MyPage())).not.toContain("vault-sealed");
+    }
+
+    mocks.countCards.mockRejectedValue(new Error("db down"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    expect(renderToStaticMarkup(await MyPage())).not.toContain("vault-sealed");
   });
 
   it("leaves only the cards tile out when the count cannot be read, and logs the class only", async () => {
@@ -306,6 +346,7 @@ describe("profile page", () => {
     // The tile of legendary cards (E6-5) shows the count from its own read.
     expect(html).toMatch(/<dt>Karty legendarne<\/dt><dd[^>]*>0<\/dd>/);
     expect(html).not.toContain("stat-km-note");
+    expect(html).not.toContain("vault-sealed");
   });
 
   it("explains a zero of km: only visits on the spot of one day make a leg", async () => {

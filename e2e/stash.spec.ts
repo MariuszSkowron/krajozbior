@@ -156,7 +156,7 @@ test.describe("the stash of legendary cards", () => {
     const page = await signedInPage(browser, EXPLORER_A);
 
     await openStash(page);
-    await expect(page.getByRole("heading", { level: 2, name: "Twoje karty (2)" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Do odsłonięcia (2)" })).toBeVisible();
     await expect(page.locator('[data-state="sealed"]')).toBeVisible();
     // Nothing is announced before the action.
     await expect(page.locator("[aria-live]").filter({ hasText: "Odsłonięto" })).toHaveCount(0);
@@ -164,19 +164,27 @@ test.describe("the stash of legendary cards", () => {
     await page.getByRole("button", { name: veilName(NEW_EVENT) }).click();
 
     await expect(page.locator('[data-state="revealed"]')).toBeVisible();
-    await expect(
-      page.locator("[aria-live]").filter({ hasText: "Odsłonięto kartę:" }),
-    ).toContainText(`Odsłonięto kartę: ${NEW_EVENT}, Muzeum E2E,`);
+    // One announcement only: the visible sentence about where the card went, above the buttons.
+    await expect(page.locator("[aria-live]").filter({ hasText: "Odsłonięto kartę:" })).toHaveCount(
+      0,
+    );
+    await expect(page.locator("[aria-live]").filter({ hasText: "Karta trafiła" })).toHaveCount(1);
     await expect(page.getByRole("group", { name: `Karta legendarna: ${NEW_EVENT}` })).toBeFocused();
     await expect.poll(() => openedAt(NEW_EVENT)).not.toBeNull();
     expect(await openedAt(OLD_EVENT)).toBeNull();
 
-    // The list no longer calls the card sealed; the other one still waits.
+    // The scene says where the card went (the collection of the test cards is not public, so the
+    // way leads to Moje kolekcje), and the card leaves the list: only the other one waits.
+    await expect(page.getByText("Karta trafiła do kolekcji Kolekcja E2E.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Zobacz w Moich kolekcjach" })).toHaveAttribute(
+      "href",
+      "/my/collections#karty-legendarne",
+    );
+    await expect(page.getByRole("heading", { level: 2, name: "Do odsłonięcia (1)" })).toBeVisible();
+
     const list = page.getByRole("list").filter({ hasText: OLD_EVENT });
 
-    await expect(list.getByRole("button", { name: new RegExp(NEW_EVENT) })).not.toContainText(
-      "Do odsłonięcia",
-    );
+    await expect(list.getByRole("button", { name: new RegExp(NEW_EVENT) })).toHaveCount(0);
     await expect(list.getByRole("button", { name: new RegExp(OLD_EVENT) })).toContainText(
       "Do odsłonięcia",
     );
@@ -216,8 +224,48 @@ test.describe("the stash of legendary cards", () => {
     await page.reload();
     await waitForHydration(page);
 
-    // The scene starts with the card that still waits.
+    // The scene starts with the card that still waits; the opened one is not in the stash any more.
     await expect(page.getByRole("button", { name: veilName(OLD_EVENT) })).toBeVisible();
+    await expect(page.getByText(NEW_EVENT)).toHaveCount(0);
+
+    // After the last card the stash is the empty waiting room, with the way to Moje kolekcje.
+    await page.getByRole("button", { name: veilName(OLD_EVENT) }).click();
+    await expect.poll(() => openedAt(OLD_EVENT)).not.toBeNull();
+    await page.reload();
+    await waitForHydration(page);
+    await expect(page.getByRole("heading", { name: "Nie masz kart do odsłonięcia" })).toBeVisible();
+    await expect(
+      page.getByRole("main").getByRole("link", { name: "Moje kolekcje" }),
+    ).toHaveAttribute("href", "/my/collections#karty-legendarne");
+    // The opened cards are in Moje kolekcje.
+    await page.goto("/my/collections");
+    await expect(page.getByText(NEW_EVENT).first()).toBeVisible();
+    await page.context().close();
+  });
+
+  test("a veil of one card leads to the stash on that card (R26), and the profile counts what waits", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, EXPLORER_A);
+    const [{ id }] = await adminQuery<{ id: string }>(
+      `select id from public.legendary_cards where event_name = $1`,
+      [OLD_EVENT],
+    );
+
+    // Not the newest card, yet the scene starts with it.
+    await page.goto(`/my/stash?karta=${id}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Skrytka" })).toBeVisible();
+    await waitForHydration(page);
+    await expect(page.getByRole("group", { name: `Karta: ${OLD_EVENT}` })).toBeVisible();
+
+    // The profile: the link "Do odsłonięcia: 2" leads to the stash, the number to Moje kolekcje.
+    await page.goto("/my");
+    await expect(page.getByTestId("vault-sealed")).toHaveText("Do odsłonięcia: 2");
+    await expect(page.getByTestId("vault-sealed")).toHaveAttribute("href", "/my/stash");
+    await expect(page.getByTestId("stat-cards").getByRole("link")).toHaveAttribute(
+      "href",
+      "/my/collections#karty-legendarne",
+    );
     await page.context().close();
   });
 
@@ -226,12 +274,20 @@ test.describe("the stash of legendary cards", () => {
 
     await page.route("**/api/me/cards/*/open", (route) => route.fulfill({ status: 503, json: {} }));
     await openStash(page);
+    // Region ogłoszeń sceny ma zostać tym samym elementem: czytnik ekranu ogłasza zmianę tekstu
+    // w istniejącym regionie, a nie region wstawiony od razu z tekstem.
+    await page.locator('[aria-live="polite"]').evaluate((node) => {
+      node.dataset.m = "1";
+    });
     await page.getByRole("button", { name: veilName(NEW_EVENT) }).click();
     await expect(
       page.getByText(
         "Nie udało się zapisać odsłonięcia. Karta nadal czeka w skrytce. Spróbuj odsłonić ją jeszcze raz.",
       ),
     ).toBeVisible();
+    await expect(page.locator('[aria-live="polite"][data-m="1"]')).toContainText(
+      "Nie udało się zapisać odsłonięcia",
+    );
     expect(await openedAt(NEW_EVENT)).toBeNull();
     await page.context().close();
   });

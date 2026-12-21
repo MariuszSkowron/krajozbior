@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { PlaceCover } from "@/features/catalog/application/catalog-types";
+import { publishedCollection } from "@/features/catalog/infrastructure/public-visibility";
 
 import type { CardsRepository, PublicPlaceOfCard, StashCardRow } from "../application/cards-types";
 import type { CardCategory } from "@/features/events/domain/card-category";
@@ -62,15 +63,58 @@ export const postgresCardsRepository: CardsRepository = {
     return rows.map(toStashCardRow);
   },
 
+  async listSealedCards(tx, limit) {
+    const rows = await tx.em.execute<(CardRow & { collectionId: string | null })[]>(
+      `select id, event_name as "eventName", collection_title as "collectionTitle",
+              place_name as "placeName", card_category as category,
+              granted_at as "grantedAt", opened_at as "openedAt", place_id as "placeId",
+              collection_id as "collectionId"
+         from public.legendary_cards
+        where user_id = app_current_user_id() and opened_at is null
+        order by granted_at desc, id
+        limit ?`,
+      [limit],
+    );
+
+    return rows.map((row) => ({ ...toStashCardRow(row), collectionId: row.collectionId }));
+  },
+
   async countCards(tx) {
-    // Only the number leaves the database: no date, no place, no event (E6-Q17).
-    const rows = await tx.em.execute<{ count: string }[]>(
-      `select count(*)::text as count
+    // Only numbers leave the database: no date, no place, no event (E6-Q17).
+    const rows = await tx.em.execute<{ total: string; sealed: string }[]>(
+      `select count(*)::text as total, (count(*) filter (where opened_at is null))::text as sealed
          from public.legendary_cards
         where user_id = app_current_user_id()`,
     );
 
-    return Number(rows[0]?.count ?? 0);
+    return { total: Number(rows[0]?.total ?? 0), sealed: Number(rows[0]?.sealed ?? 0) };
+  },
+
+  async findPublicCollections(tx, collectionIds) {
+    // Guest context: the address of a collection that a guest can open (published collection of
+    // an approved organization). The slug of a public collection is public.
+    const rows = await tx.em.execute<{ id: string; slug: string }[]>(
+      `select c.id, c.slug
+         from public.collections c
+         join public.organizations o on o.id = c.organization_id
+        where c.id = any(array[?]::uuid[]) and ${publishedCollection}`,
+      [collectionIds],
+    );
+
+    return new Map(rows.map((row) => [row.id, row.slug]));
+  },
+
+  async listHeldEventIds(tx, eventIds) {
+    // Only identifiers of the input come back, and only for the own cards: `= any(...)` leaves out
+    // a card whose event is gone (`event_id` is null).
+    const rows = await tx.em.execute<{ eventId: string }[]>(
+      `select distinct event_id as "eventId"
+         from public.legendary_cards
+        where user_id = app_current_user_id() and event_id = any(array[?]::uuid[])`,
+      [eventIds],
+    );
+
+    return rows.map((row) => row.eventId);
   },
 
   async findPublicPlaces(tx, placeIds) {

@@ -15,6 +15,13 @@ export const MAX_EVENT_PLACES = MAX_PLACES_PER_COLLECTION;
  */
 export const EVENT_PLACES_BODY_MAX_BYTES = 32 * 1024;
 
+/**
+ * The public reading shows at most this many cancelled events next to the announced ones (D-W11-10):
+ * the nearest one. Announced events always come first, so no number of cancelled events can push
+ * an announced event out of a bar list.
+ */
+export const CANCELLED_BARS_LIMIT = 1;
+
 /** Events are given and shown in Polish time (E6-Q6). */
 export const EVENT_TIME_ZONE = "Europe/Warsaw";
 

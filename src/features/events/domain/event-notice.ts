@@ -15,8 +15,35 @@ export const EVENT_BAR_LABEL_NO_CARD = "Wydarzenie";
 export const EVENT_CANCELLED_LABEL = "Wydarzenie odwołane";
 /** Said only while `EVENTS_ANNOUNCE_ENABLED` is on (E6-Q15). */
 export const EVENT_CARD_SENTENCE = "Wizyta na miejscu w tym czasie daje kartę legendarną.";
+/** One card per person and event (P-2, T-05): follows the sentence about the card. */
+export const EVENT_ONE_CARD_SENTENCE = "Jedna karta na osobę.";
+/** To the owner of the card of the event, instead of the sentences about the card (P-2, T-03). */
+export const EVENT_HELD_SENTENCE = "Masz już kartę z tego wydarzenia.";
+/** The link after `EVENT_HELD_SENTENCE` (T-03). */
+export const EVENT_HELD_LINK_LABEL = "Zobacz kartę";
+/** No place of the collection gives the card today (T-04). */
+export const EVENT_NO_CARD_PLACE_SENTENCE = "Dziś żadne miejsce tej kolekcji nie daje karty.";
+/** The mark on the tile of a place that gives the card of the leading event (T-08). */
+export const EVENT_PLACE_CARD_MARK = "Daje kartę";
+
+/**
+ * Only some places of the collection give the card (T-01 for the leading event, T-02 for another
+ * announced one): the number says how many, the leading bar also points at the marked tiles.
+ */
+export function eventCardPlacesSentence(count: number, total: number, leading: boolean): string {
+  if (count === 1) {
+    return leading
+      ? "Kartę legendarną daje tylko jedno miejsce tej kolekcji, oznaczone niżej."
+      : "Kartę legendarną daje tylko jedno miejsce tej kolekcji.";
+  }
+
+  return leading
+    ? `Kartę legendarną dają tylko oznaczone niżej miejsca: ${count} z ${total}.`
+    : `Kartę legendarną dają tylko wybrane miejsca tej kolekcji: ${count} z ${total}.`;
+}
+
 /** For a window that covers both night and day hours; follows the sentence about the card. */
-export const EVENT_DAYLIGHT_SENTENCE = "Kartę dostaniesz za wizytę o dowolnej porze w tym czasie.";
+export const EVENT_DAYLIGHT_SENTENCE = "Kartę dostaniesz też za dnia, w godzinach wydarzenia.";
 /** The constant safety sentence of an event whose window touches 22:00-06:00 (E6-Q16). */
 export const EVENT_NIGHT_SENTENCE =
   "Wydarzenie obejmuje godziny nocne. Odwiedzaj tylko miejsca otwarte dla zwiedzających i nie wchodź na teren zamknięty.";
@@ -30,7 +57,7 @@ export const EVENT_GUEST_SIGNUP_SENTENCE =
   "Załóż konto przed wydarzeniem, żeby od razu potwierdzić wizytę.";
 /** To a signed-in explorer on the home page (E6-Q12); no word that assumes the gender. */
 export const EVENT_STAY_SIGNED_IN_SENTENCE =
-  "Zaloguj się ponownie w tygodniu przed wydarzeniem, a wizytę potwierdzisz bez czekania na kod.";
+  "Przed wydarzeniem zaloguj się ponownie: na miejscu nie poczekasz na kod z e-maila.";
 
 export const HOME_EVENTS_HEADING = "Wydarzenia w Twoich kolekcjach";
 
@@ -52,6 +79,26 @@ export type PublicEvent = Readonly<{
   status: PublicEventStatus;
 }>;
 
+/**
+ * An event of the collection page (D-W11-1, D-W11-2). Only an announced event of a published
+ * collection carries the description and `cardPlaceIds`: the places of the collection that give
+ * its card (in the scope, still in the collection, not marked). A cancelled event carries neither
+ * (it gives no card and shows no description).
+ */
+export type CollectionEvent = PublicEvent &
+  Readonly<{
+    scope: "all_places" | "selected_places" | null;
+    description: string | null;
+    cardPlaceIds: readonly string[] | null;
+  }>;
+
+/** A place of the collection page as the card marks need it. */
+export type CardPlace = Readonly<{
+  id: string;
+  /** The last day of the closure ("YYYY-MM-DD", Polish day) when the place is closed today. */
+  closedUntil: string | null;
+}>;
+
 export type EventAudience = "guest" | "signed_in" | "unknown";
 
 export type EventNoticeContext = Readonly<{
@@ -66,9 +113,29 @@ export type EventBarModel = Readonly<{
   label: string;
   name: string;
   when: string;
+  /** The text of the curator under the name and the time (P-4); only an announced event has it. */
+  description: string | null;
   /** Own sentences, in the order they are shown. */
   lines: readonly string[];
+  /**
+   * The explorer has the card of this event: the first line is `EVENT_HELD_SENTENCE` and the page
+   * adds the link `EVENT_HELD_LINK_LABEL` after it (D-W11-6).
+   */
+  held: boolean;
   cancelled: boolean;
+}>;
+
+/**
+ * How many places of the collection give the card of an event: `matching` of `total`. `leading`
+ * is the first announced event of the page (D-W11-3): only its bar points at the marked tiles.
+ */
+type CardPlaceCount = Readonly<{ matching: number; total: number; leading: boolean }>;
+
+type BarOptions = Readonly<{
+  description?: string | null;
+  held?: boolean;
+  /** Absent on the place page and when the places are unknown: the plain sentence about a visit. */
+  count?: CardPlaceCount | null;
 }>;
 
 const dayFormat = (withYear: boolean) =>
@@ -128,6 +195,7 @@ export function isInAnnounceHorizon(window: EventWindow, now: Date): boolean {
 export function eventBarModel(
   event: PublicEvent,
   context: EventNoticeContext,
+  options: BarOptions = {},
 ): EventBarModel | null {
   const phase = eventPhase(event, context.now);
 
@@ -142,17 +210,38 @@ export function eventBarModel(
   };
 
   if (event.status === "cancelled") {
-    return { ...base, label: EVENT_CANCELLED_LABEL, lines: [], cancelled: true };
+    return {
+      ...base,
+      label: EVENT_CANCELLED_LABEL,
+      description: null,
+      lines: [],
+      held: false,
+      cancelled: true,
+    };
   }
 
   const lines: string[] = [];
   const night = coversNight(event);
+  // The sentences about the card (and the state of its owner) are said only with the switch on.
+  const held = context.announceEnabled && options.held === true;
+  const count = options.count ?? null;
 
-  if (context.announceEnabled) {
-    lines.push(EVENT_CARD_SENTENCE);
+  if (held) {
+    lines.push(EVENT_HELD_SENTENCE);
+  } else if (context.announceEnabled) {
+    if (count !== null && count.matching === 0) {
+      lines.push(EVENT_NO_CARD_PLACE_SENTENCE);
+    } else {
+      lines.push(
+        count === null || count.matching >= count.total
+          ? EVENT_CARD_SENTENCE
+          : eventCardPlacesSentence(count.matching, count.total, count.leading),
+        EVENT_ONE_CARD_SENTENCE,
+      );
 
-    if (night && coversDaytime(event)) {
-      lines.push(EVENT_DAYLIGHT_SENTENCE);
+      if (night && coversDaytime(event)) {
+        lines.push(EVENT_DAYLIGHT_SENTENCE);
+      }
     }
   }
 
@@ -171,9 +260,42 @@ export function eventBarModel(
   return {
     ...base,
     label: context.announceEnabled ? EVENT_BAR_LABEL : EVENT_BAR_LABEL_NO_CARD,
+    description: options.description ?? null,
     lines,
+    held,
     cancelled: false,
   };
+}
+
+/** "YYYY-MM-DD" of an instant on the Polish clock. */
+function warsawDayOf(instant: Date): string {
+  const wall = toWarsawWallTime(instant);
+
+  return `${wall.year}-${String(wall.month).padStart(2, "0")}-${String(wall.day).padStart(2, "0")}`;
+}
+
+/**
+ * Whether a place gives the card of an announced event that runs or has not started (D1a): not
+ * while the place is closed today and the event runs, and not when the closure lasts to the day
+ * of the start or later. `closedUntil` is the last day of a closure that lasts today. Shared by
+ * the place page and the collection page, so the two cannot drift apart.
+ */
+export function givesCardDuring(
+  event: EventWindow,
+  closedUntil: string | null,
+  now: Date,
+): boolean {
+  if (closedUntil === null) {
+    return true;
+  }
+
+  const phase = eventPhase(event, now);
+
+  if (phase === "running") {
+    return false;
+  }
+
+  return phase === "upcoming" ? closedUntil < warsawDayOf(event.startsAt) : true;
 }
 
 export type PlaceEvent = PublicEvent & Readonly<{ includesPlace: boolean }>;
@@ -198,6 +320,8 @@ export function placeEventNotice(
     /** The last day of the closure ("YYYY-MM-DD", Polish day) when the place is closed today. */
     closedUntil?: string | null;
     events: readonly PlaceEvent[];
+    /** Ids of the events whose card the signed-in explorer has (P-2): their bar says so. */
+    held?: ReadonlySet<string>;
   }>,
   context: EventNoticeContext,
 ): PlaceEventNotice {
@@ -207,16 +331,11 @@ export function placeEventNotice(
   if (marked || closedUntil !== null) {
     const announced = place.events.filter((event) => event.status === "announced");
     const running = announced.some((event) => eventPhase(event, context.now) === "running");
-    const closedAtStart = announced.some((event) => {
-      if (eventPhase(event, context.now) !== "upcoming") {
-        return false;
-      }
-
-      const start = toWarsawWallTime(event.startsAt);
-      const startDay = `${start.year}-${String(start.month).padStart(2, "0")}-${String(start.day).padStart(2, "0")}`;
-
-      return closedUntil !== null && closedUntil >= startDay;
-    });
+    const closedAtStart = announced.some(
+      (event) =>
+        eventPhase(event, context.now) === "upcoming" &&
+        !givesCardDuring(event, closedUntil, context.now),
+    );
 
     if (marked) {
       return running && context.announceEnabled
@@ -235,22 +354,89 @@ export function placeEventNotice(
 
   const bars = place.events
     .filter((event) => event.includesPlace)
-    .map((event) => eventBarModel(event, context))
+    .map((event) => eventBarModel(event, context, { held: place.held?.has(event.id) === true }))
     .filter((bar): bar is EventBarModel => bar !== null)
     .slice(0, EVENT_BARS_LIMIT);
 
   return bars.length === 0 ? { kind: "none" } : { kind: "bars", bars };
 }
 
-/** The bars of a collection page. */
+/** The announced events of a collection page that have not ended, in the order of the page. */
+function liveAnnounced(events: readonly CollectionEvent[], now: Date): readonly CollectionEvent[] {
+  return events.filter(
+    (event) => event.status === "announced" && eventPhase(event, now) !== "ended",
+  );
+}
+
+/** The places of the page that give the card of the event (D-W11-2, R4), by their ids. */
+function cardPlacesOf(
+  event: CollectionEvent,
+  places: readonly CardPlace[],
+  now: Date,
+): readonly string[] | null {
+  if (event.cardPlaceIds === null) {
+    return null;
+  }
+
+  const inScope = new Set(event.cardPlaceIds);
+
+  return places
+    .filter((place) => inScope.has(place.id) && givesCardDuring(event, place.closedUntil, now))
+    .map((place) => place.id);
+}
+
+/**
+ * The bars of a collection page. `places` are all the places the page lists (M); `held` are the
+ * events whose card the signed-in explorer has. A bar says how many places give the card when only
+ * some do (R2, Q1): with any scope, and also when no place does.
+ */
 export function collectionEventBars(
-  events: readonly PublicEvent[],
+  events: readonly CollectionEvent[],
   context: EventNoticeContext,
+  extra: Readonly<{ held?: ReadonlySet<string>; places?: readonly CardPlace[] }> = {},
 ): readonly EventBarModel[] {
+  const leading = liveAnnounced(events, context.now)[0];
+  const places = extra.places ?? null;
+
   return events
-    .map((event) => eventBarModel(event, context))
+    .map((event) => {
+      const matching = places === null ? null : cardPlacesOf(event, places, context.now);
+
+      return eventBarModel(event, context, {
+        description: event.status === "announced" ? event.description : null,
+        held: extra.held?.has(event.id) === true,
+        count:
+          places === null || matching === null
+            ? null
+            : { matching: matching.length, total: places.length, leading: event === leading },
+      });
+    })
     .filter((bar): bar is EventBarModel => bar !== null)
     .slice(0, EVENT_BARS_LIMIT);
+}
+
+/**
+ * The places whose tile says "Daje kartę" (P-1, D-W11-3): those that give the card of the leading
+ * event, and only when that is a part of the page (N < M, with any scope) and the explorer does
+ * not hold that card yet. Empty with the card switch off.
+ */
+export function collectionCardPlaceIds(
+  events: readonly CollectionEvent[],
+  places: readonly CardPlace[],
+  context: EventNoticeContext,
+  held: ReadonlySet<string> = new Set(),
+): ReadonlySet<string> {
+  const leading = liveAnnounced(events, context.now)[0];
+
+  if (!context.announceEnabled || leading === undefined || held.has(leading.id)) {
+    return new Set();
+  }
+
+  const matching = cardPlacesOf(leading, places, context.now);
+
+  return matching === null || matching.length === 0 || matching.length >= places.length
+    ? new Set()
+    : new Set(matching);
 }
 
 export type HomeEventItem = Readonly<{

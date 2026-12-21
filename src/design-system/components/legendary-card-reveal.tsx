@@ -48,8 +48,14 @@ export function LegendaryCardReveal({
   actions,
   motion = "auto",
   kicker = "Skrytka",
+  statusText,
+  resetToken = 0,
 }: Readonly<{
   card: LegendaryCardContent;
+  /** Zmiana wartości zakrywa kartę z powrotem (np. po nieudanym zapisie), bez ponownego montowania sceny: region `aria-live` zostaje tym samym elementem. */
+  resetToken?: number;
+  /** Widoczne zdanie nad przyciskami, ogłaszane zamiast ukrytego „Odsłonięto kartę…” (pusty tekst: region stoi pusty). */
+  statusText?: string;
   /** Mały napis nad nagłówkiem; `null` go pomija (ekran, który sam jest „Skrytką”, nie powtarza nazwy). */
   kicker?: string | null;
   initialState?: "sealed" | "revealed";
@@ -75,6 +81,17 @@ export function LegendaryCardReveal({
       cardRef.current?.focus();
     }
   }, [revealed]);
+
+  // Powrót pod zasłonę na żądanie ekranu (zmiana `resetToken`); pierwszy przebieg niczego nie zmienia.
+  const lastReset = useRef(resetToken);
+  useEffect(() => {
+    if (lastReset.current === resetToken) return;
+    lastReset.current = resetToken;
+    focusPending.current = false;
+    setRevealed(false);
+    setPlaying(false);
+    setAnnouncement("");
+  }, [resetToken]);
 
   useEffect(() => {
     if (!playing) return;
@@ -196,8 +213,15 @@ export function LegendaryCardReveal({
         </p>
       )}
 
-      <div className={styles.live} aria-live="polite" aria-atomic="true">
-        {announcement}
+      {/* Jeden region ogłoszeń, stały w drzewie od początku. Bez `statusText` jest ukryty i mówi
+          własne „Odsłonięto kartę…”; z `statusText` ekran dostarcza jedyne, widoczne zdanie nad
+          przyciskami, a komponent nie dokłada drugiego ogłoszenia. */}
+      <div
+        className={statusText === undefined ? styles.live : styles.status}
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {statusText === undefined ? announcement : statusText}
       </div>
 
       {revealed && actions ? <div className={styles.actions}>{actions}</div> : null}

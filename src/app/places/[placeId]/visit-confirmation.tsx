@@ -458,7 +458,7 @@ export function VisitConfirmation({
                 {state.stashLink === true ? (
                   <p className={styles.cardLine}>
                     <Link href={STASH_PATH} data-testid="visit-stash-link">
-                      {STASH_TEXTS.visitLink}
+                      {STASH_TEXTS.revealInStash}
                     </Link>
                   </p>
                 ) : null}

@@ -1,4 +1,5 @@
 import { isUuid } from "@/features/catalog/domain/uuid";
+import { EVENT_BARS_LIMIT } from "@/features/events/domain/event-notice";
 import {
   AuthenticationRequiredError,
   requireActor,
@@ -6,7 +7,16 @@ import {
 } from "@/features/identity/domain/actor";
 
 import { CARD_OPEN_ACTION, MAX_CARDS_LISTED, cardOpenLimit } from "../domain/limits";
-import type { CardsDeps, CardsOutcome, Stash, StashCard, StashCardRow } from "./cards-types";
+import type {
+  CardCounts,
+  CardsDeps,
+  CardsOutcome,
+  PublicPlaceOfCard,
+  SealedStash,
+  Stash,
+  StashCard,
+  StashCardRow,
+} from "./cards-types";
 
 // The stash of legendary cards (E6-4; class PRIV, docs/data-isolation.md). Every use case takes
 // the actor from the session and never a user id: the owner of a row is app_current_user_id() in
@@ -97,13 +107,70 @@ export async function listMyCardsOfCollection(
 }
 
 /**
- * The number of the actor's own cards for the profile tile (E6-Q17): only the number, never the
- * list, a date or a place. It is `0` for an explorer without cards (the tile shows "0").
+ * The cards that wait in the stash (Q2, D-W11-11, D-W11-12): the actor's own cards that are still
+ * sealed, newest first, at most MAX_CARDS_LISTED. Each carries the address of the collection it
+ * came from while that collection is public (read as a guest, in one context with the places), so
+ * the scene can lead to it after the card is revealed.
+ */
+export async function listMySealedCards(
+  actor: Actor | null,
+  deps: CardsDeps,
+): Promise<CardsOutcome<SealedStash>> {
+  const admitted = await admit(actor, deps, { counted: false });
+
+  if ("refusal" in admitted) {
+    return admitted.refusal;
+  }
+
+  const rows = await deps.withUserContext(admitted.actor, (tx) =>
+    deps.repository.listSealedCards(tx, MAX_CARDS_LISTED + 1),
+  );
+  const listed = rows.slice(0, MAX_CARDS_LISTED);
+  const placeIds = [
+    ...new Set(listed.flatMap((row) => (row.placeId === null ? [] : [row.placeId]))),
+  ];
+  const collectionIds = [
+    ...new Set(listed.flatMap((row) => (row.collectionId === null ? [] : [row.collectionId]))),
+  ];
+  // One guest context for both: what a guest may open is public, the rights of the actor do not
+  // widen it.
+  const [publicPlaces, publicCollections] = await deps.withGuestContext(async (tx) => [
+    placeIds.length === 0
+      ? new Map<string, PublicPlaceOfCard>()
+      : await deps.repository.findPublicPlaces(tx, placeIds),
+    collectionIds.length === 0
+      ? new Map<string, string>()
+      : await deps.repository.findPublicCollections(tx, collectionIds),
+  ]);
+
+  return {
+    status: "ok",
+    value: {
+      truncated: rows.length > MAX_CARDS_LISTED,
+      cards: listed.map(({ collectionId, ...row }) => {
+        const place = row.placeId === null ? undefined : publicPlaces.get(row.placeId);
+
+        return {
+          ...row,
+          placeId: place === undefined ? null : row.placeId,
+          cover: place?.cover ?? null,
+          collectionSlug:
+            collectionId === null ? null : (publicCollections.get(collectionId) ?? null),
+        };
+      }),
+    },
+  };
+}
+
+/**
+ * The numbers of the actor's own cards for the profile (E6-Q17, D-W11-13): how many cards, and how
+ * many are still sealed. Only numbers, never the list, a date or a place. Both are `0` for an
+ * explorer without cards (the tile shows "0").
  */
 export async function countMyCards(
   actor: Actor | null,
   deps: CardsDeps,
-): Promise<CardsOutcome<number>> {
+): Promise<CardsOutcome<CardCounts>> {
   const admitted = await admit(actor, deps, { counted: false });
 
   if ("refusal" in admitted) {
@@ -113,6 +180,44 @@ export async function countMyCards(
   const count = await deps.withUserContext(admitted.actor, (tx) => deps.repository.countCards(tx));
 
   return { status: "ok", value: count };
+}
+
+/**
+ * Which of the given events the actor has a card of (P-2, D-W11-4): a set that is a subset of the
+ * input. For the bars of the collection and the place page, so at most EVENT_BARS_LIMIT events
+ * (more is a mistake of the caller: `RangeError`, no query). Identifiers that are not UUIDs are
+ * left out; nothing valid means no query. Nothing about the cards of others is read.
+ */
+export async function listMyHeldEventIds(
+  actor: Actor | null,
+  eventIds: readonly string[],
+  deps: CardsDeps,
+): Promise<CardsOutcome<ReadonlySet<string>>> {
+  const admitted = await admit(actor, deps, { counted: false });
+
+  if ("refusal" in admitted) {
+    return admitted.refusal;
+  }
+
+  const unique = [...new Set(eventIds)];
+
+  if (unique.length > EVENT_BARS_LIMIT) {
+    throw new RangeError(`At most ${EVENT_BARS_LIMIT} events may be asked about`);
+  }
+
+  const valid = unique.filter(isUuid);
+
+  if (valid.length === 0) {
+    return { status: "ok", value: new Set() };
+  }
+
+  const held = await deps.withUserContext(admitted.actor, (tx) =>
+    deps.repository.listHeldEventIds(tx, valid),
+  );
+  const asked = new Set(valid);
+
+  // The repository answers from the database; keep the guarantee "a subset of the input" here too.
+  return { status: "ok", value: new Set(held.filter((id) => asked.has(id))) };
 }
 
 async function withPublicPlaces(

@@ -27,6 +27,23 @@ describe("PlaceTile (kafelek miejsca w kolekcji)", () => {
     expect(html).toContain(">Pęzino, woj. zachodniopomorskie<");
   });
 
+  it("says in text that the place gives the card of the event, next to the legendary mark (P-1)", () => {
+    const html = render({ place: { ...place, eventCard: true, legendaryCard: true } });
+
+    expect(html).toMatch(
+      /<span class="[^"]*legendaryMark[^"]*" data-testid="place-event-card-mark">Daje kartę<\/span>/,
+    );
+    expect(html).toContain('data-testid="place-legendary-mark"');
+    expect(html.indexOf("place-legendary-mark")).toBeLessThan(
+      html.indexOf("place-event-card-mark"),
+    );
+  });
+
+  it("has no mark about the card of an event without the flag", () => {
+    expect(render({ place: { ...place, eventCard: false } })).not.toContain("Daje kartę");
+    expect(render()).not.toContain("place-event-card-mark");
+  });
+
   it("gives a guest no state, no badge and no dimming", () => {
     const html = render({ state: null });
 

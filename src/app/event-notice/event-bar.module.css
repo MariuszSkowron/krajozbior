@@ -38,6 +38,15 @@
   font-size: var(--font-size-md);
 }
 
+/* Opis kuratora (P-4): zwykły tekst, podziały wierszy zostają, długi ciąg bez spacji się łamie. */
+.description {
+  max-width: 40rem;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 .line {
   max-width: 40rem;
   color: var(--color-text-secondary);

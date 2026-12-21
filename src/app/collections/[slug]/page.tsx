@@ -17,8 +17,8 @@ import {
   listRelatedCollections,
 } from "@/features/catalog/application/public-catalog";
 import { SAVE_INTENT_PARAM, SAVE_INTENT_VALUE } from "@/features/album/domain/save-intent";
-import { listMyCardsOfCollection } from "@/features/cards/application/cards";
-import { CARDS_IN_COLLECTION_TEXTS } from "@/features/cards/domain/stash-texts";
+import { listMyCardsOfCollection, listMyHeldEventIds } from "@/features/cards/application/cards";
+import { CARDS_IN_COLLECTION_TEXTS, MY_CARDS_PATH } from "@/features/cards/domain/stash-texts";
 import { getCardsDeps } from "@/features/cards/infrastructure/cards-deps";
 import { toCardView, type CardView } from "@/features/cards/ui/card-view";
 import { CardsShelf } from "@/features/cards/ui/cards-shelf";
@@ -43,7 +43,13 @@ import {
 } from "@/features/catalog/domain/collection-cover";
 import { closedUntil } from "@/features/catalog/domain/place-availability";
 import { listCollectionEvents } from "@/features/events/application/public-events";
-import { collectionEventBars, type EventAudience } from "@/features/events/domain/event-notice";
+import {
+  collectionCardPlaceIds,
+  collectionEventBars,
+  type CardPlace,
+  type CollectionEvent,
+  type EventAudience,
+} from "@/features/events/domain/event-notice";
 import { getEventsReadDeps } from "@/features/events/infrastructure/events-read-deps";
 import { isEventsAnnounceEnabled } from "@/lib/config/env";
 import { pageOpenGraph, photoPreviewImage, SITE_DESCRIPTION } from "@/lib/seo/page-metadata";
@@ -167,19 +173,54 @@ function startEventsRead(collectionId: string) {
   });
 }
 
+// Which of the shown events the signed-in explorer has a card of (P-2; class PRIV, read in the
+// context of the owner). Only with the card switch on: the state of the owner is part of the
+// promise of a card. Its own `try/catch`: a failed read shows the bar as for a person without the
+// card (R8). At most `EVENT_BARS_LIMIT` events come from the read, so the limit cannot be hit.
+async function loadHeldEvents(
+  actor: Actor | null,
+  events: readonly CollectionEvent[],
+): Promise<ReadonlySet<string>> {
+  const ids = events.filter((event) => event.status === "announced").map((event) => event.id);
+
+  if (actor === null || ids.length === 0 || !isEventsAnnounceEnabled()) {
+    return new Set();
+  }
+
+  try {
+    const answer = await listMyHeldEventIds(actor, ids, getCardsDeps());
+
+    return answer.status === "ok" ? answer.value : new Set();
+  } catch (error) {
+    logReadFailure("Collection held events read", error);
+
+    return new Set();
+  }
+}
+
+// The bars and the places whose tile says "Daje kartę" come from one reading of the events: the
+// number "N z M" and the marks cannot disagree. `places` are all the places of the collection (M),
+// not only the ones the filter shows; `held` are the events whose card the explorer has.
 async function loadEventBars(
   eventsRead: ReturnType<typeof startEventsRead>,
   audience: EventAudience,
+  places: readonly CardPlace[],
+  actor: Actor | null,
 ) {
   const events = await eventsRead;
 
-  return events === null
-    ? []
-    : collectionEventBars(events, {
-        now: new Date(),
-        announceEnabled: isEventsAnnounceEnabled(),
-        audience,
-      });
+  if (events === null) {
+    return { bars: [], cardPlaceIds: new Set<string>() };
+  }
+
+  const held = await loadHeldEvents(actor, events);
+
+  const context = { now: new Date(), announceEnabled: isEventsAnnounceEnabled(), audience };
+
+  return {
+    bars: collectionEventBars(events, context, { places, held }),
+    cardPlaceIds: collectionCardPlaceIds(events, places, context, held),
+  };
 }
 
 // The second layer: collections of the other kind that share places with this one (a land and
@@ -294,10 +335,23 @@ export default async function CollectionPage({
   const eventsRead = startEventsRead(collection.id);
   const album = await loadAlbum(collection.id, collection.slug);
   const related = await loadRelated(collection);
-  const eventBars = await loadEventBars(
+  const today = warsawToday(new Date());
+  const eventPlaces: CardPlace[] = collection.places.map((place) => ({
+    id: place.id,
+    closedUntil: closedUntil(place.unavailableUntil, today),
+  }));
+  const { bars: eventBars, cardPlaceIds: eventCardPlaceIds } = await loadEventBars(
     eventsRead,
     album.kind === "guest" ? "guest" : album.kind === "explorer" ? "signed_in" : "unknown",
+    eventPlaces,
+    album.kind === "explorer" ? album.actor : null,
   );
+  // The card of the owner is on this page when the section "Twoje karty" is (an unsealed or sealed
+  // card both appear there); when the read of the cards failed, the way leads to "Moje kolekcje".
+  const heldHref =
+    album.kind === "explorer" && album.cards !== null && album.cards.length > 0
+      ? "#twoje-karty"
+      : MY_CARDS_PATH;
   const relatedProgress: RelatedProgress =
     collection.kind === "land" && album.kind === "explorer"
       ? await loadRelatedProgress(album.actor, related)
@@ -320,7 +374,6 @@ export default async function CollectionPage({
       ? album.cards.flatMap((card) => (card.placeId === null ? [] : [card.placeId]))
       : [],
   );
-  const today = warsawToday(new Date());
   const counts =
     kinds === null
       ? null
@@ -414,7 +467,7 @@ export default async function CollectionPage({
           </p>
         ) : null}
       </div>
-      <EventBars bars={eventBars} />
+      <EventBars bars={eventBars} heldHref={heldHref} />
       {/* Karty widzi wyłącznie ich właściciel (PRIV): sekcja jest tylko w widoku odkrywcy i tylko
           gdy ma tu co najmniej jedną kartę. Ten sam warunek ma znak „Karta legendarna” na
           kafelku miejsca (`legendaryPlaceIds`, E6-S4). */}
@@ -528,6 +581,7 @@ export default async function CollectionPage({
                       closedUntil: closedUntil(place.unavailableUntil, today),
                       kind: kinds.get(place.id) ?? null,
                       legendaryCard: legendaryPlaceIds.has(place.id),
+                      eventCard: eventCardPlaceIds.has(place.id),
                     }))}
                   />
                 ) : (
@@ -539,6 +593,7 @@ export default async function CollectionPage({
                           ...place,
                           closedUntil: closedUntil(place.unavailableUntil, today),
                           legendaryCard: legendaryPlaceIds.has(place.id),
+                          eventCard: eventCardPlaceIds.has(place.id),
                         }}
                         state={null}
                       />

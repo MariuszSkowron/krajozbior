@@ -115,6 +115,9 @@ test.describe("statistics on the profile", () => {
     await expect(stats.getByText("Km w trasie", { exact: true })).toBeVisible();
     await expect(stats.getByTestId("stat-cards")).toHaveText("0");
     await expect(stats.getByText("Karty legendarne", { exact: true })).toBeVisible();
+    // Zero cards: the number is no link, and nothing waits in the stash.
+    await expect(stats.getByTestId("stat-cards").getByRole("link")).toHaveCount(0);
+    await expect(page.getByTestId("vault-sealed")).toHaveCount(0);
 
     await page.context().close();
   });
