@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { jsonLdOf, withoutJsonLd } from "../support/json-ld-html";
+
 const mocks = vi.hoisted(() => ({
   getActor: vi.fn(),
   getHomeAlbum: vi.fn(),
@@ -90,8 +92,13 @@ const id = "11111111-1111-4111-8111-111111111111";
 
 type Search = Record<string, string | string[] | undefined>;
 
-async function render(search: Search = {}): Promise<string> {
+async function renderRaw(search: Search = {}): Promise<string> {
   return renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve(search) }));
+}
+
+// The visible markup: the structured data (SEO PR-C) repeats the slogan and is checked on its own.
+async function render(search: Search = {}): Promise<string> {
+  return withoutJsonLd(await renderRaw(search));
 }
 
 const discover = [
@@ -200,6 +207,17 @@ beforeEach(() => {
   mocks.visitKinds.mockReset().mockResolvedValue({ status: "ok", value: [] });
   mocks.getCollection.mockReset().mockResolvedValue({ status: "not_found" });
   mocks.listMyEvents.mockReset().mockResolvedValue({ status: "ok", value: [] });
+});
+
+describe("structured data of the home page (SEO PR-C)", () => {
+  it("describes the site and its publisher, the same for a guest and a signed-in explorer", async () => {
+    const guest = jsonLdOf(await renderRaw());
+
+    mocks.getActor.mockResolvedValue({ id, role: "user" });
+
+    expect(guest.map((block) => block["@type"])).toEqual(["WebSite", "Organization"]);
+    expect(jsonLdOf(await renderRaw())).toEqual(guest);
+  });
 });
 
 describe("announcement of events with a special card (E6-2)", () => {

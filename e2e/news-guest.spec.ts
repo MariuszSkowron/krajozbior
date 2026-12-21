@@ -4,6 +4,7 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
+import { jsonLdBlocks } from "../tests/support/e2e-json-ld";
 
 // E7-R3: publiczne strony aktualności redakcji (`/news`, `/news/[slug]`), odnośnik gościa
 // w nagłówku i piąta pozycja dolnego paska. Potrzebuje zmigrowanej i zasianej bazy (organizacja
@@ -231,7 +232,34 @@ test.describe("aktualności dla gościa", () => {
       ).toHaveAttribute("href", "/news");
       await expect(page.locator("body")).not.toContainText("Szkic aktualności demo");
       await expect(page.locator("body")).not.toContainText(WITHDRAWN.title);
+      expect(await jsonLdBlocks(page), slug).toHaveLength(0);
     }
+  });
+
+  test("dane strukturalne: aktualność to NewsArticle, wydarzenie dodatkowo Event", async ({
+    page,
+  }) => {
+    await page.goto(`/news/${GUIDE_SLUG}`);
+
+    const guide = await jsonLdBlocks(page);
+
+    expect(guide.map((block) => block["@type"])).toEqual(["NewsArticle"]);
+    expect(guide[0]).toMatchObject({
+      headline: GUIDE_TITLE,
+      url: expect.stringMatching(new RegExp(`/news/${GUIDE_SLUG}$`)),
+    });
+
+    await page.goto(`/news/${FUTURE.slug}`);
+
+    const event = await jsonLdBlocks(page);
+
+    expect(event.map((block) => block["@type"])).toEqual(["NewsArticle", "Event"]);
+    expect(event[1]).toMatchObject({
+      name: FUTURE.title,
+      startDate: "2099-05-01",
+      endDate: "2099-05-02",
+      eventStatus: "https://schema.org/EventScheduled",
+    });
   });
 
   for (const theme of ["dark", "light"] as const) {

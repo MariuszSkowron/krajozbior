@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SITE_DESCRIPTION } from "@/lib/seo/page-metadata";
 
+import { jsonLdOf, withoutJsonLd } from "../support/json-ld-html";
+
 const mocks = vi.hoisted(() => ({
   collection: vi.fn(),
   related: vi.fn(),
@@ -605,6 +607,21 @@ describe("public catalog pages", () => {
     afterEach(() => {
       vi.useRealTimers();
       vi.unstubAllEnvs();
+    });
+
+    it("gives the collection and the place their structured data (SEO PR-C)", async () => {
+      const [collectionBlock, ...rest] = jsonLdOf(await renderCollection());
+
+      expect(rest).toHaveLength(0);
+      expect(collectionBlock).toMatchObject({
+        "@type": "CollectionPage",
+        mainEntity: { numberOfItems: collection.places.length },
+      });
+
+      const [placeBlock, ...placeRest] = jsonLdOf(await renderPlace());
+
+      expect(placeRest).toHaveLength(0);
+      expect(placeBlock).toMatchObject({ "@type": "Place", name: place.name });
     });
 
     it("shows the bar on a collection page, the label above the name, with the card and night sentences", async () => {
@@ -1526,12 +1543,15 @@ describe("public catalog pages", () => {
       thumb: null,
     };
     const outsider = "55555555-5555-4555-8555-555555555555";
+    // Without the structured data, which lists every place whatever the filter hides.
     const render = async (query: Record<string, string | string[] | undefined> = {}) =>
-      renderToStaticMarkup(
-        await collectionPage.default({
-          params: Promise.resolve({ slug: next() }),
-          searchParams: Promise.resolve(query),
-        }),
+      withoutJsonLd(
+        renderToStaticMarkup(
+          await collectionPage.default({
+            params: Promise.resolve({ slug: next() }),
+            searchParams: Promise.resolve(query),
+          }),
+        ),
       );
     const kindsOf = (visits: [string, "on_site" | "past"][]) => ({
       status: "ok",

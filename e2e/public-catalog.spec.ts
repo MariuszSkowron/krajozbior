@@ -3,6 +3,7 @@ import axe from "axe-core";
 import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
+import { jsonLdBlocks } from "../tests/support/e2e-json-ld";
 
 // E1, PR4: public pages of a collection and a place, seen as a guest. Needs a
 // migrated, seeded database (demo accounts and the demo collection) like the
@@ -106,6 +107,21 @@ test.describe("public catalog pages", () => {
 
     await expect(places).toHaveCount(3);
     await expect(places.first()).toContainText("Most Tczewski");
+
+    // SEO PR-C: one block of structured data, with the places under their canonical addresses.
+    const [collectionLd, ...otherCollectionBlocks] = await jsonLdBlocks(page);
+
+    expect(otherCollectionBlocks).toHaveLength(0);
+    expect(collectionLd).toMatchObject({
+      "@type": "CollectionPage",
+      name: DEMO_TITLE,
+      mainEntity: { "@type": "ItemList", numberOfItems: 3 },
+    });
+    expect(
+      (
+        collectionLd as { mainEntity: { itemListElement: { url: string }[] } }
+      ).mainEntity.itemListElement.map((item) => new URL(item.url).pathname),
+    ).toEqual(expect.arrayContaining([expect.stringMatching(/^\/places\/[0-9a-f-]{36}$/)]));
     await expectNoAccessibilityViolations(page);
 
     // On a desktop screen a click on the card opens the panel (E12-4; e2e/collection-album.spec.ts),
@@ -116,6 +132,15 @@ test.describe("public catalog pages", () => {
     expect(placeResponse?.headers()["cache-control"]).toBe("private, no-store");
     await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: "Most Tczewski" })).toBeVisible();
+
+    const placeBlocks = await jsonLdBlocks(page);
+
+    expect(placeBlocks).toHaveLength(1);
+    expect(placeBlocks[0]).toMatchObject({
+      "@type": "Place",
+      name: "Most Tczewski",
+      geo: { "@type": "GeoCoordinates" },
+    });
     // The place page also has a card of the collection; the plain link is the one with exactly the title.
     await expect(page.getByRole("link", { name: DEMO_TITLE, exact: true })).toHaveAttribute(
       "href",
@@ -184,6 +209,8 @@ test.describe("public catalog pages", () => {
       expect(response?.status(), path).toBe(404);
       expect(response?.headers()["cache-control"], path).toBe("private, no-store");
       expect(await who.getByRole("main").innerText(), path).toBe(referenceBody);
+      // SEO PR-C: a page that is not public carries no structured data.
+      expect(await jsonLdBlocks(who), path).toHaveLength(0);
     }
 
     // A draft: not found for the guest, and also for its own signed-in curator.

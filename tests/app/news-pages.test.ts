@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { jsonLdOf, withoutJsonLd } from "../support/json-ld-html";
+
 const mocks = vi.hoisted(() => ({ list: vi.fn(), item: vi.fn(), logFailure: vi.fn() }));
 
 vi.mock("@/features/news/application/public-news", () => ({
@@ -50,8 +52,10 @@ const list = (query: Record<string, string | string[]> = {}) =>
 // Each case uses its own address: the item page reads through React's per-request cache.
 let counter = 0;
 const next = () => `adres-${(counter += 1)}`;
-const item = (slug = next()) =>
+// The structured data (SEO PR-C) is checked on its own (`itemRaw`); the visible markup without it.
+const itemRaw = (slug = next()) =>
   render(() => itemPage.default({ params: Promise.resolve({ slug }) }));
+const item = async (slug = next()) => withoutJsonLd(await itemRaw(slug));
 
 beforeEach(() => {
   mocks.list.mockReset();
@@ -290,8 +294,32 @@ describe("news item page", () => {
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(2)&quot;&gt;");
     expect(html).not.toContain("<script");
     expect(html).not.toContain("<img");
+    // The only script of the page is the block of structured data, outside the article.
+    const raw = await itemRaw();
+
+    expect(raw.match(/<script/g)).toHaveLength(1);
+    expect(raw.indexOf("<script")).toBeLessThan(raw.indexOf("<article"));
     expect(html).not.toContain('href="javascript');
     expect(html).not.toContain('href="http:');
+  });
+
+  it("describes the item in structured data that a title with markup cannot leave", async () => {
+    mocks.item.mockResolvedValue({
+      status: "ok",
+      value: full({
+        title: "</script><script>alert(1)</script>",
+        kind: "event",
+        eventStartsOn: "2099-05-01",
+        place: { id: "p1", name: "Latarnia" },
+      }),
+    });
+
+    const raw = await itemRaw();
+
+    expect(raw.match(/<script/g)).toHaveLength(2);
+    expect(raw.match(/<\/script>/g)).toHaveLength(2);
+    expect(jsonLdOf(raw).map((block) => block["@type"])).toEqual(["NewsArticle", "Event"]);
+    expect(jsonLdOf(raw)[0]).toMatchObject({ headline: "</script><script>alert(1)</script>" });
   });
 
   it("shows the note about an update only when the content changed later than the limit", async () => {
