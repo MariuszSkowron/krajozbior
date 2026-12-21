@@ -646,6 +646,85 @@ describe("public reading of events with a special card", () => {
       expect(listed?.cardPlaces.some((place) => place.id === made.placeIds[0])).toBe(false);
     });
 
+    it("does not count a closure that has ended as a closed place when the limit cuts the list", async () => {
+      const made = await collectionOf(curA, orgA, 2);
+      const extra: string[] = [];
+
+      for (let position = 3; position <= 72; position += 1) {
+        const [row] = await admin$<{ id: string }>(
+          `insert into public.places (organization_id, name, latitude, longitude, visit_radius_m)
+           values ($1, $2, 54.0, 18.0, 200) returning id`,
+          [orgA, `Miejsce ${position}`],
+        );
+
+        await admin$(
+          `insert into public.collection_places (collection_id, place_id, organization_id, position)
+           values ($1, $2, $3, $4)`,
+          [made.collectionId, row!.id, orgA, position],
+        );
+        extra.push(row!.id);
+      }
+
+      // The first place had a closure that ended yesterday: it is open, so its position decides.
+      // The trigger refuses a last day in the past, so it is off for this one update only.
+      await admin$(`alter table public.places disable trigger places_unavailability`);
+      try {
+        await admin$(
+          `update public.places
+              set unavailable_until = public.app_warsaw_date(now()) - 1,
+                  unavailable_reason = 'works', unavailable_message = 'Remont się skończył.'
+            where id = $1`,
+          [made.placeIds[0]],
+        );
+      } finally {
+        await admin$(`alter table public.places enable trigger places_unavailability`);
+      }
+      await newEvent(curA, made, orgA, {
+        scope: "selected_places",
+        places: [...made.placeIds.slice(0, 1), ...extra.slice(0, 69)],
+      });
+
+      const [listed] = await othersOf(made.placeIds[1]!);
+
+      expect(listed?.cardPlaces).toHaveLength(60);
+      expect(listed?.cardPlaces[0]?.id).toBe(made.placeIds[0]);
+    });
+
+    it("leaves out the events of a withdrawn collection of a place that is also in a published one", async () => {
+      const first = await collectionOf(curA, orgA, 2);
+      const second = await collectionOf(curA, orgA, 1);
+      const [shared] = first.placeIds as [string];
+      const [other] = first.placeIds.slice(1) as [string];
+
+      // The place is also in the second collection, whose event has the scope "selected places"
+      // without this place, so it would be listed as "other" if the collection were published.
+      await admin$(
+        `insert into public.collection_places (collection_id, place_id, organization_id, position)
+         values ($1, $2, $3, 5)`,
+        [second.collectionId, shared, orgA],
+      );
+      await newEvent(curA, second, orgA, {
+        scope: "selected_places",
+        places: [second.placeIds[0]!],
+      });
+      expect((await othersOf(shared)).map((event) => event.collectionTitle)).toHaveLength(1);
+
+      await f.setStatus(curA, second.collectionId, "draft");
+
+      expect(await othersOf(shared)).toEqual([]);
+
+      // The same read in the context of the curator, whose policy also shows the events of the
+      // withdrawn collection: only the condition of the query keeps it out of the public view.
+      const asCurator: EventsReadDeps = {
+        ...deps(),
+        withGuestContext: (work) => runInUserContext(app.em, asActor(curA), work),
+      };
+
+      expect((await getPlaceEvents(shared, asCurator))?.others).toEqual([]);
+      expect(await getPlaceEvents(other, deps())).not.toBeNull();
+      expect(await getPlaceEvents(shared, deps())).not.toBeNull();
+    });
+
     it("leaves out drafts, cancelled and ended events, a withdrawn collection and a suspended organization", async () => {
       const made = await collectionOf(curA, orgA, 2);
       const [inside, outside] = made.placeIds as [string, string];

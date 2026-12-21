@@ -99,7 +99,8 @@ async function findOtherEvents(
                 cp.position,
                 row_number() over (
                   partition by e.id
-                  order by (p.unavailable_until is not null), cp.position, cp.place_id
+                  order by coalesce(p.unavailable_until >= public.app_warsaw_date(now()), false),
+                           cp.position, cp.place_id
                 ) as pos
            from public.collection_events e
            join public.collections c on c.id = e.collection_id
