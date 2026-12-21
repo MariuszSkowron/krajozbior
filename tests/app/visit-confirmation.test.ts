@@ -399,6 +399,51 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     expect((message?.props as { role?: string }).role).toBe("status");
   });
 
+  describe("a visit that gave no card while an event of the collection runs (PW-1, R11)", () => {
+    const noCardEvent = { eventName: "Noc Muzeów", collectionSlug: "muzea" };
+    const lineOf = (root: ReactElement) =>
+      flatten(root).find(
+        (node) =>
+          (node.props as { "data-testid"?: string })?.["data-testid"] === "visit-no-card-line",
+      );
+
+    it("says so in the status region, with a link to the places that give the card (T-25, T-26)", () => {
+      store.values = [{ kind: "recorded", collections: [], cardLines: [] }];
+
+      const root = VisitConfirmation({ placeId: "p1", initialWanted: false, noCardEvent });
+      const line = lineOf(root);
+      const message = flatten(root).find(
+        (node) => (node.props as { id?: string })?.id === "wizyta-zapisana",
+      );
+      const link = flatten(line).find((node) => (node.props as { href?: string })?.href);
+
+      expect(textOf(line)).toBe(
+        "To miejsce nie daje karty z wydarzenia Noc Muzeów. Miejsca z kartą",
+      );
+      expect((link?.props as { href: string }).href).toBe("/collections/muzea");
+      expect(textOf(link)).toBe("Miejsca z kartą");
+      expect((message?.props as { role?: string }).role).toBe("status");
+      expect(flatten(message).includes(line as never)).toBe(true);
+    });
+
+    it("says nothing when the visit gave a card line, when there is no such event, or before the visit", () => {
+      store.values = [
+        { kind: "recorded", collections: [], cardLines: ["Masz nową kartę: Noc Muzeów"] },
+      ];
+      expect(
+        lineOf(VisitConfirmation({ placeId: "p1", initialWanted: false, noCardEvent })),
+      ).toBeUndefined();
+
+      store.values = [{ kind: "recorded", collections: [], cardLines: [] }];
+      expect(lineOf(VisitConfirmation({ placeId: "p1", initialWanted: false }))).toBeUndefined();
+
+      store.values = [{ kind: "idle" }];
+      expect(
+        lineOf(VisitConfirmation({ placeId: "p1", initialWanted: false, noCardEvent })),
+      ).toBeUndefined();
+    });
+  });
+
   it("falls back to the progress of the answer before the page is read again", () => {
     store.values = [
       {

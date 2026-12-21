@@ -19,6 +19,8 @@ describe("the bar of an event with a special card", () => {
             held: false,
             cancelled: false,
             cardPlaces: null,
+            collection: null,
+            linkSlug: null,
           },
         ],
       }),
@@ -40,6 +42,8 @@ describe("the bar of an event with a special card", () => {
     held: false,
     cancelled: false,
     cardPlaces: null,
+    collection: null,
+    linkSlug: null,
     ...extra,
   });
 
@@ -135,8 +139,103 @@ describe("the bar of an event with a special card", () => {
   });
 
   it("says in one sentence that a marked place gives no card", () => {
-    expect(
-      renderToStaticMarkup(EventPlaceExcluded({ sentence: "To miejsce nie daje karty." })),
-    ).toContain("To miejsce nie daje karty.");
+    const html = renderToStaticMarkup(
+      EventPlaceExcluded({ sentence: "To miejsce nie daje karty." }),
+    );
+
+    expect(html).toContain("To miejsce nie daje karty.");
+    expect(html).not.toContain("<a ");
+  });
+
+  it("adds under it the places that give the card, a link to the collection, or the owner's line (R14, R13)", () => {
+    const sentence = "To miejsce nie bierze udziału w wydarzeniu z kartą specjalną.";
+    const names = renderToStaticMarkup(
+      EventPlaceExcluded({
+        sentence,
+        followUp: {
+          eventId: "e1",
+          held: false,
+          cardPlaces: [
+            { id: "p1", name: "Zamek" },
+            { id: "p2", name: "Baszta" },
+          ],
+          collection: null,
+          linkSlug: "muzea",
+        },
+      }),
+    );
+
+    expect(names).toContain("Miejsca z kartą: ");
+    expect(names).toContain('<a href="/places/p1?kolekcja=muzea">Zamek</a> i ');
+
+    const more = renderToStaticMarkup(
+      EventPlaceExcluded({
+        sentence,
+        followUp: {
+          eventId: "e1",
+          held: false,
+          cardPlaces: null,
+          collection: { slug: "muzea", title: "Muzea & wieże" },
+          linkSlug: "muzea",
+        },
+      }),
+    );
+
+    expect(more).toContain(
+      'Miejsca z kartą znajdziesz w kolekcji <a href="/collections/muzea">Muzea &amp; wieże</a>.',
+    );
+
+    const held = renderToStaticMarkup(
+      EventPlaceExcluded({
+        sentence,
+        followUp: {
+          eventId: "e1",
+          held: true,
+          cardPlaces: null,
+          collection: null,
+          linkSlug: "muzea",
+        },
+      }),
+    );
+
+    expect(held).toContain("Masz już kartę z tego wydarzenia.");
+    expect(held).toContain('href="/my/collections#karty-legendarne"');
+    expect(held).not.toContain("Miejsca z kartą");
+  });
+
+  it("puts the line with the link to the collection after the first sentence of a bar (T-24)", () => {
+    const html = renderToStaticMarkup(
+      EventBars({
+        bars: [
+          bar({
+            lines: ["To miejsce nie daje karty."],
+            collection: { slug: "muzea", title: "Muzea" },
+            linkSlug: "muzea",
+          }),
+        ],
+      }),
+    );
+
+    expect(html.indexOf("To miejsce nie daje karty.")).toBeLessThan(
+      html.indexOf("event-card-places-collection"),
+    );
+    expect(html).toContain('<a href="/collections/muzea">Muzea</a>.');
+  });
+
+  it("links the names of a bar in the collection of the bar, not of the page (R10)", () => {
+    const html = renderToStaticMarkup(
+      EventBars({
+        collectionSlug: "inna",
+        bars: [
+          bar({
+            lines: ["To miejsce nie daje karty."],
+            cardPlaces: [{ id: "p1", name: "Zamek" }],
+            linkSlug: "muzea",
+          }),
+        ],
+      }),
+    );
+
+    expect(html).toContain('href="/places/p1?kolekcja=muzea"');
   });
 });

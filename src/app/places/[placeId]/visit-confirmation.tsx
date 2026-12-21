@@ -12,6 +12,11 @@ import { progressCounts, type Progress } from "@/features/album/domain/progress"
 import { STASH_PATH, STASH_TEXTS } from "@/features/cards/domain/stash-texts";
 import { closedBadge } from "@/features/catalog/domain/place-availability";
 import {
+  EVENT_NO_CARD_LINK_LABEL,
+  eventNoCardLine,
+  type NoCardEvent,
+} from "@/features/events/domain/event-notice";
+import {
   geolocationProblemMessage,
   visitCardLines,
   visitOutcomeMessage,
@@ -48,6 +53,11 @@ type Props = {
   checkNow?: boolean;
   /** Last day of the closure when the place is closed today: said beside the button. */
   closedUntil?: string | null;
+  /**
+   * A running event whose card this place does not give and the explorer does not hold (PW-1,
+   * R11): a visit that gave no card says so and where the card is given.
+   */
+  noCardEvent?: NoCardEvent | null;
 };
 
 export type AfterVisit = Readonly<{
@@ -215,6 +225,7 @@ export function VisitConfirmation({
   showPastMark = true,
   checkNow = false,
   closedUntil = null,
+  noCardEvent = null,
 }: Props) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
@@ -463,7 +474,14 @@ export function VisitConfirmation({
                   </p>
                 ) : null}
               </div>
-            ) : null}
+            ) : noCardEvent === null ? null : (
+              <p className={styles.cardLine} data-testid="visit-no-card-line">
+                {eventNoCardLine(noCardEvent.eventName)}{" "}
+                <Link href={`/collections/${noCardEvent.collectionSlug}`}>
+                  {EVENT_NO_CARD_LINK_LABEL}
+                </Link>
+              </p>
+            )}
           </div>
         ) : null}
         {whatNext(items)}

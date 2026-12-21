@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { Fragment } from "react";
 
+import { MY_CARDS_PATH } from "@/features/cards/domain/stash-texts";
 import {
+  EVENT_CARD_PLACES_IN_COLLECTION,
   EVENT_HELD_LINK_LABEL,
+  EVENT_HELD_SENTENCE,
   cardPlacesLabel,
   listSeparator,
   type EventBarModel,
+  type ExcludedFollowUp,
 } from "@/features/events/domain/event-notice";
 
 import { placeHref } from "../places/[placeId]/place-context";
@@ -58,17 +62,12 @@ export function EventBars({
                   </>
                 ) : null}
               </p>
-              {index === 0 && bar.cardPlaces !== null && collectionSlug !== undefined ? (
-                <p className={styles.line} data-testid="event-card-places">
-                  {cardPlacesLabel(bar.cardPlaces.length)}{" "}
-                  {bar.cardPlaces.map((place, position, all) => (
-                    <Fragment key={place.id}>
-                      {listSeparator(position, all.length)}
-                      <Link href={placeHref(place.id, collectionSlug)}>{place.name}</Link>
-                    </Fragment>
-                  ))}
-                  .
-                </p>
+              {index === 0 ? (
+                <CardPlacesRow
+                  cardPlaces={bar.cardPlaces}
+                  collection={bar.collection}
+                  slug={bar.linkSlug ?? collectionSlug}
+                />
               ) : null}
             </Fragment>
           ))}
@@ -78,12 +77,72 @@ export function EventBars({
   );
 }
 
+// Gdzie jest karta wydarzenia: nazwy miejsc jako odnośniki (T-22, do pięciu) albo odnośnik do
+// kolekcji (T-24, więcej niż pięć). Stoi zaraz po pierwszym zdaniu paska i pod zdaniem miejsca
+// oznaczonego; bez nazw i bez kolekcji nie ma nic.
+function CardPlacesRow({
+  cardPlaces,
+  collection,
+  slug,
+}: Readonly<{
+  cardPlaces: EventBarModel["cardPlaces"];
+  collection: EventBarModel["collection"];
+  /** The collection the names are links in; without it the names are not shown. */
+  slug: string | undefined;
+}>) {
+  if (cardPlaces !== null && slug !== undefined) {
+    return (
+      <p className={styles.line} data-testid="event-card-places">
+        {cardPlacesLabel(cardPlaces.length)}{" "}
+        {cardPlaces.map((place, position, all) => (
+          <Fragment key={place.id}>
+            {listSeparator(position, all.length)}
+            <Link href={placeHref(place.id, slug)}>{place.name}</Link>
+          </Fragment>
+        ))}
+        .
+      </p>
+    );
+  }
+
+  if (collection !== null) {
+    return (
+      <p className={styles.line} data-testid="event-card-places-collection">
+        {EVENT_CARD_PLACES_IN_COLLECTION.before}
+        <Link href={`/collections/${collection.slug}`}>{collection.title}</Link>
+        {EVENT_CARD_PLACES_IN_COLLECTION.after}
+      </p>
+    );
+  }
+
+  return null;
+}
+
 // Miejsce oznaczone (kult, pamięć, teren wojskowy) w kolekcji z trwającym wydarzeniem: jedno
-// zdanie zamiast paska.
-export function EventPlaceExcluded({ sentence }: Readonly<{ sentence: string }>) {
+// zdanie zamiast paska, a pod nim (R14) gdzie karta jest, albo — dla właściciela karty — że już ją
+// ma (R13). Zdanie miejsca zamkniętego nie ma dopisku.
+export function EventPlaceExcluded({
+  sentence,
+  followUp = null,
+  heldHref = MY_CARDS_PATH,
+}: Readonly<{ sentence: string; followUp?: ExcludedFollowUp | null; heldHref?: string }>) {
   return (
-    <p className={styles.excluded} data-testid="event-place-excluded">
-      {sentence}
-    </p>
+    <div className={styles.excluded} data-testid="event-place-excluded">
+      <p className={styles.excludedSentence}>{sentence}</p>
+      {followUp === null ? null : followUp.held ? (
+        <p className={styles.excludedSentence} data-testid="event-excluded-held">
+          {EVENT_HELD_SENTENCE}{" "}
+          <Link href={heldHref} data-testid="event-held-link">
+            {EVENT_HELD_LINK_LABEL}
+          </Link>
+        </p>
+      ) : (
+        <CardPlacesRow
+          cardPlaces={followUp.cardPlaces}
+          collection={followUp.collection}
+          slug={followUp.linkSlug}
+        />
+      )}
+    </div>
   );
 }
