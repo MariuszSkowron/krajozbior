@@ -24,6 +24,7 @@ const FUTURE = { slug: "e2e-wydarzenie-przyszle", title: "E2E Wydarzenie przysz�
 const PAST = { slug: "e2e-wydarzenie-minione", title: "E2E Wydarzenie minione" };
 const WITHDRAWN = { slug: "e2e-aktualnosc-wycofana", title: "E2E Aktualność wycofana" };
 const MARKUP = { slug: "e2e-aktualnosc-ze-znacznikami", title: "E2E Aktualność ze znacznikami" };
+const DEMO_COLLECTION_SLUG = "demo-mosty-i-zamki-nad-wisla";
 // An event at a public place with an address: only such an item is also an `Event` in the data.
 const AT_PLACE = { slug: "e2e-wydarzenie-w-miejscu", title: "E2E Wydarzenie w miejscu" };
 const SLUGS = [FUTURE.slug, PAST.slug, WITHDRAWN.slug, MARKUP.slug, AT_PLACE.slug];
@@ -86,26 +87,27 @@ test.describe("aktualności dla gościa", () => {
       await insert(PAST, "event", "", "2020-01-01", null);
       await insert(MARKUP, "guide", MARKUP_BODY, null, null);
       await insert(WITHDRAWN, "guide", "", null, null);
-      // The first place with an address in a published collection of an approved organization
-      // (the public link of a news item, as the read requires). The foreign key needs the news item
-      // of the same organization as the place: the seed gives addresses only to the places of the
-      // sample collection of the first demo organization, not to editorial ones.
+      // A place with an address of the seeded demo collection (published, approved organization:
+      // the public link of a news item, as the read requires). Pinned to that collection, whose
+      // places have no photos, so a place made by another spec running in parallel is never taken.
+      // The foreign key needs the news item of the same organization as the place.
       const inserted = await client.query(
         `insert into public.news_posts
            (organization_id, slug, kind, title, lead, body, event_starts_on, event_ends_on, status, place_id)
          select pl.organization_id, $1, 'event', $2, 'Krótki tekst aktualności testowej.', '', '2099-06-01', null, 'published', pl.id
            from public.places pl
-          where pl.address <> ''
+          where btrim(pl.address) <> ''
             and exists (
               select
                 from public.collection_places cp
                 join public.collections pc on pc.id = cp.collection_id
                 join public.organizations po on po.id = pc.organization_id
-               where cp.place_id = pl.id and pc.status = 'published' and po.status = 'approved'
+               where cp.place_id = pl.id and pc.slug = $3
+                 and pc.status = 'published' and po.status = 'approved'
             )
           order by pl.id
           limit 1`,
-        [AT_PLACE.slug, AT_PLACE.title],
+        [AT_PLACE.slug, AT_PLACE.title, DEMO_COLLECTION_SLUG],
       );
 
       if (inserted.rowCount !== 1) {
