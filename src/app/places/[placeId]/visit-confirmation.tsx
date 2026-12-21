@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 
+import { freshCardFlag } from "@/app/event-notice/fresh-card-flag";
 import { useHydrated } from "@/app/use-hydrated";
 import { CollectionProgress } from "@/design-system/components/collection-progress";
 import { VisitMark } from "@/design-system/components/visit-mark";
@@ -256,6 +257,9 @@ export function VisitConfirmation({
     return () => visitRefreshing.set(false);
   }, [refreshing]);
 
+  // The flag "this visit gave a card" lives as long as this place page (K5-01).
+  useLayoutEffect(() => () => freshCardFlag.set(false), []);
+
   // A visit from the past saved in the box below makes an old refusal of the location stale
   // ("Nie mamy zgody…", "Sprawdź ponownie"): the screen starts again from the state of the page.
   if (seenPast !== past) {
@@ -361,6 +365,12 @@ export function VisitConfirmation({
             }),
             stashLink: answer.cards.length > 0,
           });
+          // Nowa karta: zanim strona się odświeży, pasek wydarzenia nie mówi jeszcze „Masz już
+          // kartę…” (jedyną drogą do karty jest wtedy odnośnik w komunikacie, K5-01).
+          if (answer.cards.length > 0) {
+            freshCardFlag.set(true);
+          }
+
           // Do końca odczytu strony lista „Kolekcje z tym miejscem” jest ukryta (stare liczniki).
           startRefresh(() => router.refresh());
         } else {

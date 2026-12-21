@@ -15,6 +15,7 @@ import {
 import { placeHref } from "../places/[placeId]/place-context";
 
 import styles from "./event-bar.module.css";
+import { HeldLine } from "./held-line";
 
 // Pasek wydarzenia z kartą specjalną na stronie kolekcji i miejsca (E6-S5, spec E6 5.4). Etykieta
 // stoi w osobnej linii nad nazwą i czasem (na 320 px zawija się do dwóch linii, bez skrótu), pod
@@ -50,18 +51,14 @@ export function EventBars({
             </p>
           )}
           {bar.lines.map((line, index) => (
+            // The key is the sentence, not the index: the line of the owner is a new element after
+            // a visit that gave the card, which `HeldLine` relies on (K5-01).
             <Fragment key={line}>
-              <p className={styles.line}>
-                {line}
-                {bar.held && index === 0 && heldHref !== undefined ? (
-                  <>
-                    {" "}
-                    <Link href={heldHref} data-testid="event-held-link">
-                      {EVENT_HELD_LINK_LABEL}
-                    </Link>
-                  </>
-                ) : null}
-              </p>
+              {bar.held && index === 0 && heldHref !== undefined ? (
+                <HeldLine className={styles.line} sentence={line} href={heldHref} />
+              ) : (
+                <p className={styles.line}>{line}</p>
+              )}
               {index === 0 ? (
                 <CardPlacesRow
                   cardPlaces={bar.cardPlaces}

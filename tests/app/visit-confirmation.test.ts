@@ -9,6 +9,7 @@ const store = vi.hoisted(() => ({
   refs: [] as { current: unknown }[],
   refCursor: 0,
   effects: [] as (() => void)[],
+  layoutEffects: [] as (() => (() => void) | void)[],
 }));
 
 vi.mock("react", async (importOriginal) => ({
@@ -39,17 +40,23 @@ vi.mock("react", async (importOriginal) => ({
     store.effects.push(effect);
   },
   // The flag that hides the stale list of collections is covered in stale-collections.test.ts.
-  useLayoutEffect: () => undefined,
+  // The layout effects are collected too: a test runs them to see what their cleanup does.
+  useLayoutEffect: (effect: () => (() => void) | void) => {
+    store.layoutEffects.push(effect);
+  },
   useTransition: () => [false, (action: () => void) => action()],
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 // The hook needs a React render; in these tests the page is already hydrated.
 const hydration = vi.hoisted(() => ({ hydrated: true }));
 
 vi.mock("@/app/use-hydrated", () => ({ useHydrated: () => hydration.hydrated }));
 
 const { VisitConfirmation } = await import("@/app/places/[placeId]/visit-confirmation");
+const { freshCardFlag } = await import("@/app/event-notice/fresh-card-flag");
 
 type Node = {
   props: {
@@ -66,6 +73,8 @@ beforeEach(() => {
   store.refs = [];
   store.refCursor = 0;
   store.effects = [];
+  store.layoutEffects = [];
+  router.refresh.mockClear();
 });
 
 describe("VisitConfirmation after a saved visit", () => {
@@ -599,4 +608,79 @@ describe("VisitConfirmation opened from the start page (check at once)", () => {
       expect(store.values[0]).toEqual({ kind: "idle" });
     },
   );
+});
+
+describe("the flag 'this visit gave a card' (K5-01)", () => {
+  // A visit on the spot: the button's check runs from the effect of `checkNow`, the browser gives a
+  // position and the server answers with `answer`.
+  async function visitWith(answer: object) {
+    const set = vi.spyOn(freshCardFlag, "set");
+
+    hydration.hydrated = true;
+    vi.stubGlobal("window", {
+      location: { href: "https://krajozbior.test/places/p1?sprawdz=1" },
+      history: { state: null, replaceState: vi.fn() },
+    });
+    vi.stubGlobal("navigator", {
+      geolocation: {
+        getCurrentPosition: (done: (position: object) => void) =>
+          done({ coords: { latitude: 54, longitude: 18, accuracy: 10 } }),
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ status: 201, json: async () => answer })),
+    );
+
+    VisitConfirmation({ placeId: "p1", initialWanted: false, checkNow: true });
+    store.effects.forEach((effect) => effect());
+    // The position, the request and the answer are promises: let them all settle.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    vi.unstubAllGlobals();
+
+    return set;
+  }
+
+  const recorded = {
+    result: "recorded",
+    collections: [],
+    cardsAlreadyHeld: [],
+    cardsWithheld: null,
+  };
+
+  it("is set before the page is read again when the visit gave a new card", async () => {
+    const set = await visitWith({ ...recorded, cards: [{ id: "c1", eventName: "Noc Muzeów" }] });
+
+    expect(set).toHaveBeenCalledWith(true);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(set.mock.invocationCallOrder[0]!).toBeLessThan(
+      router.refresh.mock.invocationCallOrder[0]!,
+    );
+    set.mockRestore();
+  });
+
+  it("is not set when the visit gave no card, even if one was already held", async () => {
+    const set = await visitWith({
+      ...recorded,
+      cards: [],
+      cardsAlreadyHeld: [{ eventName: "Noc Muzeów" }],
+    });
+
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(set).not.toHaveBeenCalled();
+    set.mockRestore();
+  });
+
+  it("goes off when the component leaves the page (the next place starts without it)", () => {
+    const set = vi.spyOn(freshCardFlag, "set");
+
+    VisitConfirmation({ placeId: "p1", initialWanted: false });
+
+    const cleanups = store.layoutEffects.map((effect) => effect());
+
+    cleanups.forEach((cleanup) => (typeof cleanup === "function" ? cleanup() : undefined));
+    expect(set).toHaveBeenCalledWith(false);
+    set.mockRestore();
+  });
 });
