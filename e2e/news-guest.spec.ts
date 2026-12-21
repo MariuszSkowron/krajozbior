@@ -24,7 +24,9 @@ const FUTURE = { slug: "e2e-wydarzenie-przyszle", title: "E2E Wydarzenie przysz�
 const PAST = { slug: "e2e-wydarzenie-minione", title: "E2E Wydarzenie minione" };
 const WITHDRAWN = { slug: "e2e-aktualnosc-wycofana", title: "E2E Aktualność wycofana" };
 const MARKUP = { slug: "e2e-aktualnosc-ze-znacznikami", title: "E2E Aktualność ze znacznikami" };
-const SLUGS = [FUTURE.slug, PAST.slug, WITHDRAWN.slug, MARKUP.slug];
+// An event at a public place with an address: only such an item is also an `Event` in the data.
+const AT_PLACE = { slug: "e2e-wydarzenie-w-miejscu", title: "E2E Wydarzenie w miejscu" };
+const SLUGS = [FUTURE.slug, PAST.slug, WITHDRAWN.slug, MARKUP.slug, AT_PLACE.slug];
 
 const MARKUP_BODY = [
   '<script>window.__newsXss = 1</script> i <img src=x onerror="window.__newsXss = 2">',
@@ -84,6 +86,27 @@ test.describe("aktualności dla gościa", () => {
       await insert(PAST, "event", "", "2020-01-01", null);
       await insert(MARKUP, "guide", MARKUP_BODY, null, null);
       await insert(WITHDRAWN, "guide", "", null, null);
+      // The first editorial place with an address in a published collection of an approved
+      // organization (the public link of a news item, as the read requires; the foreign key needs
+      // the place of the same organization).
+      await client.query(
+        `insert into public.news_posts
+           (organization_id, slug, kind, title, lead, body, event_starts_on, event_ends_on, status, place_id)
+         select $1, $2, 'event', $3, 'Krótki tekst aktualności testowej.', '', '2099-06-01', null, 'published', pl.id
+           from public.places pl
+          where pl.organization_id = $1
+            and pl.address <> ''
+            and exists (
+              select
+                from public.collection_places cp
+                join public.collections pc on pc.id = cp.collection_id
+                join public.organizations po on po.id = pc.organization_id
+               where cp.place_id = pl.id and pc.status = 'published' and po.status = 'approved'
+            )
+          order by pl.id
+          limit 1`,
+        [org.id, AT_PLACE.slug, AT_PLACE.title],
+      );
       // Wycofanie wyzwalacz publikacji przepuszcza tylko jako zmianę stanu istniejącego wiersza.
       await client.query("update public.news_posts set status = 'withdrawn' where slug = $1", [
         WITHDRAWN.slug,
@@ -249,16 +272,25 @@ test.describe("aktualności dla gościa", () => {
       url: expect.stringMatching(new RegExp(`/news/${GUIDE_SLUG}$`)),
     });
 
+    // An event without a place has no location Google accepts, so it stays an article.
     await page.goto(`/news/${FUTURE.slug}`);
+
+    expect((await jsonLdBlocks(page)).map((block) => block["@type"])).toEqual(["NewsArticle"]);
+
+    await page.goto(`/news/${AT_PLACE.slug}`);
 
     const event = await jsonLdBlocks(page);
 
     expect(event.map((block) => block["@type"])).toEqual(["NewsArticle", "Event"]);
     expect(event[1]).toMatchObject({
-      name: FUTURE.title,
-      startDate: "2099-05-01",
-      endDate: "2099-05-02",
+      name: AT_PLACE.title,
+      startDate: "2099-06-01",
       eventStatus: "https://schema.org/EventScheduled",
+      location: {
+        "@type": "Place",
+        address: expect.stringMatching(/\S/),
+        url: expect.stringMatching(/\/places\/[\w-]+$/),
+      },
     });
   });
 
