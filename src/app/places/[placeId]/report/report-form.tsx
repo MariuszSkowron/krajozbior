@@ -74,9 +74,12 @@ async function send(placeId: string, category: ReportCategory, message: string) 
 // sentence about what the curator sees stands above the button, BEFORE sending (D-62 point 2).
 export function ReportForm({
   placeId,
+  placePath,
   signature,
 }: Readonly<{
   placeId: string;
+  /** The page of the place to go back to, with the collection it was opened from. */
+  placePath: string;
   /**
    * How the curator will see the author (from the own profile); `null` without a name, `undefined`
    * when the profile could not be read.
@@ -155,7 +158,7 @@ export function ReportForm({
       <div ref={sentRef} role="status" tabIndex={-1} className={styles.success}>
         <p>{sent}</p>
         <div className={styles.actions}>
-          <Link className="button button--primary" href={`/places/${placeId}`}>
+          <Link className="button button--primary" href={placePath}>
             {SENT_BACK_TO_PLACE}
           </Link>
           <Link className="button button--outline" href="/my/reports">
@@ -273,7 +276,7 @@ export function ReportForm({
         >
           {SUBMIT_LABEL}
         </button>
-        <Link className="button button--outline" href={`/places/${placeId}`}>
+        <Link className="button button--outline" href={placePath}>
           {CANCEL_LABEL}
         </Link>
       </div>

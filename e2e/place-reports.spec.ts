@@ -93,7 +93,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
       explorer.getByRole("main").getByRole("link", { name: "Zgłoś naruszenie" }),
     ).toBeVisible();
     await explorer.getByRole("link", { name: "Zgłoś problem z miejscem" }).click();
-    await expect(explorer).toHaveURL(new RegExp(`${placePath}/report$`));
+    await expect(explorer).toHaveURL(`${placePath}/report?kolekcja=${DEMO_SLUG}`);
     await waitForHydration(explorer);
     await expect(
       explorer.getByRole("heading", {
@@ -157,10 +157,10 @@ test.describe("reports of a problem with a place: the explorer", () => {
     await expect(thanks).toBeVisible();
     await expect(thanks).toContainText("Decyzję zobaczysz w „Moich zgłoszeniach”.");
     await expect(thanks).toBeFocused();
-    // the main way leads back to the place, "Moje zgłoszenia" is the second
+    // the main way leads back to the place in the same collection, "Moje zgłoszenia" is the second
     await expect(thanks.getByRole("link", { name: "Wróć do miejsca" })).toHaveAttribute(
       "href",
-      placePath,
+      `${placePath}?kolekcja=${DEMO_SLUG}`,
     );
     await expect(thanks.getByRole("link", { name: "Moje zgłoszenia" })).toHaveAttribute(
       "href",

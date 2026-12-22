@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  contextSlug,
   pickContextCollection,
   placeHref,
   wantsImmediateCheck,
@@ -32,13 +33,32 @@ describe("the collection in a return address", () => {
     );
   });
 
-  it("is kept for the path of a place only, encoded", () => {
-    const params = new URLSearchParams("kolekcja=a%26b&sprawdz=1");
+  it("is kept for a place and the report of a problem with it, and for no other path", () => {
+    const params = new URLSearchParams("kolekcja=zamki-nad-wisla&sprawdz=1");
 
-    expect(withPlaceContext("/places/p1", params)).toBe("/places/p1?kolekcja=a%26b");
-    expect(withPlaceContext("/places/p1/report", params)).toBe("/places/p1/report");
+    expect(withPlaceContext("/places/p1", params)).toBe("/places/p1?kolekcja=zamki-nad-wisla");
+    expect(withPlaceContext("/places/p1/report", params)).toBe(
+      "/places/p1/report?kolekcja=zamki-nad-wisla",
+    );
+    expect(withPlaceContext("/places/p1/inne", params)).toBe("/places/p1/inne");
     expect(withPlaceContext("/collections/zamki", params)).toBe("/collections/zamki");
     expect(withPlaceContext("/places/p1", new URLSearchParams())).toBe("/places/p1");
+  });
+
+  it.each(["", "a&b", "Zamki", "../login", "//example.com", "a".repeat(81), "a".repeat(2100)])(
+    "drops a value that cannot be a collection and keeps the place: %s",
+    (slug) => {
+      const path = withPlaceContext("/places/p1", new URLSearchParams({ kolekcja: slug }));
+
+      expect(path).toBe("/places/p1");
+      expect(safeReturnTo(path)).toBe("/places/p1");
+    },
+  );
+
+  it("takes the first of repeated values, like the page of the place", () => {
+    expect(contextSlug(["zamki", "mosty"])).toBe("zamki");
+    expect(contextSlug("a".repeat(80))).toBe("a".repeat(80));
+    expect(contextSlug(undefined)).toBeUndefined();
   });
 });
 

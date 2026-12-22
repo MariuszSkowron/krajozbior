@@ -66,8 +66,9 @@ import { PlaceCollections, type CollectionVisitProgress } from "./place-collecti
 import {
   PLACE_CHECK_PARAM,
   PLACE_COLLECTION_PARAM,
+  contextSlug,
+  inCollection,
   pickContextCollection,
-  placeHref,
   wantsImmediateCheck,
 } from "./place-context";
 import styles from "./place-page.module.css";
@@ -377,13 +378,9 @@ export default async function PlacePage({
   const eventsRead = startEventsRead(place.id);
   // The collection named in the address, only when it is one of this place: the raw value of the
   // parameter is never written into a link.
-  const fromParam = query[PLACE_COLLECTION_PARAM];
-  const fromSlug = Array.isArray(fromParam) ? fromParam[0] : fromParam;
+  const fromSlug = contextSlug(query[PLACE_COLLECTION_PARAM]);
   const fromCollection = place.collections.find(({ slug }) => slug === fromSlug)?.slug;
-  const visit = await loadVisit(
-    place,
-    fromCollection === undefined ? `/places/${place.id}` : placeHref(place.id, fromCollection),
-  );
+  const visit = await loadVisit(place, inCollection(`/places/${place.id}`, fromCollection));
   const eventNotice = await loadEventNotice(
     eventsRead,
     visit.kind === "guest" ? "guest" : visit.kind === "explorer" ? "signed_in" : "unknown",
@@ -527,7 +524,9 @@ export default async function PlacePage({
             <div className={reportStyles.item}>
               <p className={reportStyles.hint}>{REPORT_PROBLEM_HINT}</p>
               <p className={reportStyles.report}>
-                <Link href={`/places/${place.id}/report`}>{LINK_REPORT_PROBLEM}</Link>
+                <Link href={inCollection(`/places/${place.id}/report`, fromCollection)}>
+                  {LINK_REPORT_PROBLEM}
+                </Link>
               </p>
             </div>
           ) : null}
