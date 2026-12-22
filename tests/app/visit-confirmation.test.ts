@@ -603,6 +603,22 @@ describe("VisitConfirmation opened from the start page (check at once)", () => {
     expect(store.values[0]).toEqual({ kind: "problem", problem: "unsupported" });
   });
 
+  it("drops the order again when the refreshed page brings it back, without a second check", () => {
+    open({ checkNow: true });
+
+    // The next render of the same component: the refresh of the router wrote `sprawdz=1` again.
+    store.cursor = 0;
+    store.refCursor = 0;
+    store.effects = [];
+    store.values[0] = { kind: "idle" };
+
+    const replace = open({ checkNow: true });
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(String(replace.mock.calls[0]![2])).toBe("https://krajozbior.test/places/p1?kolekcja=a");
+    expect(store.values[0]).toEqual({ kind: "idle" });
+  });
+
   it("waits until the button is alive", () => {
     expect(open({ checkNow: true }, false)).not.toHaveBeenCalled();
     expect(store.values[0]).toEqual({ kind: "idle" });

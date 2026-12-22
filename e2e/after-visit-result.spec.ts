@@ -313,13 +313,12 @@ test.describe("the result of a visit is visible", () => {
       .filter({ hasText: "Most Tczewski jest w Twoim albumie." });
     const next = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
 
+    // The next place comes with the refreshed page; a jump to the top would come with it too.
     await expect(next.getByRole("link", { name: "Zamek w Malborku" })).toBeVisible();
-    // The page is read again after the visit; a jump to the top would come with that answer.
-    await page.waitForLoadState("networkidle");
     await expectInWindowAboveBar(page, message);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     // The refresh did not bring back the order to check the position (`sprawdz=1`).
-    expect(await page.evaluate(() => window.location.search)).toBe(`?kolekcja=${DEMO_SLUG}`);
+    await expect(page).toHaveURL(new RegExp(`/places/[0-9a-f-]{36}\\?kolekcja=${DEMO_SLUG}$`));
     await page.context().close();
   });
 
