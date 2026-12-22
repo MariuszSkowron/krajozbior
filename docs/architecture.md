@@ -13,7 +13,7 @@ Build i praca nad UI nie wymagają działającej bazy. PostgreSQL jest potrzebny
 ## Granice aplikacji
 
 - `src/app` — routing, układy, strony i cienkie Route Handlers. Komponent serwerowy jest domyślny; komponent klienta powstaje tylko tam, gdzie potrzebna jest interakcja przeglądarkowa.
-- `src/features` — pionowe obszary produktu i ich logika (domena, przypadki użycia, adaptery). Powstają razem z funkcją, nie „na zapas”. Szkielet zawiera obszar tożsamości (logowanie).
+- `src/features` — pionowe obszary produktu i ich logika (domena, przypadki użycia, adaptery). Powstają razem z funkcją, nie „na zapas”. Obszary to m.in. `identity` (logowanie), `catalog`, `album`, `visits`, `events`, `cards`, `photos`, `news`, `profile` i `reports`; aktualną listę pokazuje `src/features/`.
 - `src/design-system` — tokeny, motyw, komponenty i wzorce (`tokens`, `theme`, `components`, `patterns`), bez reguł domenowych; zob. `docs/design/architecture.md`.
 - `src/lib` — infrastruktura wspólna: konfiguracja, baza, walidacja, nagłówki bezpieczeństwa, logowanie błędów.
 - `tests`, `e2e` — testy poza kodem produkcyjnym.
@@ -49,4 +49,11 @@ Wynikają z ankiety przy zakładaniu projektu; szczegóły i uzasadnienia są w 
 
 ## Otwarte decyzje
 
-Zbierane w `<docs>/docs/decisions.md`. Przy starcie projektu otwarte są: dostawca wdrożenia, wysyłka e-maili produkcyjnych, magazyn zdjęć i podkład mapy.
+Zbierane w `<docs>/docs/decisions.md`. Decyzje, które były otwarte przy starcie projektu, zapadły:
+
+- **Wdrożenie:** własny serwer z Dockerem (obraz produkcyjny, Docker Compose, Caddy jako serwer pośredniczący); opis w `docs/deployment.md`.
+- **E-maile produkcyjne:** dostawca Brevo przez API HTTP (`src/lib/email/brevo-email-sender.ts`; `docs/deployment.md`, sekcja „E-maile z kodami”).
+- **Magazyn zdjęć:** wolumen plików na serwerze (`MEDIA_ROOT`), poza bazą.
+- **Podkład mapy:** kafelki OpenStreetMap z biblioteką Leaflet (`src/lib/map-tiles.ts`).
+
+Nowe pytania zapisuj w `<docs>/docs/decisions.md`. Sprawy odłożone przy wdrożeniu opisuje `docs/deployment.md`.
