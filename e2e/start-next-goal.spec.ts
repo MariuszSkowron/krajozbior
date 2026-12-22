@@ -358,6 +358,11 @@ test.describe("kolejny cel na Starcie", () => {
     await expect(page).toHaveURL(back);
     await expect(page.getByText(new RegExp(`^Miejsce 1 z 4 · ${seeded!.title}$`))).toBeVisible();
 
+    // The links in the header lead back to the same address.
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: "Zaloguj się", exact: true }),
+    ).toHaveAttribute("href", `/login?returnTo=${encodeURIComponent(back)}`);
+
     await page.getByRole("main").getByRole("link", { name: "Zaloguj się", exact: true }).click();
     await expect(page).toHaveURL(`/login?returnTo=${encodeURIComponent(back)}`);
   });
