@@ -12,6 +12,7 @@ import type { PublicNewsItem } from "@/features/news/application/news-read-types
 
 import { jsonLd, present, type JsonLdObject } from "./json-ld";
 import {
+  DEFAULT_PREVIEW_IMAGE,
   PHOTO_PREVIEW_HEIGHT,
   PHOTO_PREVIEW_WIDTH,
   SITE_DESCRIPTION,
@@ -65,6 +66,19 @@ function imageObject(
       license: photo.licenseUrl ?? undefined,
     }),
   };
+}
+
+/** The default preview image of the site (as in `og:image`), under the same rule as a photo. */
+function defaultImageObject(publicBase: string | undefined): JsonLdObject | undefined {
+  const { url: path, width, height } = DEFAULT_PREVIEW_IMAGE;
+
+  if (publicBase === undefined || !URL.canParse(path, publicBase)) {
+    return undefined;
+  }
+
+  const url = new URL(path, publicBase).href;
+
+  return { "@type": "ImageObject", contentUrl: url, url, width, height };
 }
 
 /** The home page: the site and its publisher. A search form exists (`/search?q=`), so the site names it. */
@@ -180,7 +194,8 @@ export function newsJsonLd(
       dateModified: (item.contentUpdatedAt ?? item.publishedAt).toISOString(),
       author: organization,
       publisher: publisher(origin),
-      ...present({ image }),
+      // Google recommends an image for an article; an event takes only the photo of the item.
+      ...present({ image: image ?? defaultImageObject(publicBase) }),
     }),
   ];
 

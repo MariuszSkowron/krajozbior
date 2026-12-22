@@ -220,6 +220,19 @@ describe("eventBarModel", () => {
     );
   });
 
+  it("invites a guest without 'before the event' once the event runs", () => {
+    const running = event("2026-12-06T10:00:00Z", "2026-12-06T14:00:00Z");
+    const lines = eventBarModel(running, context({ audience: "guest" }))?.lines ?? [];
+
+    expect(lines).toContain("Załóż konto, żeby od razu potwierdzić wizytę.");
+    expect(lines.join(" ")).not.toContain("przed wydarzeniem");
+    for (const audience of ["signed_in", "unknown"] as const) {
+      expect(eventBarModel(running, context({ audience }))?.lines.join(" ")).not.toContain(
+        "Załóż konto",
+      );
+    }
+  });
+
   it("says a cancelled event is cancelled and adds nothing else", () => {
     const bar = eventBarModel(NIGHT_EVENT, context({ audience: "guest" }));
     const cancelled = eventBarModel({ ...NIGHT_EVENT, status: "cancelled" }, context());
@@ -1024,6 +1037,14 @@ describe("placeEventNotice: events whose card the place does not give (PW-1)", (
     );
 
     expect(bars.map((bar) => bar.id)).toEqual(["c1", "c2", "o1"]);
+  });
+
+  it("puts a cancelled event under every announced one, also under one that gives no card here", () => {
+    const bars = barsOf(
+      notice([runningOther()], { events: [placeEvent({ id: "x1", status: "cancelled" })] }),
+    );
+
+    expect(bars.map((bar) => bar.id)).toEqual(["r1", "x1"]);
   });
 
   it("gives the owner of the card the sentence of the owner, with no list (R13)", () => {

@@ -68,6 +68,8 @@ export const EVENT_PLACE_CLOSED_SENTENCE = "To miejsce nie daje karty legendarne
 /** To a guest, from seven days before the start (E6-Q12). */
 export const EVENT_GUEST_SIGNUP_SENTENCE =
   "Załóż konto przed wydarzeniem, żeby od razu potwierdzić wizytę.";
+/** To a guest while the event runs: "before the event" is too late then. */
+export const EVENT_GUEST_SIGNUP_RUNNING_SENTENCE = "Załóż konto, żeby od razu potwierdzić wizytę.";
 /** To a signed-in explorer on the home page (E6-Q12); no word that assumes the gender. */
 export const EVENT_STAY_SIGNED_IN_SENTENCE =
   "Przed wydarzeniem zaloguj się ponownie: na miejscu nie poczekasz na kod z e-maila.";
@@ -323,12 +325,10 @@ export function eventBarModel(
     lines.push(EVENT_DAYLIGHT_SENTENCE);
   }
 
-  if (
-    context.audience === "guest" &&
-    isInAnnounceHorizon(event, context.now) &&
-    phase === "upcoming"
-  ) {
-    lines.push(EVENT_GUEST_SIGNUP_SENTENCE);
+  if (context.audience === "guest" && isInAnnounceHorizon(event, context.now)) {
+    lines.push(
+      phase === "upcoming" ? EVENT_GUEST_SIGNUP_SENTENCE : EVENT_GUEST_SIGNUP_RUNNING_SENTENCE,
+    );
   }
 
   return {
@@ -597,16 +597,19 @@ export function placeEventNotice(
     }
   }
 
-  // First the bars of the events that give the card here, then those that do not (R12).
+  // Announced events: first those that give the card here, then those that do not (R12).
+  // A cancelled event stands under all of them.
+  const ownBars = place.events
+    .filter((event) => event.includesPlace)
+    .map((event) => eventBarModel(event, context, { held: held.has(event.id) }))
+    .filter((bar): bar is EventBarModel => bar !== null);
   const otherBars = others
     .map((event) => ({ event, bar: otherEventBar(event, context, held.has(event.id)) }))
     .filter((item): item is { event: OtherPlaceEvent; bar: EventBarModel } => item.bar !== null);
   const bars = [
-    ...place.events
-      .filter((event) => event.includesPlace)
-      .map((event) => eventBarModel(event, context, { held: held.has(event.id) }))
-      .filter((bar): bar is EventBarModel => bar !== null),
+    ...ownBars.filter((bar) => !bar.cancelled),
     ...otherBars.map((item) => item.bar),
+    ...ownBars.filter((bar) => bar.cancelled),
   ].slice(0, EVENT_BARS_LIMIT);
   const shownIds = new Set(bars.map((bar) => bar.id));
 
