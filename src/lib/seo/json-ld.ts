@@ -1,6 +1,7 @@
 // Structured data (schema.org, JSON-LD) of the public pages (SEO PR-C). Only what a guest sees on
-// the page itself: the same title, description, photo and address as the metadata, never a draft,
-// an unpublished collection, a cancelled event or a field of an explorer.
+// the page itself (the one exception: the profile of the founder, see `structured-data.ts`): the
+// same title, description, photo and address as the metadata, never a draft, an unpublished
+// collection, a cancelled event or a field of an explorer.
 //
 // The text comes from curators, so the block is serialized with the characters that could end a
 // `<script>` element or break the line in older parsers written as `\uXXXX` escapes.

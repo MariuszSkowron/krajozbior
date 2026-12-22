@@ -29,6 +29,11 @@ export function SiteFooter() {
             </a>
           </li>
           <li>
+            <a className={styles.footerLink} href="/o-krajozbiorze">
+              O Krajozbiorze
+            </a>
+          </li>
+          <li>
             <ReportContentLink className={styles.footerLink} />
           </li>
           <li>

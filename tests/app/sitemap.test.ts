@@ -36,6 +36,7 @@ describe("the sitemap", () => {
     expect(urls).toContain(`${BASE}/search?region=kujawsko_pomorskie`);
     expect(urls).toContain(`${BASE}/news`);
     expect(urls).toContain(`${BASE}/zrodla`);
+    expect(urls).toContain(`${BASE}/o-krajozbiorze`);
     expect(urls).toContain(`${BASE}/regulamin`);
     expect(urls).not.toContain(`${BASE}/regulamin/1.1`);
     expect(entries).toContainEqual({
