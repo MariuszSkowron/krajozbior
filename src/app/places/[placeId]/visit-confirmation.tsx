@@ -26,7 +26,7 @@ import {
 } from "@/features/visits/domain/visit-outcome";
 
 import { PastVisit } from "./past-visit";
-import { PLACE_CHECK_PARAM } from "./place-context";
+import { PLACE_CHECK_PARAM, placeHref } from "./place-context";
 import { PinnedAction } from "./pinned-action";
 import { revealResult } from "./reveal-result";
 import styles from "./visit-confirmation.module.css";
@@ -59,6 +59,8 @@ type Props = {
    * R11): a visit that gave no card says so and where the card is given.
    */
   noCardEvent?: NoCardEvent | null;
+  /** The collection the page was opened from (one of this place), kept in the way back. */
+  collectionSlug?: string;
 };
 
 export type AfterVisit = Readonly<{
@@ -196,7 +198,8 @@ function whatNext(items: readonly AfterVisit[]) {
               />
               {item.next === null || goal === null ? null : (
                 <p className={styles.nextGoal}>
-                  {goal.lead} <Link href={`/places/${item.next.id}`}>{item.next.name}</Link>
+                  {goal.lead}{" "}
+                  <Link href={placeHref(item.next.id, item.slug)}>{item.next.name}</Link>
                   {goal.trail}
                 </p>
               )}
@@ -227,6 +230,7 @@ export function VisitConfirmation({
   checkNow = false,
   closedUntil = null,
   noCardEvent = null,
+  collectionSlug,
 }: Props) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
@@ -516,6 +520,7 @@ export function VisitConfirmation({
         {wantedEver ? (
           <WantToSeeButton
             placeId={placeId}
+            collectionSlug={collectionSlug}
             initialWanted={wantedNow === true}
             onChange={onWantedChange}
           />
@@ -592,6 +597,7 @@ export function VisitConfirmation({
         ) : (
           <WantToSeeButton
             placeId={placeId}
+            collectionSlug={collectionSlug}
             initialWanted={wantedNow === true}
             onChange={onWantedChange}
           />

@@ -24,6 +24,21 @@ export function placeHref(
 }
 
 /**
+ * Adres strony miejsca z kolekcją z bieżącego adresu, dla ekranów po stronie klienta, które znają
+ * tylko ścieżkę i parametry (akceptacja regulaminu po założeniu konta). Inne ścieżki bez zmian;
+ * to, czy kolekcja należy do miejsca, sprawdza strona miejsca.
+ */
+export function withPlaceContext(
+  path: string,
+  params: { get(name: string): string | null },
+): string {
+  const slug = params.get(PLACE_COLLECTION_PARAM);
+  const placeId = /^\/places\/([^/?#]+)$/.exec(path)?.[1];
+
+  return placeId === undefined || slug === null ? path : placeHref(placeId, slug);
+}
+
+/**
  * Kolekcja do okruszka i licznika: ta z parametru, jeśli należy do miejsca, inaczej pierwsza
  * (alfabetycznie) kolekcja miejsca.
  */

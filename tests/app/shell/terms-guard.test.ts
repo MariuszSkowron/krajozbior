@@ -45,6 +45,13 @@ describe("the terms guard of an account without the acceptance (F-K3)", () => {
     },
   );
 
+  it("keeps the collection of a place in the address it returns to", () => {
+    mocks.pathname = "/places/abc";
+    mocks.search = "kolekcja=muzea&sprawdz=1";
+
+    expect(render()).toContain('name="returnTo" value="/places/abc?kolekcja=muzea"');
+  });
+
   it("follows a client navigation from a legal page to the start page", () => {
     mocks.pathname = "/regulamin";
     expect(render()).toContain("Treść strony");

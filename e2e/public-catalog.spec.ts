@@ -136,7 +136,7 @@ test.describe("public catalog pages", () => {
     const placeResponse = await page.goto((await places.first().getAttribute("href")) ?? "");
 
     expect(placeResponse?.headers()["cache-control"]).toBe("private, no-store");
-    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(new RegExp(`/places/[0-9a-f-]{36}\\?kolekcja=${DEMO_SLUG}$`));
     await expect(page.getByRole("heading", { level: 1, name: "Most Tczewski" })).toBeVisible();
 
     const placeBlocks = await jsonLdBlocks(page);

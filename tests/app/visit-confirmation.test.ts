@@ -327,7 +327,9 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     expect(text).toContain("Kolejny cel jest blisko: Zamek w Gniewie");
     expect(text).toContain("Odwiedzone");
     expect(
-      flatten(root).some((node) => (node.props as { href?: string })?.href === "/places/p2"),
+      flatten(root).some(
+        (node) => (node.props as { href?: string })?.href === "/places/p2?kolekcja=mosty",
+      ),
     ).toBe(true);
   });
 

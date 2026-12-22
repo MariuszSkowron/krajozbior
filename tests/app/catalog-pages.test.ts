@@ -190,7 +190,7 @@ describe("public catalog pages", () => {
     // The number of places is on the screen once (UX-08): not again in the list heading.
     expect(html).not.toMatch(/Miejsca w kolekcji \(\d+\)/);
     expect(html.match(/1 miejsce/g)).toHaveLength(1);
-    expect(html).toContain(`href="/places/${placeId}"`);
+    expect(html).toContain(`href="/places/${placeId}?kolekcja=${collection.slug}"`);
     expect(html).toContain(">Miejsca w kolekcji</h2>");
   });
 
@@ -426,6 +426,51 @@ describe("public catalog pages", () => {
     expect(await head({ kolekcja: "nie-ma-takiej" })).toMatch(
       /Miejsce 2 z 13 · <a [^>]*>Wieże Tczewa<\/a>/,
     );
+  });
+
+  it("bring a guest back to the collection of the place after signing in or up", async () => {
+    mocks.actor.mockResolvedValue(null);
+
+    const other = { ...place.collections[0]!, id: "c2", slug: "inna-kolekcja", title: "Inna" };
+    const both = { ...place, collections: [place.collections[0]!, other] };
+    const entrances = async (query: Record<string, string | string[]>) => {
+      mocks.place.mockResolvedValueOnce({ status: "ok", value: both });
+
+      const id = next();
+      const html = renderToStaticMarkup(
+        await placePage.default({
+          params: Promise.resolve({ placeId: id }),
+          searchParams: Promise.resolve(query),
+        }),
+      );
+
+      return {
+        html,
+        login: `href="/login?returnTo=`,
+        signup: `href="/login/zaloz-konto?returnTo=`,
+      };
+    };
+
+    for (const query of [{ kolekcja: "inna-kolekcja" }, { kolekcja: ["inna-kolekcja", "x"] }]) {
+      const { html, login, signup } = await entrances(query);
+      const back = encodeURIComponent(`/places/${placeId}?kolekcja=inna-kolekcja`);
+
+      expect(html).toContain(`${login}${back}"`);
+      expect(html).toContain(`${signup}${back}"`);
+    }
+
+    // A value that is not a collection of this place never goes into the return address.
+    for (const query of [
+      {} as Record<string, string>,
+      { kolekcja: "nie-ma-takiej" },
+      { kolekcja: "a&sprawdz=1" },
+    ]) {
+      const { html, login, signup } = await entrances(query);
+      const back = encodeURIComponent(`/places/${placeId}`);
+
+      expect(html).toContain(`${login}${back}"`);
+      expect(html).toContain(`${signup}${back}"`);
+    }
   });
 
   it("say so when a collection has no places yet", async () => {
@@ -1805,7 +1850,7 @@ describe("public catalog pages", () => {
       it("keeps a card a plain link to the place page (works without JavaScript)", async () => {
         const html = await render({ stan: "do-odwiedzenia" });
 
-        expect(html).toContain(`href="/places/${second.id}"`);
+        expect(html).toContain(`href="/places/${second.id}?kolekcja=${collection.slug}"`);
       });
 
       it("has no card of the chosen place (D-49), also with a place in the address", async () => {
@@ -1830,7 +1875,7 @@ describe("public catalog pages", () => {
       it("shows the thumbnail on the card of a place with a photo, and none on a card without", async () => {
         const html = await render();
         const card = (placeId: string) => {
-          const from = html.indexOf(`href="/places/${placeId}"`);
+          const from = html.indexOf(`href="/places/${placeId}?kolekcja=`);
 
           return html.slice(from, html.indexOf("</li>", from));
         };
@@ -1860,7 +1905,7 @@ describe("public catalog pages", () => {
         const html = await render({ stan: "odwiedzone" });
 
         expect(html).not.toContain("Filtr miejsc");
-        expect(html).toContain(`href="/places/${second.id}"`);
+        expect(html).toContain(`href="/places/${second.id}?kolekcja=${collection.slug}"`);
         expect(html).toContain("Brama");
         expect(html).toContain("<p");
         expect(html).toContain(">Chcesz dodać tę kolekcję do swoich?</p>");

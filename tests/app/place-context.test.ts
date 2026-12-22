@@ -4,7 +4,9 @@ import {
   pickContextCollection,
   placeHref,
   wantsImmediateCheck,
+  withPlaceContext,
 } from "@/app/places/[placeId]/place-context";
+import { safeReturnTo } from "@/features/identity/domain/return-to";
 
 const COLLECTIONS = [{ slug: "ziemia-klodzka" }, { slug: "wiezy-sudetow" }];
 
@@ -20,6 +22,23 @@ describe("placeHref", () => {
     expect(placeHref("p1", "a&sprawdz=1/../x")).toBe(
       "/places/p1?kolekcja=a%26sprawdz%3D1%2F..%2Fx",
     );
+  });
+});
+
+describe("the collection in a return address", () => {
+  it("passes safeReturnTo unchanged", () => {
+    expect(safeReturnTo(placeHref("p1", "ziemia-klodzka"))).toBe(
+      "/places/p1?kolekcja=ziemia-klodzka",
+    );
+  });
+
+  it("is kept for the path of a place only, encoded", () => {
+    const params = new URLSearchParams("kolekcja=a%26b&sprawdz=1");
+
+    expect(withPlaceContext("/places/p1", params)).toBe("/places/p1?kolekcja=a%26b");
+    expect(withPlaceContext("/places/p1/report", params)).toBe("/places/p1/report");
+    expect(withPlaceContext("/collections/zamki", params)).toBe("/collections/zamki");
+    expect(withPlaceContext("/places/p1", new URLSearchParams())).toBe("/places/p1");
   });
 });
 

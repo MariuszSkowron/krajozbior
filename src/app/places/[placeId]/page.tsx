@@ -67,6 +67,7 @@ import {
   PLACE_CHECK_PARAM,
   PLACE_COLLECTION_PARAM,
   pickContextCollection,
+  placeHref,
   wantsImmediateCheck,
 } from "./place-context";
 import styles from "./place-page.module.css";
@@ -95,8 +96,9 @@ const load = cache(async (placeId: string) => {
 
 // What the page adds for the visitor: a guest is sent to sign in and back here,
 // an explorer gets the visit button (or the note that the place is visited). A
-// failure leaves the public page whole, without the personal part.
-async function loadVisit(place: PublishedPlace) {
+// failure leaves the public page whole, without the personal part. `returnPath` is the address of
+// this page (with the collection of the visitor) to come back to after signing in.
+async function loadVisit(place: PublishedPlace, returnPath: string) {
   const placeId = place.id;
   const collectionIds = place.collections.map((collection) => collection.id);
 
@@ -106,8 +108,8 @@ async function loadVisit(place: PublishedPlace) {
     if (actor === null) {
       return {
         kind: "guest",
-        loginHref: loginHref(`/places/${placeId}`),
-        signupHref: signupHref(`/places/${placeId}`),
+        loginHref: loginHref(returnPath),
+        signupHref: signupHref(returnPath),
       } as const;
     }
 
@@ -373,7 +375,15 @@ export default async function PlacePage({
 
   const place = result.value;
   const eventsRead = startEventsRead(place.id);
-  const visit = await loadVisit(place);
+  // The collection named in the address, only when it is one of this place: the raw value of the
+  // parameter is never written into a link.
+  const fromParam = query[PLACE_COLLECTION_PARAM];
+  const fromSlug = Array.isArray(fromParam) ? fromParam[0] : fromParam;
+  const fromCollection = place.collections.find(({ slug }) => slug === fromSlug)?.slug;
+  const visit = await loadVisit(
+    place,
+    fromCollection === undefined ? `/places/${place.id}` : placeHref(place.id, fromCollection),
+  );
   const eventNotice = await loadEventNotice(
     eventsRead,
     visit.kind === "guest" ? "guest" : visit.kind === "explorer" ? "signed_in" : "unknown",
@@ -402,10 +412,10 @@ export default async function PlacePage({
       : undefined;
 
   // „Moje kolekcje” w menu świeci tylko, gdy miejsce otwarto z zapisanej kolekcji (`?kolekcja=`).
-  const fromParam = query[PLACE_COLLECTION_PARAM];
-  const fromSlug = Array.isArray(fromParam) ? fromParam[0] : fromParam;
   const fromSavedCollection =
-    visit.kind === "explorer" && fromSlug !== undefined && visit.savedSlugs.has(fromSlug);
+    visit.kind === "explorer" &&
+    fromCollection !== undefined &&
+    visit.savedSlugs.has(fromCollection);
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
@@ -469,6 +479,7 @@ export default async function PlacePage({
             visit={visit}
             checkNow={wantsImmediateCheck(query[PLACE_CHECK_PARAM])}
             noCardEvent={eventNotice.kind === "none" ? null : eventNotice.noCard}
+            collectionSlug={fromCollection}
           />
           <div>
             <dl className={styles.facts}>
@@ -539,11 +550,13 @@ function VisitSection({
   visit,
   checkNow,
   noCardEvent,
+  collectionSlug,
 }: {
   place: PublishedPlace;
   visit: Awaited<ReturnType<typeof loadVisit>>;
   checkNow: boolean;
   noCardEvent: NoCardEvent | null;
+  collectionSlug: string | undefined;
 }) {
   return (
     <section className={styles.visit} aria-labelledby="wizyta">
@@ -579,6 +592,7 @@ function VisitSection({
           checkNow={checkNow}
           closedUntil={closedUntil(place.unavailableUntil, warsawToday(new Date()))}
           noCardEvent={noCardEvent}
+          collectionSlug={collectionSlug}
         />
       ) : visit.kind === "unavailable" ? (
         <p className={albumStyles.feedback}>
