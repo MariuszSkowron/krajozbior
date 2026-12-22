@@ -4,6 +4,8 @@
 
 To punkt wejścia dla osób, które oceniają Krajozbiór w konkursie i nie znają projektu. Najpierw podajemy, który plik odpowiada na które pytanie, potem prowadzimy od każdego wymogu konkursu do miejsca, w którym da się go sprawdzić: pliku, testu albo PR-a (propozycji zmiany w kodzie, którą przed scaleniem ktoś sprawdza). Pełna dokumentacja (decyzje właściciela, dzienniki pracy agentów, raporty bezpieczeństwa, plany biznesowe) zostaje w osobnym, prywatnym repozytorium; tutaj są jej jawne streszczenia, a oceniający nie potrzebują dostępu do tamtego repozytorium.
 
+**Stan po konkursie (22.12.2026):** ten folder to materiały dla jury konkursu i opisuje stan zgłoszenia z 29.11.2026 (wydanie 1.0.0). Konkurs jest zamknięty, a serwis działa dalej: po zgłoszeniu wyszły wydania 1.1.0 i 1.2.0 (m.in. karty legendarne, ogłaszanie wydarzeń, dane strukturalne dla wyszukiwarek). Liczby i zdania o planach poniżej odnoszą się do dnia zgłoszenia i nie są aktualizowane; bieżące zmiany opisuje [dziennik zmian](../../CHANGELOG.md).
+
 ## W dwie minuty
 
 1. **Co to jest?** Album odwiedzonych miejsc: kurator (np. gmina) układa tematyczną kolekcję miejsc, odkrywca potwierdza wizyty lokalizacją telefonu i widzi postęp, np. 9/24. → [Produkt](produkt.md)
@@ -86,12 +88,12 @@ Kierunek zależności jest zawsze ten sam: **zadanie (`docs#N`) → specyfikacja
 
 ### Mile widziane
 
-| Element                                    | Stan                                                                                                                                                                                                                                                                                      |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Design system                              | [docs/design/](../design/README.md), tokeny i komponenty w `src/design-system/`, podgląd w Storybooku (budowany w CI). Wygląd „nocny album”: #25, #28, #31; wspólna rama strony (D-53): #127; nowy wygląd stron kolekcji, miejsca i strony głównej (D-57): #129, #130, #132.              |
-| Skanowanie sekretów i zależności w CI      | `gitleaks` na całej historii, `npm audit` dla zależności produkcyjnych (blokujące przy poziomie wysokim i krytycznym), analiza kodu CodeQL ([`.github/workflows/codeql.yml`](../../.github/workflows/codeql.yml)), Dependabot ([`.github/dependabot.yml`](../../.github/dependabot.yml)). |
-| Aplikacja pod publicznym adresem, rollback | Narzędzia są scalone: obraz produkcyjny i konfiguracja serwera (#55), wdrożenie jednym poleceniem z powrotem do poprzedniej wersji (#62). Opis: [docs/deployment.md](../deployment.md). Serwis działa pod adresem <https://krajozbior.pl>.                                                |
-| Wydanie z listą zmian                      | Wydanie konkursowe z 29 listopada 2026 roku i jego lista zmian (sekcja 1.0.0): [CHANGELOG.md](../../CHANGELOG.md). `package.json` ma wersję 1.0.0, a znacznik wersji (tag) `v1.0.0` i Release na GitHubie opisują stan wydania konkursowego.                                              |
+| Element                                    | Stan                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Design system                              | [docs/design/](../design/README.md), tokeny i komponenty w `src/design-system/`, podgląd w Storybooku (budowany w CI). Wygląd „nocny album”: #25, #28, #31; wspólna rama strony (D-53): #127; nowy wygląd stron kolekcji, miejsca i strony głównej (D-57): #129, #130, #132.                                          |
+| Skanowanie sekretów i zależności w CI      | `gitleaks` na całej historii, `npm audit` dla zależności produkcyjnych (blokujące przy poziomie wysokim i krytycznym), analiza kodu CodeQL ([`.github/workflows/codeql.yml`](../../.github/workflows/codeql.yml)), Dependabot ([`.github/dependabot.yml`](../../.github/dependabot.yml)).                             |
+| Aplikacja pod publicznym adresem, rollback | Narzędzia są scalone: obraz produkcyjny i konfiguracja serwera (#55), wdrożenie jednym poleceniem z powrotem do poprzedniej wersji (#62). Opis: [docs/deployment.md](../deployment.md). Serwis działa pod adresem <https://krajozbior.pl>.                                                                            |
+| Wydanie z listą zmian                      | Wydanie konkursowe z 29 listopada 2026 roku i jego lista zmian (sekcja 1.0.0): [CHANGELOG.md](../../CHANGELOG.md). W chwili zgłoszenia `package.json` miał wersję 1.0.0, a znacznik wersji (tag) `v1.0.0` i Release na GitHubie opisują stan wydania konkursowego. Dziś bieżąca wersja jest w `package.json` (1.2.0). |
 
 ## Jak sprawdzić samodzielnie
 

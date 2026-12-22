@@ -2,7 +2,7 @@
 
 ## W skrócie
 
-Przed konkursem aktualności publikuje tylko zespół Krajozbioru, z pliku. Polecenie `npm run news:import` wczytuje plik NDJSON (jedna aktualność w linii) i zapisuje go **w całości albo wcale**: gdy choć jedna linia jest błędna albo baza odmówi zmiany, żadna aktualność się nie zmienia. Ten sam plik wgrany drugi raz niczego nie zmienia. Tym samym plikiem można też wycofać aktualność (`"status":"withdrawn"`). Na serwerze polecenie uruchamia tryb `wdroz.ps1 -Aktualnosci` (opis: `docs/deployment.md`); na pokazie ten sam tryb działa bez pytania „tak/nie”. Specyfikacja: sekcja 14 specyfikacji E7 (repozytorium dokumentacji).
+Obecnie (do czasu aktualności pisanych przez kuratorów) aktualności publikuje tylko zespół Krajozbioru, z pliku. Polecenie `npm run news:import` wczytuje plik NDJSON (jedna aktualność w linii) i zapisuje go **w całości albo wcale**: gdy choć jedna linia jest błędna albo baza odmówi zmiany, żadna aktualność się nie zmienia. Ten sam plik wgrany drugi raz niczego nie zmienia. Tym samym plikiem można też wycofać aktualność (`"status":"withdrawn"`). Na serwerze polecenie uruchamia tryb `wdroz.ps1 -Aktualnosci` (opis: `docs/deployment.md`); na pokazie ten sam tryb działa bez pytania „tak/nie”. Specyfikacja: sekcja 14 specyfikacji E7 (repozytorium dokumentacji).
 
 ## Format pliku
 
