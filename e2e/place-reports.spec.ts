@@ -230,12 +230,14 @@ test.describe("reports of a problem with a place: the explorer", () => {
     const guest = await browser.newContext();
     const guestPage = await guest.newPage();
 
-    await guestPage.goto(placePath);
+    // from the collection, like a visitor: the way back keeps it
+    await guestPage.goto(`${placePath}?kolekcja=${DEMO_SLUG}`);
     await guestPage.getByRole("link", { name: "Zgłoś problem z miejscem" }).click();
     await expect(guestPage).toHaveURL(/\/login\?returnTo=/);
-    expect(decodeURIComponent(new URL(guestPage.url()).searchParams.get("returnTo") ?? "")).toBe(
-      `${placePath}/report`,
+    expect(new URL(guestPage.url()).searchParams.get("returnTo")).toBe(
+      `${placePath}/report?kolekcja=${DEMO_SLUG}`,
     );
+    await expect(guestPage.getByTestId("report-login-note")).toBeVisible();
     await guestPage.goto("/my/reports");
     await expect(guestPage).toHaveURL(/\/login\?returnTo=%2Fmy%2Freports$/);
     await guest.close();
