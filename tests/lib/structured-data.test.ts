@@ -7,7 +7,13 @@ import type {
   PublishedPlace,
 } from "@/features/catalog/application/catalog-types";
 import type { PublicNewsItem } from "@/features/news/application/news-read-types";
-import { collectionJsonLd, homeJsonLd, newsJsonLd, placeJsonLd } from "@/lib/seo/structured-data";
+import {
+  aboutJsonLd,
+  collectionJsonLd,
+  homeJsonLd,
+  newsJsonLd,
+  placeJsonLd,
+} from "@/lib/seo/structured-data";
 
 const ORIGIN = "https://krajozbior.pl";
 const BASE = "https://krajozbior.pl";
@@ -70,6 +76,17 @@ describe("homeJsonLd", () => {
       name: "Krajozbiór",
       email: "kontakt@krajozbior.pl",
       logo: { "@type": "ImageObject", url: `${ORIGIN}/apple-icon.png` },
+      founder: {
+        "@type": "Person",
+        "@id": `${ORIGIN}/o-krajozbiorze#founder`,
+        name: "Mariusz Skowron",
+        url: "https://mariuszskowron.pl",
+        sameAs: "https://www.linkedin.com/in/skowronm",
+      },
+    });
+    // The same founder on the page „O Krajozbiorze”.
+    expect(aboutJsonLd(ORIGIN, "Opis.")).toMatchObject({
+      mainEntity: { founder: organization!.founder },
     });
     expect(site).toMatchObject({
       publisher: {

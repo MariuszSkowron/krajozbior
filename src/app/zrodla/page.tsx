@@ -64,7 +64,7 @@ const SOURCES: readonly Source[] = [
   {
     id: "osm",
     name: "OpenStreetMap",
-    used: "Mapa na stronie kolekcji (po wybraniu widoku „Mapa”).",
+    used: "Mapa na stronie kolekcji (po wybraniu widoku „Mapa”) i położenie części miejsc.",
     license: "ODbL 1.0 — © autorzy OpenStreetMap",
     licenseUrl: "https://www.openstreetmap.org/copyright",
     homeUrl: "https://www.openstreetmap.org/",

@@ -21,9 +21,16 @@ export type SitemapSources = Readonly<{
   onFailure: (source: "catalog" | "news", error: unknown) => void;
 }>;
 
-/** Fixed pages: the home page, the list of collections, news, sources, the legal texts. */
+/** Fixed pages: the home page, the list of collections, news, sources, about, the legal texts. */
 export function staticSitemapPaths(): readonly string[] {
-  return ["/", "/search", "/news", "/zrodla", ...LEGAL_PAGES.map((page) => page.path)];
+  return [
+    "/",
+    "/search",
+    "/news",
+    "/zrodla",
+    "/o-krajozbiorze",
+    ...LEGAL_PAGES.map((page) => page.path),
+  ];
 }
 
 export async function buildSitemap(

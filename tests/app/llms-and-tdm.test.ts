@@ -19,9 +19,20 @@ describe("/llms.txt", () => {
     expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
     expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
     expect(text.startsWith("# Krajozbiór\n\n> ")).toBe(true);
-    for (const page of ["search", "news", "zrodla", "zasady", "regulamin", "sitemap.xml"]) {
+    const linked = [
+      "search",
+      "news",
+      "zrodla",
+      "o-krajozbiorze",
+      "zasady",
+      "regulamin",
+      "sitemap.xml",
+    ];
+
+    for (const page of linked) {
       expect(text).toContain(`](https://krajozbior.pl/${page})`);
     }
+    expect(text).toContain("- [O Krajozbiorze](https://krajozbior.pl/o-krajozbiorze)\n");
     expect(text).not.toMatch(/\]\((?!https:\/\/krajozbior\.pl\/)/);
   });
 
@@ -34,6 +45,12 @@ describe("/llms.txt", () => {
     expect(text).not.toMatch(/kurator|gmin|organizacje turystyczne|w przyszłości/i);
   });
 
+  it("names the sources of the data about places and of the photos", () => {
+    expect(llmsText("https://krajozbior.pl")).toContain(
+      "Dane o miejscach pochodzą z Wikidanych, rejestru zabytków Narodowego Instytutu Dziedzictwa, Wikipedii i OpenStreetMap, a zdjęcia z Wikimedia Commons (źródło i licencja przy każdym miejscu).",
+    );
+  });
+
   it("cites the terms and keeps open-licence data out of the AI training refusal", () => {
     const text = llmsText("https://krajozbior.pl");
 
@@ -43,7 +60,7 @@ describe("/llms.txt", () => {
   });
 
   it("lists only pages that exist", () => {
-    for (const page of ["search", "news", "zrodla", "zasady", "regulamin"]) {
+    for (const page of ["search", "news", "zrodla", "o-krajozbiorze", "zasady", "regulamin"]) {
       expect(statSync(join(process.cwd(), "src", "app", page)).isDirectory()).toBe(true);
     }
   });
