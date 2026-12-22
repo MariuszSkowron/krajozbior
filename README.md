@@ -24,7 +24,7 @@ Jeden punkt wejścia: **[docs/dla-oceniajacych/](docs/dla-oceniajacych/README.md
 | Plik                                   | Na jakie pytanie odpowiada                                                                |
 | -------------------------------------- | ----------------------------------------------------------------------------------------- |
 | [security-notes.md](security-notes.md) | jakie uprawnienia ma agent AI, gdzie są sekrety, jak skończyły się próby prompt injection |
-| [CHANGELOG.md](CHANGELOG.md)           | co zmieniło się w kolejnych PR-ach (lista zmian wydania konkursowego z 29.11)             |
+| [CHANGELOG.md](CHANGELOG.md)           | co zmieniło się w kolejnych wydaniach, od konkursowego 1.0.0 z 29.11 do bieżącego         |
 | [AGENTS.md](AGENTS.md)                 | jakie zasady obowiązują agentów AI w tym repozytorium                                     |
 | [SDLC.md](SDLC.md)                     | przez jakie etapy przechodzi każda zmiana, od zadania do scalenia                         |
 
@@ -60,18 +60,20 @@ Aplikacja działa pod adresem `http://localhost:3000`. Uwaga: `compose.yaml` jes
 
 ## Polecenia
 
-| Polecenie                                                               | Co robi                                                       |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `npm run dev` / `build` / `start`                                       | serwer deweloperski, build produkcyjny, uruchomienie builda   |
-| `npm run check`                                                         | format, lint, typy, testy jednostkowe z coverage i build      |
-| `npm run format:check`, `lint`, `typecheck`                             | pojedyncze kontrole statyczne                                 |
-| `npm run test:unit`, `test:coverage`                                    | testy jednostkowe Vitest, z progiem coverage logiki domenowej |
-| `npm run test:integration`                                              | testy z prawdziwym PostgreSQL (harness ról)                   |
-| `npm run test:e2e`                                                      | Playwright na zbudowanej aplikacji                            |
-| `npm run storybook`, `build-storybook`                                  | podgląd i build Storybooka                                    |
-| `npm run db:roles`, `db:migrate`, `db:migration:create`, `db:seed:demo` | role, migracje i konta demo                                   |
-| `npm run auth:create-admin -- --email <e-mail>`                         | konto administratora (hasło z `ADMIN_PASSWORD`)               |
-| `npm run auth:throttle -- <polecenie>`                                  | blokada i odblokowanie limitów logowania i próśb o kod        |
+| Polecenie                                                               | Co robi                                                                 |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `npm run dev` / `build` / `start`                                       | serwer deweloperski, build produkcyjny, uruchomienie builda             |
+| `npm run check`                                                         | format, lint, typy, testy jednostkowe z coverage i build                |
+| `npm run format:check`, `lint`, `typecheck`                             | pojedyncze kontrole statyczne                                           |
+| `npm run test:unit`, `test:coverage`                                    | testy jednostkowe Vitest, z progiem coverage logiki domenowej           |
+| `npm run test:integration`                                              | testy z prawdziwym PostgreSQL (harness ról)                             |
+| `npm run test:e2e`                                                      | Playwright na zbudowanej aplikacji                                      |
+| `npm run storybook`, `build-storybook`                                  | podgląd i build Storybooka                                              |
+| `npm run db:roles`, `db:migrate`, `db:migration:create`, `db:seed:demo` | role, migracje i konta demo                                             |
+| `npm run auth:create-admin -- --email <e-mail> --reason "<powód>"`      | konto administratora (hasło z `ADMIN_PASSWORD`, powód jest obowiązkowy) |
+| `npm run auth:throttle -- <polecenie>`                                  | blokada i odblokowanie limitów logowania i próśb o kod                  |
+
+Polecenia operatora (import katalogu i aktualności, kuratorzy, zdjęcia, wdrożenie): [docs/deployment.md](docs/deployment.md).
 
 W systemie Windows lokalne środowisko testowe (integracja i E2E): `powershell -ExecutionPolicy Bypass -File scripts/test-env/test-env-test.ps1`.
 
@@ -85,7 +87,9 @@ docs/                     architektura, standardy, testy, izolacja danych, desig
 .claude/                  uprawnienia (settings.json), hooki strażnicze, skille
 .github/                  CI, guard, CodeQL, CODEOWNERS, szablon PR, Dependabot, ruleset ochrony main, bot.json
 .vscode/extensions.json   zalecane rozszerzenia VS Code
-scripts/                  db-roles, setup-github.ps1, bot-token.ps1, test-env/
+scripts/                  db-roles, setup-github.ps1, bot-token.ps1, test-env/, ops/ (wdrożenie), showcase/, polecenia operatora (import, kuratorzy, zdjęcia)
+deploy/, Dockerfile       wdrożenie na serwer (Docker Compose, Caddy); compose.yaml w głównym folderze jest tylko dla pracy deweloperskiej
+public/                   pliki statyczne (obraz podglądu)
 LICENSE                   wszelkie prawa zastrzeżone (kod publiczny tylko do wglądu)
 src/                      app (routing), features (domeny), design-system, lib (infrastruktura)
 tests/, e2e/              testy jednostkowe i integracyjne, testy przeglądarkowe

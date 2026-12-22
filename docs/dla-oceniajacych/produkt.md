@@ -33,7 +33,7 @@ Krajozbiór traktuje zbieranie miejsc jak osobisty dziennik: co już odwiedzone,
 - **Wizyty nie znikają.** Gdy kurator usunie miejsce z kolekcji albo wycofa publikację, wizyty i zapisy odkrywców zostają. Kolekcji, która była kiedykolwiek opublikowana, nie da się usunąć.
 - **Zdjęcia odkrywców** (w planie): można je dodać dopiero po wizycie, a inni widzą je po akceptacji kuratora. Zdjęcia na licencjach Creative Commons mają przy sobie autora, źródło i licencję.
 - **Karta powitalna.** Każde nowe konto dostaje jedną kartę powitalną z datą założenia i odsłania ją raz, po akceptacji regulaminu. Karta nie wymaga wizyty ani wydarzenia i nie jest kartą legendarną.
-- **Karty legendarne** (w planie): za udział w wydarzeniu zorganizowanym przez kuratora odkrywca dostaje wyjątkową kartę, którą ogląda w swojej skrytce.
+- **Karty legendarne** (w zgłoszeniu konkursowym w planie; działają od wydania 1.1.0 z 21.12.2026): za udział w wydarzeniu zorganizowanym przez kuratora odkrywca dostaje wyjątkową kartę, którą ogląda w swojej skrytce.
 
 ## Zakres pierwszej wersji
 
@@ -52,7 +52,7 @@ Najmniejsza wersja, która pokazuje sens produktu od początku do końca, to jed
 5. Odkrywca potwierdza wizytę lokalizacją na miejscu albo zaznacza wizytę z przeszłości, a postęp rośnie.
 6. Kurator innej organizacji ani inny odkrywca nie widzą jego danych.
 
-Do wersji konkursowej należą też ekran Start z albumem, wyszukiwarka, kolekcja jako album z mapą, lista „Chcę zobaczyć”, profil ze statystykami, usunięcie konta, regulamin i polityka prywatności. Zdjęcia odkrywców, wydarzenia i karty legendarne, aktualności pisane przez kuratorów, publiczne kolekcje odkrywców i ekrany administratora przychodzą w kolejnych wydaniach. Przed konkursem weszły ich najprostsze części: zdjęcia miejsc z Wikimedia Commons, zgłaszanie problemów z miejscami (formularz odkrywcy i kolejka kuratora), aktualności pisane przez zespół Krajozbioru i prywatne kolekcje odkrywców ([Stan realizacji](stan-realizacji.md)).
+Do wersji konkursowej należą też ekran Start z albumem, wyszukiwarka, kolekcja jako album z mapą, lista „Chcę zobaczyć”, profil ze statystykami, usunięcie konta, regulamin i polityka prywatności. Zdjęcia odkrywców, wydarzenia i karty legendarne, aktualności pisane przez kuratorów, publiczne kolekcje odkrywców i ekrany administratora przychodzą w kolejnych wydaniach (wydarzenia i karty legendarne działają od wydania 1.1.0 z 21.12.2026). Przed konkursem weszły ich najprostsze części: zdjęcia miejsc z Wikimedia Commons, zgłaszanie problemów z miejscami (formularz odkrywcy i kolejka kuratora), aktualności pisane przez zespół Krajozbioru i prywatne kolekcje odkrywców ([Stan realizacji](stan-realizacji.md)).
 
 ## Czego nie robimy
 
