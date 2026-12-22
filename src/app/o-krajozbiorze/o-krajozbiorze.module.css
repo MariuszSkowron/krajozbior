@@ -4,7 +4,7 @@
  */
 .page {
   display: grid;
-  gap: var(--space-md);
+  gap: var(--space-xl);
   padding-block: var(--space-lg) var(--space-xl);
 }
 
@@ -20,10 +20,50 @@
   margin: 0;
 }
 
+/* Zdjęcie to postać wycięta z tła: ramka z tłem daje jej krawędź równą z tekstem w obu motywach. */
 .photo {
+  box-sizing: border-box;
   width: 10rem;
   height: auto;
+  padding: var(--space-sm) var(--space-sm) 0;
+  background: var(--color-surface-tint);
   border-radius: var(--radius-lg);
+}
+
+/* Na telefonie poczta i strona autora stoją w osobnych wierszach, bez kropki między nimi. */
+.contact {
+  display: block;
+}
+
+.separator {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .author {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-lg);
+  }
+
+  .photo {
+    grid-row: 2 / span 2;
+    align-self: start;
+  }
+
+  .author p {
+    grid-column: 2;
+  }
+
+  /* Nagłówek i kontakt na całą szerokość: kontakt mieści się wtedy w jednym wierszu. */
+  .author h2,
+  .author p:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .contact,
+  .separator {
+    display: inline;
+  }
 }
 
 .page a {

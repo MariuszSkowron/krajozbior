@@ -44,7 +44,7 @@ export default function AboutPage() {
         </p>
       </section>
 
-      <section aria-labelledby="autor" className={styles.section}>
+      <section aria-labelledby="autor" className={`${styles.section} ${styles.author}`}>
         <h2 id="autor">Kto za tym stoi</h2>
         {/* eslint-disable-next-line @next/next/no-img-element -- mały plik z `public/`, bez optymalizatora */}
         <img
@@ -66,10 +66,16 @@ export default function AboutPage() {
           Project” na kursie AI Tech Leaders.
         </p>
         <p>
-          Napisz: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> · Więcej o mnie:{" "}
-          <a href="https://mariuszskowron.pl" rel="noopener noreferrer">
-            mariuszskowron.pl
-          </a>
+          <span className={styles.contact}>
+            Napisz: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+          </span>
+          <span className={styles.separator}> · </span>
+          <span className={styles.contact}>
+            Więcej o mnie:{" "}
+            <a href="https://mariuszskowron.pl" rel="noopener noreferrer">
+              mariuszskowron.pl
+            </a>
+          </span>
         </p>
       </section>
     </article>
