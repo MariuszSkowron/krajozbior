@@ -201,7 +201,7 @@ describe("eventBarModel", () => {
     ).not.toContain(EVENT_NIGHT_SENTENCE);
   });
 
-  it("invites a guest to sign up only before the start and within seven days", () => {
+  it("invites a guest to sign up 'before the event' only before the start and within seven days", () => {
     const guest = context({ audience: "guest" });
 
     expect(eventBarModel(DAY_EVENT, guest)?.lines).toContain(EVENT_GUEST_SIGNUP_SENTENCE);
@@ -226,6 +226,10 @@ describe("eventBarModel", () => {
 
     expect(lines).toContain("Załóż konto, żeby od razu potwierdzić wizytę.");
     expect(lines.join(" ")).not.toContain("przed wydarzeniem");
+    // The event runs from the very moment of its start.
+    expect(
+      eventBarModel(running, context({ audience: "guest", now: running.startsAt }))?.lines,
+    ).toContain("Załóż konto, żeby od razu potwierdzić wizytę.");
     for (const audience of ["signed_in", "unknown"] as const) {
       expect(eventBarModel(running, context({ audience }))?.lines.join(" ")).not.toContain(
         "Załóż konto",
@@ -1045,6 +1049,16 @@ describe("placeEventNotice: events whose card the place does not give (PW-1)", (
     );
 
     expect(bars.map((bar) => bar.id)).toEqual(["r1", "x1"]);
+  });
+
+  it("leaves out a cancelled event when three announced ones take the place (D-W11-10)", () => {
+    const bars = barsOf(
+      notice([other({ id: "o1" }), other({ id: "o2" }), other({ id: "o3" })], {
+        events: [placeEvent({ id: "x1", status: "cancelled" })],
+      }),
+    );
+
+    expect(bars.map((bar) => bar.id)).toEqual(["o1", "o2", "o3"]);
   });
 
   it("gives the owner of the card the sentence of the owner, with no list (R13)", () => {
