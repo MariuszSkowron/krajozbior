@@ -96,7 +96,8 @@
   width: 100%;
   max-width: 16rem;
   height: auto;
-  mask-image: linear-gradient(#000 78%, transparent);
+  /* W masce liczy się tylko krycie: dowolny nieprzezroczysty token. */
+  mask-image: linear-gradient(var(--color-image-scrim) 78%, transparent);
 }
 
 /* W wąskiej kolumnie poczta i strona autora stoją w osobnych wierszach, bez kropki między nimi. */
