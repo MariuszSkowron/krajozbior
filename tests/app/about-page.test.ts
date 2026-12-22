@@ -47,11 +47,13 @@ const COLLECTION = {
   cover: COVER,
 };
 
+/** The text between the tags of one element. */
+const textOf = (element: string) =>
+  [...element.matchAll(/>([^<]*)</g)].map((match) => match[1]).join("");
+
 /** The text of the headings and paragraphs, one per line, as the reader gets it. */
 const textLines = (markup: string) =>
-  [...markup.matchAll(/<(h1|h2|p)[^>]*>(.*?)<\/\1>/g)].map((match) =>
-    (match[2] ?? "").replace(/<[^>]+>/g, ""),
-  );
+  [...markup.matchAll(/<(h1|h2|p)[^>]*>.*?<\/\1>/g)].map((match) => textOf(match[0]));
 
 const ACCEPTED_TEXT = [
   "O Krajozbiorze",
@@ -91,11 +93,11 @@ describe("strona „O Krajozbiorze”", () => {
     expect(tile).toContain(`src="/media/p/${COVER.photoId}/main"`);
     // The title names the link, so the photo is a decoration for a screen reader.
     expect(tile).toContain('alt=""');
-    expect(tile.replace(/<[^>]+>/g, "")).toBe("Murowane zamki testowe 12 miejsc");
+    expect(textOf(tile)).toBe("Murowane zamki testowe 12 miejsc");
 
     const credit = figure.match(/<figcaption>.*<\/figcaption>/)?.[0] ?? "";
 
-    expect(credit.replace(/<[^>]+>/g, "")).toBe(
+    expect(textOf(credit)).toBe(
       "„Zamek testowy”, fot. Fikcyjny Autor, Wikimedia Commons · CC BY-SA 3.0 · zmieniono",
     );
     expect(credit).toContain(`href="${COVER.licenseUrl}"`);
