@@ -1,36 +1,110 @@
 /*
- * Strona „O Krajozbiorze”: czytelna kolumna tekstu jak na „Źródłach danych”. Tylko tokeny z
- * tokens.css. Odnośniki mają cel dotykowy co najmniej 44 px.
+ * Strona „O Krajozbiorze”: dwa rzędy na przemian, tekst i zdjęcie kolekcji, a niżej portret
+ * i tekst o autorze. Na telefonie jedna kolumna. Tylko tokeny z tokens.css.
  */
 .page {
   display: grid;
-  gap: var(--space-xl);
+  gap: calc(2 * var(--space-xl));
   padding-block: var(--space-lg) var(--space-xl);
 }
 
-.section {
+.story,
+.author {
   display: grid;
-  gap: var(--space-sm);
-  max-width: 40rem;
+  gap: var(--space-xl);
 }
 
-.page h1,
-.page h2,
-.page p {
+.text {
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+  max-width: 42rem;
+}
+
+.text h1,
+.text h2,
+.text p {
   margin: 0;
 }
 
-/* Zdjęcie to postać wycięta z tła: ramka z tłem daje jej krawędź równą z tekstem w obu motywach. */
-.photo {
-  box-sizing: border-box;
-  width: 10rem;
-  height: auto;
-  padding: var(--space-sm) var(--space-sm) 0;
+/* Wyjustowany tekst (decyzja właściciela 22.12.2026); dzielenie wyrazów zmniejsza odstępy. */
+.text p {
+  text-align: justify;
+  hyphens: auto;
+}
+
+.featured {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.tile {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: end;
+  min-height: 18rem;
+  overflow: hidden;
+  background: var(--color-image-placeholder);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-on-image);
+  text-decoration: none;
+}
+
+/* Kadr i `object-fit` ustawia home-banner.module.css (klasy photo). */
+.tilePhoto {
+  position: absolute;
+  inset: 0;
+}
+
+/* Przyciemnienie tylko pod podpisem: tekst stoi na jego dolnej części (kontrast >= 4,5:1). */
+.caption {
+  display: grid;
+  gap: var(--space-xs);
+  padding: calc(2 * var(--space-xl)) var(--space-lg) var(--space-lg);
+  background: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--color-image-scrim) 78%, transparent) 0%,
+    color-mix(in srgb, var(--color-image-scrim) 70%, transparent) 65%,
+    transparent 100%
+  );
+}
+
+.tileTitle {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-xl);
+  line-height: 1.1;
+  letter-spacing: var(--font-tracking-display);
+  text-decoration: underline transparent;
+  text-underline-offset: 4px;
+}
+
+.tile:hover .tileTitle {
+  text-decoration-color: currentcolor;
+}
+
+.tileCount {
+  font-size: var(--font-size-sm);
+}
+
+/* Zdjęcie to postać wycięta z tła: ramka z tłem daje jej krawędź w obu motywach. */
+.portrait {
+  display: grid;
+  place-items: end center;
+  padding: var(--space-lg) var(--space-lg) 0;
   background: var(--color-surface-tint);
   border-radius: var(--radius-lg);
 }
 
-/* Na telefonie poczta i strona autora stoją w osobnych wierszach, bez kropki między nimi. */
+.portrait img {
+  display: block;
+  width: 100%;
+  max-width: 16rem;
+  height: auto;
+}
+
+/* W wąskiej kolumnie poczta i strona autora stoją w osobnych wierszach, bez kropki między nimi. */
 .contact {
   display: block;
 }
@@ -39,37 +113,59 @@
   display: none;
 }
 
-@media (min-width: 48rem) {
-  .author {
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: var(--space-lg);
-  }
-
-  .photo {
-    grid-row: 2 / span 2;
-    align-self: start;
-  }
-
-  .author p {
-    grid-column: 2;
-  }
-
-  /* Nagłówek i kontakt na całą szerokość: kontakt mieści się wtedy w jednym wierszu. */
-  .author h2,
-  .author p:last-child {
-    grid-column: 1 / -1;
-  }
-
-  .contact,
-  .separator {
-    display: inline;
-  }
-}
-
-.page a {
+.contact a {
   display: inline-flex;
   align-items: center;
   min-height: var(--size-touch-min);
   color: var(--color-text-accent);
   overflow-wrap: anywhere;
+}
+
+@media (min-width: 48rem) {
+  .page {
+    gap: calc(3 * var(--space-xl));
+  }
+
+  .withPhoto,
+  .author {
+    column-gap: clamp(2rem, 5vw, 5rem);
+  }
+
+  .withPhoto {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+
+  /* Oba teksty trzymają się razem na środku wysokości zdjęcia. */
+  .withPhoto > .text:first-child {
+    align-self: end;
+  }
+
+  .featured {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .tile {
+    min-height: 32rem;
+  }
+
+  .author {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+
+  .author > .text {
+    align-self: center;
+  }
+
+  .portrait img {
+    max-width: 22.5rem; /* 360 px: szerokość pliku */
+  }
+}
+
+@media (min-width: 75rem) {
+  .contact,
+  .separator {
+    display: inline;
+  }
 }
