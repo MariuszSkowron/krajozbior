@@ -27,12 +27,6 @@
   margin: 0;
 }
 
-/* Wyjustowany tekst (decyzja właściciela 22.12.2026); dzielenie wyrazów zmniejsza odstępy. */
-.text p {
-  text-align: justify;
-  hyphens: auto;
-}
-
 .featured {
   display: grid;
   gap: var(--space-sm);
@@ -88,13 +82,10 @@
   font-size: var(--font-size-sm);
 }
 
-/* Zdjęcie to postać wycięta z tła: ramka z tłem daje jej krawędź w obu motywach. */
+/* Postać wycięta z tła stoi wprost na stronie; jej ucięty dół zanika, zamiast kończyć się kreską. */
 .portrait {
   display: grid;
-  place-items: end center;
-  padding: var(--space-lg) var(--space-lg) 0;
-  background: var(--color-surface-tint);
-  border-radius: var(--radius-lg);
+  place-items: center;
 }
 
 .portrait img {
@@ -102,6 +93,7 @@
   width: 100%;
   max-width: 16rem;
   height: auto;
+  mask-image: linear-gradient(#000 78%, transparent);
 }
 
 /* W wąskiej kolumnie poczta i strona autora stoją w osobnych wierszach, bez kropki między nimi. */
@@ -124,6 +116,12 @@
 @media (min-width: 48rem) {
   .page {
     gap: calc(3 * var(--space-xl));
+  }
+
+  /* Wyjustowany tekst; w wąskiej kolumnie telefonu zostaje przy lewej krawędzi, bo robi dziury. */
+  .text p {
+    text-align: justify;
+    hyphens: auto;
   }
 
   .withPhoto,
