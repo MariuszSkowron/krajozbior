@@ -1,8 +1,10 @@
 /*
  * Strona „O Krajozbiorze”: dwa rzędy na przemian, tekst i zdjęcie kolekcji, a niżej portret
- * i tekst o autorze. Na telefonie jedna kolumna. Tylko tokeny z tokens.css.
+ * i tekst o autorze. Na telefonie jedna kolumna. O układzie decyduje szerokość treści, nie okna:
+ * po zalogowaniu część okna zajmuje menu boczne. Tylko tokeny z tokens.css.
  */
 .page {
+  container: about-page / inline-size;
   display: grid;
   gap: calc(2 * var(--space-xl));
   padding-block: var(--space-lg) var(--space-xl);
@@ -52,7 +54,8 @@
   inset: 0;
 }
 
-/* Przyciemnienie tylko pod podpisem: tekst stoi na jego dolnej części (kontrast >= 4,5:1). */
+/* Pełne przyciemnienie sięga górnej krawędzi tekstu (górny odstęp to 2 * xl), także przy piśmie
+   powiększonym do 200%; zanika dopiero nad nim (kontrast >= 4,5:1). */
 .caption {
   display: grid;
   gap: var(--space-xs);
@@ -60,7 +63,7 @@
   background: linear-gradient(
     0deg,
     color-mix(in srgb, var(--color-image-scrim) 78%, transparent) 0%,
-    color-mix(in srgb, var(--color-image-scrim) 70%, transparent) 65%,
+    color-mix(in srgb, var(--color-image-scrim) 70%, transparent) calc(100% - 2 * var(--space-xl)),
     transparent 100%
   );
 }
@@ -117,13 +120,17 @@
   .page {
     gap: calc(3 * var(--space-xl));
   }
+}
 
-  /* Wyjustowany tekst; w wąskiej kolumnie telefonu zostaje przy lewej krawędzi, bo robi dziury. */
+/* Wyjustowany tekst; w wąskiej kolumnie telefonu zostaje przy lewej krawędzi, bo robi dziury. */
+@container about-page (min-width: 36rem) {
   .text p {
     text-align: justify;
     hyphens: auto;
   }
+}
 
+@container about-page (min-width: 44rem) {
   .withPhoto,
   .author {
     column-gap: clamp(2rem, 5vw, 5rem);
@@ -161,7 +168,16 @@
   }
 }
 
-@media (min-width: 75rem) {
+@container about-page (min-width: 56rem) {
+  /* Bez zdjęcia kolekcji oba teksty stoją obok siebie, żeby prawa połowa nie była pusta. */
+  .story:not(.withPhoto) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(2rem, 5vw, 5rem);
+    align-items: first baseline;
+  }
+}
+
+@container about-page (min-width: 66rem) {
   .contact,
   .separator {
     display: inline;
