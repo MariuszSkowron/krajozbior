@@ -333,17 +333,27 @@ export function VisitConfirmation({
     }
 
     autoChecked.current = true;
-
-    const url = new URL(window.location.href);
-
-    url.searchParams.delete(PLACE_CHECK_PARAM);
-    // `null`, nie `history.state`: tylko wtedy Next.js przyjmuje nowy adres za swój. Ze swoim stanem
-    // pominąłby zmianę i przy odświeżeniu po wizycie przywrócił `sprawdz=1`.
-    window.history.replaceState(null, "", url);
     void check();
     // `check` zmienia się w każdym renderze; sprawdzenie ma ruszyć dokładnie raz.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkNow, hydrated, visited]);
+
+  // Bez listy zależności: `router.refresh()` po wizycie wpisuje do adresu to, co pamięta router,
+  // więc polecenie wraca i trzeba je usunąć znowu. Stan `history.state` celowo omija router: po
+  // `replaceState(null, …)` odświeżenie widzi inne parametry niż strona i przewija ją na górę,
+  // a wynik wizyty znika z okna telefonu (e2e/after-visit-result.spec.ts).
+  useEffect(() => {
+    if (!autoChecked.current) {
+      return;
+    }
+
+    const url = new URL(window.location.href);
+
+    if (url.searchParams.has(PLACE_CHECK_PARAM)) {
+      url.searchParams.delete(PLACE_CHECK_PARAM);
+      window.history.replaceState(window.history.state, "", url);
+    }
+  });
 
   async function send(current: Attempt) {
     setState({ kind: "sending" });

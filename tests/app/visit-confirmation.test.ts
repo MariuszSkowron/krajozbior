@@ -596,8 +596,8 @@ describe("VisitConfirmation opened from the start page (check at once)", () => {
     const replace = open({ checkNow: true });
 
     expect(replace).toHaveBeenCalledTimes(1);
-    // Not the current state: with its own state Next.js skips the change and brings the order back.
-    expect(replace.mock.calls[0]![0]).toBeNull();
+    // The state of the router stays: with `null` its next refresh scrolls the page to the top.
+    expect(replace.mock.calls[0]![0]).toEqual({ keep: true });
     expect(String(replace.mock.calls[0]![2])).toBe("https://krajozbior.test/places/p1?kolekcja=a");
     // The browser of the test has no geolocation: the same message as after a tap on the button.
     expect(store.values[0]).toEqual({ kind: "problem", problem: "unsupported" });
