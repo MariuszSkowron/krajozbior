@@ -112,6 +112,7 @@ describe("app shell", () => {
       ["/regulamin", "Regulamin"],
       ["/polityka-prywatnosci", "Polityka prywatności"],
       ["/zasady", "Najważniejsze zasady"],
+      ["/o-krajozbiorze", "O Krajozbiorze"],
       ["mailto:kontakt@krajozbior.pl", "Kontakt"],
     ]) {
       expect(footer).toMatch(new RegExp(`href="${href}">${label}</a>`));

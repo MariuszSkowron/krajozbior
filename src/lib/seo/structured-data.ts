@@ -21,7 +21,8 @@ import {
 // The builders of the structured data of the public pages (SEO PR-C). Each takes the same record
 // the page shows to a guest, and the public address of the site (`siteUrl()`), and returns the
 // objects of the page. Values match the metadata: the same title, description, image and canonical
-// address.
+// address. The one value no page shows is the LinkedIn profile of the founder (`sameAs`), which the
+// owner of the site confirmed for the structured data.
 
 const LANGUAGE = "pl";
 
@@ -35,6 +36,17 @@ function publisher(origin: string): JsonLdObject {
     "@id": `${origin}/#organization`,
     name: SITE_NAME,
     logo: { "@type": "ImageObject", url: logoUrl(origin) },
+  };
+}
+
+/** The person behind the site: the same object on the home page and on „O Krajozbiorze”. */
+function founder(origin: string): JsonLdObject {
+  return {
+    "@type": "Person",
+    "@id": `${origin}/o-krajozbiorze#founder`,
+    name: "Mariusz Skowron",
+    url: "https://mariuszskowron.pl",
+    sameAs: "https://www.linkedin.com/in/skowronm",
   };
 }
 
@@ -89,8 +101,22 @@ export function homeJsonLd(origin: string): JsonLdObject[] {
       url: `${origin}/`,
       logo: { "@type": "ImageObject", url: logoUrl(origin) },
       email: CONTACT_EMAIL,
+      founder: founder(origin),
     }),
   ];
+}
+
+/** The page „O Krajozbiorze”: about the organization of the site and its founder. */
+export function aboutJsonLd(origin: string, description: string): JsonLdObject {
+  return jsonLd("AboutPage", {
+    "@id": `${origin}/o-krajozbiorze#page`,
+    name: "O Krajozbiorze",
+    url: `${origin}/o-krajozbiorze`,
+    description,
+    inLanguage: LANGUAGE,
+    isPartOf: { "@type": "WebSite", "@id": `${origin}/#website` },
+    mainEntity: { ...publisher(origin), url: `${origin}/`, founder: founder(origin) },
+  });
 }
 
 /** A published collection: the page with the list of its places (canonical addresses, in the order of the page). */

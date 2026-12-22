@@ -8,7 +8,7 @@ export function llmsText(origin: string): string {
 
 > Krajozbiór to album odwiedzonych miejsc w Polsce. Gotowe kolekcje zamków, cerkwi, synagog, wież, rezerwatów i innych miejsc przygotowuje redakcja serwisu. Odkrywcy zapisują kolekcje i potwierdzają wizyty na miejscu.
 
-Opisy miejsc przygotowuje redakcja na podstawie Wikidanych, rejestru zabytków Narodowego Instytutu Dziedzictwa, OpenStreetMap i Wikimedia Commons (źródło i licencja przy każdym miejscu).
+Dane o miejscach pochodzą z Wikidanych, rejestru zabytków Narodowego Instytutu Dziedzictwa, Wikipedii i OpenStreetMap, a zdjęcia z Wikimedia Commons (źródło i licencja przy każdym miejscu).
 Nie zgadzamy się na pobieranie treści serwisu do trenowania modeli AI (regulamin, rozdział 11 ust. 3; zastrzeżenie także w ${origin}/.well-known/tdmrep.json). Nie dotyczy to danych na otwartych licencjach, np. z OpenStreetMap i Wikimedia Commons. Treści można cytować z odnośnikiem do strony.
 
 ## Najważniejsze strony
@@ -16,6 +16,7 @@ Nie zgadzamy się na pobieranie treści serwisu do trenowania modeli AI (regulam
 - [Wszystkie kolekcje](${origin}/search): krainy i kolekcje tematyczne
 - [Aktualności i wydarzenia](${origin}/news)
 - [Źródła danych i licencje](${origin}/zrodla)
+- [O Krajozbiorze](${origin}/o-krajozbiorze)
 - [Najważniejsze zasady](${origin}/zasady)
 - [Regulamin](${origin}/regulamin)
 

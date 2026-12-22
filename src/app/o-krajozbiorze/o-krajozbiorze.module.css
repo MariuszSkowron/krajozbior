@@ -1,0 +1,35 @@
+/*
+ * Strona „O Krajozbiorze”: czytelna kolumna tekstu jak na „Źródłach danych”. Tylko tokeny z
+ * tokens.css. Odnośniki mają cel dotykowy co najmniej 44 px.
+ */
+.page {
+  display: grid;
+  gap: var(--space-md);
+  padding-block: var(--space-lg) var(--space-xl);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-sm);
+  max-width: 40rem;
+}
+
+.page h1,
+.page h2,
+.page p {
+  margin: 0;
+}
+
+.photo {
+  width: 10rem;
+  height: auto;
+  border-radius: var(--radius-lg);
+}
+
+.page a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
+  overflow-wrap: anywhere;
+}

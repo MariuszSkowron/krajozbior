@@ -16,6 +16,12 @@ describe("strona „Źródła danych”", () => {
     expect(section).toContain("Licencja zostaje ta sama.");
   });
 
+  it("podaje, że z OpenStreetMap pochodzi też położenie części miejsc", () => {
+    expect(html()).toContain(
+      "Mapa na stronie kolekcji (po wybraniu widoku „Mapa”) i położenie części miejsc.",
+    );
+  });
+
   it("pisze „położenie”, nie „lokalizacja”", () => {
     const markup = html();
 
