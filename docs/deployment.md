@@ -52,7 +52,7 @@ Usługi `db` (PostgreSQL 17), `app`, `proxy` (Caddy, `deploy/Caddyfile`) i jedno
 
 ### Teksty prawne przed pierwszym otwarciem serwisu (K-12, spec 5.4a)
 
-Serwis jest dziś otwarty, więc ta sekcja dotyczy uruchomienia na nowym serwerze. Dopóki serwis stoi za hasłem, teksty prawne mogą mieć jeszcze znaczniki robocze (`[DO UZUPEŁNIENIA: …]`). Test jednostkowy (`tests/features/legal/legal-content.test.ts`) dopuszcza tylko znaczniki z jawnej listy otwartych pozycji, więc CI i budowa przechodzą, a każdy nowy znacznik je zatrzymuje. **Przed zdjęciem hasła** uruchom `npm run legal:final`: polecenie kończy się błędem i wypisuje znaczniki, jeśli którykolwiek tekst ma jeszcze choć jeden. Serwis otwierasz dopiero po wyniku „Teksty prawne nie mają znaczników roboczych.”; tryb otwarcia skryptu wdrożenia (`wdroz.ps1 -Otworz`, niżej) uruchamia to polecenie na serwerze w kontenerze `ops` i przy błędzie zostawia hasło.
+Serwis jest dziś otwarty, więc ta sekcja dotyczy uruchomienia na nowym serwerze. Teksty prawne nie mogą mieć znaczników roboczych (`[DO UZUPEŁNIENIA: …]`, `[PRAWNIK: …]`): test jednostkowy (`tests/features/legal/legal-content.test.ts`) zatrzymuje CI przy każdym z nich. **Przed zdjęciem hasła** uruchom `npm run legal:final`: polecenie kończy się błędem i wypisuje znaczniki, jeśli którykolwiek tekst ma jeszcze choć jeden. Serwis otwierasz dopiero po wyniku „Teksty prawne nie mają znaczników roboczych.”; tryb otwarcia skryptu wdrożenia (`wdroz.ps1 -Otworz`, niżej) uruchamia to polecenie na serwerze w kontenerze `ops` i przy błędzie zostawia hasło.
 
 ### E-maile z kodami (Brevo)
 
