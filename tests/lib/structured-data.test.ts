@@ -281,7 +281,27 @@ describe("newsJsonLd", () => {
 
     expect(nodes).toHaveLength(1);
     expect(nodes[0]).toMatchObject({ dateModified: "2026-12-10T08:00:00.000Z" });
-    expect(nodes[0]).not.toHaveProperty("image");
+  });
+
+  it("an article without a cover gets the default preview image under the full address", () => {
+    const [article, event] = newsJsonLd({ ...item, cover: null }, ORIGIN, BASE);
+
+    expect(article!.image).toMatchObject({
+      "@type": "ImageObject",
+      url: `${ORIGIN}/og-default.jpg`,
+      contentUrl: `${ORIGIN}/og-default.jpg`,
+      width: 1200,
+      height: 630,
+    });
+    expect(event).not.toHaveProperty("image");
+  });
+
+  it("an article gives no image, default or cover, when the public address is not known", () => {
+    for (const publicBase of [undefined, " ", "not an address"]) {
+      for (const cover of [item.cover, null]) {
+        expect(newsJsonLd({ ...item, cover }, ORIGIN, publicBase)[0]).not.toHaveProperty("image");
+      }
+    }
   });
 
   it("an event without a start day is only an article", () => {
