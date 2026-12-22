@@ -24,7 +24,7 @@ To punkt wejścia dla osób, które oceniają Krajozbiór w konkursie i nie znaj
 
 ## Panel kuratora: dostęp pokazowy
 
-Nowe konto nie dostaje roli kuratora, ale osoba z jury może dostać dostęp pokazowy. Zaloguj się raz kodem z e-maila na stronie serwisu, potem napisz z tego samego adresu na kontakt@krajozbior.pl. Dostaniesz rolę kuratora we własnej, osobnej „organizacji pokazowej”. W panelu możesz tworzyć szkice kolekcji, dodawać miejsca i zdjęcia z Wikimedia Commons, układać kolejność, publikować kolekcje i wycofywać ich publikację. Nie widzisz cudzych organizacji ani danych odkrywców. Po konkursie organizacje pokazowe zostaną zawieszone, a ich kolekcje znikną ze strony. Gdy chcesz usunąć swoje konto, napisz: najpierw odbierzemy dostęp.
+Dostęp pokazowy do panelu kuratora był dla jury w czasie konkursu; nowych dostępów już nie nadajemy. Jeśli masz taki dostęp i chcesz usunąć swoje konto, napisz na kontakt@krajozbior.pl: najpierw odbierzemy dostęp.
 
 ## Który plik odpowiada na które pytanie
 
