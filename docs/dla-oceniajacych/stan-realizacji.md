@@ -2,7 +2,7 @@
 
 ## W skrócie
 
-Ten plik mówi, co w Krajozbiorze już działa (każdy punkt to scalony PR, czyli zmiana w kodzie, którą można otworzyć na GitHubie) i co przyjdzie później. Działa pełna ścieżka konkursowa: kurator tworzy i publikuje kolekcję, gość znajduje ją na ekranie Start albo w wyszukiwarce, odkrywca zakłada konto, zapisuje kolekcję, potwierdza wizytę lokalizacją (albo zapisuje wizytę z przeszłości) i widzi postęp, a testy potwierdzają, że kurator innej organizacji i inny odkrywca dostają odmowę. Wokół tej ścieżki działają też zdjęcia miejsc z Wikimedia Commons, aktualności redakcji, własne prywatne kolekcje odkrywców, profil ze statystykami i usunięcie konta. Stan na 29 listopada 2026 roku, po wydaniu (po konkursie, 22.12.2026, serwis ma już wersję 1.2.0 z działającymi kartami legendarnymi; patrz [dziennik zmian](../../CHANGELOG.md)); pełna, bieżąca lista scalonych zmian jest w [historii PR-ów repozytorium](https://github.com/MariuszSkowron/krajozbior/pulls?q=is%3Apr+is%3Amerged).
+Ten plik mówi, co w Krajozbiorze już działa (każdy punkt to scalony PR, czyli zmiana w kodzie, którą można otworzyć na GitHubie) i co przyjdzie później. Działa pełna ścieżka konkursowa: kurator tworzy i publikuje kolekcję, gość znajduje ją na ekranie Start albo w wyszukiwarce, odkrywca zakłada konto, zapisuje kolekcję, potwierdza wizytę lokalizacją (albo zapisuje wizytę z przeszłości) i widzi postęp, a testy potwierdzają, że kurator innej organizacji i inny odkrywca dostają odmowę. Wokół tej ścieżki działają też zdjęcia miejsc z Wikimedia Commons, aktualności redakcji, własne prywatne kolekcje odkrywców, profil ze statystykami i usunięcie konta. Stan na 29 listopada 2026 roku, po wydaniu. Od tego czasu wyszły wersje 1.1.0 (z kartami legendarnymi) i 1.2.0; opisuje je [dziennik zmian](../../CHANGELOG.md). Pełna, bieżąca lista scalonych zmian jest w [historii PR-ów repozytorium](https://github.com/MariuszSkowron/krajozbior/pulls?q=is%3Apr+is%3Amerged).
 
 Epiki (E1–E12) i ich historyjki opisuje [Backlog](backlog.md); listę zmian w formie dziennika: [CHANGELOG.md](../../CHANGELOG.md).
 
@@ -92,7 +92,7 @@ Epiki (E1–E12) i ich historyjki opisuje [Backlog](backlog.md); listę zmian w 
 
 ### Przygotowanie kolejnych epików
 
-- Karty legendarne (E6): reguły czasu wydarzeń (#126), karta i scena odsłonięcia (#128); scenę i wygląd karty wykorzystuje karta powitalna, a same karty legendarne miały przyjść z wydarzeniami (na 29.11); działają od wydania 1.1.0 z 21.12.2026.
+- Karty legendarne (E6): reguły czasu wydarzeń (#126), karta i scena odsłonięcia (#128); scenę i wygląd karty wykorzystuje karta powitalna. Według planu z 29.11 same karty legendarne miały przyjść razem z wydarzeniami; działają od wydania 1.1.0 z 21.12.2026.
 - Administrator (E10): próba weryfikacji dwuetapowej z zasadami sesji administratora, sam test (#103).
 
 ### Proces i zabezpieczenia

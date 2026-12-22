@@ -56,4 +56,4 @@ Zbierane w `<docs>/docs/decisions.md`. Decyzje, które były otwarte przy starci
 - **Magazyn zdjęć:** wolumen plików na serwerze (`MEDIA_ROOT`), poza bazą.
 - **Podkład mapy:** kafelki OpenStreetMap z biblioteką Leaflet (`src/lib/map-tiles.ts`).
 
-Nowe pytania zapisuj w `<docs>/docs/decisions.md`; nie ma tu otwartych decyzji architektonicznych.
+Nowe pytania zapisuj w `<docs>/docs/decisions.md`. Sprawy odłożone przy wdrożeniu opisuje `docs/deployment.md`.

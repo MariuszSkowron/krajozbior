@@ -52,7 +52,7 @@ Najmniejsza wersja, która pokazuje sens produktu od początku do końca, to jed
 5. Odkrywca potwierdza wizytę lokalizacją na miejscu albo zaznacza wizytę z przeszłości, a postęp rośnie.
 6. Kurator innej organizacji ani inny odkrywca nie widzą jego danych.
 
-Do wersji konkursowej należą też ekran Start z albumem, wyszukiwarka, kolekcja jako album z mapą, lista „Chcę zobaczyć”, profil ze statystykami, usunięcie konta, regulamin i polityka prywatności. Zdjęcia odkrywców, wydarzenia i karty legendarne, aktualności pisane przez kuratorów, publiczne kolekcje odkrywców i ekrany administratora przychodzą w kolejnych wydaniach. Przed konkursem weszły ich najprostsze części: zdjęcia miejsc z Wikimedia Commons, zgłaszanie problemów z miejscami (formularz odkrywcy i kolejka kuratora), aktualności pisane przez zespół Krajozbioru i prywatne kolekcje odkrywców ([Stan realizacji](stan-realizacji.md)).
+Do wersji konkursowej należą też ekran Start z albumem, wyszukiwarka, kolekcja jako album z mapą, lista „Chcę zobaczyć”, profil ze statystykami, usunięcie konta, regulamin i polityka prywatności. Zdjęcia odkrywców, wydarzenia i karty legendarne, aktualności pisane przez kuratorów, publiczne kolekcje odkrywców i ekrany administratora przychodzą w kolejnych wydaniach (wydarzenia i karty legendarne działają od wydania 1.1.0 z 21.12.2026). Przed konkursem weszły ich najprostsze części: zdjęcia miejsc z Wikimedia Commons, zgłaszanie problemów z miejscami (formularz odkrywcy i kolejka kuratora), aktualności pisane przez zespół Krajozbioru i prywatne kolekcje odkrywców ([Stan realizacji](stan-realizacji.md)).
 
 ## Czego nie robimy
 
