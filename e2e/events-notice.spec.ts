@@ -26,6 +26,7 @@ const ONE_CARD_SENTENCE = "Jedna karta na osobę.";
 const HELD_SENTENCE = "Masz już kartę z tego wydarzenia.";
 const NIGHT_SENTENCE = "Wydarzenie obejmuje godziny nocne.";
 const SIGNUP_SENTENCE = "Załóż konto przed wydarzeniem, żeby od razu potwierdzić wizytę.";
+const SIGNUP_RUNNING_SENTENCE = "Załóż konto, żeby od razu potwierdzić wizytę.";
 const EXCLUDED_SENTENCE = "To miejsce nie bierze udziału w wydarzeniu z kartą specjalną.";
 const SIGNED_IN_SENTENCE =
   "Przed wydarzeniem zaloguj się ponownie: na miejscu nie poczekasz na kod z e-maila.";
@@ -381,7 +382,7 @@ test.describe("events with a special card: bar, announcement, place", () => {
     await expect(page.getByText(EXCLUDED_SENTENCE)).toHaveCount(0);
   });
 
-  test("while the event runs a marked place says it gives no card, and a guest is not invited to sign up", async ({
+  test("while the event runs a marked place says it gives no card, and a guest is not told to sign up 'before the event'", async ({
     page,
   }) => {
     await setEvent("running");
@@ -400,6 +401,7 @@ test.describe("events with a special card: bar, announcement, place", () => {
     await page.goto(`/places/${seeded!.placeIds[0]}`);
     await waitForHydration(page);
     await expect(bars(page).first().getByText(CARD_SENTENCE)).toBeVisible();
+    await expect(bars(page).first().getByText(SIGNUP_RUNNING_SENTENCE)).toBeVisible();
     await expect(page.getByText(SIGNUP_SENTENCE)).toHaveCount(0);
     await expect(page.getByText(EXCLUDED_SENTENCE)).toHaveCount(0);
   });
