@@ -337,7 +337,9 @@ export function VisitConfirmation({
     const url = new URL(window.location.href);
 
     url.searchParams.delete(PLACE_CHECK_PARAM);
-    window.history.replaceState(window.history.state, "", url);
+    // `null`, nie `history.state`: tylko wtedy Next.js przyjmuje nowy adres za swój. Ze swoim stanem
+    // pominąłby zmianę i przy odświeżeniu po wizycie przywrócił `sprawdz=1`.
+    window.history.replaceState(null, "", url);
     void check();
     // `check` zmienia się w każdym renderze; sprawdzenie ma ruszyć dokładnie raz.
     // eslint-disable-next-line react-hooks/exhaustive-deps

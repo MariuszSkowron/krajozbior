@@ -252,6 +252,8 @@ test.describe("kolejny cel na Starcie", () => {
     expect(
       await page.evaluate(() => (window as unknown as { duplicated: boolean }).duplicated),
     ).toBe(false);
+    // The page was refreshed after the visit, and the order to check did not come back.
+    expect(new URL(page.url()).search).toBe(`?kolekcja=${seeded!.slug}`);
 
     // The start page says the same, not the first unvisited place of the list.
     await page.goto("/");
