@@ -1,4 +1,5 @@
 import type { CollectionInput, CollectionKind, CollectionStatus, Region } from "./collection";
+import { sameReferences, type DescriptionReference } from "./description-reference";
 import type { PlaceInput } from "./place";
 
 // Pure decisions of loading an approved collection file: what to do with one
@@ -14,7 +15,41 @@ export type ImportKeyState = Readonly<{
   importedPlaces: readonly string[] | null;
 }>;
 
-export type StoredPlace = Readonly<{ version: number; content: PlaceInput }>;
+export type StoredPlace = Readonly<{
+  version: number;
+  content: PlaceInput;
+  /** Sources of the description as stored; `[]` when none. */
+  references: readonly DescriptionReference[];
+}>;
+
+/**
+ * The list to write when the loader updates a place (D-79): the one of the file; without it the
+ * stored list stays, except after a change of the description (it belonged to the old text).
+ * `undefined`: leave the stored list alone.
+ */
+export function referencesAfterUpdate(
+  stored: StoredPlace,
+  wanted: PlaceInput,
+  wantedReferences: readonly DescriptionReference[] | undefined,
+): readonly DescriptionReference[] | undefined {
+  if (wantedReferences !== undefined) {
+    return wantedReferences;
+  }
+
+  return stored.content.description === wanted.description ? undefined : [];
+}
+
+/** True when a place edited by hand keeps a description or sources other than those of the file. */
+export function descriptionDiffers(
+  stored: StoredPlace,
+  wanted: PlaceInput,
+  wantedReferences: readonly DescriptionReference[] | undefined,
+): boolean {
+  return (
+    stored.content.description !== wanted.description ||
+    (wantedReferences !== undefined && !sameReferences(stored.references, wantedReferences))
+  );
+}
 
 export type PlaceDecision =
   "create" | "noop" | "update" | "kept_manual_edit" | "kept_manual_delete";
@@ -44,6 +79,7 @@ export function decidePlace(
   key: ImportKeyState | undefined,
   stored: StoredPlace | null,
   wanted: PlaceInput,
+  wantedReferences?: readonly DescriptionReference[],
 ): PlaceDecision {
   if (key === undefined) {
     return "create";
@@ -55,7 +91,12 @@ export function decidePlace(
     return "kept_manual_edit";
   }
 
-  return samePlaceContent(stored.content, wanted) ? "noop" : "update";
+  // A file without sources leaves them alone for the same description (a change of the
+  // description is already an update).
+  const sameList =
+    wantedReferences === undefined || sameReferences(stored.references, wantedReferences);
+
+  return samePlaceContent(stored.content, wanted) && sameList ? "noop" : "update";
 }
 
 export type StoredCollection = Readonly<{

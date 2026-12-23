@@ -962,6 +962,118 @@ describe("publishing and removing what a file loaded", () => {
     await db?.drop();
   });
 
+  // D-79: the sources of a description, the whole table of cases (the file names them or not; the
+  // place is new, untouched with the same or another description, or edited by hand).
+  it("writes, keeps, clears and leaves alone the sources of a description, and lists the kept places", async () => {
+    const { curator } = await newOrg("zrodla-a");
+    const keys = ["ext:TEST-0001", "ext:TEST-0002", "ext:TEST-0003"];
+    const names = ["pierwsze", "drugie", "trzecie"].map((name) => `Miejsce testowe ${name}`);
+    const a = [{ text: "Strona A", url: "https://example.org/a", lang: "en" }];
+    const b = [{ text: "Kronika B, s. 4" }];
+    const c = [{ text: "Strona C", url: "https://example.org/c" }];
+    // Each place record with the description and sources given for its key.
+    const file = (changes: Record<string, { text?: string; references?: unknown }>) =>
+      fixture
+        .split("\n")
+        .map((line) => {
+          if (!line.includes('"type":"place"')) {
+            return line;
+          }
+
+          const record = JSON.parse(line);
+
+          record.description = { ...record.description, ...changes[record.import_key] };
+
+          return JSON.stringify(record);
+        })
+        .join("\n");
+    const stored = async () => {
+      const rows = await admin$<{ name: string; description_references: unknown }>(
+        `select p.name, p.description_references
+           from places p join organizations o on o.id = p.organization_id
+          where o.slug = 'zrodla-a'`,
+      );
+
+      return names.map(
+        (name) => rows.find((row) => row.name.startsWith(name))!.description_references,
+      );
+    };
+    const placeResults = (reports: readonly CollectionReport[]) => {
+      const found = reports.flatMap((report) => report.places);
+
+      return keys.map((key) => found.find((place) => place.importKey === key)!.result);
+    };
+
+    // New places: a list is written; without one the place has none.
+    done(await load(curator, "zrodla-a", file({ [keys[0]!]: { references: a } })));
+    expect(await stored()).toEqual([a, [], []]);
+
+    // Untouched, same description: no list keeps the stored one, a list is written.
+    const second = file({ [keys[1]!]: { references: b }, [keys[2]!]: { references: c } });
+    const reports = done(await load(curator, "zrodla-a", second));
+
+    expect(placeResults(reports)).toEqual(["noop", "updated", "updated"]);
+    expect(await stored()).toEqual([a, b, c]);
+    // The database orders the keys of jsonb its own way: the same file changes nothing.
+    expect(placeResults(done(await load(curator, "zrodla-a", second)))).toEqual([
+      "noop",
+      "noop",
+      "noop",
+    ]);
+
+    // Untouched, another description: without a list it is cleared, with one it is written.
+    const third = file({
+      [keys[0]!]: { text: "Zupełnie nowy opis pierwszy." },
+      [keys[1]!]: { text: "Zupełnie nowy opis drugi.", references: a },
+    });
+
+    expect(placeResults(done(await load(curator, "zrodla-a", third)))).toEqual([
+      "updated",
+      "updated",
+      "noop",
+    ]);
+    expect(await stored()).toEqual([[], a, c]);
+
+    // Edited by hand: the curator removes a source (first and second place) or renames (third).
+    const places = await admin$<{ id: string; name: string; version: number }>(
+      `select p.id, p.name, p.version from places p join organizations o on o.id = p.organization_id
+        where o.slug = 'zrodla-a' order by p.name`,
+    );
+    const byName = (name: string) => places.find((place) => place.name === name)!;
+    const deps = makeDeps(appOrm).catalog;
+
+    for (const [name, body] of [
+      [names[1]!, { removedDescriptionReferences: [0] }],
+      [names[0]!, { name: `${names[0]} z panelu` }],
+      [names[2]!, { name: `${names[2]} z panelu` }],
+    ] as const) {
+      const place = byName(name);
+
+      expect(
+        (await updatePlace(curator, place.id, { ...body, version: place.version }, deps)).status,
+      ).toBe("ok");
+    }
+
+    // A file with and without a list leaves all of them alone; the removed source stays removed.
+    const fourth = file({
+      [keys[0]!]: { text: "Opis z kolejnego pliku." },
+      [keys[1]!]: { text: "Zupełnie nowy opis drugi.", references: a },
+      [keys[2]!]: { references: c },
+    });
+
+    // Only the places whose description or sources differ are listed; the third has the same.
+    expect(await load(curator, "zrodla-a", fourth, { preview: true })).toMatchObject({
+      kind: "preview",
+      preview: { places: { kept_manual_edit: 3 }, keptManualEditKeys: [keys[0], keys[1]] },
+    });
+    expect(placeResults(done(await load(curator, "zrodla-a", fourth)))).toEqual([
+      "kept_manual_edit",
+      "kept_manual_edit",
+      "kept_manual_edit",
+    ]);
+    expect(await stored()).toEqual([[], [], c]);
+  });
+
   it("--publish publishes only the collection marked publish: true, with an address from the title (D-27), and records the version it left", async () => {
     const { curator } = await newOrg("pub-a");
     const reports = done(await load(curator, "pub-a", fixture, { publish: true }));

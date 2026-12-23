@@ -206,6 +206,11 @@ export type ImportPreview = Readonly<{
   /** Results for photo blocks (`created`, `noop`, ...), counted like the places. */
   photos?: Readonly<Record<string, number>>;
   orphanedKeys: Readonly<Record<"collection" | "place", number>>;
+  /**
+   * Keys (no names) of places kept because of a manual edit whose description or sources differ
+   * from the file; absent when none (D-79).
+   */
+  keptManualEditKeys?: readonly string[];
   /** True when the new collections would not fit in the limit of the organization. */
   collectionLimitExceeded: boolean;
   /** Collections whose extra voivodeships would change; absent when none (only a count). */
