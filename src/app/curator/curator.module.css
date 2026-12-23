@@ -216,6 +216,7 @@
 
 .referencesTitle {
   margin: 0;
+  font-family: var(--font-family-base);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-strong);
 }
