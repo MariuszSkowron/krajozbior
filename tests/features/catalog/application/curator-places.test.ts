@@ -275,6 +275,106 @@ describe("updatePlace and the temporary closure of the place", () => {
   });
 });
 
+describe("sources of the description in updatePlace (D-79)", () => {
+  const first = { text: "Strona gminy", url: "https://example.org/a" };
+  const second = { text: "Kronika, s. 4" };
+  const stored = {
+    id: placeA,
+    organizationId: "org",
+    name: "Zamek",
+    description: "Opis.",
+    address: "",
+    accessInfo: "",
+    latitude: 54.1,
+    longitude: 18.7,
+    visitRadiusM: 200,
+    version: 3,
+    unavailableUntil: null,
+    unavailableReason: null,
+    unavailableMessage: null,
+    unavailableSetOn: null,
+    descriptionReferences: [first, second],
+  };
+
+  function setupReferences() {
+    const updatePlaceRow = vi.fn(async () => ({ ...stored, version: 4 }));
+    const deps = {
+      withUserContext: (_who: unknown, work: (tx: unknown) => Promise<unknown>) => work({}),
+      limiter: { reserve: async () => ({ allowed: true }) },
+      repository: {
+        permittedOrganizationIds: async () => ["org"],
+        findEditablePlace: async () => stored,
+        updatePlace: updatePlaceRow,
+        markDescriptionCurated: async () => undefined,
+      },
+    } as unknown as CatalogDeps;
+    const save = (input: Record<string, unknown>, references?: readonly unknown[]) =>
+      updatePlace(
+        actor,
+        placeA,
+        { version: 3, ...input },
+        deps,
+        undefined,
+        references === undefined ? {} : { references: references as never },
+      );
+    const written = () => (updatePlaceRow.mock.calls.at(-1) as unknown as unknown[])[5];
+
+    return { save, updatePlaceRow, written };
+  }
+
+  it("keeps the list when nothing names it, also after a change of the description", async () => {
+    const { save, written } = setupReferences();
+
+    await save({ description: "Inny opis." });
+    expect(written()).toBeUndefined();
+  });
+
+  it("removes the positions the panel names", async () => {
+    const { save, written } = setupReferences();
+
+    await save({ removedDescriptionReferences: [0] });
+    expect(written()).toEqual([second]);
+  });
+
+  it("ignores a whole list sent in the body of a request", async () => {
+    const { save, written } = setupReferences();
+
+    await save({ descriptionReferences: [], references: [] });
+    expect(written()).toBeUndefined();
+  });
+
+  it("refuses a position outside the list and writes nothing", async () => {
+    const { save, updatePlaceRow } = setupReferences();
+
+    expect(await save({ removedDescriptionReferences: [2] })).toEqual({
+      status: "invalid",
+      errors: ["removedDescriptionReferences"],
+    });
+    expect(updatePlaceRow).not.toHaveBeenCalled();
+  });
+
+  it("clears the list with the description", async () => {
+    const { save, written } = setupReferences();
+
+    await save({ description: "" });
+    expect(written()).toEqual([]);
+  });
+
+  it("takes the whole list from the loader and checks it", async () => {
+    const { save, written, updatePlaceRow } = setupReferences();
+
+    await save({}, [second]);
+    expect(written()).toEqual([second]);
+
+    updatePlaceRow.mockClear();
+    expect(await save({}, [{ text: "x", url: "http://example.org" }])).toEqual({
+      status: "invalid",
+      errors: ["descriptionReferences"],
+    });
+    expect(updatePlaceRow).not.toHaveBeenCalled();
+  });
+});
+
 describe("removePlaceFromCollection and published collections", () => {
   it("refuses to remove the last place of a published collection", async () => {
     const { deps, unlinkPlace } = setup("published", [placeA]);
