@@ -18,7 +18,11 @@ const VIEWPORTS = [
   { width: 390, height: 844 },
 ] as const;
 
-async function signedInPage(browser: Browser, viewport: { width: number; height: number }) {
+async function signedInPage(
+  browser: Browser,
+  viewport: { width: number; height: number },
+  email: string = EXPLORER_A,
+) {
   const context = await browser.newContext({
     viewport,
     permissions: ["geolocation"],
@@ -31,7 +35,7 @@ async function signedInPage(browser: Browser, viewport: { width: number; height:
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
 
-  await form.getByLabel("E-mail").fill(EXPLORER_A);
+  await form.getByLabel("E-mail").fill(email);
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
   await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
@@ -280,6 +284,43 @@ test.describe("the result of a visit is visible", () => {
       await page.context().close();
     });
   }
+
+  test("from Start in one tap: the result stays in the window after the page is refreshed", async ({
+    browser,
+  }) => {
+    // The second account: the specs of the first one use most of its limit of visit attempts.
+    const page = await signedInPage(browser, VIEWPORTS[0], EXPLORER_B);
+
+    await saveCollection(page);
+    // The test server has no photos: this space stands for one, so the result lies below the first
+    // screen and the page has to scroll to it.
+    await page.addInitScript(() => {
+      const sheet = new CSSStyleSheet();
+
+      sheet.replaceSync("main h1 { padding-block-end: 600px; }");
+      document.adoptedStyleSheets = [sheet];
+    });
+    await page.goto("/");
+    await waitForHydration(page);
+    await page
+      .getByRole("region", { name: "Moje kolekcje" })
+      .getByRole("link", { name: "Jestem na miejscu" })
+      .click();
+    await expect(page.getByRole("heading", { level: 1, name: "Most Tczewski" })).toBeVisible();
+
+    const message = page
+      .getByRole("status")
+      .filter({ hasText: "Most Tczewski jest w Twoim albumie." });
+    const next = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
+
+    // The next place comes with the refreshed page; a jump to the top would come with it too.
+    await expect(next.getByRole("link", { name: "Zamek w Malborku" })).toBeVisible();
+    await expectInWindowAboveBar(page, message);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    // The refresh did not bring back the order to check the position (`sprawdz=1`).
+    await expect(page).toHaveURL(new RegExp(`/places/[0-9a-f-]{36}\\?kolekcja=${DEMO_SLUG}$`));
+    await page.context().close();
+  });
 
   test("a collection completed on site: the same message, the state on the collection page and on Start", async ({
     browser,

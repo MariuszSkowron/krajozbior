@@ -27,6 +27,12 @@ describe("PlaceTile (kafelek miejsca w kolekcji)", () => {
     expect(html).toContain(">Pęzino, woj. zachodniopomorskie<");
   });
 
+  it("carries the collection of the page in the link to the place", () => {
+    expect(render({ collectionSlug: "muzea" })).toContain(
+      `href="/places/${place.id}?kolekcja=muzea"`,
+    );
+  });
+
   it("says in text that the place gives the card of the event, next to the legendary mark (P-1)", () => {
     const html = render({ place: { ...place, eventCard: true, legendaryCard: true } });
 

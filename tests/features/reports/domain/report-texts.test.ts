@@ -35,6 +35,16 @@ describe("isReportFormPath", () => {
     expect(isReportFormPath(`/places/${id}/report?x=1`)).toBe(false);
     expect(isReportFormPath(`//evil.example/places/${id}/report`)).toBe(false);
   });
+
+  it("accepts the collection the place was opened from, and nothing more in the address", () => {
+    const form = `/places/${id}/report?kolekcja=zamki-nad-wisla`;
+
+    expect(isReportFormPath(form)).toBe(true);
+    expect(isReportFormPath(`${form}&x=1`)).toBe(false);
+    expect(isReportFormPath(`${form}#x`)).toBe(false);
+    expect(isReportFormPath(`/places/${id}/report?kolekcja=`)).toBe(false);
+    expect(isReportFormPath(`/places/${id}/report?kolekcja=//evil.example`)).toBe(false);
+  });
 });
 
 describe("texts of reports for the explorer", () => {

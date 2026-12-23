@@ -23,6 +23,41 @@ export function placeHref(
   return `/places/${placeId}?${query.toString()}`;
 }
 
+// Ta sama reguła co przy odczycie kolekcji (public-catalog.ts).
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const MAX_SLUG_LENGTH = 80;
+
+/** Slug z parametru `kolekcja`, jeśli w ogóle może być adresem kolekcji; inaczej `undefined`. */
+export function contextSlug(param: string | string[] | null | undefined): string | undefined {
+  const slug = Array.isArray(param) ? param[0] : param;
+
+  return typeof slug === "string" && slug.length <= MAX_SLUG_LENGTH && SLUG.test(slug)
+    ? slug
+    : undefined;
+}
+
+/** Ścieżka z kolekcją w adresie; bez kolekcji sama ścieżka. */
+export function inCollection(path: string, collectionSlug: string | undefined): string {
+  return collectionSlug === undefined
+    ? path
+    : `${path}?${new URLSearchParams({ [PLACE_COLLECTION_PARAM]: collectionSlug }).toString()}`;
+}
+
+/**
+ * Adres strony miejsca (albo zgłoszenia problemu z nim) z kolekcją z bieżącego adresu, dla
+ * elementów po stronie klienta, które znają tylko ścieżkę i parametry: odnośniki logowania
+ * w nagłówku i akceptacja regulaminu po założeniu konta. Inne ścieżki bez zmian; to, czy kolekcja
+ * należy do miejsca, sprawdza strona miejsca.
+ */
+export function withPlaceContext(
+  path: string,
+  params: { get(name: string): string | null },
+): string {
+  return /^\/places\/[^/?#]+(\/report)?$/.test(path)
+    ? inCollection(path, contextSlug(params.get(PLACE_COLLECTION_PARAM)))
+    : path;
+}
+
 /**
  * Kolekcja do okruszka i licznika: ta z parametru, jeśli należy do miejsca, inaczej pierwsza
  * (alfabetycznie) kolekcja miejsca.

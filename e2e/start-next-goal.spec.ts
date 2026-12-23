@@ -346,6 +346,27 @@ test.describe("kolejny cel na Starcie", () => {
     await page.context().close();
   });
 
+  test("a place opened from a collection names that collection, also on the way to sign in", async ({
+    page,
+  }) => {
+    await page.goto(`/collections/${seeded!.slug}`);
+    await page.getByRole("main").getByRole("link", { name: seeded!.names.origin }).click();
+
+    // Not the other collection of the place, which comes first alphabetically.
+    const back = `/places/${seeded!.originId}?kolekcja=${seeded!.slug}`;
+
+    await expect(page).toHaveURL(back);
+    await expect(page.getByText(new RegExp(`^Miejsce 1 z 4 · ${seeded!.title}$`))).toBeVisible();
+
+    // The links in the header lead back to the same address.
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: "Zaloguj się", exact: true }),
+    ).toHaveAttribute("href", `/login?returnTo=${encodeURIComponent(back)}`);
+
+    await page.getByRole("main").getByRole("link", { name: "Zaloguj się", exact: true }).click();
+    await expect(page).toHaveURL(`/login?returnTo=${encodeURIComponent(back)}`);
+  });
+
   test("an unknown collection in the address is ignored, a known one names the head", async ({
     browser,
   }) => {

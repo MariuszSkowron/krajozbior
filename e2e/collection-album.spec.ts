@@ -15,6 +15,8 @@ const password = process.env.DEMO_ACCOUNT_PASSWORD;
 
 const DEMO_SLUG = "demo-mosty-i-zamki-nad-wisla";
 const COLLECTION = `/collections/${DEMO_SLUG}`;
+// A place opened from the collection keeps it in the address (`?kolekcja=`).
+const PLACE_FROM_COLLECTION = new RegExp(`/places/[0-9a-f-]{36}\\?kolekcja=${DEMO_SLUG}$`);
 const EXPLORER = "user@demo.krajozbior.local";
 const THEME_COOKIE = "krajozbior-theme";
 
@@ -136,7 +138,7 @@ test.describe("the collection as an album", () => {
     await expect(page.getByText("Wybrane miejsce")).toHaveCount(0);
 
     await card(page, /Most Tczewski/).click();
-    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(PLACE_FROM_COLLECTION);
     await expect(page.getByRole("heading", { level: 1, name: "Most Tczewski" })).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -149,7 +151,7 @@ test.describe("the collection as an album", () => {
 
     expect(overflow).toBeLessThanOrEqual(0);
     await card(page, /Most Tczewski/).click();
-    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(PLACE_FROM_COLLECTION);
   });
 
   test("without JavaScript a card is a link to the page of the place", async ({ browser }) => {
@@ -160,10 +162,11 @@ test.describe("the collection as an album", () => {
 
     const href = (await card(page, /Most Tczewski/).getAttribute("href")) ?? "";
 
-    expect(href).toMatch(/^\/places\/[0-9a-f-]{36}$/);
+    expect(href).toMatch(PLACE_FROM_COLLECTION);
+    expect(href.startsWith("/places/")).toBe(true);
 
     await card(page, /Most Tczewski/).click();
-    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page).toHaveURL(href);
     await context.close();
   });
 

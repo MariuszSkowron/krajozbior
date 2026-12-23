@@ -93,7 +93,7 @@ test.describe("reports of a problem with a place: the explorer", () => {
       explorer.getByRole("main").getByRole("link", { name: "Zgłoś naruszenie" }),
     ).toBeVisible();
     await explorer.getByRole("link", { name: "Zgłoś problem z miejscem" }).click();
-    await expect(explorer).toHaveURL(new RegExp(`${placePath}/report$`));
+    await expect(explorer).toHaveURL(`${placePath}/report?kolekcja=${DEMO_SLUG}`);
     await waitForHydration(explorer);
     await expect(
       explorer.getByRole("heading", {
@@ -157,10 +157,10 @@ test.describe("reports of a problem with a place: the explorer", () => {
     await expect(thanks).toBeVisible();
     await expect(thanks).toContainText("Decyzję zobaczysz w „Moich zgłoszeniach”.");
     await expect(thanks).toBeFocused();
-    // the main way leads back to the place, "Moje zgłoszenia" is the second
+    // the main way leads back to the place in the same collection, "Moje zgłoszenia" is the second
     await expect(thanks.getByRole("link", { name: "Wróć do miejsca" })).toHaveAttribute(
       "href",
-      placePath,
+      `${placePath}?kolekcja=${DEMO_SLUG}`,
     );
     await expect(thanks.getByRole("link", { name: "Moje zgłoszenia" })).toHaveAttribute(
       "href",
@@ -230,12 +230,14 @@ test.describe("reports of a problem with a place: the explorer", () => {
     const guest = await browser.newContext();
     const guestPage = await guest.newPage();
 
-    await guestPage.goto(placePath);
+    // from the collection, like a visitor: the way back keeps it
+    await guestPage.goto(`${placePath}?kolekcja=${DEMO_SLUG}`);
     await guestPage.getByRole("link", { name: "Zgłoś problem z miejscem" }).click();
     await expect(guestPage).toHaveURL(/\/login\?returnTo=/);
-    expect(decodeURIComponent(new URL(guestPage.url()).searchParams.get("returnTo") ?? "")).toBe(
-      `${placePath}/report`,
+    expect(new URL(guestPage.url()).searchParams.get("returnTo")).toBe(
+      `${placePath}/report?kolekcja=${DEMO_SLUG}`,
     );
+    await expect(guestPage.getByTestId("report-login-note")).toBeVisible();
     await guestPage.goto("/my/reports");
     await expect(guestPage).toHaveURL(/\/login\?returnTo=%2Fmy%2Freports$/);
     await guest.close();

@@ -524,6 +524,7 @@ export default async function CollectionPage({
                 </a>
                 {shown.length === 0 ? null : (
                   <CollectionMapLoader
+                    collectionSlug={collection.slug}
                     bounds={collection.places.map((place) => ({
                       latitude: place.latitude,
                       longitude: place.longitude,
@@ -577,6 +578,7 @@ export default async function CollectionPage({
                   </p>
                 ) : kinds !== null ? (
                   <CollectionPlaces
+                    collectionSlug={collection.slug}
                     places={shown.map((place) => ({
                       id: place.id,
                       name: place.name,
@@ -594,6 +596,7 @@ export default async function CollectionPage({
                     {shown.map((place) => (
                       <PlaceTile
                         key={place.id}
+                        collectionSlug={collection.slug}
                         place={{
                           ...place,
                           closedUntil: closedUntil(place.unavailableUntil, today),

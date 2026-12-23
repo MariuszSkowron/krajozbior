@@ -84,6 +84,25 @@ describe("WantToSeeButton", () => {
     expect(html).toContain("Zaloguj się ponownie");
   });
 
+  it("returns to the place in its collection when the session has expired", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 401 }));
+
+    await click(false);
+    store.cursor = 0;
+
+    const html = renderToStaticMarkup(
+      createElement(WantToSeeButton, {
+        placeId: PLACE,
+        initialWanted: false,
+        collectionSlug: "muzea",
+      }),
+    );
+
+    expect(html).toContain(
+      `href="/login?returnTo=${encodeURIComponent(`/places/${PLACE}?kolekcja=muzea`)}"`,
+    );
+  });
+
   it("shows no sign-in link for other failures", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 429 }));
 

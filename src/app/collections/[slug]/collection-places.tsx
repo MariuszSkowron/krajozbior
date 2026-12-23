@@ -31,7 +31,13 @@ type Place = TilePlace & {
 // visited place has no checkbox: one visit per place). One date for all chosen
 // places, up to 100 at a time (D-3). The page is rendered again after a save,
 // so the progress above the list grows; the message stays here and gets the focus.
-export function CollectionPlaces({ places }: { places: Place[] }) {
+export function CollectionPlaces({
+  places,
+  collectionSlug,
+}: {
+  places: Place[];
+  collectionSlug: string;
+}) {
   const router = useRouter();
   const [picking, setPicking] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -150,6 +156,7 @@ export function CollectionPlaces({ places }: { places: Place[] }) {
           <PlaceTile
             key={place.id}
             place={place}
+            collectionSlug={collectionSlug}
             state={place.kind ?? "todo"}
             pick={
               picking && place.kind === null ? (

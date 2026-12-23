@@ -327,7 +327,9 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     expect(text).toContain("Kolejny cel jest blisko: Zamek w Gniewie");
     expect(text).toContain("Odwiedzone");
     expect(
-      flatten(root).some((node) => (node.props as { href?: string })?.href === "/places/p2"),
+      flatten(root).some(
+        (node) => (node.props as { href?: string })?.href === "/places/p2?kolekcja=mosty",
+      ),
     ).toBe(true);
   });
 
@@ -594,10 +596,27 @@ describe("VisitConfirmation opened from the start page (check at once)", () => {
     const replace = open({ checkNow: true });
 
     expect(replace).toHaveBeenCalledTimes(1);
+    // The state of the router stays: with `null` its next refresh scrolls the page to the top.
     expect(replace.mock.calls[0]![0]).toEqual({ keep: true });
     expect(String(replace.mock.calls[0]![2])).toBe("https://krajozbior.test/places/p1?kolekcja=a");
     // The browser of the test has no geolocation: the same message as after a tap on the button.
     expect(store.values[0]).toEqual({ kind: "problem", problem: "unsupported" });
+  });
+
+  it("drops the order again when the refreshed page brings it back, without a second check", () => {
+    open({ checkNow: true });
+
+    // The next render of the same component: the refresh of the router wrote `sprawdz=1` again.
+    store.cursor = 0;
+    store.refCursor = 0;
+    store.effects = [];
+    store.values[0] = { kind: "idle" };
+
+    const replace = open({ checkNow: true });
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(String(replace.mock.calls[0]![2])).toBe("https://krajozbior.test/places/p1?kolekcja=a");
+    expect(store.values[0]).toEqual({ kind: "idle" });
   });
 
   it("waits until the button is alive", () => {

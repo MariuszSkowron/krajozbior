@@ -267,6 +267,17 @@ describe("app shell", () => {
     expect(html).not.toContain("Wyloguj");
   });
 
+  it("keeps the collection of a place in the login links, and no other parameter", async () => {
+    mocks.pathname = "/places/abc";
+    mocks.search = "kolekcja=muzea&sprawdz=1";
+
+    const back = encodeURIComponent("/places/abc?kolekcja=muzea");
+    const html = await shell();
+
+    expect(header(html)).toContain(`href="/login?returnTo=${back}">Zaloguj się</a>`);
+    expect(header(html)).toContain(`href="/login/zaloz-konto?returnTo=${back}">Załóż konto</a>`);
+  });
+
   it.each(["user", "admin"] as const)("gives %s no guest link", async (role) => {
     mocks.getActor.mockResolvedValue(as(role));
 

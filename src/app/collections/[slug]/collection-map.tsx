@@ -4,6 +4,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 
+import { placeHref } from "@/app/places/[placeId]/place-context";
 import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
 import { TILES_ATTRIBUTION, TILES_URL } from "@/lib/map-tiles";
 
@@ -50,7 +51,7 @@ function markerIcon(place: MapPlace): L.DivIcon {
 }
 
 // The popup is built from DOM nodes with `textContent`, so a name from the catalog is never HTML.
-function popupContent(place: MapPlace): HTMLElement {
+function popupContent(place: MapPlace, collectionSlug: string): HTMLElement {
   const root = document.createElement("div");
   const name = document.createElement("p");
   const link = document.createElement("a");
@@ -67,7 +68,7 @@ function popupContent(place: MapPlace): HTMLElement {
     root.append(address);
   }
 
-  link.href = `/places/${place.id}`;
+  link.href = placeHref(place.id, collectionSlug);
   link.textContent = "Otwórz miejsce";
   root.append(link);
 
@@ -84,9 +85,11 @@ function popupContent(place: MapPlace): HTMLElement {
 export default function CollectionMap({
   places,
   bounds,
+  collectionSlug,
 }: {
   places: readonly MapPlace[];
   bounds: readonly MapPoint[];
+  collectionSlug: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [tilesFailed, setTilesFailed] = useState(false);
@@ -141,7 +144,7 @@ export default function CollectionMap({
         riseOnHover: true,
       });
 
-      marker.bindPopup(popupContent(place), { closeButton: true });
+      marker.bindPopup(popupContent(place, collectionSlug), { closeButton: true });
       marker.on("popupopen", (event: L.PopupEvent) => {
         opener = marker;
 
@@ -183,7 +186,7 @@ export default function CollectionMap({
     return () => {
       map.remove();
     };
-  }, [signature]);
+  }, [signature, collectionSlug]);
 
   return (
     <div className={styles.wrap}>

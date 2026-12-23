@@ -119,9 +119,11 @@ test.describe("confirming a visit on site", () => {
       (await page.getByRole("link", { name: /Most Tczewski/ }).getAttribute("href")) ?? "",
     );
 
-    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(new RegExp(`/places/[0-9a-f-]{36}\\?kolekcja=${DEMO_SLUG}$`));
 
-    const placePath = new URL(page.url()).pathname;
+    // The way back keeps the collection the guest came from.
+    const { pathname, search } = new URL(page.url());
+    const placePath = `${pathname}${search}`;
 
     await page.getByRole("main").getByRole("link", { name: "Zaloguj się", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/login\\?returnTo=${encodeURIComponent(placePath)}$`));
@@ -141,7 +143,7 @@ test.describe("confirming a visit on site", () => {
     const malborkHref =
       (await a.getByRole("link", { name: /Zamek w Malborku/ }).getAttribute("href")) ?? "";
 
-    expect(malborkHref).toMatch(/^\/places\/[0-9a-f-]{36}$/);
+    expect(malborkHref).toMatch(new RegExp(`^/places/[0-9a-f-]{36}\\?kolekcja=${DEMO_SLUG}$`));
     await openBridge(a);
     await expectNoAccessibilityViolations(a);
 

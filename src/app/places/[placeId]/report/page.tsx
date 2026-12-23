@@ -15,6 +15,12 @@ import {
 } from "@/features/reports/domain/report-texts";
 import { isPlaceReportsEnabled } from "@/lib/config/env";
 
+import {
+  PLACE_COLLECTION_PARAM,
+  contextSlug,
+  inCollection,
+  pickContextCollection,
+} from "../place-context";
 import { ReportForm } from "./report-form";
 import styles from "./report-form.module.css";
 
@@ -23,17 +29,26 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Zgłoś problem z miejscem — Krajozbiór" };
 
 type Params = Promise<{ placeId: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 // P4b, PR B: the form of a report of a problem with a place. The whole page is behind the switch
 // FEATURE_PLACE_REPORTS (off: 404, nothing is collected); a guest is sent to sign in and back here;
-// a member of the organization of the place is told to correct it in the editor instead.
-export default async function ReportPlacePage({ params }: { params: Params }) {
+// a member of the organization of the place is told to correct it in the editor instead. The
+// collection the place was opened from (`?kolekcja=`) is kept on the way there and back.
+export default async function ReportPlacePage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   if (!isPlaceReportsEnabled()) {
     notFound();
   }
 
   const { placeId } = await params;
-  const path = `/places/${placeId}/report`;
+  const fromSlug = contextSlug((await searchParams)[PLACE_COLLECTION_PARAM]);
+  const path = inCollection(`/places/${placeId}/report`, fromSlug);
   const actor = await getRequestActor();
 
   if (actor === null) {
@@ -92,11 +107,16 @@ export default async function ReportPlacePage({ params }: { params: Params }) {
     }
   }
 
-  const collection = place.collections[0];
+  const collection = pickContextCollection(place.collections, fromSlug);
+  // Back to the same collection, only when it is one of this place.
+  const placePath = inCollection(
+    `/places/${place.id}`,
+    collection?.slug === fromSlug ? fromSlug : undefined,
+  );
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
-      <Link className={styles.back} href={`/places/${place.id}`}>
+      <Link className={styles.back} href={placePath}>
         ← {place.name}
       </Link>
       <h1 id="report-title">{REPORT_FORM_HEADING}</h1>
@@ -117,7 +137,7 @@ export default async function ReportPlacePage({ params }: { params: Params }) {
               </Link>
             </p>
           ) : (
-            <ReportForm placeId={place.id} signature={signature} />
+            <ReportForm placeId={place.id} placePath={placePath} signature={signature} />
           )}
         </div>
       </div>

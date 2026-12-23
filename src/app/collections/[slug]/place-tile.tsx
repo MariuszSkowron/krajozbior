@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { placeHref } from "@/app/places/[placeId]/place-context";
 import { VisitMark } from "@/design-system/components/visit-mark";
 import { PinIcon } from "@/design-system/icons/icons";
 import type { PlaceThumb as PlaceThumbData } from "@/features/catalog/application/catalog-types";
@@ -50,8 +51,11 @@ export function PlaceTile({
   pick,
   note,
   plain = false,
+  collectionSlug,
 }: Readonly<{
   place: TilePlace;
+  /** Kolekcja, na której stronie stoi kafelek: miejsce otwiera się w jej kontekście. */
+  collectionSlug?: string;
   state: TileState;
   pick?: ReactNode;
   note?: ReactNode;
@@ -129,7 +133,14 @@ export function PlaceTile({
   return (
     <li className={`${styles.tile} ${visited ? styles.visited : ""} ${dimmed ? styles.todo : ""}`}>
       {pick === undefined ? (
-        <Link className={styles.tileLink} href={`/places/${place.id}`}>
+        <Link
+          className={styles.tileLink}
+          href={
+            collectionSlug === undefined
+              ? `/places/${place.id}`
+              : placeHref(place.id, collectionSlug)
+          }
+        >
           {body}
         </Link>
       ) : (

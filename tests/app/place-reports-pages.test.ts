@@ -52,13 +52,21 @@ const place = {
   name: "Most Tczewski",
   organization: { name: "Gmina Tczew", slug: "gmina-tczew" },
   address: "Tczew, ul. Mostowa 1",
-  collections: [{ id: "33333333-3333-4333-8333-333333333333", title: "Mosty nad Wisłą" }],
+  collections: [
+    {
+      id: "33333333-3333-4333-8333-333333333333",
+      slug: "mosty-nad-wisla",
+      title: "Mosty nad Wisłą",
+    },
+    { id: "44444444-4444-4444-8444-444444444444", slug: "pomorze", title: "Pomorze" },
+  ],
 };
 const named = {
   status: "ok",
   value: { firstName: "Anna", familyInitial: "K", region: null, visibility: "private" },
 };
 const params = Promise.resolve({ placeId });
+const searchParams = Promise.resolve({});
 
 beforeEach(() => {
   vi.stubEnv("FEATURE_PLACE_REPORTS", "true");
@@ -78,7 +86,7 @@ describe("the form of a report of a problem with a place", () => {
   it("is a 404 while the switch is off, before the session or the place is read", async () => {
     vi.stubEnv("FEATURE_PLACE_REPORTS", "false");
 
-    await expect(ReportPlacePage({ params })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(ReportPlacePage({ params, searchParams })).rejects.toThrow("NEXT_NOT_FOUND");
     expect(mocks.getActor).not.toHaveBeenCalled();
     expect(mocks.getPublishedPlace).not.toHaveBeenCalled();
   });
@@ -86,27 +94,56 @@ describe("the form of a report of a problem with a place", () => {
   it("sends a guest to sign in and back to the form", async () => {
     mocks.getActor.mockResolvedValue(null);
 
-    await expect(ReportPlacePage({ params })).rejects.toThrow("NEXT_REDIRECT");
+    await expect(ReportPlacePage({ params, searchParams })).rejects.toThrow("NEXT_REDIRECT");
     expect(mocks.redirect).toHaveBeenCalledWith(
       `/login?returnTo=${encodeURIComponent(`/places/${placeId}/report`)}`,
     );
   });
 
+  it("keeps the collection the place was opened from, on the way to sign in and back", async () => {
+    const fromSecond = Promise.resolve({ kolekcja: "pomorze" });
+    const html = renderToStaticMarkup(await ReportPlacePage({ params, searchParams: fromSecond }));
+
+    // the link above the form and "Anuluj"
+    expect(html.split(`href="/places/${placeId}?kolekcja=pomorze"`)).toHaveLength(3);
+    expect(html).toContain("Kolekcja: Pomorze");
+
+    mocks.getActor.mockResolvedValue(null);
+    await expect(ReportPlacePage({ params, searchParams: fromSecond })).rejects.toThrow(
+      "NEXT_REDIRECT",
+    );
+    expect(mocks.redirect).toHaveBeenCalledWith(
+      `/login?returnTo=${encodeURIComponent(`/places/${placeId}/report?kolekcja=pomorze`)}`,
+    );
+  });
+
+  it("ignores a collection that is not one of the place", async () => {
+    const html = renderToStaticMarkup(
+      await ReportPlacePage({ params, searchParams: Promise.resolve({ kolekcja: "tatry" }) }),
+    );
+
+    expect(html.split(`href="/places/${placeId}"`)).toHaveLength(3);
+    expect(html).not.toContain("tatry");
+    expect(html).toContain("Kolekcja: Mosty nad Wisłą");
+  });
+
   it("is a 404 for a place that is not public", async () => {
     mocks.getPublishedPlace.mockResolvedValue({ status: "not_found" });
 
-    await expect(ReportPlacePage({ params })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(ReportPlacePage({ params, searchParams })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it("fails loudly (the error page) when the place cannot be read", async () => {
     mocks.getPublishedPlace.mockRejectedValue(new Error("db down"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    await expect(ReportPlacePage({ params })).rejects.toThrow("Public place read failed");
+    await expect(ReportPlacePage({ params, searchParams })).rejects.toThrow(
+      "Public place read failed",
+    );
   });
 
   it("shows the kinds of problem and says before the button what the curator sees", async () => {
-    const html = renderToStaticMarkup(await ReportPlacePage({ params }));
+    const html = renderToStaticMarkup(await ReportPlacePage({ params, searchParams }));
 
     expect(html).toContain('<h1 id="report-title">Zgłoś problem z miejscem</h1>');
     // the place stands in a card beside (on a phone: above) the form
@@ -139,7 +176,7 @@ describe("the form of a report of a problem with a place", () => {
       value: { firstName: null, familyInitial: null, region: null, visibility: "private" },
     });
 
-    const html = renderToStaticMarkup(await ReportPlacePage({ params }));
+    const html = renderToStaticMarkup(await ReportPlacePage({ params, searchParams }));
 
     expect(html).toContain("Kurator zobaczy podpis „Odkrywca”, ale nie adres e-mail.");
   });
@@ -151,7 +188,7 @@ describe("the form of a report of a problem with a place", () => {
     ]) {
       read();
 
-      const html = renderToStaticMarkup(await ReportPlacePage({ params }));
+      const html = renderToStaticMarkup(await ReportPlacePage({ params, searchParams }));
 
       expect(html).toContain("Kurator zobaczy Twój podpis z ustawień, ale nie adres e-mail.");
       expect(html).not.toContain("„Odkrywca”");
@@ -164,7 +201,7 @@ describe("the form of a report of a problem with a place", () => {
       { id: "org", name: "Gmina Tczew", slug: "gmina-tczew" },
     ]);
 
-    const html = renderToStaticMarkup(await ReportPlacePage({ params }));
+    const html = renderToStaticMarkup(await ReportPlacePage({ params, searchParams }));
 
     expect(html).toContain("Prowadzisz to miejsce — popraw je w edytorze.");
     expect(html).toContain(`/curator/collections/${place.collections[0]!.id}/places/${placeId}`);
@@ -176,7 +213,9 @@ describe("the form of a report of a problem with a place", () => {
       { id: "org", name: "Inna", slug: "inna-gmina" },
     ]);
 
-    expect(renderToStaticMarkup(await ReportPlacePage({ params }))).toContain("Wyślij zgłoszenie");
+    expect(renderToStaticMarkup(await ReportPlacePage({ params, searchParams }))).toContain(
+      "Wyślij zgłoszenie",
+    );
   });
 });
 

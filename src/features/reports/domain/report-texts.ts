@@ -78,9 +78,12 @@ export const REPORT_LOGIN_NOTE =
   "Zgłoszenie wyślesz po zalogowaniu. Odpowiedź kuratora znajdziesz w Profilu.";
 
 const REPORT_FORM_PATH =
-  /^\/places\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/report$/i;
+  /^\/places\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/report(\?kolekcja=[a-z0-9]+(-[a-z0-9]+)*)?$/i;
 
-/** True only for the exact path of the report form of a place (a query or a hash does not count). */
+/**
+ * True only for the report form of a place: the exact path, alone or with the collection the place
+ * was opened from (`?kolekcja=`, see place-context.ts). Any other query or a hash does not count.
+ */
 export function isReportFormPath(returnTo: string | null | undefined): boolean {
   return typeof returnTo === "string" && REPORT_FORM_PATH.test(returnTo);
 }

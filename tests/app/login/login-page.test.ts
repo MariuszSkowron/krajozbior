@@ -124,6 +124,13 @@ describe("login page, coming from a report of a problem", () => {
     expect(await renderSignup({ returnTo: form })).toContain(note);
   });
 
+  it("says it also when the place was opened from a collection", async () => {
+    const returnTo = `${form}?kolekcja=zamki-nad-wisla`;
+
+    expect(await render({ returnTo })).toContain(note);
+    expect(await renderSignup({ returnTo })).toContain(note);
+  });
+
   it("stays silent for other return paths, a lookalike or an open redirect", async () => {
     for (const returnTo of [
       "/places/22222222-2222-4222-8222-222222222222",

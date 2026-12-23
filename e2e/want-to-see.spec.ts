@@ -138,10 +138,11 @@ test.describe("the want-to-see list", () => {
     await page.goto(
       (await page.getByRole("link", { name: /Most Tczewski/ }).getAttribute("href")) ?? "",
     );
-    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(new RegExp(`/places/[0-9a-f-]{36}\\?kolekcja=${DEMO_SLUG}$`));
 
-    const placePath = new URL(page.url()).pathname;
-    const placeId = placePath.split("/").pop() ?? "";
+    const { pathname, search } = new URL(page.url());
+    const placePath = `${pathname}${search}`;
+    const placeId = pathname.split("/").pop() ?? "";
 
     const signIn = page.getByRole("main").getByRole("link", { name: "Zaloguj się", exact: true });
 

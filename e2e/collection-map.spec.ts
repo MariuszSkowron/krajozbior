@@ -231,7 +231,10 @@ test.describe("the map view of a collection", () => {
     const link = popup.getByRole("link", { name: "Otwórz miejsce" });
 
     await expect(popup).toBeVisible();
-    await expect(link).toHaveAttribute("href", /^\/places\/[0-9a-f-]{36}$/);
+    await expect(link).toHaveAttribute(
+      "href",
+      new RegExp(`^/places/[0-9a-f-]{36}\\?kolekcja=${COLLECTION.replace("/collections/", "")}$`),
+    );
     // WCAG 2.4.3: the focus moves to the link that appeared ...
     await expect(link).toBeFocused();
     await expect(popup.getByRole("button", { name: "Zamknij okienko" })).toBeVisible();
