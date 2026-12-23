@@ -78,8 +78,8 @@ export default function SourcesPage() {
       <div className={styles.head}>
         <h1>Źródła danych</h1>
         <p>
-          Miejsca w Krajozbiorze pochodzą z otwartych danych publicznych. Pod opisem każdego takiego
-          miejsca widać podpis jego źródeł.
+          Miejsca w Krajozbiorze pochodzą z otwartych danych publicznych. Na stronie każdego takiego
+          miejsca widać, skąd pochodzą jego dane.
         </p>
         <p>Dane pobrano: {DATA_RETRIEVED}.</p>
       </div>
@@ -138,10 +138,15 @@ export default function SourcesPage() {
         <section aria-labelledby="opisy" className={styles.section}>
           <h2 id="opisy">Opisy miejsc</h2>
           <p>
-            Opisy miejsc przygotowuje redakcja serwisu na podstawie źródeł wymienionych na tej
-            stronie, korzystając z narzędzi, w tym ze sztucznej inteligencji. Redakcja na bieżąco
-            przegląda i poprawia opisy, także po zgłoszeniach odkrywców. Kurator może opis poprawić;
-            wtedy tekst jest już jego autorstwa.
+            Opisy miejsc w kolekcjach redakcji powstają na podstawie źródeł wymienionych na tej
+            stronie oraz stron muzeów, gmin, parafii, lokalnych mediów i serwisów o zabytkach, a
+            czasem książek i artykułów naukowych. Korzystamy z narzędzi, w tym ze sztucznej
+            inteligencji. Redakcja na bieżąco przegląda i poprawia opisy, także po zgłoszeniach
+            odkrywców. Opisy swoich miejsc kuratorzy przygotowują sami.
+          </p>
+          <p>
+            Jeśli jesteś autorem któregoś ze źródeł i coś się nie zgadza, napisz do nas na adres z
+            dołu strony.
           </p>
         </section>
 

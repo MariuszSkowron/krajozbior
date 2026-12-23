@@ -1,0 +1,96 @@
+/*
+ * Opis miejsca (D-79): wyjustowane akapity, „Czytaj dalej” i rozwijana lista źródeł opisu.
+ * Wyrazy dzielą miękkie łączniki z serwera (`hyphens: manual` to domyślne zachowanie).
+ * Cel dotykowy przycisków i odnośników co najmniej 44 px. Tylko tokeny z tokens.css.
+ */
+.description {
+  white-space: normal;
+}
+
+.description p {
+  margin: 0 0 var(--space-md);
+  text-align: justify;
+  white-space: pre-line;
+}
+
+.description > p:last-child,
+.more p:last-child {
+  margin-bottom: 0;
+}
+
+.more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
+  text-decoration: underline;
+  list-style: none;
+  cursor: pointer;
+}
+
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Po otwarciu przycisk znika; zwijania nie ma. */
+.more[open] > summary {
+  display: none;
+}
+
+.sources {
+  margin-top: var(--space-sm);
+  font-size: var(--font-size-sm);
+}
+
+.sources summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
+  list-style: none;
+  cursor: pointer;
+}
+
+.sources summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Strzałka przed tytułem listy: w prawo, po rozwinięciu w dół. */
+.sources summary::before {
+  content: "";
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-inline: 0.125rem;
+  border: solid currentcolor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+
+.sources[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.sources ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-xs);
+  min-height: var(--size-touch-min);
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+}
+
+.sources a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
+  overflow-wrap: anywhere;
+}
