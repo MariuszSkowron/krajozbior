@@ -880,6 +880,43 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
     expect(result.gate).toBe(false);
   });
 
+  bashIt(
+    "emergency: without the gate and with the mark left, nothing opens the site by itself",
+    () => {
+      const result = emergency(
+        "RM_OK=0; HASH_OK=0; mode zamknij; RM_OK=1; HASH_OK=1; mode commit; mode zamknij; mode otworz; mode commit",
+      );
+
+      expect(result.states, result.stdout).toEqual([
+        "start: home 200",
+        "zamknij: code 4, home 000",
+        "commit: code 1, home 000",
+        "zamknij: code 0, home 401",
+        "otworz: code 0, home 200",
+        "commit: code 0, home 200",
+      ]);
+      expect(result.stdout).toContain("Zaloz haslo: -Zamknij");
+    },
+  );
+
+  bashIt("emergency: a gate that stopped working next to a left mark turns the site off", () => {
+    const result = emergency("RM_OK=0; mode zamknij; GATE_SEEN=0; mode commit");
+
+    expect(result.states.at(-1), result.stdout).toBe("commit: code 1, home 000");
+  });
+
+  bashIt(
+    "emergency: a gate that cannot come back after a failed opening turns the site off",
+    () => {
+      const result = emergency(
+        'mode zamknij; mv() { case "$*" in *gate.kept*gate.caddy) return 1 ;; esac; command mv "$@"; }; APP=500; mode otworz',
+      );
+
+      expect(result.states.at(-1), result.stdout).toBe("otworz: code 1, home 000");
+      expect(result.stdout).toContain("nie udalo sie przywrocic bramki hasla");
+    },
+  );
+
   bashIt("emergency: a failed deployment never stops Caddy of an open service", () => {
     const result = emergency("APP=500; mode commit");
 

@@ -1874,18 +1874,38 @@ describe("mode zamknij: the password gate put back in an emergency", () => {
       git("-C", upstream, "add", ".");
       git("-C", upstream, "commit", "-q", "-m", "x");
       git("clone", "-q", upstream, join(box, "repo"));
-      git("-C", join(box, "repo"), "remote", "set-url", "origin", join(box, "no-such-place"));
       copyFileSync(join(OPS_DIR, "wdroz.template.ps1"), join(box, "wdroz.ps1"));
+
+      // A foreign `git.exe` in the current folder (any harmless program) must never be started.
+      // The variable is set in some shells and would hide the mistake.
+      const current = join(box, "current");
+      const env = { ...process.env };
+
+      mkdirSync(current);
+      copyFileSync(
+        join(process.env.SystemRoot ?? "C:\\Windows", "System32", "hostname.exe"),
+        join(current, "git.exe"),
+      );
+      for (const name of Object.keys(env)) {
+        if (name.toLowerCase() === "nodefaultcurrentdirectoryinexepath") delete env[name];
+      }
 
       const run = (mode: string) => {
         const result = spawnSync(
           "powershell.exe",
           ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(box, "wdroz.ps1"), mode],
-          { encoding: "utf8", timeout: 60_000 },
+          { encoding: "utf8", timeout: 60_000, cwd: current, env },
         );
 
         return { status: result.status, text: `${result.stdout}${result.stderr}` };
       };
+      const usual = run("-Zamknij");
+
+      expect(usual.text).toContain("DEPLOY zamknij");
+      expect(usual.text).not.toContain("GitHub nie odpowiada");
+
+      git("-C", join(box, "repo"), "remote", "set-url", "origin", join(box, "no-such-place"));
+
       const closing = run("-Zamknij");
       const opening = run("-Otworz");
 
@@ -1897,7 +1917,7 @@ describe("mode zamknij: the password gate put back in an emergency", () => {
 
       // A server that takes the connection and never answers. `https`, like the real address: git
       // then waits 5 minutes for the encryption, whatever its own limits say.
-      const silent = createServer();
+      const silent = createServer((socket) => socket.on("error", () => {}).resume());
 
       await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
       try {
@@ -1910,6 +1930,13 @@ describe("mode zamknij: the password gate put back in an emergency", () => {
         expect(signingOut.text).toContain("GitHub nie odpowiada");
         expect(signingOut.text).toContain("DEPLOY wyloguj");
         expect(signingOut.status).toBe(0);
+
+        // The helper program of git holds the connection; it must not stay behind.
+        const open = () =>
+          new Promise<number>((resolve) => silent.getConnections((_, count) => resolve(count)));
+
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        expect(await open()).toBe(0);
       } finally {
         silent.close();
       }

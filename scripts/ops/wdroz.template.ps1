@@ -106,7 +106,9 @@ function Invoke-Git([string[]]$argv) {
 $emergency = @('zamknij', 'wyloguj') -contains $mode
 function Invoke-GitFetch([int]$seconds) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = 'git'
+  # The full path: a bare name would first be looked up in the current folder, which may be the
+  # code folder the agent works in. PowerShell itself never looks there.
+  $psi.FileName = (Get-Command git -CommandType Application | Select-Object -First 1).Source
   $psi.Arguments = (@($safeGit) + @('-C', "`"$repo`"", 'fetch', '--quiet', 'origin', 'main')) -join ' '
   $psi.UseShellExecute = $false
   $process = [System.Diagnostics.Process]::Start($psi)

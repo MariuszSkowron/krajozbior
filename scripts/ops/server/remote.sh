@@ -61,10 +61,13 @@ kz_compose_init() {
     -f "$KZ_SRC/deploy/compose.init.yaml" "$@" </dev/null
 }
 
-# Open only with the mark of the opening and without the gate. Both at once mean that -Zamknij put
-# the gate back but could not remove the mark (a disk in the read-only mode): that is closed.
+# Open only with the mark of the opening and without a sign that -Zamknij closed the service. The
+# mark alone is not enough: on a disk in the read-only mode -Zamknij cannot remove it. The sign is
+# the gate or, when the gate could not be written either, a note in memory (KZ_RUN is a tmpfs, so
+# it lasts until a restart of the server).
+KZ_CLOSED_NOTE="$KZ_RUN/closed"
 kz_is_opened() {
-  [ -f "$KZ_STATE/opened" ] && [ ! -s "$KZ_GATE_DIR/gate.caddy" ]
+  [ -f "$KZ_STATE/opened" ] && [ ! -s "$KZ_GATE_DIR/gate.caddy" ] && [ ! -e "$KZ_CLOSED_NOTE" ]
 }
 
 # Site checks through Caddy: health must be 200; the home page 401 (password gate) until
@@ -87,7 +90,7 @@ kz_site_ok() {
 
 # The proxy may start only behind the password gate, unless the service was opened (5.4a).
 kz_require_gate() {
-  [ -s "$KZ_GATE_DIR/gate.caddy" ] || [ -f "$KZ_STATE/opened" ] ||
+  [ -s "$KZ_GATE_DIR/gate.caddy" ] || kz_is_opened ||
     kz_fail "brak bramki hasla ($KZ_GATE_DIR/gate.caddy), a serwis nie jest otwarty; nic nie uruchamiam. Zaloz haslo: -Zamknij"
 }
 
@@ -509,15 +512,15 @@ kz_mode_wyloguj() {
 }
 
 # Without the mark -Commit starts Caddy only behind the gate. A mark that cannot be removed (a disk
-# in the read-only mode) must not stop the closing; with the gate in place it no longer counts
-# (kz_is_opened).
+# in the read-only mode) must not stop the closing; it no longer counts then (kz_is_opened).
 kz_unmark_opened() {
   rm -f "$KZ_STATE/opened" || kz_step "nie udalo sie usunac znacznika otwarcia ($KZ_STATE/opened)"
 }
 
-# Emergency closing. The mark of the opening goes away in every case, so from now on -Commit starts
-# Caddy only with the gate and expects 401, whatever happens next. The site must really ask for
-# the password; when the gate cannot be written or does not work, Caddy is stopped (exit 4).
+# Emergency closing. The service no longer counts as open in every case (kz_is_opened), so from now
+# on -Commit starts Caddy only with the gate and expects 401, whatever happens next. The site must
+# really ask for the password; when the gate cannot be written or does not work, Caddy is stopped
+# (exit 4).
 kz_mode_zamknij() {
   kz_require_initialized
   [ -n "${KZ_GATE_PW:-}" ] || kz_fail "brak hasla bramki Caddy; nic nie zmieniono, serwis nadal otwarty, jesli byl otwarty"
@@ -525,6 +528,7 @@ kz_mode_zamknij() {
   trap '' HUP PIPE
   if KZ_TIMEOUT=60 kz_gate_write "$KZ_GATE_PW"; then
     kz_unmark_opened
+    rm -f "$KZ_CLOSED_NOTE" || true
     # deploy.ps1 shows the password to the owner after this line.
     kz_step "bramka hasla Caddy wlaczona"
     if kz_apply_gate && kz_gate_asks; then
@@ -534,6 +538,7 @@ kz_mode_zamknij() {
     kz_step "strona nie pyta o haslo, wiec zatrzymuje Caddy"
   else
     kz_unmark_opened
+    { mkdir -p "$KZ_RUN" && : >"$KZ_CLOSED_NOTE"; } 2>/dev/null || true
     kz_step "hasla nie zalozono, wiec zatrzymuje Caddy; po usunieciu przyczyny uruchom -Zamknij jeszcze raz"
   fi
   kz_stop_proxy || kz_fail "$KZ_MAYBE_OPEN"
@@ -559,7 +564,7 @@ kz_mode_otworz() {
   # still reload (review F-K4, S3).
   if kz_apply_gate && kz_wait_http / 200 12; then
     kz_state_set opened "$(date -u +%FT%TZ)"
-    rm -f "$kept"
+    rm -f "$kept" "$KZ_CLOSED_NOTE"
     kz_step "GOTOWE: serwis otwarty"
     return 0
   fi
@@ -568,7 +573,8 @@ kz_mode_otworz() {
     kz_fail "serwis byl juz otwarty, ale strona glowna nie odpowiada 200. Uruchom -Diagnoza i napisz agentowi"
   fi
   kz_step "strona glowna nie odpowiada 200 po zdjeciu hasla; przywracam haslo"
-  [ ! -f "$kept" ] || mv -f "$kept" "$gate"
+  # When the gate cannot come back, go on: kz_stop_open_site then turns the site off.
+  [ ! -f "$kept" ] || mv -f "$kept" "$gate" || kz_step "nie udalo sie przywrocic bramki hasla"
   kz_apply_gate || true
   local stopped=0
   kz_stop_open_site 6 || stopped=$?
