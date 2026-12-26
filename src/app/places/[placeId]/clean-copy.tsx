@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect } from "react";
 
 import styles from "./clean-copy.module.css";
 
 // The description is shown with soft hyphens (D-79), and the forms of the site refuse them as
-// hidden characters. So a copy that takes anything from the description puts the selected text
-// and HTML on the clipboard without them. Any other copy stays as the browser makes it.
+// hidden characters. So a selection with soft hyphens in it goes to the clipboard, as text and
+// as HTML, without them. Any other copy stays as the browser makes it.
 
-const SOFT_HYPHENS = /\u00ad/g;
+const SOFT_HYPHEN = "\u00ad";
 const NOT_COPIED = "data-not-copied";
 
 /**
@@ -35,9 +35,9 @@ function isHidden(element: Element): boolean {
 }
 
 /**
- * The selected HTML as a copy made by the browser has it: without what is not on the screen and
- * with full addresses, so that a link works also outside the site. A cloned node has no layout,
- * so the hidden ones are marked on the page, only during this call.
+ * The selected HTML without what is not on the screen and with full addresses, so that a link
+ * works also outside the site. A cloned node has no layout, so the hidden ones are marked on the
+ * page, only during this call.
  */
 function selectedHtml(ranges: readonly Range[]): string {
   const hidden = [...document.body.querySelectorAll("*")].filter(
@@ -54,6 +54,9 @@ function selectedHtml(ranges: readonly Range[]): string {
   }
 
   copy.querySelectorAll(`[${NOT_COPIED}]`).forEach((element) => element.remove());
+  // A text that was pasted does not fold, and an editor would show "Details" where „Czytaj dalej”
+  // was. What the element held stays.
+  copy.querySelectorAll("details").forEach((element) => element.replaceWith(...element.childNodes));
   copy.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((link) => {
     link.setAttribute("href", link.href);
   });
@@ -64,48 +67,36 @@ function selectedHtml(ranges: readonly Range[]): string {
   return copy.innerHTML;
 }
 
-export function CleanCopy({
-  className,
-  children,
-}: Readonly<{ className?: string; children: ReactNode }>) {
-  const ref = useRef<HTMLDivElement>(null);
+function copyWithoutSoftHyphens(event: ClipboardEvent) {
+  const selection = window.getSelection();
 
+  if (selection === null || event.clipboardData === null) {
+    return;
+  }
+
+  const ranges = Array.from({ length: selection.rangeCount }, (_, index) =>
+    selection.getRangeAt(index),
+  );
+
+  if (!ranges.some((range) => range.toString().includes(SOFT_HYPHEN))) {
+    return;
+  }
+
+  const text = selectedText(selection).replaceAll(SOFT_HYPHEN, "");
+  const html = selectedHtml(ranges).replaceAll(SOFT_HYPHEN, "");
+
+  event.clipboardData.setData("text/plain", text);
+  event.clipboardData.setData("text/html", html);
+  event.preventDefault();
+}
+
+/** Shows nothing; while it is on a page, a copy made there has no soft hyphens. */
+export function CleanCopy() {
   useEffect(() => {
-    function copyWithoutSoftHyphens(event: ClipboardEvent) {
-      const selection = window.getSelection();
-      const container = ref.current;
-
-      if (selection === null || selection.isCollapsed || container === null) {
-        return;
-      }
-
-      const ranges = Array.from({ length: selection.rangeCount }, (_, index) =>
-        selection.getRangeAt(index),
-      );
-
-      if (
-        event.clipboardData === null ||
-        !ranges.some((range) => range.intersectsNode(container))
-      ) {
-        return;
-      }
-
-      const text = selectedText(selection).replace(SOFT_HYPHENS, "");
-      const html = selectedHtml(ranges).replace(SOFT_HYPHENS, "");
-
-      event.clipboardData.setData("text/plain", text);
-      event.clipboardData.setData("text/html", html);
-      event.preventDefault();
-    }
-
     document.addEventListener("copy", copyWithoutSoftHyphens);
 
     return () => document.removeEventListener("copy", copyWithoutSoftHyphens);
   }, []);
 
-  return (
-    <div ref={ref} className={className}>
-      {children}
-    </div>
-  );
+  return null;
 }

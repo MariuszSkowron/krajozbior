@@ -270,6 +270,7 @@ test.describe("description of a place and its sources", () => {
       return copySelection();
     };
 
+    const pageClass = await page.evaluate(() => document.documentElement.className);
     // A selection that starts outside the description is cleaned too.
     const wider = await copyFrom("dt");
 
@@ -289,9 +290,27 @@ test.describe("description of a place and its sources", () => {
     expect.soft(whole.html).not.toContain("Czytaj dalej");
     expect.soft(whole.html).not.toContain("Historia zamku, strona gminy");
     expect.soft(whole.text + whole.html).not.toContain("\u00ad");
+    expect.soft(whole.html).toMatch(/<h1[^>]*>Zamek na wyspie/);
+    // An editor writes its own "Details" for a `<details>` that lost its `<summary>`.
+    expect.soft(whole.html).not.toContain("<details");
+    // The page is as it was before the copy.
+    await expect(page.locator("[data-not-copied]")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.className)).toBe(pageClass);
+
+    // Without soft hyphens in the selection the browser copies alone, here a title with its link.
+    await page.locator("summary", { hasText: "Źródła opisu" }).click();
+    await page
+      .getByRole("link", { name: "Historia zamku, strona gminy" })
+      .evaluate((link) => getSelection()!.selectAllChildren(link));
+
+    const title = await copySelection();
+
+    expect.soft(title.text).toBe("Historia zamku, strona gminy");
+    expect.soft(title.html).toContain('href="https://example.org/historia"');
 
     const copied = await copyFrom("dd p");
 
+    expect(copied.html).not.toContain("<details");
     expect(copied.html).not.toContain("Czytaj dalej");
     expect(copied.text + copied.html).not.toContain("\u00ad");
     expect(copied.text.replace(/\r\n/g, "\n")).toBe(`${FIRST}\n\n${SECOND}\n\n${THIRD}`);

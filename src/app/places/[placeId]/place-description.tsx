@@ -20,7 +20,8 @@ export function PlaceDescription({
   const sources = <DescriptionSources references={references} />;
 
   return (
-    <CleanCopy className={styles.description}>
+    <div className={styles.description}>
+      <CleanCopy />
       <p>{hyphenatePolish(first)}</p>
       {rest.length === 0 ? (
         sources
@@ -34,7 +35,7 @@ export function PlaceDescription({
           {sources}
         </ReadMore>
       )}
-    </CleanCopy>
+    </div>
   );
 }
 
