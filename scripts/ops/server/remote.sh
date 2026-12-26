@@ -8,6 +8,9 @@
 #   admin     administrator account + membership in the editorial organisation
 #   diagnoza  read-only state for the agent (no secrets, IP and e-mail addresses masked)
 #   otworz    removes the password gate, only after `npm run legal:final` passes
+#   zamknij   puts the password gate back in an emergency (new password in the payload) and takes
+#             off the mark of the opening, so a fix can be deployed behind the gate; -Otworz opens
+#             the service again. When the site does not ask for the password, Caddy is stopped (exit 4)
 #   odtworz   restores the newest real backup with the owner's key into a throw-away container
 #   aktualnosci  news file of the editorial team (spec E7-R, E7-R2b): KZ_IMPORT_PHASE=preview
 #             runs news:import --dry-run, apply writes the whole file (all or nothing); the
@@ -58,7 +61,8 @@ kz_compose_init() {
 }
 
 # Site checks through Caddy: health must be 200; the home page 401 (password gate) until
-# -Otworz has succeeded, 200 afterwards. A 200 before the opening means the gate is missing,
+# -Otworz has succeeded and again after -Zamknij, 200 while the service is open. A 200 without
+# the mark of the opening means the gate is missing,
 # which breaks the legal condition of spec 5.4a (review F-K4, S3).
 kz_site_ok() {
   kz_wait_http /api/health 200 "${1:-24}" || return 1
@@ -414,6 +418,36 @@ kz_mode_diagnoza() {
   kz_step "GOTOWE: diagnoza"
 }
 
+# Makes Caddy read the gate folder again. A proxy that does not run (stopped by -Zamknij) or does
+# not take the reload is recreated alone, without the application.
+kz_apply_gate() {
+  kz_compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile ||
+    kz_compose up -d --no-deps --force-recreate proxy
+}
+
+# Emergency closing. The order matters: the gate file first (nothing changes when it cannot be
+# written), then the mark of the opening goes away, so from now on -Commit starts Caddy only with
+# the gate and expects 401, whatever happens to the reload. The site must really ask for the
+# password; when it does not, no site is better than an open one, so Caddy is stopped.
+kz_mode_zamknij() {
+  kz_require_initialized
+  local still_open="hasla nie zalozono; serwis nadal otwarty, jesli byl otwarty"
+  [ -n "${KZ_GATE_PW:-}" ] || kz_fail "brak hasla bramki Caddy: $still_open"
+  kz_gate_write "$KZ_GATE_PW" || kz_fail "nie udalo sie zapisac bramki: $still_open"
+  rm -f "$KZ_STATE/opened"
+  # deploy.ps1 shows the password to the owner after this line.
+  kz_step "bramka hasla Caddy wlaczona"
+  if kz_apply_gate && kz_wait_http / 401 6; then
+    kz_step "GOTOWE: serwis zamkniety haslem"
+    return 0
+  fi
+  kz_step "strona nie pyta o haslo, wiec zatrzymuje Caddy"
+  kz_compose stop proxy ||
+    kz_fail "nie udalo sie zatrzymac Caddy: strona moze byc nadal otwarta; wylacz serwer w panelu dostawcy"
+  kz_step "strona jest calkiem wylaczona (Caddy zatrzymany); wlaczy ja -Commit (za haslem) albo -Otworz"
+  exit 4
+}
+
 kz_mode_otworz() {
   kz_require_initialized
   kz_step "bramka tekstow prawnych (npm run legal:final)"
@@ -423,7 +457,7 @@ kz_mode_otworz() {
   rm -f "$KZ_GATE_DIR/gate.caddy"
   # Always: when an earlier attempt removed the file but the reload failed, a repeat must
   # still reload (review F-K4, S3).
-  kz_compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile
+  kz_apply_gate
   kz_wait_http / 200 12 || kz_fail "strona glowna nie odpowiada 200 po zdjeciu hasla"
   kz_state_set opened "$(date -u +%FT%TZ)"
   kz_step "GOTOWE: serwis otwarty"
@@ -935,6 +969,7 @@ kz_main() {
     admin) kz_mode_admin ;;
     diagnoza) kz_mode_diagnoza ;;
     otworz) kz_mode_otworz ;;
+    zamknij) kz_mode_zamknij ;;
     odtworz) kz_mode_odtworz ;;
     import) kz_mode_import ;;
     zdjecia) kz_mode_zdjecia ;;

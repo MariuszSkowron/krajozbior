@@ -11,6 +11,8 @@
 #   -Mode admin       administrator account and editorial organisation
 #   -Mode diagnoza    read-only report for the agent
 #   -Mode otworz      removes the Caddy password gate (only after npm run legal:final passes)
+#   -Mode zamknij     puts the Caddy password gate back in an emergency, with a new password shown
+#                     only in the owner's window. No vault: the passphrase of the key is enough.
 #   -Mode odtworz     restores the newest backup with the owner's backup key (exercise, K-8)
 #   -Mode aktualnosci news file of the editorial team (spec E7-R, 14.4, E7-R2b): -NewsFile <full
 #                     path of aktualnosci-<name>.ndjson in ImportDir of serwer.conf>. Same flow as
@@ -59,7 +61,7 @@
 param(
   [string]$SecretsDir = '',
   [Parameter(Mandatory = $true)]
-  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury', 'cofnij-karty')]
+  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'zamknij', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury', 'cofnij-karty')]
   [string]$Mode,
   [Parameter(Mandatory = $true)][string]$Sha,
   [string]$RepoUrl = '',
@@ -248,7 +250,17 @@ switch ($Mode) {
     Write-Say '  1. strony prawne sa wdrozone, 2. przeczytales rejestr czynnosci i procedure naruszenia,'
     Write-Say '  3. umowy powierzenia z netcup i Brevo sa zawarte, 4. podwykonawcy Brevo sa sprawdzeni (K-15),'
     Write-Say '  5. agent sprawdzil logi po probnych wizytach (K-4).'
-    if (-not (Read-YesNo 'Wszystkie piec warunkow spelnione')) { throw 'Serwis zostaje za haslem. Nic nie zrobiono.' }
+    Write-Say '  6. po zamknieciu awaryjnym (-Zamknij): przyczyna jest usunieta, a poprawka sprawdzona za haslem.'
+    if (-not (Read-YesNo 'Wszystkie warunki spelnione')) { throw 'Serwis zostaje za haslem. Nic nie zrobiono.' }
+  }
+  'zamknij' {
+    Write-Say 'Zamkniecie serwisu: od tej chwili kazda strona zapyta o haslo i nikt poza Toba nie wejdzie.' 'Yellow'
+    Write-Say '  Dane zostaja bez zmian, kopie i kontrole dzialaja dalej. Z powrotem otwiera -Otworz.'
+    if (-not (Read-YesNo 'Zamknac serwis')) { throw 'Serwis zostaje otwarty. Nic nie zrobiono.' }
+    # A new password each time (-Otworz removes the old one with the gate). Shown below, only when
+    # the server reports that it wrote this one.
+    $gate = New-RandomHex 12
+    Add-Secret 'KZ_GATE_PW' $gate
   }
   'aktualnosci' {
     # Checked again right before reading: time passed since the first check, enough to swap the
@@ -413,6 +425,7 @@ function Invoke-RemoteConnection {
       Write-Say '  Zapisz je teraz w menedzerze hasel ("Krajozbior - haslo strony testowej"). Nie trafia do raportu.'
       Read-Host 'Gdy zapiszesz, nacisnij Enter (serwer czeka)' | Out-Null
     }
+    if ($Mode -eq 'zamknij' -and $line -match 'bramka hasla Caddy wlaczona') { $script:gateWritten = $true }
     if ($Mode -eq 'aktualnosci') {
       $summary = Format-NewsSummary $safe
       if ($summary) {
@@ -461,6 +474,7 @@ $importPublishable = -1
 $photosRemaining = $false
 $photosStopped = $false
 $cardsCount = -1
+$gateWritten = $false
 if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty') {
   $flow = Invoke-ImportFlow {
     param($phase)
@@ -516,6 +530,14 @@ if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty')
 $plain.Remove('KZ_IMPORT_B64')
 $secretVars.Clear()
 
+# Also after an error: the server keeps this password from the moment it wrote the gate.
+if ($Mode -eq 'zamknij' -and $gateWritten) {
+  Write-Say ''
+  Write-Say '  Haslo do zamknietego serwisu:' 'Yellow'
+  Write-Say "    uzytkownik: krajozbior    haslo: $gate" 'Yellow'
+  Write-Say '  Zapisz je teraz w menedzerze hasel. Nie trafia do raportu. Zgubione? Uruchom -Zamknij jeszcze raz.'
+}
+
 if ($code -eq 0 -and $importResult -eq 'declined' -and $Mode -eq 'cofnij-karty') {
   Write-Report 'wynik: NIC NIE COFNIETO (bez zapisu)' | Out-Null
   Write-Say ''
@@ -531,6 +553,10 @@ if ($code -eq 0 -and $importResult -eq 'declined' -and $Mode -eq 'cofnij-karty')
   if ($Mode -eq 'bootstrap') {
     Write-Say 'Kolejne polaczenia ida jako deploy; logowanie roota przez SSH jest wylaczone.'
     Write-Say 'Po aktualizacji systemu serwer moze sam zrestartowac sie najblizszej nocy o 4:30 (czas serwera). To normalne.'
+  }
+  if ($Mode -eq 'zamknij') {
+    Write-Say 'Serwis jest zamkniety. Sprawdz w oknie prywatnym przegladarki, ze strona pyta o haslo.'
+    Write-Say 'Poprawke wdrazasz jak zwykle (-Commit), serwis zostaje przy tym za haslem. Otwiera go -Otworz.'
   }
   if ($Mode -eq 'import' -and $ImportPublish) {
     Write-Say 'Kolekcje z listy sa opublikowane, reszta zostala szkicami. Sprawdz je na stronie i w panelu kuratora.'
@@ -585,6 +611,14 @@ if ($code -eq 0 -and $importResult -eq 'declined' -and $Mode -eq 'cofnij-karty')
   } elseif ($Mode -eq 'zdjecia' -and $code -eq 3) {
     Write-Report 'wynik: ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa' | Out-Null
     Write-Say 'ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa. Poczekaj 10 minut i uruchom ponownie; to nie awaria.' 'Yellow'
+  } elseif ($Mode -eq 'zamknij' -and $code -eq 4) {
+    Write-Report 'wynik: SERWIS WYLACZONY (kod 4): strona nie pytala o haslo, Caddy zatrzymany' | Out-Null
+    Write-Say 'SERWIS WYLACZONY (kod 4): strona nie zaczela pytac o haslo, wiec serwer wylaczyl ja calkiem. Nikt nie wejdzie, Ty tez nie.' 'Yellow'
+    Write-Say 'Wlaczy ja wdrozenie poprawki (-Commit, strona za haslem) albo -Otworz. Napisz agentowi: kod 4 (z raportem).' 'Yellow'
+  } elseif ($Mode -eq 'zamknij') {
+    Write-Report "wynik: BLAD ZAMYKANIA (kod $code): strona moze byc nadal otwarta" | Out-Null
+    Write-Say "NIE UDALO SIE ZAMKNAC SERWISU (kod $code). Strona moze byc nadal otwarta." 'Red'
+    Write-Say 'Sprobuj jeszcze raz. Gdy to pilne, wylacz serwer w panelu netcup (instrukcja awaryjna) i napisz agentowi: blad.' 'Red'
   } else {
     Write-Report "wynik: BLAD (kod $code)" | Out-Null
     Write-Say "BLAD (kod $code). Napisz agentowi: blad. Raport jest zapisany." 'Red'

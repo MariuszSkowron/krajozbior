@@ -1756,3 +1756,42 @@ describe("-Bootstrap shows the Caddy password only when the server wrote it (rev
     expect(text).toMatch(/haslo: \$gate/);
   });
 });
+
+describe("mode zamknij: the password gate put back in an emergency", () => {
+  const deploy = withoutComments(readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8"));
+  const starter = withoutComments(readFileSync(join(OPS_DIR, "wdroz.template.ps1"), "utf8"));
+
+  it("asks first, needs no password vault and sends the new password only as a secret", () => {
+    const start = deploy.indexOf("  'zamknij' {");
+    const mode = deploy.slice(start, deploy.indexOf("\n  }", start));
+
+    expect(start).toBeGreaterThan(0);
+    expect(mode).toContain("Read-YesNo");
+    expect(mode.indexOf("Read-YesNo")).toBeLessThan(mode.indexOf("Add-Secret 'KZ_GATE_PW' $gate"));
+    expect(mode).toContain("New-RandomHex");
+    // In an emergency one passphrase (of the key) is enough.
+    expect(mode).not.toContain("Open-Vault");
+    expect(mode).not.toContain("$plain.");
+  });
+
+  it("shows the password after the connection, only when the server wrote the gate", () => {
+    const shown = deploy.indexOf("if ($Mode -eq 'zamknij' -and $gateWritten)");
+
+    expect(deploy).toContain("$script:gateWritten = $true");
+    expect(shown).toBeGreaterThan(deploy.indexOf("$code = Invoke-RemoteConnection"));
+    // Never through Write-Report: the report is read by the agent.
+    expect(deploy).not.toMatch(/Write-Report[^\n]*\$gate\b/);
+    expect(deploy).toContain("SERWIS WYLACZONY (kod 4)");
+  });
+
+  it("wdroz.ps1 has the switch, in the list of modes and in the hint", () => {
+    expect(starter).toContain("[switch]$Zamknij");
+    expect(starter).toContain("if ($Zamknij) { $modes += 'zamknij' }");
+    expect(starter).toMatch(/Podaj -Commit <sha> albo tryb \([^)]*-Zamknij/);
+  });
+
+  psIt("works only on the server, as deploy", () => {
+    expect(ps(`Assert-DeployTarget 'showcase' 'zamknij' '' ''`).stderr).toContain("wymaga serwera");
+    expect(psJson<string>("Get-RemoteUser 'zamknij'")).toBe("deploy");
+  });
+});

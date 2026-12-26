@@ -222,7 +222,13 @@ kz_gate_write() {
   hash="$(printf '%s\n' "$password" | docker run --rm -i "$image" caddy hash-password)"
   [[ "$hash" =~ ^\$2[aby]\$ ]] || kz_fail "nie udalo sie przygotowac hasla Caddy"
   mkdir -p "$KZ_GATE_DIR"
-  kz_gate_content "$hash" >"$KZ_GATE_DIR/gate.caddy"
+  # Through a temporary file (Caddy reads only *.caddy): a write cut short, e.g. by a full disk,
+  # must not leave an empty or broken gate. Explicit returns: -Zamknij calls this in a condition.
+  if ! kz_gate_content "$hash" >"$KZ_GATE_DIR/gate.tmp"; then
+    rm -f "$KZ_GATE_DIR/gate.tmp"
+    return 1
+  fi
+  mv -f "$KZ_GATE_DIR/gate.tmp" "$KZ_GATE_DIR/gate.caddy"
 }
 
 kz_gate_content() {

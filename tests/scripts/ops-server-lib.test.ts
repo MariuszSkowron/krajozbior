@@ -614,6 +614,126 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
     expect(result.stdout).toContain("compose exec -T proxy caddy reload");
   });
 
+  bashIt("otworz: starts Caddy again when it does not run (after a failed -Zamknij)", () => {
+    const result = runMode("otworz", {}, `${initialized}; ${PROXY_DOWN}`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(steps(result.stdout)).toContain(
+      "compose up -d --no-deps --force-recreate proxy tag=aaaaaaaaaaaa",
+    );
+    expect(existsSync(join(result.root, "state/opened"))).toBe(true);
+  });
+
+  // `-Zamknij` (emergency closing): the gate file, no mark of the opening, reload, the check of 401.
+  const GATE_PW = "gate-pw-0123456789abcdef";
+  const PROXY_DOWN =
+    'kz_compose() { echo "compose $* tag=${IMAGE_TAG:-}"; case "$*" in *"caddy reload"*) return 1 ;; esac; }';
+  const openedSite = `${initialized}; rm -f "$KZ_GATE_DIR/gate.caddy"; kz_state_set opened x; kz_gate_write() { echo "gate-write"; kz_gate_content hash >"$KZ_GATE_DIR/gate.caddy"; }`;
+
+  bashIt("zamknij: puts the gate back, takes off the mark of the opening, checks 401", () => {
+    const result = runMode("zamknij", { KZ_GATE_PW: GATE_PW }, openedSite);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(steps(result.stdout)).toEqual([
+      "gate-write",
+      "compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile tag=aaaaaaaaaaaa",
+      "http / 401",
+    ]);
+    expect(result.stdout).toContain("bramka hasla Caddy wlaczona");
+    expect(result.stdout).toContain("GOTOWE: serwis zamkniety haslem");
+    expect(result.stdout).not.toContain(GATE_PW);
+    expect(existsSync(join(result.root, "caddy-gate/gate.caddy"))).toBe(true);
+    expect(existsSync(join(result.root, "state/opened"))).toBe(false);
+  });
+
+  bashIt("zamknij: works on a site that is already closed (new password)", () => {
+    const result = runMode(
+      "zamknij",
+      { KZ_GATE_PW: GATE_PW },
+      `${openedSite}; rm -f "$KZ_STATE/opened"; echo old >"$KZ_GATE_DIR/gate.caddy"`,
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(readFileSync(join(result.root, "caddy-gate/gate.caddy"), "utf8")).toContain("hash");
+  });
+
+  bashIt("zamknij: recreates Caddy when it does not take the reload", () => {
+    const result = runMode("zamknij", { KZ_GATE_PW: GATE_PW }, `${openedSite}; ${PROXY_DOWN}`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(steps(result.stdout)).toContain(
+      "compose up -d --no-deps --force-recreate proxy tag=aaaaaaaaaaaa",
+    );
+    expect(result.stdout).not.toContain("stop proxy");
+  });
+
+  bashIt("zamknij: stops Caddy when the site still does not ask for the password", () => {
+    const result = runMode(
+      "zamknij",
+      { KZ_GATE_PW: GATE_PW },
+      `${openedSite}; kz_wait_http() { echo "http $1 $2"; return 1; }`,
+    );
+
+    expect(result.status).toBe(4);
+    expect(steps(result.stdout).at(-1)).toBe("compose stop proxy tag=aaaaaaaaaaaa");
+    expect(result.stdout).toContain("strona jest calkiem wylaczona");
+    expect(result.stdout).not.toContain("GOTOWE");
+  });
+
+  bashIt("zamknij: says that the site may be open when Caddy cannot be stopped either", () => {
+    const result = runMode(
+      "zamknij",
+      { KZ_GATE_PW: GATE_PW },
+      `${openedSite}; kz_wait_http() { return 1; }; kz_compose() { return 1; }`,
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("strona moze byc nadal otwarta");
+    expect(result.stdout).toContain("wylacz serwer w panelu dostawcy");
+  });
+
+  for (const [name, prepare, env] of [
+    ["without a password", openedSite, {}],
+    [
+      "when the gate cannot be written",
+      `${openedSite}; kz_gate_write() { return 1; }`,
+      { KZ_GATE_PW: GATE_PW },
+    ],
+  ] as const) {
+    bashIt(`zamknij: changes nothing ${name} and says the site is still open`, () => {
+      const result = runMode("zamknij", env, prepare);
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("serwis nadal otwarty");
+      expect(result.stdout).not.toContain("bramka hasla Caddy wlaczona");
+      expect(result.stdout).not.toContain("compose");
+      expect(existsSync(join(result.root, "state/opened"))).toBe(true);
+    });
+  }
+
+  bashIt("commit after zamknij: the fix is deployed behind the gate, the site expects 401", () => {
+    const result = runMode(
+      "zamknij",
+      { KZ_GATE_PW: GATE_PW },
+      `${openedSite}; kz_after() { . "${join(SERVER_DIR, "remote.sh").replaceAll("\\", "/")}"; kz_wait_http() { :; }; kz_http_code() { echo 401; }; kz_require_gate && kz_site_ok && echo STILL-CLOSED; }; trap kz_after EXIT`,
+    );
+
+    expect(result.stdout).toContain("strona glowna: 401 (serwis za haslem)");
+    expect(result.stdout).toContain("STILL-CLOSED");
+  });
+
+  bashIt("the gate file is replaced in one step, never left half-written", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const result = runLib(
+      'mkdir -p "$KZ_SRC/deploy" "$KZ_GATE_DIR"; echo "    image: caddy:2" >"$KZ_SRC/deploy/compose.yaml"; echo old >"$KZ_GATE_DIR/gate.caddy"; ' +
+        'docker() { cat >/dev/null; echo "\\$2a\\$14\\$abc"; }; kz_gate_content() { printf half; return 1; }; ' +
+        'if kz_gate_write pw; then echo WRITTEN; else echo REFUSED; fi; cat "$KZ_GATE_DIR/gate.caddy"; ls "$KZ_GATE_DIR"',
+      { KZ_ROOT: box.root },
+    );
+
+    expect(result.stdout.trim().split("\n")).toEqual(["REFUSED", "old", "gate.caddy"]);
+  });
+
   bashIt("admin: refuses without the address, password or reason", () => {
     const result = runMode("admin", { KZ_ADMIN_EMAIL: "a@example.com" }, initialized);
 

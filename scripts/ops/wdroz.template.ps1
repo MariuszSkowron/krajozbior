@@ -14,6 +14,7 @@
 #   ... wdroz.ps1 -Bootstrap [-Commit <sha>]     first preparation of the server
 #   ... wdroz.ps1 -Initial [-Commit <sha>]       first deployment
 #   ... wdroz.ps1 -Admin | -Diagnoza | -Otworz | -OdtworzKopie
+#   ... wdroz.ps1 -Zamknij     emergency: the whole site asks for a password again (-Otworz opens it)
 #   ... wdroz.ps1 -Import <full path of a *-public.ndjson file> [-OrgSlug <slug>] [-Publikuj]
 #       -Publikuj (D-68): the preview lists the collections with "publish": true, and after
 #       "tak" they are published together with the load (without it: drafts only)
@@ -36,6 +37,7 @@ param(
   [switch]$Admin,
   [switch]$Diagnoza,
   [switch]$Otworz,
+  [switch]$Zamknij,
   [switch]$OdtworzKopie,
   [string]$Aktualnosci = '',
   [string]$Import = '',
@@ -59,6 +61,7 @@ if ($Initial) { $modes += 'initial' }
 if ($Admin) { $modes += 'admin' }
 if ($Diagnoza) { $modes += 'diagnoza' }
 if ($Otworz) { $modes += 'otworz' }
+if ($Zamknij) { $modes += 'zamknij' }
 if ($OdtworzKopie) { $modes += 'odtworz' }
 if ($Aktualnosci -ne '') { $modes += 'aktualnosci' }
 if ($Import -ne '') { $modes += 'import' }
@@ -73,7 +76,7 @@ if (($Limit -ne 0 -or $PonowBledy -or $OdtworzBrakujace -or $PrzeliczOg) -and -n
 }
 if ($Limit -ne 0 -and ($Limit -lt 1 -or $Limit -gt 5000)) { throw '-Limit musi byc liczba od 1 do 5000.' }
 if ($modes.Count -eq 0) {
-  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury, -CofnijKarty).' }
+  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -Zamknij, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury, -CofnijKarty).' }
   $modes = @('commit')
 }
 $mode = $modes[0]
