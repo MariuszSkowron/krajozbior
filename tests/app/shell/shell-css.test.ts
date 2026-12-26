@@ -11,6 +11,15 @@ describe("stopka z linkami do dokumentów", () => {
     expect(/\.footerList\s*\{[^}]*justify-content:\s*center/.test(css)).toBe(true);
     expect(css).not.toMatch(/\.withNav \.footer > nav/);
   });
+
+  it("wygląda jak nawigacja, nie jak link w akapicie: bez koloru akcentu, podkreślenie po najechaniu", () => {
+    const rule = (selector: string) =>
+      new RegExp(`(?:^|\\n)${selector}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+
+    expect(rule("\\.footerLink")).toMatch(/text-decoration-line:\s*none/);
+    expect(rule("\\.footerLink")).not.toContain("--color-text-accent");
+    expect(rule("\\.footerLink:hover")).toMatch(/text-decoration-line:\s*underline/);
+  });
 });
 
 describe("dolny pasek bez backdrop-filter", () => {
