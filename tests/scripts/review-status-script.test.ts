@@ -30,6 +30,15 @@ describe("review-status.ps1 source", () => {
     expect(/^[\x00-\x7f]*$/.test(source)).toBe(true);
   });
 
+  it("asks for the evidence before it sets a status, and has no way around it", () => {
+    const gate = source.indexOf("scripts/lib/review-gate.mjs'");
+
+    expect(gate).toBeGreaterThan(0);
+    expect(gate).toBeLessThan(source.indexOf("& gh @ghArgs"));
+    expect(source).toContain("if ($State -eq 'success' -and -not $DryRun) {");
+    expect(source).not.toMatch(/-(Force|SkipGate|NoCheck)\b/i);
+  });
+
   it("never reads or prints the token", () => {
     expect(source).not.toMatch(/auth token|auth status|git credential/);
   });

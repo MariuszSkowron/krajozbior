@@ -36,11 +36,25 @@ Zadanie jest issue w repozytorium dokumentacji (publiczne repozytorium ma wyłą
 
 Poziom przeglądu zależy od ryzyka:
 
-| Poziom | Kiedy                                                                                                             | Przegląd                                                                                          | Weryfikacja poprawek                                 |
-| ------ | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| **A**  | logowanie i sesje, dane prywatne, uprawnienia i RLS, nowe trasy lub akcje serwera, ścieżki z `.github/CODEOWNERS` | Opus: przegląd kodu (`om-code-review`) i osobno przegląd bezpieczeństwa (`om-auto-sec-report-pr`) | nowy, niezależny agent Opus                          |
-| **B**  | zwykłe funkcje i UI                                                                                               | jeden przegląd Sonnet obejmujący kod i bezpieczeństwo                                             | orkiestrator czyta diff poprawek, resztę sprawdza CI |
-| **C**  | dokumentacja, zmiany mechaniczne                                                                                  | orkiestrator albo Haiku                                                                           | orkiestrator                                         |
+| Poziom | Kiedy                                                                                                                     | Przegląd                                                                                          | Weryfikacja poprawek                                 |
+| ------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **A**  | logowanie i sesje, dane prywatne, uprawnienia i RLS, trasy i akcje serwera, zależności, wdrożenie, CI, ustawienia agentów | Opus: przegląd kodu (`om-code-review`) i osobno przegląd bezpieczeństwa (`om-auto-sec-report-pr`) | nowy, niezależny agent Opus                          |
+| **B**  | zwykłe funkcje i UI                                                                                                       | jeden przegląd Sonnet obejmujący kod i bezpieczeństwo                                             | orkiestrator czyta diff poprawek, resztę sprawdza CI |
+| **C**  | dokumentacja, zmiany mechaniczne                                                                                          | orkiestrator albo Haiku                                                                           | orkiestrator                                         |
+
+**Najniższy dozwolony poziom liczy skrypt z plików PR** (`scripts/lib/review-level.mjs`), a orkiestrator może go tylko podnieść. Lista jest krótsza niż `.github/CODEOWNERS`: tamta obejmuje prawie całą aplikację, więc niemal każda zmiana dostałaby poziom A. Poziomu nie podnosi sama zmiana numeru wersji, nowy wpis w `CODEOWNERS` ani nowy test dostępu; podnosi go usunięcie lub zmiana istniejących. Poziom sprawdzisz przed zleceniem przeglądu: `node scripts/lib/review-gate.mjs --pr <n> --sha <pełny sha>` (bez raportów zakończy się odmową, ale poda poziom i powody).
+
+**Każdy raport przeglądu i weryfikacji zapisany jest w pliku** (`<docs>/.ai/security/` albo `<docs>/.ai/qa/`) i zaczyna się od pięciu wierszy, jeden pod drugim:
+
+```text
+PR: #<n>
+Commit: <pełny sha ocenionego commita>
+Poziom: A
+Zakres: kod, bezpieczeństwo
+Werdykt: APPROVE
+```
+
+`Zakres` to `kod`, `bezpieczeństwo` albo oba, a `Werdykt` to `APPROVE` albo `REQUEST_CHANGES`. Uzupełnienie raportu po kolejnym commicie dostaje własny taki blok w tym samym pliku. Bez niego skrypt nie ustawi statusów (etap 5).
 
 Zasady przeglądu:
 
@@ -76,13 +90,13 @@ Zasady przeglądu:
 
 Ruleset wymaga dwóch statusów commita. Ustawia się je na **bieżącym** commicie PR (każdy push tworzy nowy commit bez statusów).
 
-**Statusy ustawia orkiestrator skryptem** `scripts/review-status.ps1` (zgoda właściciela z 18.11), dopiero gdy bieżący commit ma przegląd kodu, przegląd bezpieczeństwa (poziom A) i weryfikację wszystkich commitów z kodem po ostatnim przeglądzie. Recenzenci i weryfikatorzy kończą werdyktem w komentarzu lub raporcie i statusów nie ustawiają; reguły `allow` w ustawieniach agenta nie poszerzamy. Gdy tryb automatyczny Claude Code zablokuje skrypt, orkiestrator prosi właściciela o statusy i nie obchodzi blokady. Skrypt odświeża token aplikacji, czyta SHA bieżącego commitu i ustawia oba statusy:
+**Statusy ustawia orkiestrator skryptem** `scripts/review-status.ps1` (zgoda właściciela z 18.11), dopiero gdy bieżący commit ma przegląd kodu, przegląd bezpieczeństwa (poziom A) i weryfikację wszystkich commitów z kodem po ostatnim przeglądzie. Recenzenci i weryfikatorzy kończą werdyktem w komentarzu lub raporcie i statusów nie ustawiają; reguły `allow` w ustawieniach agenta nie poszerzamy. Gdy tryb automatyczny Claude Code zablokuje skrypt, orkiestrator prosi właściciela o statusy i nie obchodzi blokady. Skrypt odświeża token aplikacji, czyta SHA bieżącego commitu, sprawdza dowody i ustawia oba statusy. Odmawia, gdy dla tego commita nie ma raportu o wymaganym zakresie i poziomie albo któryś raport ma werdykt `REQUEST_CHANGES` (`scripts/lib/review-gate.mjs`; poziom C nie wymaga raportu). Opis statusu podaje poziom, więc właściciel widzi go w PR:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/review-status.ps1 -Pr <n>[,<n>...]
 ```
 
-Opcje: `-CarryOver` (tylko przy czystym merge `main` bez konfliktów i bez nowych commitów z kodem po ostatnim przeglądzie; dopisuje do opisu „przeniesione po aktualizacji z main”), `-Only agent-review|security-review` (jeden status), `-State failure` (opis „do poprawy”), `-DryRun` (tylko wypisuje polecenia, bez połączenia z GitHub), `-SkipToken` (bez odświeżania tokenu).
+Opcje: `-CarryOver` (tylko przy czystym merge `main` bez konfliktów i bez nowych commitów z kodem po ostatnim przeglądzie; dopisuje do opisu „przeniesione po aktualizacji z main”; skrypt sam porównuje wkład gałęzi z przejrzanym commitem i odmawia, gdy się różni), `-Level A|B|C` (podnosi poziom, nigdy nie obniża), `-Only agent-review|security-review` (jeden status), `-State failure` (opis „do poprawy”), `-DryRun` (tylko wypisuje polecenia, bez połączenia z GitHub), `-SkipToken` (bez odświeżania tokenu).
 
 | Status            | `success`                             | `failure`                             | Czyj werdykt                                                                                   |
 | ----------------- | ------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -101,7 +115,7 @@ Warunki: wątki review rozwiązane, oba statusy zielone na bieżącym commicie, 
 
 **Przed prośbą o zatwierdzenie PR (i przed ustawieniem statusów).** Lista powstaje z tabeli poziomów w etapie 3, nie z pamięci. Dla każdego PR orkiestrator sprawdza i zapisuje w runie:
 
-1. poziom przeglądu (A, B albo C) i jego uzasadnienie;
+1. poziom przeglądu (A, B albo C) i powody, które podał skrypt;
 2. raport przeglądu kodu dla bieżącego commita;
 3. dla poziomu A osobny raport bezpieczeństwa w `<docs>/.ai/security/`;
 4. cztery przeglądy tego, co widzi użytkownik (etap 3) albo „nie dotyczy” z powodem;
@@ -145,7 +159,7 @@ Na kliknięcie właściciela czekają zmiany:
 - CI i ustawień GitHub (`.github/`, konfiguracja testów i lintera, `.gitignore`, `.prettierignore`),
 - ustawień i skilli agentów (`.claude/`, `.agents/`, `.ai/`, `skills-lock.json`, `om-sandbox.toml`, `AGENTS.md`, `CLAUDE.md`, ten plik).
 
-Od 2026-11-21 (decyzja D-39) właściciel jest też **domyślnym właścicielem całego repozytorium** (wzorzec `*` w `.github/CODEOWNERS`), więc na jego zatwierdzenie czekają również zwykłe funkcje, ekrany i dokumentacja. Lista ścieżek wrażliwych zostaje jawna, bo wyznacza poziom przeglądu (A) i chroni te ścieżki, gdyby domyślny wpis zniknął; **nowa ścieżka wrażliwa musi do niej trafić w tym samym PR**, który ją tworzy (nowa trasa API ma już właściciela przez `src/app/api/`; nowy moduł z danymi prywatnymi poza tymi katalogami trzeba dopisać). Sam plik `CODEOWNERS` należy do właściciela, więc każdą zmianę listy właściciel zobaczy i zatwierdzi.
+Od 2026-11-21 (decyzja D-39) właściciel jest też **domyślnym właścicielem całego repozytorium** (wzorzec `*` w `.github/CODEOWNERS`), więc na jego zatwierdzenie czekają również zwykłe funkcje, ekrany i dokumentacja. Lista ścieżek wrażliwych zostaje jawna, bo chroni te ścieżki, gdyby domyślny wpis zniknął (poziom przeglądu wyznacza krótsza lista w `scripts/lib/review-level.mjs`, etap 3; nowy moduł z danymi prywatnymi trafia też tam); **nowa ścieżka wrażliwa musi do niej trafić w tym samym PR**, który ją tworzy (nowa trasa API ma już właściciela przez `src/app/api/`; nowy moduł z danymi prywatnymi poza tymi katalogami trzeba dopisać). Sam plik `CODEOWNERS` należy do właściciela, więc każdą zmianę listy właściciel zobaczy i zatwierdzi.
 
 Egzekwuje to serwer:
 
@@ -200,7 +214,7 @@ Skille czytają konfigurację z `.ai/agentic.config.json` w katalogu bieżącego
 
 ## 7. Znane ograniczenia
 
-- Statusy `agent-review` i `security-review` przyjmowane są tylko od aplikacji projektu, ale bot ustawia je także na własnym PR. Są bramką wygody przeciw pomyłkom, nie zabezpieczeniem. Granicą bezpieczeństwa jest `CODEOWNERS` z zatwierdzeniem właściciela; od 21.11.2026 wpis `*` obejmuje każdy plik. Gdyby ten wpis zniknął, zmiana wrażliwa w pliku spoza listy ścieżek scaliłaby się po samych statusach. Dlatego recenzent sprawdza, czy nowe ścieżki trafiły do `CODEOWNERS`.
+- Statusy `agent-review` i `security-review` przyjmowane są tylko od aplikacji projektu, ale bot ustawia je także na własnym PR. Są bramką wygody przeciw pomyłkom, nie zabezpieczeniem. Wymóg raportu tego nie zmienia: raporty też pisze agent, więc skrypt wykrywa brak przeglądu, a nie nieuczciwy przegląd. Granicą bezpieczeństwa jest `CODEOWNERS` z zatwierdzeniem właściciela; od 21.11.2026 wpis `*` obejmuje każdy plik. Gdyby ten wpis zniknął, zmiana wrażliwa w pliku spoza listy ścieżek scaliłaby się po samych statusach. Dlatego recenzent sprawdza, czy nowe ścieżki trafiły do `CODEOWNERS`.
 - Hooki czytają tekst polecenia. Nie wykryją scalenia, odczytu sekretu ani zapisu w `.claude/` zbudowanego z kawałków albo wykonanego przez własny skrypt; granicą jest ruleset GitHub i `CODEOWNERS`.
 - Ograniczenie interakcji wygasa po 6 miesiącach i trzeba je odnowić ręcznie.
 - Klucz prywatny aplikacji nie wygasa sam. Skrypt `scripts/bot-token.ps1` musi go czytać, więc agent, który uruchomi dowolny własny kod, też mógłby go odczytać; reguły `deny` i hook chronią przed pomyłką, nie przed złośliwym kodem. Skutki ogranicza wąski zakres aplikacji (dwa repozytoria, bez Administration i Workflows) i `CODEOWNERS`. Wymiana klucza i odebranie instalacji: `<docs>/security-notes.md`, sekcja 2.
