@@ -50,7 +50,7 @@ Local addendum (see `docs/agent-workflow.md`). It narrows the operations below; 
 #### set-review-status
 Used only by the orchestrator via `scripts/review-status.ps1`; reviewers and verifiers never call it.
 
-`{prNumber}`, context (`agent-review` or `security-review`), state (`success` / `failure` / `pending`), neutral description (max 140 characters, no finding details for `security-review`). Always set on the current head SHA; a new push needs a new status. Never call the statuses API directly: the script first checks that the reports for this commit exist (`docs/agent-workflow.md`, stage 5).
+`{prNumber}`, context (`agent-review` or `security-review`), state (`success` / `failure`), neutral description (max 140 characters, no finding details for `security-review`). Always set on the current head SHA; a new push needs a new status. Never call the statuses API directly: the script first checks that the reports for this commit exist (`docs/agent-workflow.md`, stage 5).
 ```bash
 powershell -ExecutionPolicy Bypass -File scripts/review-status.ps1 -Pr {prNumber}
 ```
