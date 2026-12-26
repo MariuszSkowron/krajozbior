@@ -119,6 +119,19 @@ describe("app shell", () => {
     }
   });
 
+  it("keeps the links about the site in the first row of the footer and the documents in the second", async () => {
+    const html = await shell();
+    const footer = html.match(/<footer[^>]*>.*<\/footer>/)?.[0] ?? "";
+    const rows = [...footer.matchAll(/<ul[^>]*>(.*?)<\/ul>/g)].map(([, items]) =>
+      [...items!.matchAll(/<a[^>]*>([^<]*)<\/a>/g)].map(([, label]) => label),
+    );
+
+    expect(rows).toEqual([
+      ["O Krajozbiorze", "Źródła danych", "Kontakt"],
+      ["Regulamin", "Polityka prywatności", "Najważniejsze zasady", "Zgłoś naruszenie"],
+    ]);
+  });
+
   it("has the report link in the footer, pointing at the current page (E5-0)", async () => {
     mocks.pathname = "/collections/demo";
     const html = await shell();
