@@ -68,18 +68,20 @@ export function PhotoCreditLine({
   linkClassName,
 }: Readonly<{
   photo: PhotoCreditInput;
-  place: Readonly<{ id: string; name: string }> | null;
+  /** `href`: inny adres strony miejsca niż sam `/places/<id>` (np. z kolekcją, z której się idzie). */
+  place: Readonly<{ id: string; name: string; href?: string }> | null;
   className?: string;
   linkClassName?: string;
 }>) {
   const credit = buildPhotoCredit(photo);
   const link = linkClassName ?? styles.lineLink;
+  const placeLink = place === null ? "" : (place.href ?? `/places/${place.id}`);
 
   return (
     <p className={className ?? styles.line}>
       {place === null ? null : credit.title === null ? (
         <>
-          <Link className={link} href={`/places/${place.id}`}>
+          <Link className={link} href={placeLink}>
             {place.name}
           </Link>{" "}
           ·{" "}
@@ -87,7 +89,7 @@ export function PhotoCreditLine({
       ) : (
         // Ten sam format co podpis na stronie miejsca („tytuł”, fot. …); tytuł prowadzi do miejsca.
         <>
-          <Link className={link} href={`/places/${place.id}`}>
+          <Link className={link} href={placeLink}>
             {`„${credit.title}”`}
           </Link>
           ,{" "}

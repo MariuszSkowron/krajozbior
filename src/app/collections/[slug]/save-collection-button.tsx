@@ -21,6 +21,8 @@ type Props = {
    */
   autoSave?: boolean;
   cleanPath?: string;
+  /** Where "Wybierz miejsce." leads: the list on the same page, unless the button stands elsewhere. */
+  placesHref?: string;
 };
 
 // Saves or unsaves the collection through the album route (PUT / DELETE, same
@@ -33,6 +35,7 @@ export function SaveCollectionButton({
   initialSaved,
   autoSave = false,
   cleanPath,
+  placesHref = "#miejsca",
 }: Props) {
   const router = useRouter();
   const hydrated = useHydrated();
@@ -122,7 +125,7 @@ export function SaveCollectionButton({
           // The confirmation follows a click on "Zapisuję kolekcję", not every visit to a saved collection.
           changes > 0 ? (
             <p className={styles.saveSuccess}>
-              Zapisano w „Moich kolekcjach”. <a href="#miejsca">Wybierz miejsce.</a>
+              Zapisano w „Moich kolekcjach”. <a href={placesHref}>Wybierz miejsce.</a>
             </p>
           ) : null
         ) : removed ? (

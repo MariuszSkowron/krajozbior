@@ -71,8 +71,8 @@
 }
 
 /*
- * Karta pozioma jak „Kolekcje z tym miejscem” (R3): zdjęcie 1/3 i tekst 2/3, na telefonie zdjęcie
- * 16:9 nad tekstem. Cała karta jest klikalna przez rozciągnięty link tytułu (`::after`), więc w
+ * Na komputerze karta pozioma: zdjęcie po lewej, tekst po prawej; na telefonie zdjęcie 3:2 nad
+ * tekstem, na całą szerokość karty. Cała karta jest klikalna przez rozciągnięty link tytułu (`::after`), więc w
  * karcie jest jeden element interaktywny; fokus rysuje obrys wokół całej karty.
  */
 .card {
@@ -105,9 +105,8 @@
 }
 
 /*
- * Pole zdjęcia: na telefonie wąska kolumna po lewej (karta ma wysokość tekstu, więc na ekranie
- * mieszczą się dwie karty, S-2); zdjęcie wypełnia pole bez wpływu na wysokość karty. Wpis bez
- * zdjęcia nie ma tego pola (S-1, karta `.plain`).
+ * Pole zdjęcia: zdjęcie wypełnia pole bez wpływu na jego wymiary (na telefonie proporcje 3:2, na
+ * komputerze kolumna o wysokości karty). Wpis bez zdjęcia nie ma tego pola (S-1, karta `.plain`).
  */
 .image {
   position: relative;
@@ -129,8 +128,9 @@
   object-position: center 45%;
 }
 
-/* Panorama albo zdjęcie pionowe w całości (Q4); wolne pasy wypełnia rozmyta, przyciemniona kopia
-   tego samego zdjęcia (`.imageBackdrop`). Zdjęcie główne leży nad nią i nie ma własnego tła. */
+/* Zdjęcie pionowe albo bardzo szeroka panorama w całości (`showsNewsPhotoWhole`); wolne pasy
+   wypełnia rozmyta, przyciemniona kopia tego samego zdjęcia (`.imageBackdrop`). Zdjęcie główne leży
+   nad nią i nie ma własnego tła. */
 .image img.imageWhole {
   object-fit: contain;
 }
@@ -160,12 +160,8 @@
 }
 
 @media (max-width: 47.99rem) {
-  .card {
-    grid-template-columns: minmax(5.5rem, 30%) minmax(0, 1fr);
-  }
-
-  .card.plain {
-    grid-template-columns: minmax(0, 1fr);
+  .card .image {
+    aspect-ratio: 3 / 2;
   }
 
   .cardTitle,
@@ -175,7 +171,7 @@
 }
 
 @media (min-width: 48rem) {
-  /* Kolumna zdjęcia zwykłej karty ma najwyżej 25 rem (400 px): miniatura `w400` nie jest rozciągnięta (M-1). */
+  /* Kolumna zdjęcia ma najwyżej 25 rem (400 px): przy gęstości 1 wystarcza miniatura `w400` (M-1). */
   .card {
     grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
     min-block-size: 14rem;

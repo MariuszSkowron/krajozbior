@@ -9,7 +9,7 @@ vi.mock("@/features/news/application/public-news", () => ({
   getPublicNews: vi.fn(),
 }));
 
-const { NewsCard, cardImageSizes } = await import("@/app/news/news-parts");
+const { NewsCard } = await import("@/app/news/news-parts");
 
 const base = {
   slug: "jak-zbierac",
@@ -31,7 +31,6 @@ describe("NewsCard", () => {
     const html = show({ photoId: "abc", width: 1280, height: 853, altText: "Most" });
 
     expect(html).toContain('src="/media/p/abc/w400"');
-    expect(html).not.toContain("/media/p/abc/main");
     expect(html).toContain('alt=""');
     expect(html).toContain('loading="lazy"');
     expect(html).not.toContain("<figcaption");
@@ -43,6 +42,47 @@ describe("NewsCard", () => {
     expect(show({ photoId: "abc", width: 2000, height: 500, altText: "Pano" })).toMatch(
       /<img class="[^"]*imageWhole/,
     );
+  });
+
+  it.each([
+    ["square", 1000, 1000],
+    ["4:3", 1200, 900],
+    ["2:1", 1600, 800],
+    ["2.2:1", 1100, 500],
+  ])("fills the field with a %s photo, without a blurred copy", (_, width, height) => {
+    const html = show({ photoId: "abc", width, height, altText: "x" });
+
+    expect(html).not.toContain("imageWhole");
+    expect(html).not.toContain("imageBackdrop");
+    expect(html.match(/<img/g)).toHaveLength(1);
+  });
+
+  it.each([
+    ["portrait", 853, 1280],
+    ["very wide", 2000, 800],
+  ])("keeps a %s photo whole on the blurred copy", (_, width, height) => {
+    const html = show({ photoId: "abc", width, height, altText: "x" });
+
+    expect(html).toContain("imageWhole");
+    expect(html).toContain("imageBackdrop");
+  });
+
+  it("puts the photo field above the text on a phone, 3:2 on the whole card width", () => {
+    const css = readFileSync("src/app/news/news.module.css", "utf8");
+    const phone = css.match(/@media \(max-width: 47\.99rem\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
+
+    expect(phone).toMatch(/\.card \.image \{\s*aspect-ratio: 3 \/ 2;\s*\}/);
+    expect(phone).not.toContain("grid-template-columns");
+  });
+
+  it("keeps the Start thumbnail small, 4:3, at the top of the text", () => {
+    const css = readFileSync("src/app/home/home-sections.module.css", "utf8");
+    const thumb = css.match(/\.newsThumb \{([^}]*)\}/)?.[1] ?? "";
+    const row = css.match(/\.newsRow \{([^}]*)\}/)?.[1] ?? "";
+
+    expect(thumb).toContain("aspect-ratio: 4 / 3;");
+    expect(thumb).toContain("border-radius: var(--radius-sm);");
+    expect(row).toContain("align-items: start;");
   });
 
   it("fills the free strips of a whole photo with a blurred decorative copy, and only then", () => {
@@ -94,7 +134,7 @@ describe("NewsCard", () => {
       const query = /^\(min-width: (\d+)rem\) (\d+)rem$/.exec(part);
 
       if (query === null) {
-        slot = Number(/^(\d+)rem$/.exec(part)![1]) * REM;
+        slot = viewport - Number(/^calc\(100vw - (\d+)rem\)$/.exec(part)![1]) * REM;
         break;
       }
       if (viewport >= Number(query[1]) * REM) {
@@ -122,30 +162,20 @@ describe("NewsCard", () => {
       }),
     );
 
-  it("takes the 400 px thumbnail on a regular card at every width and density (M-1)", () => {
-    const html = withCover(false);
+  // Na telefonie pole zdjęcia ma całą szerokość karty, więc przy gęstym ekranie miniatura byłaby
+  // rozciągnięta; wszystkie karty wybierają plik tak samo.
+  it.each([false, true])(
+    "does not stretch the file on a dense phone screen (featured: %s)",
+    (featured) => {
+      const html = withCover(featured);
 
-    expect(html).not.toContain("sizes=");
-    for (const [viewport, density] of [
-      [390, 1],
-      [390, 3],
-      [700, 2],
-      [1440, 1],
-      [1440, 2],
-    ] as const) {
-      expect(picked(html, viewport, density)).toBe("/media/p/abc/w400");
-    }
-  });
-
-  it("keeps the featured card's photo field equal to the others: thumbnail at 1x, sharper at 2x", () => {
-    const html = withCover(true);
-
-    expect(html).toContain(`sizes="${cardImageSizes(true)}"`);
-    expect(picked(html, 1440, 1)).toBe("/media/p/abc/w400");
-    expect(picked(html, 1440, 2)).toBe("/media/p/abc/main");
-    expect(picked(html, 390, 1)).toBe("/media/p/abc/w400");
-    expect(picked(html, 390, 3)).toBe("/media/p/abc/w400");
-  });
+      expect(picked(html, 390, 1)).toBe("/media/p/abc/w400");
+      expect(picked(html, 390, 2)).toBe("/media/p/abc/main");
+      expect(picked(html, 390, 3)).toBe("/media/p/abc/main");
+      expect(picked(html, 1440, 1)).toBe("/media/p/abc/w400");
+      expect(picked(html, 1440, 2)).toBe("/media/p/abc/main");
+    },
+  );
 
   it("does not give the featured card its own photo column (all cards share one field width)", () => {
     const css = readFileSync("src/app/news/news.module.css", "utf8");

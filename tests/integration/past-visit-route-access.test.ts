@@ -193,11 +193,15 @@ describe("/api/me/visits/past", () => {
     // The kind and the date come back for A only.
     expect(await getMyVisitOfPlace(a, p1!, deps())).toEqual({
       status: "ok",
-      value: { onSite: false, past: { precision: "month", visitedOn: "2019-03-01" } },
+      value: {
+        onSite: false,
+        onSiteAt: null,
+        past: { precision: "month", visitedOn: "2019-03-01" },
+      },
     });
     expect(await getMyVisitOfPlace(b, p1!, deps())).toEqual({
       status: "ok",
-      value: { onSite: false, past: null },
+      value: { onSite: false, onSiteAt: null, past: null },
     });
   });
 
@@ -342,7 +346,11 @@ describe("/api/me/visits/past", () => {
     expect(await rowsOf(explorerA.id, remembered!, "on_site")).toBe(1);
     expect(await getMyVisitOfPlace(a, remembered!, deps())).toEqual({
       status: "ok",
-      value: { onSite: true, past: { precision: "month", visitedOn: "2019-03-01" } },
+      value: {
+        onSite: true,
+        onSiteAt: expect.any(Date),
+        past: { precision: "month", visitedOn: "2019-03-01" },
+      },
     });
   });
 

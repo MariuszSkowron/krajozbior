@@ -393,6 +393,7 @@ export default async function CollectionPage({
       <CollectionCover
         cover={collection.cover}
         eyebrow={`Kolekcja · ${regionsLabelOf(collection)}`}
+        collectionSlug={collection.slug}
       >
         <h1>{collection.title}</h1>
         {album.kind === "explorer" ? (

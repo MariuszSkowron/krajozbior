@@ -11,7 +11,28 @@ import {
   newsDateTime,
   organizationInitial,
   parseNewsFilter,
+  showsNewsPhotoWhole,
 } from "@/features/news/domain/news-view";
+
+describe("showsNewsPhotoWhole", () => {
+  it.each([
+    [1000, 1000],
+    [1200, 900],
+    [1600, 900],
+    [2200, 1000],
+  ])("fills the field with %i × %i", (width, height) => {
+    expect(showsNewsPhotoWhole(width, height)).toBe(false);
+  });
+
+  it.each([
+    [999, 1000],
+    [853, 1280],
+    [2201, 1000],
+    [2400, 600],
+  ])("keeps %i × %i whole", (width, height) => {
+    expect(showsNewsPhotoWhole(width, height)).toBe(true);
+  });
+});
 
 describe("isNewsSlug", () => {
   it.each(["jak-zbierac-miejsca", "a", "aktualnosc-2", "x".repeat(80)])("accepts %s", (slug) => {

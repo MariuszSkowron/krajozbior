@@ -27,6 +27,20 @@ export function parseNewsFilter(raw: string | string[] | undefined): NewsFilter 
   return value === "wydarzenia" ? "events" : null;
 }
 
+/** A photo wider than this is a very wide panorama: cropping it to the field would cut most of it. */
+const NEWS_PHOTO_WIDEST_CROPPED = 2.2;
+
+/**
+ * Whether a news photo is shown whole (on a blurred copy of itself) instead of filling its field:
+ * only a portrait and a very wide panorama. Square and ordinary landscape photos are cropped.
+ * News has its own rule: the covers of collections and places keep theirs (`showsWhole`).
+ */
+export function showsNewsPhotoWhole(width: number, height: number): boolean {
+  const ratio = width / height;
+
+  return ratio < 1 || ratio > NEWS_PHOTO_WIDEST_CROPPED;
+}
+
 /** Polish plural form: one, few (2–4, but not 12–14), many. */
 function pluralForm<T>(count: number, one: T, few: T, many: T): T {
   const lastTwo = count % 100;

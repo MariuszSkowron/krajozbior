@@ -720,7 +720,7 @@ describe("home page of a signed-in explorer", () => {
     expect(html).toMatch(/<a [^>]*href="\/collections\/wiezyce"[^>]*><img [^>]*alt=""/);
     expect(html).toContain("Kolekcja · Łódzkie");
     expect(html).toContain("1/4 odwiedzone");
-    expect(html).toMatch(/<\/a><p [^>]*>[^<]*<a [^>]*href="\/places\/p9"/);
+    expect(html).toMatch(/<\/a><p [^>]*>[^<]*<a [^>]*href="\/places\/p9\?kolekcja=wiezyce"/);
     expect(html.indexOf("Moje kolekcje")).toBeLessThan(html.indexOf("Twój album"));
     // „Kolekcje do odkrycia” (z „Pokaż najbliższe”) idą zaraz po albumie, przed aktualnościami.
     expect(html.indexOf("Twój album")).toBeLessThan(html.indexOf("Kolekcje do odkrycia"));
