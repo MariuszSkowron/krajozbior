@@ -61,10 +61,12 @@ rejected="$(journalctl CONTAINER_NAME="$KZ_PROJECT-app-1" --since '-1h' -o cat -
 # (`auth.otp_send_skipped` with pool accounts, new or new_ip; pool sent, the per-mailbox limit,
 # is not counted).
 # A log that cannot be read is an alarm of its own: an empty text would look like an hour without
-# a single problem.
+# a single problem. `--system` matters: without it an account that lost the systemd-journal group
+# reads only its own journal, finds nothing and ends with 0. Docker runs as root, so the lines of
+# the containers are in the system journal.
 log_unreadable="nie moge odczytac dziennika aplikacji"
 log_read=1
-otp_log="$(journalctl CONTAINER_NAME="$KZ_PROJECT-app-1" --since '-65min' -o cat --no-pager 2>/dev/null)" || log_read=0
+otp_log="$(journalctl --system CONTAINER_NAME="$KZ_PROJECT-app-1" --since '-65min' -o cat --no-pager 2>/dev/null)" || log_read=0
 [ "$log_read" -eq 1 ] || problems+=("$log_unreadable")
 otp_count() { printf '%s\n' "$otp_log" | grep -cE "$1" || true; }
 otp_alarms="$(otp_count 'auth\.otp_global_limit_')"

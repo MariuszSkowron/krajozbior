@@ -2292,6 +2292,19 @@ describe("hourly count of application errors (health-report.sh)", () => {
     expect(output).toMatch(/ALARM: .*nie moge odczytac dziennika aplikacji/);
   });
 
+  // An account without access to the system journal still has its own: journalctl opens that one,
+  // finds nothing and ends with 0. Asked for the system journal only, it ends with an error.
+  bashIt("raises the alarm when the account may read only its own journal", () => {
+    const { healthCalls, errorCalls } = runErrors(
+      [],
+      undefined,
+      'case " $* " in *" --system "*) exit 1 ;; esac\necho "-- No entries --"\n',
+    );
+
+    expect(errorCalls[0]).toContain("nie moge odczytac dziennika aplikacji");
+    expect(healthCalls[0]).toContain("/fail");
+  });
+
   bashIt("works without the address of the errors check", () => {
     const { healthCalls, errorCalls, output } = runErrors(Array(5).fill("Sign-in failed: Error"), [
       HEALTH_URL,
