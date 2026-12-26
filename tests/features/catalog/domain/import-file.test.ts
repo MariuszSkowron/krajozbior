@@ -419,6 +419,40 @@ describe("batch record", () => {
 });
 
 describe("batch sources", () => {
+  const ODBL = "https://opendatacommons.org/licenses/odbl/1-0/";
+
+  it("accepts a source under an Open Data Commons licence", () => {
+    const content = edited((items) => {
+      items[0]!.sources[1].license = "ODbL 1.0";
+      items[0]!.sources[1].license_url = ODBL;
+    }, publicFile);
+    const result = parseImportFile(content, { profile: "public" });
+
+    expect(result.ok && result.batch.sources[1]).toMatchObject({
+      license: "ODbL 1.0",
+      licenseUrl: ODBL,
+    });
+  });
+
+  it("does not accept that host as the licence of a photo", () => {
+    const content = edited((items) => {
+      items[3]!.image.license_url = ODBL;
+    });
+
+    expect(has(errorsOf(content), 4, "image.license_url", "bad_url")).toBe(true);
+  });
+
+  it.each(["https://opendatacommons.example/x", "http://opendatacommons.org/licenses/odbl/1-0/"])(
+    "refuses the licence address %s",
+    (url) => {
+      const content = edited((items) => {
+        items[0]!.sources[1].license_url = url;
+      });
+
+      expect(has(errorsOf(content), 1, "sources[1].license_url", "bad_url")).toBe(true);
+    },
+  );
+
   it("refuses a repeated source key", () => {
     const content = edited((items) => {
       items[0]!.sources[1].key = "zrodlo_a";

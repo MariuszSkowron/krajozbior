@@ -68,6 +68,8 @@ export const ALLOWED_HOSTS = {
   imageFile: ["upload.wikimedia.org"],
   imagePage: ["commons.wikimedia.org"],
   license: ["creativecommons.org"],
+  // The licence of a data source (`batch.sources`), never of a photo.
+  sourceLicense: ["creativecommons.org", "opendatacommons.org"],
 } as const;
 
 export type ImportProfile = "full" | "public";
@@ -145,7 +147,7 @@ const batchSchema = z.strictObject({
         key: sourceKey,
         label: text(200),
         license: text(60),
-        license_url: httpsUrl(ALLOWED_HOSTS.license),
+        license_url: httpsUrl(ALLOWED_HOSTS.sourceLicense),
         url: httpsUrl().nullish(),
         data_date: z.iso.date().nullish(),
       }),
