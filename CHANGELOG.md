@@ -4,9 +4,26 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: `package.json` ma wersję 1.3.0, czyli wydanie wdrożone 26 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
+Stan formalny: `package.json` ma wersję 1.4.0, czyli wydanie wdrożone 26 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
 
 ## [Nieopublikowane]
+
+## [1.4.0] — 2026-12-26
+
+Wydanie wdrożone na serwer 26 grudnia 2026 roku. Opis miejsca opowiada jego historię i mówi, skąd ją znamy: pod tekstem jest lista źródeł, a kurator może z niej usunąć te, które nie pasują już do opisu.
+
+### Dodano
+
+- Opis miejsca w akapitach: najpierw widać pierwszy, a po dotknięciu „Czytaj dalej” resztę. Długie wyrazy są dzielone, więc wyjustowany tekst nie ma dziur (#240).
+- „Źródła opisu”, rozwijana lista pod tekstem: strony internetowe, książki i artykuły, z dopiskiem przy źródłach w obcym języku (#240).
+- Kurator widzi źródła opisu w formularzu miejsca i może je usuwać. Formularz przypomina o nich, gdy opis się zmienia (#240).
+- Nowe, dłuższe opisy 130 miejsc razem ze źródłami i ostrzeżenia przy ruinach oraz terenach prywatnych i ogrodzonych. Redakcja wgrywa je po wdrożeniu.
+
+### Zmieniono
+
+- Podpis danych na stronie miejsca nazywa się „Dane”, żeby nie mylił się ze źródłami opisu (#240).
+- Strona „Źródła danych” mówi, na czym opierają się opisy miejsc i jak zgłosić uwagę, jeśli jest się autorem któregoś ze źródeł (#240).
+- Wgrywanie kolekcji z pliku przyjmuje źródła opisu i wskazuje miejsca, w których opis z pliku różni się od poprawionego ręcznie (#240).
 
 ## [1.3.0] — 2026-12-26
 
