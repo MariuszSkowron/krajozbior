@@ -10,6 +10,7 @@ import {
   pastVisitPlaceSavedMessage,
   pastVisitSavedMessage,
   toPastVisitDateBody,
+  visitedBadgeText,
 } from "@/features/visits/domain/past-visit-form";
 
 describe("toPastVisitDateBody", () => {
@@ -98,6 +99,14 @@ describe("messages", () => {
 
   it("writes the badge of the place page", () => {
     expect(pastVisitBadgeText("marzec 2019")).toBe("Z przeszłości · marzec 2019");
+  });
+
+  it("writes the badge of a visit on site with the day in Poland", () => {
+    expect(visitedBadgeText(new Date("2026-11-28T12:00:00Z"))).toBe(
+      "Odwiedzone · 28 listopada 2026",
+    );
+    // 23:30 UTC on 30 November is already 1 December in Poland.
+    expect(visitedBadgeText(new Date("2026-11-30T23:30:00Z"))).toBe("Odwiedzone · 1 grudnia 2026");
   });
 
   it("announces the number of chosen places and explains the limit once it is reached", () => {

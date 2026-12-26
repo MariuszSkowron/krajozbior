@@ -3,8 +3,12 @@ import { randomUUID } from "node:crypto";
 import { MikroORM } from "@mikro-orm/postgresql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { getMyVisitOfPlace } from "@/features/visits/application/mark-past-visits";
+import type { VisitDeps } from "@/features/visits/application/visit-types";
 import { DATE_PRECISIONS, VISIT_KINDS } from "@/features/visits/domain/visit-outcome";
+import { postgresVisitRepository } from "@/features/visits/infrastructure/postgres-visit-repository";
 import { createOrmConfig } from "@/lib/db/config";
+import { runInUserContext } from "@/lib/db/user-context";
 import { albumFixtures, newUser, rejectedByPolicy } from "../support/album-fixtures";
 import {
   createScratchDatabase,
@@ -520,6 +524,37 @@ describe("visits and the visit function", () => {
         await f.approveOrganization(orgS);
       }
       expect((await record(explorerA, placeIds[0]!))[0]!.result).toBe("recorded");
+    });
+
+    it("gives the date of the first visit on site to its owner alone", async () => {
+      const [first] = (await f.publishedCollection(curA, orgA, 1)).placeIds;
+
+      for (const at of ["2026-11-28T10:00:00Z", "2026-03-02T08:00:00Z"]) {
+        await admin$(
+          `insert into public.visits (user_id, place_id, kind, client_visit_id, visited_at)
+           values ($1, $2, 'on_site', $3, $4)`,
+          [explorerA.id, first, randomUUID(), at],
+        );
+      }
+
+      const deps: Pick<VisitDeps, "withUserContext" | "repository"> = {
+        withUserContext: (who, work) => runInUserContext(app.em, who, work),
+        repository: postgresVisitRepository,
+      };
+      const read = (actor: Parameters<typeof getMyVisitOfPlace>[0]) =>
+        getMyVisitOfPlace(actor, first!, deps as VisitDeps);
+      const actorOf = (user: { id: string }) => ({ id: user.id, role: "user" as const });
+
+      expect(await read(actorOf(explorerA))).toEqual({
+        status: "ok",
+        value: { onSite: true, onSiteAt: new Date("2026-03-02T08:00:00Z"), past: null },
+      });
+      // Another explorer learns neither the date nor that there was a visit; a guest learns nothing.
+      expect(await read(actorOf(explorerB))).toEqual({
+        status: "ok",
+        value: { onSite: false, onSiteAt: null, past: null },
+      });
+      expect(await read(null)).toEqual({ status: "unauthenticated" });
     });
 
     it("(8) lets the function read nothing but what it needs: the owner policies are narrow", async () => {

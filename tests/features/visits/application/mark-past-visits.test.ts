@@ -31,7 +31,7 @@ function makeDeps(counts = { visible: 2, recorded: 2 }, allowed = true) {
   const repository = {
     markPastVisits: vi.fn(async () => counts),
     deleteMyPastVisits: vi.fn(async () => 1),
-    getMyVisitOfPlace: vi.fn(async () => ({ onSite: false, past: null })),
+    getMyVisitOfPlace: vi.fn(async () => ({ onSite: false, onSiteAt: null, past: null })),
     listMyVisitKindsOfCollection: vi.fn(async () => [{ placeId: A, kind: "past" as const }]),
     lastVisitedPlaceOfCollection: vi.fn(async () => A),
   };
@@ -137,7 +137,7 @@ describe("getMyVisitOfPlace and listMyVisitKindsOfCollection", () => {
 
     expect(await getMyVisitOfPlace(actor, A, deps)).toEqual({
       status: "ok",
-      value: { onSite: false, past: null },
+      value: { onSite: false, onSiteAt: null, past: null },
     });
     expect(await listMyVisitKindsOfCollection(actor, B, deps)).toEqual({
       status: "ok",

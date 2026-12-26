@@ -879,7 +879,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
   // mieści się w oknie): bez `scroll-padding-bottom` przeglądarka go nie przewinie, a za mały
   // (np. stara wysokość paska nawigacji zamiast wysokości przycisku) też nie, bo 4 px zakładki
   // wymaga rezerwy równej wysokości przycisku.
-  async function coveredFocus(page: Page, theme: string) {
+  async function coveredFocus(page: Page, theme: string, bar = DOCK) {
     await page.evaluate((dockSelector) => {
       const target = [...document.querySelectorAll<HTMLElement>("main a[href], main button")].find(
         (el) => !el.closest(dockSelector),
@@ -891,7 +891,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
       target.parentElement!.insertBefore(spacer, target);
       // Przerwa siatki rodzica wchodzi w pozycję elementu, więc dopasowanie liczy się z pomiaru.
       spacer.style.height = `${dockTop + 4 - target.getBoundingClientRect().bottom}px`;
-    }, DOCK);
+    }, bar);
 
     const problems: string[] = [];
     let checked = 0;
@@ -911,7 +911,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
           covered: !(hit === element || element.contains(hit)),
           aboveDock: box.bottom <= dock.getBoundingClientRect().top,
         };
-      }, DOCK);
+      }, bar);
 
       if (state.inMain && !state.inDock) {
         checked += 1;
@@ -985,8 +985,13 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
 
     await page.reload();
     await waitForHydration(page);
-    await expect(page.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/^Odwiedzone · /)).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
+    // Po wizycie nic nie jest przypięte: telefon ma zwykłe menu i ono nie zasłania fokusu.
+    await expect(page.locator(DOCK)).toHaveCount(0);
+    await expect(page.locator(NAV_BAR)).toBeVisible();
+    await expect(page.locator(`${NAV_BAR} a`)).toHaveCount(5);
+    expect(await coveredFocus(page, "dark, po wizycie", NAV_BAR)).toEqual([]);
 
     await page.goto("/my/want-to-see");
     await waitForHydration(page);

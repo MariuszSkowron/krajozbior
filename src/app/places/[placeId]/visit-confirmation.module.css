@@ -1,8 +1,8 @@
 /*
  * Potwierdzenie wizyty na miejscu (E3-2b). Przyciski to klasy motywu (theme.css). Komunikaty
- * stanu mają kolorową krawędź (ostrzeżenie: za daleko, błąd: awaria) i zawsze tekst; stan
- * „Odwiedzone” dostaje znacznik z krótką animacją (pierścienie i wyskoczenie, 0,8 s),
- * wyłączaną przy `prefers-reduced-motion`.
+ * stanu mają kolorową krawędź (ostrzeżenie: za daleko, błąd: awaria) i zawsze tekst; komunikat
+ * o zapisanej wizycie ma znak z krótką animacją (pierścienie i wyskoczenie, 0,8 s), wyłączaną
+ * przy `prefers-reduced-motion`.
  */
 .box {
   display: grid;
@@ -57,18 +57,12 @@
 }
 
 /*
- * Przypięty przycisk główny (telefon, poniżej 48rem): dolny pasek z samym przyciskiem (albo
- * znacznikiem „Odwiedzone”). Komunikat o lokalizacji stoi w treści sekcji i po pojawieniu się
+ * Przypięty przycisk główny (telefon, poniżej 48rem): dolny pasek z samym przyciskiem. Komunikat o lokalizacji stoi w treści sekcji i po pojawieniu się
  * jest przewijany do widoku. Tło pełne (`canvas`, bez rozmycia: kontrast i lekkość na słabszych telefonach).
  * Od 48rem opakowanie nie istnieje w układzie.
  */
 .dock {
   display: contents;
-}
-
-/* Na komputerze (opakowanie przezroczyste) znacznik stoi na górze karty, jak w stanie po odświeżeniu. */
-.visitedMark {
-  order: -1;
 }
 
 @media (max-width: 47.99rem) {
@@ -113,13 +107,6 @@
   .dock > .hint {
     margin: 0 0 var(--space-xs);
     text-align: center;
-  }
-
-  .visitedMark {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: var(--size-touch-primary);
   }
 }
 

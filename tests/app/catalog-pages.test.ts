@@ -1308,8 +1308,8 @@ describe("public catalog pages", () => {
 
   describe("the visit part of a place page", () => {
     const explorer = { id: "u1", role: "user" };
-    const none = { onSite: false, past: null };
-    const onSite = { onSite: true, past: null };
+    const none = { onSite: false, onSiteAt: null, past: null };
+    const onSite = { onSite: true, onSiteAt: new Date("2026-11-28T12:00:00Z"), past: null };
     const render = async () =>
       renderToStaticMarkup(
         await placePage.default({ params: Promise.resolve({ placeId: next() }) }),
@@ -1396,6 +1396,51 @@ describe("public catalog pages", () => {
       expect(html).not.toContain("Do odkrycia");
     });
 
+    it("says when the place was visited under the title of a place without a photo", async () => {
+      mocks.visited.mockResolvedValue({ status: "ok", value: onSite });
+      mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+
+      const html = await render();
+      const header = html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
+
+      expect(header).toMatch(/<p[^>]*data-state="visited"[^>]*><span[^>]*>Odwiedzone · 28 /);
+      expect(header.indexOf("<h1")).toBeLessThan(header.indexOf('data-state="visited"'));
+      expect(html.match(/Odwiedzone/g)).toHaveLength(1);
+      // Nothing is pinned to the bottom: the phone keeps its usual menu.
+      expect(html).not.toContain("data-pinned-action");
+    });
+
+    it("says when the place was visited on its photo, once", async () => {
+      mocks.place.mockResolvedValue({
+        status: "ok",
+        value: {
+          ...place,
+          cover: {
+            photoId: "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b",
+            width: 1280,
+            height: 853,
+            altText: "Most Tczewski",
+            title: null,
+            authorText: "Fikcyjny Autor",
+            authorUrl: null,
+            sourceUrl: null,
+            sourceKind: "own",
+            licenseCode: "cc-by-4.0",
+            licenseUrl: null,
+            licenseLabel: "CC BY 4.0",
+          },
+        },
+      });
+      mocks.visited.mockResolvedValue({ status: "ok", value: onSite });
+      mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+
+      const html = await render();
+      const figure = html.match(/<figure[\s\S]*?<\/figure>/)?.[0] ?? "";
+
+      expect(figure).toContain("Odwiedzone · 28 listopada 2026");
+      expect(html.match(/Odwiedzone/g)).toHaveLength(1);
+    });
+
     it("lets an explorer remove a visited place from the list (W1)", async () => {
       mocks.visited.mockResolvedValue({ status: "ok", value: onSite });
       mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: true } });
@@ -1471,7 +1516,7 @@ describe("public catalog pages", () => {
     it("a visit on site wins over one from the past: only 'Odwiedzone'", async () => {
       mocks.visited.mockResolvedValue({
         status: "ok",
-        value: { onSite: true, past: { precision: "year", visitedOn: "2018-01-01" } },
+        value: { ...onSite, past: { precision: "year", visitedOn: "2018-01-01" } },
       });
       mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
 

@@ -24,6 +24,7 @@ import {
   type CardWithheldReason,
   type GeolocationProblem,
 } from "@/features/visits/domain/visit-outcome";
+import { visitedBadgeText } from "@/features/visits/domain/past-visit-form";
 
 import { PastVisit } from "./past-visit";
 import { PLACE_CHECK_PARAM, placeHref } from "./place-context";
@@ -522,13 +523,15 @@ export function VisitConfirmation({
             )}
           </div>
         ) : null}
-        {whatNext(items)}
-        {/* Przypięty stan „Odwiedzone” (telefon); na komputerze `order` stawia go na górze karty. */}
-        <PinnedAction>
-          <p className={styles.visitedMark}>
-            <VisitMark>Odwiedzone</VisitMark>
+        {/* Znacznik z datą stoi na zdjęciu albo pod tytułem i przychodzi z odczytem strony; do
+            tego czasu (i gdy odczyt się nie uda) jest tutaj, z dzisiejszą datą w Polsce. Po
+            wizycie nic nie jest przypięte, więc na telefonie wraca zwykły dolny pasek. */}
+        {visited ? null : (
+          <p>
+            <VisitMark>{visitedBadgeText(new Date())}</VisitMark>
           </p>
-        </PinnedAction>
+        )}
+        {whatNext(items)}
         {wantedEver ? (
           <WantToSeeButton
             placeId={placeId}

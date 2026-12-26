@@ -5,6 +5,7 @@ import { cache } from "react";
 
 import { getRequestActor, logReadFailure, loginHref, signupHref } from "@/app/request-actor";
 import { CollectionContext } from "@/app/shell/collection-context";
+import { VisitMark } from "@/design-system/components/visit-mark";
 import { getCollectionProgress } from "@/features/album/application/saved-collections";
 import { nextPlaceToVisit } from "@/features/album/domain/next-place";
 import { progressCounts } from "@/features/album/domain/progress";
@@ -32,7 +33,7 @@ import {
   getMyVisitOfPlace,
   listMyVisitKindsOfCollection,
 } from "@/features/visits/application/mark-past-visits";
-import { pastVisitBadgeText } from "@/features/visits/domain/past-visit-form";
+import { pastVisitBadgeText, visitedBadgeText } from "@/features/visits/domain/past-visit-form";
 import { formatPastVisitDate } from "@/features/visits/domain/past-visit-request";
 import { getVisitDeps } from "@/features/visits/infrastructure/visit-deps";
 import { isWantedPlace } from "@/features/want-to-see/application/want-to-see";
@@ -214,6 +215,8 @@ async function loadVisit(place: PublishedPlace, returnPath: string) {
       ),
       summary,
       visited: state.value.onSite,
+      // "Odwiedzone · 28 listopada 2026" (the first visit on site), or null without one.
+      visitedBadge: state.value.onSiteAt ? visitedBadgeText(state.value.onSiteAt) : null,
       past:
         past === null
           ? null
@@ -427,6 +430,12 @@ export default async function PlacePage({
             </p>
           )}
           <h1 className={styles.title}>{place.name}</h1>
+          {/* Bez zdjęcia znacznik wizyty na miejscu stoi pod tytułem (ze zdjęciem: na nim). */}
+          {place.cover === null && visit.kind === "explorer" && visit.visitedBadge !== null ? (
+            <p data-state="visited">
+              <VisitMark>{visit.visitedBadge}</VisitMark>
+            </p>
+          ) : null}
           <p className={styles.curator}>
             <svg
               width="15"
@@ -450,9 +459,9 @@ export default async function PlacePage({
               placeName={place.name}
               state={photoState}
               stateText={
-                photoState === "past" && visit.kind === "explorer"
-                  ? (visit.past ?? undefined)
-                  : undefined
+                visit.kind !== "explorer"
+                  ? undefined
+                  : ((photoState === "visited" ? visit.visitedBadge : visit.past) ?? undefined)
               }
             />
           </div>

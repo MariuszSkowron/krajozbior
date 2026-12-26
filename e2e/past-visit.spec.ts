@@ -248,8 +248,8 @@ test.describe("a visit from the past", () => {
     await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
 
     await page.reload();
-    await expect(page.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Odwiedzone", { exact: true })).toBeVisible();
+    // One mark only, with the date of the visit on site.
+    await expect(page.getByText(/^Odwiedzone · /)).toBeVisible();
     await expect(page.getByRole("button", { name: "Potwierdzam wizytę" })).toHaveCount(0);
     expect((await visitRows(EXPLORER_A)).map((row) => row.kind).sort()).toEqual([
       "on_site",

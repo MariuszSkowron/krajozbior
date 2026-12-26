@@ -90,6 +90,12 @@
   gap: var(--space-sm);
 }
 
+/* Po wizycie bywa, że nie ma już nic do pokazania (bez komunikatu, kolekcji i listy): pusta
+   sekcja z samym ukrytym nagłówkiem nie zostawia przerwy w układzie ani nagłówka w czytniku. */
+.visit:has(> div:empty) {
+  display: none;
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;

@@ -115,21 +115,26 @@ async function confirmOnSite(page: Page) {
   await expect(button).toHaveCount(0, { timeout: 15_000 });
 }
 
-// The element lies whole in the window and above the pinned bar at the bottom (the page scrolls
-// smoothly, so the check waits for the end of the movement).
+// The element lies whole in the window and above the bar at the bottom: the pinned button or,
+// after a visit, the menu of a phone (the page scrolls smoothly, so the check waits for the end of
+// the movement).
 async function expectInWindowAboveBar(page: Page, element: Locator) {
   await expect
     .poll(
       async () => {
         const box = await element.boundingBox();
-        const bar = await page.locator("[data-pinned-action]").boundingBox();
+        const pinned = page.locator("[data-pinned-action]");
+        const bar = await (
+          (await pinned.count()) > 0 ? pinned : page.locator('nav[aria-label="Główna"]')
+        ).boundingBox();
         const height = page.viewportSize()!.height;
 
         if (box === null) {
           return "no box";
         }
 
-        const barTop = bar === null ? height : bar.y;
+        // On a computer the menu is at the side (from the top), not at the bottom.
+        const barTop = bar === null || bar.y < height / 2 ? height : bar.y;
 
         return box.y >= 0 && box.y + box.height <= barTop
           ? "visible"
