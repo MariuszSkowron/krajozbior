@@ -99,14 +99,21 @@ describe("messages", () => {
 
   it("writes the badge of the place page", () => {
     expect(pastVisitBadgeText("marzec 2019")).toBe("Z przeszłości · marzec 2019");
+    expect(pastVisitBadgeText("2019")).toBe("Z przeszłości · 2019");
   });
 
   it("writes the badge of a visit on site with the day in Poland", () => {
     expect(visitedBadgeText(new Date("2026-11-28T12:00:00Z"))).toBe(
-      "Odwiedzone · 28 listopada 2026",
+      "Odwiedzone · 28\u00a0listopada 2026",
     );
     // 23:30 UTC on 30 November is already 1 December in Poland.
-    expect(visitedBadgeText(new Date("2026-11-30T23:30:00Z"))).toBe("Odwiedzone · 1 grudnia 2026");
+    expect(visitedBadgeText(new Date("2026-11-30T23:30:00Z"))).toBe(
+      "Odwiedzone · 1\u00a0grudnia 2026",
+    );
+  });
+
+  it("never breaks a line between the day and the month of a badge", () => {
+    expect(pastVisitBadgeText("12 marca 2019")).toBe("Z przeszłości · 12\u00a0marca 2019");
   });
 
   it("announces the number of chosen places and explains the limit once it is reached", () => {

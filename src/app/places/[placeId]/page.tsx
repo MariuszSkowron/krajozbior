@@ -461,7 +461,7 @@ export default async function PlacePage({
           <h1 className={styles.title}>{place.name}</h1>
           {/* Bez zdjęcia znacznik wizyty na miejscu stoi pod tytułem (ze zdjęciem: na nim). */}
           {place.cover === null && visit.kind === "explorer" && visit.visitedBadge !== null ? (
-            <p data-state="visited">
+            <p className={styles.visitedBadge} data-state="visited">
               <VisitMark>{visit.visitedBadge}</VisitMark>
             </p>
           ) : null}

@@ -58,6 +58,11 @@
   letter-spacing: var(--font-tracking-display);
 }
 
+/* Rozmiar pisma znacznika na akapicie: po zawinięciu wiersze stoją blisko, jak nad zdjęciem. */
+.visitedBadge {
+  font-size: var(--font-size-xs);
+}
+
 .curator {
   display: flex;
   align-items: center;

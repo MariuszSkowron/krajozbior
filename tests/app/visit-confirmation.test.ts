@@ -562,7 +562,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     const text = textOf(VisitConfirmation({ placeId: "p1", initialWanted: false }));
 
     vi.useRealTimers();
-    expect(text).toContain("Odwiedzone · 1 grudnia 2026");
+    expect(text).toContain("Odwiedzone · 1\u00a0grudnia 2026");
   });
 
   it("keeps 'Chcę zobaczyć' only for a visited place that is still on the list", () => {

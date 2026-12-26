@@ -135,9 +135,12 @@ export function localDateIso(now: Date): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+/** A no-break space after the day: a badge in two lines never ends with "28" alone. */
+const keepDayWithMonth = (dateText: string) => dateText.replace(/^(\d{1,2}) /, "$1\u00a0");
+
 /** The note on the place page: "Z przeszłości · marzec 2019". */
 export function pastVisitBadgeText(dateText: string): string {
-  return `Z przeszłości · ${dateText}`;
+  return `Z przeszłości · ${keepDayWithMonth(dateText)}`;
 }
 
 /**
@@ -145,5 +148,5 @@ export function pastVisitBadgeText(dateText: string): string {
  * in Poland. The date is written like the one of a visit from the past.
  */
 export function visitedBadgeText(visitedAt: Date): string {
-  return `Odwiedzone · ${formatPastVisitDate("day", warsawToday(visitedAt))}`;
+  return `Odwiedzone · ${keepDayWithMonth(formatPastVisitDate("day", warsawToday(visitedAt)))}`;
 }

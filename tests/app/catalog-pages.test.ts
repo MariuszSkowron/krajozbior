@@ -1478,7 +1478,7 @@ describe("public catalog pages", () => {
       const html = await render();
       const header = html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
 
-      expect(header).toMatch(/<p[^>]*data-state="visited"[^>]*><span[^>]*>Odwiedzone · 28 /);
+      expect(header).toMatch(/<p[^>]*data-state="visited"[^>]*><span[^>]*>Odwiedzone · 28\u00a0/);
       expect(header.indexOf("<h1")).toBeLessThan(header.indexOf('data-state="visited"'));
       expect(html.match(/Odwiedzone/g)).toHaveLength(1);
       // Nothing is pinned to the bottom: the phone keeps its usual menu.
@@ -1512,7 +1512,7 @@ describe("public catalog pages", () => {
       const html = await render();
       const figure = html.match(/<figure[\s\S]*?<\/figure>/)?.[0] ?? "";
 
-      expect(figure).toContain("Odwiedzone · 28 listopada 2026");
+      expect(figure).toContain("Odwiedzone · 28\u00a0listopada 2026");
       expect(html.match(/Odwiedzone/g)).toHaveLength(1);
     });
 

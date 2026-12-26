@@ -281,7 +281,7 @@ export function VisitConfirmation({
   // Wynik wizyty wjechał już w okno (raz): późniejsze odświeżenie strony nie przesuwa jej znowu.
   const revealed = useRef(false);
   const pastRevealed = useRef(false);
-  // Wizyta z przeszłości zapisana w tej sesji: dopiero wtedy pod przyciskiem stoi „Co dalej”.
+  // Wizyta z przeszłości zapisana w tej sesji: tylko wtedy strona przewija się do „Co dalej”.
   const [pastSaved, setPastSaved] = useState(false);
   // The form of a visit from the past is open: only one main (orange) button at a time.
   const [pastFormOpen, setPastFormOpen] = useState(false);

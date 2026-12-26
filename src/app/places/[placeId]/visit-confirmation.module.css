@@ -282,6 +282,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Pod celem stoi przycisk zapisu: odstęp, żeby palec nie trafił w odnośnik do miejsca. */
+.nextGoal:not(:last-child) {
+  margin-block-end: var(--space-sm);
+}
+
 .progress a {
   text-underline-offset: 0.2em;
 }
