@@ -66,6 +66,20 @@ describe("addPlace and the limit of places in one collection", () => {
     expect(linkPlace).not.toHaveBeenCalled();
   });
 
+  it("stores no sources that the body of a request names", async () => {
+    const { deps, insertPlace } = setupAdd(0);
+    const sent = [{ text: "Strona gminy", url: "https://example.org/a" }];
+
+    await addPlace(
+      actor,
+      collectionId,
+      { ...newPlaceInput, description: "Opis.", references: sent, descriptionReferences: sent },
+      deps,
+    );
+
+    expect(insertPlace).toHaveBeenCalledWith(expect.anything(), "org", expect.anything(), []);
+  });
+
   it("accepts the 500th place", async () => {
     const { deps, linkPlace } = setupAdd(499);
 

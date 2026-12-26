@@ -32,6 +32,15 @@
   display: none;
 }
 
+/*
+ * Po „Czytaj dalej” fokus trafia na drugi akapit (tabindex="-1"), który nie jest elementem
+ * interaktywnym i nie osiąga się go klawiszem Tab, więc nie dostaje obrysu (jak <main>).
+ */
+.more p[tabindex]:focus,
+.more p[tabindex]:focus-visible {
+  outline: none;
+}
+
 /* Po otwarciu przycisk znika; zwijania nie ma. */
 .more[open] > summary {
   display: none;
@@ -77,20 +86,19 @@
   list-style: none;
 }
 
+/*
+ * Tytuł i dopisek o języku to jeden płynący tekst. Cel dotykowy odnośnika daje dopełnienie nad
+ * i pod literami (element w wierszu nie przyjmuje `min-height`); pozycja ma takie samo, więc
+ * tytuł w kilku wierszach nie dotyka linii.
+ */
 .sources li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-xs);
-  min-height: var(--size-touch-min);
+  padding-block: calc((var(--size-touch-min) - 1em) / 2);
   border-top: 1px solid var(--color-border-subtle);
   color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .sources a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--size-touch-min);
+  padding-block: calc((var(--size-touch-min) - 1em) / 2);
   color: var(--color-text-accent);
-  overflow-wrap: anywhere;
 }

@@ -5,12 +5,13 @@ import {
 } from "@/features/catalog/domain/description-reference";
 import { hyphenatePolish } from "@/features/catalog/infrastructure/hyphenate";
 
+import { CleanCopy } from "./clean-copy";
 import styles from "./place-description.module.css";
 import { ReadMore } from "./read-more";
 
 // Opis miejsca (D-79): akapity (pusty wiersz zaczyna nowy), wyjustowane, z miękkimi łącznikami
-// dodanymi tylko tu, przy wyświetlaniu. Od drugiego akapitu tekst chowa się pod „Czytaj dalej”,
-// razem ze źródłami. Bez źródeł nie ma po nich śladu.
+// dodanymi tylko tu, przy wyświetlaniu (kopiowanie je usuwa: `CleanCopy`). Od drugiego akapitu
+// tekst chowa się pod „Czytaj dalej”, razem ze źródłami. Bez źródeł nie ma po nich śladu.
 export function PlaceDescription({
   description,
   references,
@@ -19,7 +20,7 @@ export function PlaceDescription({
   const sources = <DescriptionSources references={references} />;
 
   return (
-    <div className={styles.description}>
+    <CleanCopy className={styles.description}>
       <p>{hyphenatePolish(first)}</p>
       {rest.length === 0 ? (
         sources
@@ -33,7 +34,7 @@ export function PlaceDescription({
           {sources}
         </ReadMore>
       )}
-    </div>
+    </CleanCopy>
   );
 }
 

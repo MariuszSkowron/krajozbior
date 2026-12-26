@@ -15,7 +15,7 @@ const KEPT_WHOLE = /\p{N}|:\/\/|@|^www\.|\p{L}\.\p{L}{2}/u;
 /** The patterns give the places of a break; those too close to an end of the word are dropped. */
 function hyphenateWord(word: string): string {
   const parts = hyphenator
-    .hyphenateSync(word, { minWordLength: MIN_WORD_LENGTH, html: false })
+    .hyphenateSync(word, { minWordLength: MIN_WORD_LENGTH })
     .split(SOFT_HYPHEN);
   let before = 0;
 

@@ -203,15 +203,16 @@
   gap: var(--space-xs);
 }
 
-/* Komunikat jest zawsze w DOM (czytnik ekranu ogłasza zmianę); pusty nie zajmuje miejsca. */
-.referencesCheck {
-  margin: 0;
-  color: var(--color-text-primary);
-  font-weight: var(--font-weight-strong);
-}
-
+/*
+ * Komunikat jest zawsze w DOM (czytnik ekranu ogłasza zmianę); pusty nie zajmuje miejsca.
+ * Z tekstem wygląda jak inne komunikaty panelu (`.notice`), z odstępem od nagłówka listy.
+ */
 .referencesCheck:empty {
   position: absolute;
+}
+
+.references > .notice {
+  margin-block-end: var(--space-sm);
 }
 
 .referencesTitle {

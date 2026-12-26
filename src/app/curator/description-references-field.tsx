@@ -11,6 +11,7 @@ export function DescriptionReferencesField({
   removed,
   onToggle,
   descriptionChanged,
+  descriptionEmpty = false,
 }: Readonly<{
   id: string;
   references: readonly DescriptionReference[];
@@ -18,19 +19,27 @@ export function DescriptionReferencesField({
   removed: ReadonlySet<number>;
   onToggle: (position: number) => void;
   descriptionChanged: boolean;
+  /** Nothing but white space in "Opis": saving it clears the list. */
+  descriptionEmpty?: boolean;
 }>) {
+  const notice = descriptionEmpty
+    ? "Bez opisu źródła też znikną po zapisaniu."
+    : descriptionChanged
+      ? "Sprawdź, czy źródła nadal pasują do opisu."
+      : null;
+
   return (
     <div className={styles.references}>
-      <p role="status" className={styles.referencesCheck}>
-        {descriptionChanged ? "Sprawdź, czy źródła nadal pasują do opisu." : null}
+      <p role="status" className={notice === null ? styles.referencesCheck : styles.notice}>
+        {notice}
       </p>
       <section id={id} tabIndex={-1} aria-labelledby={`${id}-title`}>
         <h2 id={`${id}-title`} className={styles.referencesTitle}>
           Źródła opisu
         </h2>
         <p className={styles.help}>
-          Odkrywca widzi je pod opisem. Usuń te, które nie pasują już do tekstu. Po zapisaniu zmian
-          nie da się ich przywrócić.
+          Odkrywca widzi je pod opisem. Usuń te, które nie pasują już do tekstu. Usuniętych źródeł
+          nie przywrócisz po zapisaniu.
         </p>
         <ul className={styles.referencesList}>
           {references.map(({ text, url, lang }, position) => {
@@ -42,9 +51,18 @@ export function DescriptionReferencesField({
                   {url === undefined ? (
                     <span lang={lang}>{text}</span>
                   ) : (
-                    <a href={url} lang={lang} hrefLang={lang} rel="noopener noreferrer">
-                      {text}
-                    </a>
+                    <>
+                      <a
+                        href={url}
+                        lang={lang}
+                        hrefLang={lang}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {text}
+                      </a>
+                      <span className={styles.visuallyHidden}> (otworzy się w nowej karcie)</span>
+                    </>
                   )}
                 </span>
                 {gone ? <span className={styles.visuallyHidden}> (do usunięcia)</span> : null}

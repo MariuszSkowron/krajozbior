@@ -172,11 +172,14 @@ export function removeReferences(
   return references.filter((_, index) => !positions.includes(index));
 }
 
-/** An empty line starts a new paragraph; a single line break stays inside one. */
+/**
+ * An empty line (also one with white space only, a no-break space included) starts a new
+ * paragraph; a single line break stays inside one.
+ */
 export function descriptionParagraphs(description: string): readonly string[] {
   return description
     .replace(/\r\n?/g, "\n")
-    .split(/\n[ \t]*\n/)
+    .split(/\n[^\S\n]*\n/)
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph !== "");
 }

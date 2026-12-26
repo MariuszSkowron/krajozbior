@@ -178,6 +178,8 @@ test.describe("description of a place and its sources", () => {
     await expect(paragraphs.nth(2)).toBeVisible();
     await expect(more).toBeHidden();
     await expect(paragraphs.nth(1)).toBeFocused();
+    // The paragraph is not a control: it takes the focus without an outline around it.
+    await expect(paragraphs.nth(1)).toHaveCSS("outline-style", "none");
     expect(await scrollY(phone)).toBe(before);
 
     await expect(phone.getByRole("link", { name: "Die Burg am See" })).toBeHidden();
@@ -225,6 +227,71 @@ test.describe("description of a place and its sources", () => {
     await guest.locator("summary", { hasText: "Czytaj dalej" }).click();
     await expect(guest.locator("dd p").nth(2)).toBeVisible();
     await context.close();
+  });
+
+  test("a copied description has no soft hyphens and can be saved in the form", async ({
+    page,
+  }) => {
+    const { collectionId, placeId } = await setUp(page);
+
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(`/places/${placeId}`);
+    await waitForHydration(page);
+    await page.locator("summary", { hasText: "Czytaj dalej" }).click();
+    await expect(page.locator("dd p").nth(2)).toBeVisible();
+    expect(await page.locator("dd p").nth(0).innerHTML()).toContain("\u00ad");
+
+    // Selects from the start of `from` to the end of the last paragraph, copies, reads back.
+    const copyFrom = async (from: string) => {
+      await page.evaluate((selector) => {
+        const paragraphs = document.querySelectorAll("dd p");
+        const last = paragraphs[paragraphs.length - 1]!;
+        const start = [...document.querySelectorAll(selector)].find((node) =>
+          selector === "dt" ? node.textContent === "Opis" : true,
+        )!;
+        const range = document.createRange();
+
+        range.setStart(start, 0);
+        range.setEnd(last, last.childNodes.length);
+        getSelection()!.removeAllRanges();
+        getSelection()!.addRange(range);
+      }, from);
+      await page.keyboard.press("ControlOrMeta+c");
+
+      return page.evaluate(async () => {
+        const [item] = await navigator.clipboard.read();
+        const read = async (type: string) => (await item!.getType(type)).text();
+
+        return { text: await read("text/plain"), html: await read("text/html") };
+      });
+    };
+
+    // A selection that starts outside the description is cleaned too.
+    const wider = await copyFrom("dt");
+
+    // The label is in capitals only on the screen; a copy keeps its letters, as the browser does.
+    expect(wider.text).toContain("Opis");
+    expect(wider.text).toContain(THIRD);
+    expect(wider.text + wider.html).not.toContain("\u00ad");
+
+    const copied = await copyFrom("dd p");
+
+    expect(copied.text + copied.html).not.toContain("\u00ad");
+    expect(copied.text.replace(/\r\n/g, "\n")).toBe(`${FIRST}\n\n${SECOND}\n\n${THIRD}`);
+    expect(copied.html).toContain("<p");
+
+    await page.goto(`/curator/collections/${collectionId}/places/${placeId}`);
+    await waitForHydration(page);
+
+    const field = page.getByLabel("Opis", { exact: true });
+
+    await field.fill("");
+    await field.press("ControlOrMeta+v");
+    await expect(field).toHaveValue(`${FIRST}\n\n${SECOND}\n\n${THIRD}`);
+    await page.getByRole("button", { name: "Zapisz zmiany" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Zapisano zmiany miejsca" }),
+    ).toBeVisible();
   });
 
   test("a curator removes a source, brings it back, removes it and saves", async ({ page }) => {
@@ -275,5 +342,8 @@ test.describe("description of a place and its sources", () => {
     await waitForHydration(page);
     await page.getByLabel("Opis", { exact: true }).fill("Zupełnie inny opis.");
     await expect(page.getByText("Sprawdź, czy źródła nadal pasują do opisu.")).toBeVisible();
+    await page.getByLabel("Opis", { exact: true }).fill("   ");
+    await expect(page.getByText("Bez opisu źródła też znikną po zapisaniu.")).toBeVisible();
+    await expect(page.getByText("Sprawdź, czy źródła nadal pasują do opisu.")).toHaveCount(0);
   });
 });

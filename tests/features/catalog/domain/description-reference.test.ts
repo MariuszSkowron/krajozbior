@@ -118,4 +118,12 @@ describe("paragraphs of a description", () => {
     expect(descriptionParagraphs("Jeden")).toEqual(["Jeden"]);
     expect(descriptionParagraphs("")).toEqual([]);
   });
+
+  it("takes a line with only a no-break space or other white space as empty", () => {
+    expect(descriptionParagraphs("Pierwszy.\n\u00a0\nDrugi.\n\t\u2003 \nTrzeci.")).toEqual([
+      "Pierwszy.",
+      "Drugi.",
+      "Trzeci.",
+    ]);
+  });
 });

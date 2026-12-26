@@ -181,7 +181,10 @@ function PlaceFields({
   const [search, setSearch] = useState<SearchState>({ kind: "idle" });
   const [focusToken, setFocusToken] = useState(0);
   const [removedReferences, setRemovedReferences] = useState<ReadonlySet<number>>(new Set());
-  const [descriptionChanged, setDescriptionChanged] = useState(false);
+  // What "Opis" holds, only for the sentences above the sources (the field itself is uncontrolled).
+  const [descriptionText, setDescriptionText] = useState(stored?.description ?? "");
+  const descriptionChanged =
+    descriptionText.replace(/\r\n?/g, "\n").trim() !== (stored?.description ?? "");
   const { setDirty } = useUnsavedChanges();
   const references = stored?.descriptionReferences ?? [];
   const showMapButton = useRef<HTMLButtonElement>(null);
@@ -449,11 +452,7 @@ function PlaceFields({
             name="description"
             rows={5}
             defaultValue={stored?.description ?? ""}
-            onChange={(event) =>
-              setDescriptionChanged(
-                event.target.value.replace(/\r\n?/g, "\n").trim() !== (stored?.description ?? ""),
-              )
-            }
+            onChange={(event) => setDescriptionText(event.target.value)}
           />
         )}
       </Field>
@@ -464,6 +463,7 @@ function PlaceFields({
           removed={removedReferences}
           onToggle={toggleReference}
           descriptionChanged={descriptionChanged}
+          descriptionEmpty={descriptionText.trim() === ""}
         />
       )}
       <div className={styles.row}>

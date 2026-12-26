@@ -32,13 +32,13 @@ const stored = {
   visitRadiusM: 200,
 };
 
-const form = (descriptionReferences: typeof references) =>
+const form = (descriptionReferences: typeof references, description = stored.description) =>
   renderToStaticMarkup(
     createElement(PlaceForm, {
       mode: "edit",
       collectionId: "c1",
       today: "2026-12-10",
-      place: { ...stored, descriptionReferences },
+      place: { ...stored, description, descriptionReferences },
     }),
   );
 
@@ -67,7 +67,7 @@ describe("sources of the description in the form of a place", () => {
 
     expect(html).toContain("Źródła opisu");
     expect(html).toContain(
-      "Odkrywca widzi je pod opisem. Usuń te, które nie pasują już do tekstu. Po zapisaniu zmian nie da się ich przywrócić.",
+      "Odkrywca widzi je pod opisem. Usuń te, które nie pasują już do tekstu. Usuniętych źródeł nie przywrócisz po zapisaniu.",
     );
     expect(html).toContain('aria-label="Usuń źródło: Strona gminy"');
     expect(html).toContain('<span lang="de">Chronik</span>');
@@ -84,5 +84,26 @@ describe("sources of the description in the form of a place", () => {
 
   it("asks to check the sources after a change of the description", () => {
     expect(field(new Set(), true)).toContain("Sprawdź, czy źródła nadal pasują do opisu.");
+  });
+
+  it("opens a source in a new tab, so that typed changes are not lost, and says so", () => {
+    const html = field(new Set(), false);
+
+    expect(html).toContain(
+      '<a href="https://example.org/a" target="_blank" rel="noopener noreferrer">Strona gminy</a>',
+    );
+    expect(html.match(/\(otworzy się w nowej karcie\)/g)).toHaveLength(1);
+  });
+
+  it("warns that the sources go with an empty description, also one of white space", () => {
+    for (const description of ["", "  \u00a0\n "]) {
+      const html = form(references, description);
+
+      expect(html).toContain("Bez opisu źródła też znikną po zapisaniu.");
+      expect(html).not.toContain("Sprawdź, czy źródła nadal pasują");
+    }
+
+    expect(form(references)).not.toContain("Bez opisu źródła");
+    expect(form([], "")).not.toContain("Bez opisu źródła");
   });
 });
