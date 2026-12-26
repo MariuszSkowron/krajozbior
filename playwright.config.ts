@@ -21,6 +21,14 @@ if (!/^\d{1,5}$/.test(eventsPort) || Number(eventsPort) > 65535) {
 }
 const eventsEnabledBaseURL = `http://127.0.0.1:${eventsPort}`;
 
+// Set by `npm run test:e2e:webkit`: the application is then reached through e2e/https-proxy.mjs,
+// because WebKit refuses `Secure` cookies over http, also from a loopback address.
+const httpsPort = process.env.E2E_HTTPS_PORT;
+if (httpsPort !== undefined && !/^\d{1,5}$/.test(httpsPort)) {
+  throw new Error("E2E_HTTPS_PORT must be a port number");
+}
+const httpsURL = httpsPort === undefined ? undefined : `https://127.0.0.1:${httpsPort}`;
+
 function appServer(
   serverPort: string,
   url: string,
@@ -90,9 +98,47 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
+    ...(httpsURL === undefined
+      ? []
+      : [
+          {
+            // The main paths of an explorer in the engine of Safari, with the profile of a phone:
+            // every browser on an iPhone uses that engine. It is not Safari itself, so it does not
+            // replace a try on a real phone. Run it with `npm run test:e2e:webkit`
+            // (docs/testing.md); without the proxy the project does not exist.
+            name: "webkit-phone",
+            use: {
+              ...devices["iPhone 15"],
+              baseURL: httpsURL,
+              // The certificate of the proxy is self-signed.
+              ignoreHTTPSErrors: true,
+            },
+            // Screens that exist only on a computer (the panel of a curator, sign-out in the header).
+            grepInvert: /@desktop/,
+            testMatch: [
+              "golden-path.spec.ts",
+              "first-contact.spec.ts",
+              "login.spec.ts",
+              "public-catalog.spec.ts",
+              "on-site-visit.spec.ts",
+              "save-after-signup.spec.ts",
+            ],
+          },
+        ]),
   ],
   webServer: [
-    appServer(port, baseURL),
+    ...(httpsURL === undefined
+      ? [appServer(port, baseURL)]
+      : [
+          // Never reused: a server started for Chromium has the http address in its settings.
+          appServer(port, baseURL, { BETTER_AUTH_URL: httpsURL }, false),
+          {
+            command: `node e2e/https-proxy.mjs ${httpsPort} ${port}`,
+            url: httpsURL,
+            ignoreHTTPSErrors: true,
+            reuseExistingServer: false,
+          },
+        ]),
     // Never reused: a foreign server on this port would have the switch off (or be somebody
     // else's application), and the spec would test the wrong state.
     appServer(eventsPort, eventsEnabledBaseURL, { EVENTS_ANNOUNCE_ENABLED: "true" }, false),

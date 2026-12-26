@@ -195,32 +195,35 @@ test.describe("with seeded demo accounts", () => {
     expect((await request.get("/api/admin")).status()).toBe(401);
   });
 
-  test("a curator without returnTo lands in the panel, with returnTo on that page", async ({
-    page,
-    browser,
-  }) => {
-    await page.goto("/login");
-    await logIn(page, "curator-a@demo.krajozbior.local", password ?? "");
+  test(
+    "a curator without returnTo lands in the panel, with returnTo on that page",
+    {
+      tag: "@desktop",
+    },
+    async ({ page, browser }) => {
+      await page.goto("/login");
+      await logIn(page, "curator-a@demo.krajozbior.local", password ?? "");
 
-    await expect(page).toHaveURL(/\/curator$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Twoje kolekcje" })).toBeVisible();
+      await expect(page).toHaveURL(/\/curator$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Twoje kolekcje" })).toBeVisible();
 
-    // The screen "Konto" of a signed-in curator points to the panel.
-    await page.goto("/login");
-    await expect(page.getByRole("link", { name: "Przejdź do panelu kuratora" })).toHaveAttribute(
-      "href",
-      "/curator",
-    );
+      // The screen "Konto" of a signed-in curator points to the panel.
+      await page.goto("/login");
+      await expect(page.getByRole("link", { name: "Przejdź do panelu kuratora" })).toHaveAttribute(
+        "href",
+        "/curator",
+      );
 
-    const other = await browser.newContext();
-    const withReturn = await other.newPage();
+      const other = await browser.newContext();
+      const withReturn = await other.newPage();
 
-    await withReturn.goto("/login?returnTo=%2Fsearch");
-    await logIn(withReturn, "curator-b@demo.krajozbior.local", password ?? "");
+      await withReturn.goto("/login?returnTo=%2Fsearch");
+      await logIn(withReturn, "curator-b@demo.krajozbior.local", password ?? "");
 
-    await expect(withReturn).toHaveURL(/\/search$/);
-    await other.close();
-  });
+      await expect(withReturn).toHaveURL(/\/search$/);
+      await other.close();
+    },
+  );
 
   test("an admin can use the admin route", async ({ page }) => {
     await page.goto("/login");
@@ -243,7 +246,7 @@ test.describe("with seeded demo accounts", () => {
     expect((await page.request.get("/api/me")).status()).toBe(401);
   });
 
-  test("a signed-in user can log out", async ({ page }) => {
+  test("a signed-in user can log out", { tag: "@desktop" }, async ({ page }) => {
     await page.goto("/login");
     await logIn(page, "user@demo.krajozbior.local", password ?? "");
     // An explorer lands on the start page after signing in, not on the profile.

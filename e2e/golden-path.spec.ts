@@ -6,6 +6,7 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
+import { withPageRefresh } from "../tests/support/e2e-refresh";
 import { skipWelcomeScene } from "./welcome-support";
 
 // Golden path of a new explorer on a phone (390 px): after EVERY action the whole screen is checked
@@ -134,7 +135,9 @@ async function newExplorer(
 
 async function saveDemoCollection(page: Page) {
   await page.goto(`/collections/${DEMO_SLUG}`);
-  await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
+  await withPageRefresh(page, () =>
+    page.getByRole("button", { name: "Zapisuję kolekcję" }).click(),
+  );
   await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
   await waitForHydration(page);
 }
@@ -294,7 +297,9 @@ test.describe("golden path of a new explorer on a phone", () => {
 
     // The collection is NOT saved: the visit alone is enough.
     await openBridge(page);
-    await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
+    await withPageRefresh(page, () =>
+      page.getByRole("button", { name: "Potwierdzam wizytę" }).click(),
+    );
     await expect(page.getByRole("status").filter({ hasText: /w Twoim albumie/ })).toBeVisible();
 
     await page.goto("/");
