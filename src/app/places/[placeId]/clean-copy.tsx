@@ -9,6 +9,7 @@ import styles from "./clean-copy.module.css";
 // and HTML on the clipboard without them. Any other copy stays as the browser makes it.
 
 const SOFT_HYPHENS = /\u00ad/g;
+const NOT_COPIED = "data-not-copied";
 
 /**
  * The selected text with its own letters. `toString()` gives them as `text-transform` shows them
@@ -25,6 +26,42 @@ function selectedText(selection: Selection): string {
   } finally {
     page.classList.remove(styles.ownLetters!);
   }
+}
+
+/** Not on the screen: `display: none`, `hidden`, a script, the inside of a folded `<details>`. */
+function isHidden(element: Element): boolean {
+  // An element with `display: contents` has no box of its own, but what it holds is shown.
+  return !element.checkVisibility() && getComputedStyle(element).display !== "contents";
+}
+
+/**
+ * The selected HTML as a copy made by the browser has it: without what is not on the screen and
+ * with full addresses, so that a link works also outside the site. A cloned node has no layout,
+ * so the hidden ones are marked on the page, only during this call.
+ */
+function selectedHtml(ranges: readonly Range[]): string {
+  const hidden = [...document.body.querySelectorAll("*")].filter(
+    (element) => ranges.some((range) => range.intersectsNode(element)) && isHidden(element),
+  );
+  const copy = document.createElement("div");
+
+  hidden.forEach((element) => element.setAttribute(NOT_COPIED, ""));
+
+  try {
+    copy.append(...ranges.map((range) => range.cloneContents()));
+  } finally {
+    hidden.forEach((element) => element.removeAttribute(NOT_COPIED));
+  }
+
+  copy.querySelectorAll(`[${NOT_COPIED}]`).forEach((element) => element.remove());
+  copy.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((link) => {
+    link.setAttribute("href", link.href);
+  });
+  copy.querySelectorAll<HTMLImageElement>("img[src]").forEach((image) => {
+    image.setAttribute("src", image.src);
+  });
+
+  return copy.innerHTML;
 }
 
 export function CleanCopy({
@@ -53,16 +90,11 @@ export function CleanCopy({
         return;
       }
 
-      const copy = document.createElement("div");
+      const text = selectedText(selection).replace(SOFT_HYPHENS, "");
+      const html = selectedHtml(ranges).replace(SOFT_HYPHENS, "");
 
-      copy.append(...ranges.map((range) => range.cloneContents()));
-      // What is not on the screen is not copied: scripts and the folded parts.
-      copy
-        .querySelectorAll("script, style, template, details:not([open]) > :not(summary)")
-        .forEach((node) => node.remove());
-
-      event.clipboardData.setData("text/plain", selectedText(selection).replace(SOFT_HYPHENS, ""));
-      event.clipboardData.setData("text/html", copy.innerHTML.replace(SOFT_HYPHENS, ""));
+      event.clipboardData.setData("text/plain", text);
+      event.clipboardData.setData("text/html", html);
       event.preventDefault();
     }
 

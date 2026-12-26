@@ -241,6 +241,16 @@ test.describe("description of a place and its sources", () => {
     await expect(page.locator("dd p").nth(2)).toBeVisible();
     expect(await page.locator("dd p").nth(0).innerHTML()).toContain("\u00ad");
 
+    const copySelection = async () => {
+      await page.keyboard.press("ControlOrMeta+c");
+
+      return page.evaluate(async () => {
+        const [item] = await navigator.clipboard.read();
+        const read = async (type: string) => (await item!.getType(type)).text();
+
+        return { text: await read("text/plain"), html: await read("text/html") };
+      });
+    };
     // Selects from the start of `from` to the end of the last paragraph, copies, reads back.
     const copyFrom = async (from: string) => {
       await page.evaluate((selector) => {
@@ -256,14 +266,8 @@ test.describe("description of a place and its sources", () => {
         getSelection()!.removeAllRanges();
         getSelection()!.addRange(range);
       }, from);
-      await page.keyboard.press("ControlOrMeta+c");
 
-      return page.evaluate(async () => {
-        const [item] = await navigator.clipboard.read();
-        const read = async (type: string) => (await item!.getType(type)).text();
-
-        return { text: await read("text/plain"), html: await read("text/html") };
-      });
+      return copySelection();
     };
 
     // A selection that starts outside the description is cleaned too.
@@ -274,8 +278,21 @@ test.describe("description of a place and its sources", () => {
     expect(wider.text).toContain(THIRD);
     expect(wider.text + wider.html).not.toContain("\u00ad");
 
+    // The whole page: only what is on the screen, with links that work outside the site.
+    await page.evaluate(() => getSelection()!.selectAllChildren(document.querySelector("main")!));
+    const whole = await copySelection();
+
+    expect(whole.html).toContain("Źródła opisu");
+    expect(whole.html).toContain(THIRD);
+    expect.soft(whole.html).toContain(`href="${new URL("/collections/", page.url()).href}`);
+    expect.soft(whole.html).not.toMatch(/href="(?:"|\/)/);
+    expect.soft(whole.html).not.toContain("Czytaj dalej");
+    expect.soft(whole.html).not.toContain("Historia zamku, strona gminy");
+    expect.soft(whole.text + whole.html).not.toContain("\u00ad");
+
     const copied = await copyFrom("dd p");
 
+    expect(copied.html).not.toContain("Czytaj dalej");
     expect(copied.text + copied.html).not.toContain("\u00ad");
     expect(copied.text.replace(/\r\n/g, "\n")).toBe(`${FIRST}\n\n${SECOND}\n\n${THIRD}`);
     expect(copied.html).toContain("<p");
