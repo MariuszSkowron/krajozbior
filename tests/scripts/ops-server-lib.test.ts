@@ -843,8 +843,9 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
   });
 
   bashIt("emergency: a failed opening puts the password back also when nobody reads it", () => {
+    // `head` reads the first message (before the gate is put aside) and closes the pipe.
     const result = emergency(
-      'mode zamknij; APP=500; (mode otworz) | true; echo "== after: home $(kz_http_code /)"',
+      'mode zamknij; APP=500; (mode otworz) | head -n 1; echo "== after: home $(kz_http_code /)"',
     );
 
     expect(result.states.at(-1), result.stdout).toBe("after: home 401");
@@ -860,6 +861,23 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
     const off = emergency("RM_OK=0; HASH_OK=0; mode zamknij");
 
     expect(off.states.at(-1), off.stdout).toBe("zamknij: code 4, home 000");
+  });
+
+  bashIt("emergency: a mark that stayed next to the gate does not count as an open service", () => {
+    const result = emergency(
+      "RM_OK=0; mode zamknij; kz_diag_gate; mode commit; APP=500; mode otworz; APP=200; mode commit; RM_OK=1; mode otworz",
+    );
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 0, home 401",
+      "commit: code 0, home 401",
+      "otworz: code 1, home 401",
+      "commit: code 0, home 401",
+      "otworz: code 0, home 200",
+    ]);
+    expect(result.stdout).toContain("bramka hasla: wlaczona (serwis otwarty: nie");
+    expect(result.gate).toBe(false);
   });
 
   bashIt("emergency: a failed deployment never stops Caddy of an open service", () => {
@@ -879,18 +897,37 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
   // -WylogujWszystkich: the query itself runs on a real database in
   // tests/integration/ops-sign-out-everyone.test.ts.
   const psqlAnswers = (answer: string) =>
-    `${initialized}; kz_compose() { echo "compose $*" >&2; ${answer}; }`;
+    `${initialized}; sleep() { echo "sleep $*"; }; kz_compose() { ${answer}; }`;
+  // Numbers only for the real query on the real database; the second pass finds one more session.
+  const signedOut = [
+    'case "$*" in "exec -T -u postgres "*" db psql "*" -d $KZ_DB_NAME -c $KZ_SIGN_OUT_SQL") ;; *) return 9 ;; esac',
+    'case "$KZ_SIGN_OUT_SQL" in *"delete from auth.sessions "*"delete from auth.verifications "*) ;; *) return 9 ;; esac',
+    'if [ -f "$KZ_RUN/pass" ]; then echo "1|0"; else : >"$KZ_RUN/pass"; echo "12|3"; fi',
+  ].join("; ");
 
-  bashIt("wyloguj: ends every session with one query and reports only numbers", () => {
-    const result = runMode("wyloguj", {}, psqlAnswers('case "$*" in *psql*) echo "12|3" ;; esac'));
+  bashIt("wyloguj: runs the query twice and reports only the sums", () => {
+    // Through kz_main, so the mode is reachable by its name.
+    const result = runMode(
+      "diagnoza",
+      { KZ_MODE: "wyloguj" },
+      `${psqlAnswers(signedOut)}; kz_require_deploy() { :; }; kz_main; exit 0`,
+    );
 
     expect(result.status, result.stdout).toBe(0);
-    expect(result.stdout).toContain("zakonczone sesje: 12, uniewaznione kody logowania: 3");
+    expect(steps(result.stdout)).toEqual(["sleep 10"]);
+    expect(result.stdout).toContain("zakonczone sesje: 13, uniewaznione kody logowania: 3");
     expect(result.stdout).toContain("GOTOWE: wszyscy wylogowani");
   });
 
   bashIt("wyloguj: never says it is done when the database did not confirm it", () => {
-    for (const answer of ["echo 'user=jan@example.com'; return 1", "echo ''", "echo '12'"]) {
+    for (const answer of [
+      "echo 'user=jan@example.com'; return 1",
+      "echo '12|3'; return 1",
+      "echo ''",
+      "echo '12'",
+      // Only the first pass worked.
+      `[ ! -f "$KZ_RUN/pass" ] || return 1; ${signedOut}`,
+    ]) {
       const result = runMode("wyloguj", {}, psqlAnswers(answer));
 
       expect(result.status, answer).toBe(1);

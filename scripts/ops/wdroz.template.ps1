@@ -100,13 +100,27 @@ function Invoke-Git([string[]]$argv) {
 }
 
 # The emergency modes must not depend on GitHub: without it the newest main fetched before is used
-# (still only code that was on origin/main). Every other mode stops here. A server that takes the
-# connection and stays silent counts as no answer after 15 seconds; git itself would wait for good.
-$env:GIT_HTTP_LOW_SPEED_LIMIT = '1000'
-$env:GIT_HTTP_LOW_SPEED_TIME = '15'
-try { Invoke-Git @('fetch', '--quiet', 'origin', 'main') | Out-Null }
+# (still only code that was on origin/main). Every other mode stops here. The whole fetch has a time
+# limit: git has none, and its own settings do not cover a server that takes the connection and
+# stays silent before the encryption is set up (then git waits 5 minutes).
+$emergency = @('zamknij', 'wyloguj') -contains $mode
+function Invoke-GitFetch([int]$seconds) {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = 'git'
+  $psi.Arguments = (@($safeGit) + @('-C', "`"$repo`"", 'fetch', '--quiet', 'origin', 'main')) -join ' '
+  $psi.UseShellExecute = $false
+  $process = [System.Diagnostics.Process]::Start($psi)
+  if (-not $process.WaitForExit($seconds * 1000)) {
+    # With its children: the connection belongs to a helper program of git.
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null } finally { $ErrorActionPreference = $old }
+    throw "GitHub nie odpowiedzial w $seconds s"
+  }
+  if ($process.ExitCode -ne 0) { throw 'git fetch nie powiodl sie (powod wyzej)' }
+}
+try { Invoke-GitFetch $(if ($emergency) { 20 } else { 300 }) }
 catch {
-  if (@('zamknij', 'wyloguj') -notcontains $mode) { throw }
+  if (-not $emergency) { throw }
   Write-Host 'Uwaga: GitHub nie odpowiada. Uzywam skryptu z ostatnio pobranej wersji.' -ForegroundColor Yellow
 }
 if ($Commit -eq '') { $Commit = Invoke-Git @('rev-parse', 'origin/main') }

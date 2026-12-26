@@ -266,7 +266,7 @@ switch ($Mode) {
   }
   'wyloguj' {
     Write-Say 'Wylogowanie wszystkich: kazda osoba, Ty tez, zaloguje sie od nowa. Czekajace kody logowania przestaja dzialac.' 'Yellow'
-    Write-Say '  Konta, wizyty i kolekcje zostaja bez zmian. Serwis zostaje otwarty albo zamkniety, jak jest teraz.'
+    Write-Say '  Konta, wizyty i kolekcje zostaja bez zmian. Serwis zostaje otwarty albo zamkniety, jak jest teraz. Trwa to okolo 15 sekund.'
     if (-not (Read-YesNo 'Wylogowac wszystkich')) { throw 'Nikt nie zostal wylogowany. Nic nie zrobiono.' }
   }
   'aktualnosci' {
@@ -614,6 +614,11 @@ if ($Mode -eq 'zamknij') {
   } elseif ($Mode -eq 'zdjecia' -and $code -eq 3) {
     Write-Report 'wynik: ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa' | Out-Null
     Write-Say 'ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa. Poczekaj 10 minut i uruchom ponownie; to nie awaria.' 'Yellow'
+  } elseif ($Mode -eq 'wyloguj') {
+    Write-Report "wynik: BLAD WYLOGOWANIA (kod $code): przejete zalogowania moga nadal dzialac" | Out-Null
+    Write-Say "NIE WIADOMO, CZY WYLOGOWANO (kod $code). Przejete zalogowania moga nadal dzialac." 'Red'
+    if ($code -eq 255) { Write-Say 'Nie bylo polaczenia z serwerem albo sie zerwalo: zle haslo klucza, brak internetu albo serwer nie odpowiada.' 'Red' }
+    Write-Say 'Uruchom to samo polecenie jeszcze raz; mozna je powtarzac. Gdy znowu sie nie uda, zamknij serwis (-Zamknij) i napisz agentowi: blad.' 'Red'
   } else {
     Write-Report "wynik: BLAD (kod $code)" | Out-Null
     Write-Say "BLAD (kod $code). Napisz agentowi: blad. Raport jest zapisany." 'Red'

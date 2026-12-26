@@ -61,6 +61,12 @@ kz_compose_init() {
     -f "$KZ_SRC/deploy/compose.init.yaml" "$@" </dev/null
 }
 
+# Open only with the mark of the opening and without the gate. Both at once mean that -Zamknij put
+# the gate back but could not remove the mark (a disk in the read-only mode): that is closed.
+kz_is_opened() {
+  [ -f "$KZ_STATE/opened" ] && [ ! -s "$KZ_GATE_DIR/gate.caddy" ]
+}
+
 # Site checks through Caddy: health must be 200; the home page 401 (password gate) until
 # -Otworz has succeeded and again after -Zamknij, 200 while the service is open. A 200 without
 # the mark of the opening means the gate is missing, which breaks the legal condition of spec
@@ -69,7 +75,7 @@ kz_site_ok() {
   kz_wait_http /api/health 200 "${1:-24}" || return 1
   local code
   code="$(kz_http_code /)"
-  if [ -f "$KZ_STATE/opened" ]; then
+  if kz_is_opened; then
     [ "$code" = "200" ] && { kz_step "strona glowna: 200 (serwis otwarty)"; return 0; }
   else
     [ "$code" = "401" ] && { kz_step "strona glowna: 401 (serwis za haslem)"; return 0; }
@@ -116,7 +122,7 @@ kz_gate_asks() {
 # nothing to stop (the service is open, or the gate works) and 2 when Caddy could not be stopped.
 KZ_MAYBE_OPEN="nie udalo sie zatrzymac Caddy: strona moze byc nadal otwarta; wylacz serwer w panelu dostawcy"
 kz_stop_open_site() {
-  [ ! -f "$KZ_STATE/opened" ] || return 1
+  ! kz_is_opened || return 1
   ! kz_gate_asks "${1:-1}" || return 1
   kz_step "serwis ma byc zamkniety, a strona nie pyta o haslo: zatrzymuje Caddy"
   kz_stop_proxy || return 2
@@ -446,7 +452,7 @@ kz_diag_events() {
 kz_diag_gate() {
   local code opened="nie" gate="wylaczona"
   [ ! -s "$KZ_GATE_DIR/gate.caddy" ] || gate="wlaczona"
-  [ ! -f "$KZ_STATE/opened" ] || opened="tak"
+  ! kz_is_opened || opened="tak"
   code="$(kz_http_code /)"
   printf 'bramka hasla: %s (serwis otwarty: %s, strona glowna odpowiada kodem %s)\n' "$gate" "$opened" "${code:-brak}"
   if [ "$opened" = "nie" ] && [ "$code" != "401" ] && [ "${code:-000}" != "000" ]; then
@@ -483,19 +489,28 @@ kz_mode_diagnoza() {
 # printed. The operations log has no such operation; the trace is the owner's report.
 KZ_SIGN_OUT_SQL="with s as (delete from auth.sessions returning 1), v as (delete from auth.verifications returning 1) select (select count(*) from s), (select count(*) from v)"
 
+# Twice: a sign-in that is just under way uses up its code first and writes its session a moment
+# later, so the first pass can miss it.
 kz_mode_wyloguj() {
   kz_require_initialized
-  local out
-  out="$(KZ_TIMEOUT=60 kz_compose exec -T -u postgres -e 'PGOPTIONS=-c statement_timeout=30s' \
-    db psql -X -At -v ON_ERROR_STOP=1 -d "$KZ_DB_NAME" -c "$KZ_SIGN_OUT_SQL" 2>/dev/null)" || out=""
-  [[ "$out" =~ ^([0-9]+)\|([0-9]+)$ ]] ||
-    kz_fail "baza nie potwierdzila wylogowania; powtorz polecenie"
-  kz_step "zakonczone sesje: ${BASH_REMATCH[1]}, uniewaznione kody logowania: ${BASH_REMATCH[2]}"
+  local pass out status sessions=0 codes=0
+  for pass in 1 2; do
+    [ "$pass" = "1" ] || sleep 10
+    status=0
+    out="$(KZ_TIMEOUT=60 kz_compose exec -T -u postgres -e 'PGOPTIONS=-c statement_timeout=30s' \
+      db psql -X -At -v ON_ERROR_STOP=1 -d "$KZ_DB_NAME" -c "$KZ_SIGN_OUT_SQL" 2>/dev/null)" || status=$?
+    [ "$status" = "0" ] && [[ "$out" =~ ^([0-9]+)\|([0-9]+)$ ]] ||
+      kz_fail "baza nie potwierdzila wylogowania (przebieg $pass z 2, kod $status); powtorz polecenie"
+    sessions=$((sessions + BASH_REMATCH[1]))
+    codes=$((codes + BASH_REMATCH[2]))
+  done
+  kz_step "zakonczone sesje: $sessions, uniewaznione kody logowania: $codes"
   kz_step "GOTOWE: wszyscy wylogowani"
 }
 
 # Without the mark -Commit starts Caddy only behind the gate. A mark that cannot be removed (a disk
-# in the read-only mode) must not stop the closing.
+# in the read-only mode) must not stop the closing; with the gate in place it no longer counts
+# (kz_is_opened).
 kz_unmark_opened() {
   rm -f "$KZ_STATE/opened" || kz_step "nie udalo sie usunac znacznika otwarcia ($KZ_STATE/opened)"
 }
@@ -536,7 +551,9 @@ kz_mode_otworz() {
   fi
   # As in -Zamknij: from here on the mode ends also without the owner's window.
   trap '' HUP PIPE
-  local gate="$KZ_GATE_DIR/gate.caddy" kept="$KZ_GATE_DIR/gate.kept"
+  local gate="$KZ_GATE_DIR/gate.caddy" kept="$KZ_GATE_DIR/gate.kept" was_opened=0
+  # Before the gate is put aside: a mark that -Zamknij could not remove must not count.
+  ! kz_is_opened || was_opened=1
   [ ! -f "$gate" ] || mv -f "$gate" "$kept"
   # Always: when an earlier attempt removed the file but the reload failed, a repeat must
   # still reload (review F-K4, S3).
@@ -546,7 +563,7 @@ kz_mode_otworz() {
     kz_step "GOTOWE: serwis otwarty"
     return 0
   fi
-  if [ -f "$KZ_STATE/opened" ]; then
+  if [ "$was_opened" = "1" ]; then
     rm -f "$kept"
     kz_fail "serwis byl juz otwarty, ale strona glowna nie odpowiada 200. Uruchom -Diagnoza i napisz agentowi"
   fi

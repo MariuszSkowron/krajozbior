@@ -317,7 +317,7 @@ function Get-CloseNotice([int]$code, [bool]$gateWritten, [string]$password) {
       $result = 'wynik: SERWIS WYLACZONY (kod 4): hasla nie udalo sie wlaczyc, Caddy zatrzymany'
       Add-Line 'SERWIS WYLACZONY (kod 4): hasla nie udalo sie wlaczyc, wiec serwer wylaczyl cala strone. Nikt nie wejdzie, Ty tez nie.' 'Yellow'
       if ($gateWritten) { Add-Line 'Napisz agentowi: kod 4 (z raportem). Strone wlaczy wdrozenie poprawki (-Commit), nadal za haslem.' 'Yellow' }
-      else { Add-Line 'Napisz agentowi: kod 4 (z raportem). Po usunieciu przyczyny uruchom -Zamknij jeszcze raz, dopiero potem -Commit.' 'Yellow' }
+      else { Add-Line 'Napisz agentowi: kod 4 (z raportem). Po usunieciu przyczyny uruchom -Zamknij jeszcze raz, dopiero potem -Commit. Bez tego strona moze wrocic bez hasla.' 'Yellow' }
     }
     default {
       $result = "wynik: BLAD ZAMYKANIA (kod $code): strona moze byc nadal otwarta"

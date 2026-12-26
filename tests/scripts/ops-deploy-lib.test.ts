@@ -1895,14 +1895,15 @@ describe("mode zamknij: the password gate put back in an emergency", () => {
       expect(opening.status).not.toBe(0);
       expect(opening.text).not.toContain("DEPLOY");
 
-      // A server that takes the connection and never answers (git has no time limit of its own).
+      // A server that takes the connection and never answers. `https`, like the real address: git
+      // then waits 5 minutes for the encryption, whatever its own limits say.
       const silent = createServer();
 
       await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
       try {
         const { port } = silent.address() as AddressInfo;
 
-        git("-C", join(box, "repo"), "remote", "set-url", "origin", `http://127.0.0.1:${port}/x`);
+        git("-C", join(box, "repo"), "remote", "set-url", "origin", `https://127.0.0.1:${port}/x`);
 
         const signingOut = run("-WylogujWszystkich");
 
@@ -1939,6 +1940,16 @@ describe("mode wyloguj: everybody signs in again", () => {
     expect(mode).toContain("if (-not (Read-YesNo 'Wylogowac wszystkich')) { throw");
     expect(mode).not.toMatch(/Open-Vault|Add-Secret|\$plain\./);
     expect(deploy).toMatch(/ValidateSet\([^)]*'wyloguj'/);
+  });
+
+  it("after an error says that stolen sessions may still work and to repeat", () => {
+    const start = deploy.indexOf("} elseif ($Mode -eq 'wyloguj') {");
+    const branch = deploy.slice(start, deploy.indexOf("} else {", start));
+
+    expect(start).toBeGreaterThan(0);
+    expect(branch).toContain("Przejete zalogowania moga nadal dzialac");
+    expect(branch).toContain("jeszcze raz");
+    expect(branch).toContain("-Zamknij");
   });
 
   it("wdroz.ps1 has the switch, in the list of modes and in the hint", () => {
