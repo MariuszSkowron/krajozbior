@@ -1441,6 +1441,80 @@ describe("public catalog pages", () => {
       expect(html.match(/Odwiedzone/g)).toHaveLength(1);
     });
 
+    describe("the next goal of the collection the explorer came from, when none is saved", () => {
+      const slug = "kolekcja-a1b2c3";
+      const openFrom = async (from: string | undefined, saved = false) => {
+        mocks.visited.mockResolvedValue({ status: "ok", value: onSite });
+        mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+        mocks.progress.mockResolvedValue({
+          status: "ok",
+          value: { saved, progress: { kind: "progress", visited: 1, total: 20 } },
+        });
+        mocks.collection.mockResolvedValue({ status: "ok", value: collection });
+        mocks.kinds.mockResolvedValue({ status: "ok", value: [] });
+        const id = next();
+
+        return renderToStaticMarkup(
+          await placePage.default({
+            params: Promise.resolve({ placeId: id }),
+            searchParams: Promise.resolve(from === undefined ? {} : { kolekcja: from }),
+          }),
+        );
+      };
+      const goals = (html: string) =>
+        html.match(/<section[^>]*aria-label="Wieże Tczewa"[\s\S]*?<\/section>/)?.[0] ?? "";
+
+      it("shows its progress, the next place and the button that saves it", async () => {
+        const section = goals(await openFrom(slug));
+
+        expect(section).toContain('value="1" max="20"');
+        expect(section).toContain("</span> z 20 odkrytych");
+        expect(section).toContain("Kolejny cel");
+        expect(section).toContain(`?kolekcja=${slug}"`);
+        expect(section).toContain("Zapisuję kolekcję");
+        // It is not one of "your" collections until it is saved.
+        expect(section).not.toContain("Twoje kolekcje z tym miejscem");
+      });
+
+      it("stands there once, not also among the other collections of the place", async () => {
+        const html = await openFrom(slug);
+
+        expect(html).not.toContain("Kolekcje z tym miejscem</h2>");
+      });
+
+      it.each([
+        ["without a collection in the address", undefined],
+        ["with a collection that does not hold the place", "inna-kolekcja"],
+      ])("says nothing %s", async (_, from) => {
+        const html = await openFrom(from);
+
+        expect(html).not.toContain("Kolejny cel");
+        expect(html).not.toContain("Zapisuję kolekcję");
+      });
+
+      it("offers no save for a saved collection", async () => {
+        const html = await openFrom(slug, true);
+
+        expect(html).toContain("Twoje kolekcje z tym miejscem");
+        expect(html).not.toContain("Zapisuję kolekcję");
+      });
+
+      it("offers nothing when it could not be read whether the collection is saved", async () => {
+        mocks.visited.mockResolvedValue({ status: "ok", value: onSite });
+        mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+        mocks.progress.mockRejectedValue(new Error("db down"));
+
+        const html = renderToStaticMarkup(
+          await placePage.default({
+            params: Promise.resolve({ placeId: next() }),
+            searchParams: Promise.resolve({ kolekcja: slug }),
+          }),
+        );
+
+        expect(html).not.toContain("Zapisuję kolekcję");
+      });
+    });
+
     it("lets an explorer remove a visited place from the list (W1)", async () => {
       mocks.visited.mockResolvedValue({ status: "ok", value: onSite });
       mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: true } });

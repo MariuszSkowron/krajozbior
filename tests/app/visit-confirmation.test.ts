@@ -492,6 +492,24 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     expect(text).not.toContain("Odwiedzone");
   });
 
+  it("keeps the save button of an offered collection after the page sees it saved", () => {
+    const offer = [{ ...summary[0]!, saveId: "c-mosty" }];
+    const buttons = (items: typeof summary) => {
+      store.cursor = 0;
+      store.refCursor = 0;
+
+      return flatten(
+        VisitConfirmation({ placeId: "p1", initialWanted: false, visited: true, summary: items }),
+      ).filter((node) => (node.type as { name?: string })?.name === "SaveCollectionButton");
+    };
+    store.values = [{ kind: "idle" }];
+
+    expect(buttons(offer)).toHaveLength(1);
+    // The refresh after the save gives the same collection without the offer: the button, with its
+    // confirmation and focus, stays.
+    expect(buttons(summary)).toHaveLength(1);
+  });
+
   it("shows nothing but the box for a visited place with nothing to continue", () => {
     store.values = [{ kind: "idle" }];
 

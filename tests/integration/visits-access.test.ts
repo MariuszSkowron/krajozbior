@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { MikroORM } from "@mikro-orm/postgresql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { computeProgress } from "@/features/album/domain/progress";
+import { postgresAlbumRepository } from "@/features/album/infrastructure/postgres-album-repository";
 import { getMyVisitOfPlace } from "@/features/visits/application/mark-past-visits";
 import type { VisitDeps } from "@/features/visits/application/visit-types";
 import { DATE_PRECISIONS, VISIT_KINDS } from "@/features/visits/domain/visit-outcome";
@@ -555,6 +557,32 @@ describe("visits and the visit function", () => {
         value: { onSite: false, onSiteAt: null, past: null },
       });
       expect(await read(null)).toEqual({ status: "unauthenticated" });
+    });
+
+    it("keeps another explorer's visit out of the progress of a collection", async () => {
+      const { collectionId, placeIds } = await f.publishedCollection(curA, orgA, 2);
+
+      expect(await record(explorerA, placeIds[0]!)).toEqual([
+        { result: "recorded", distance_m: 0 },
+      ]);
+
+      const read = (user: { id: string }) =>
+        runInUserContext(app.em, { id: user.id }, async (tx) => ({
+          progress: computeProgress(
+            await postgresAlbumRepository.listPlaceIdsOfCollection(tx, collectionId),
+            await postgresAlbumRepository.listVisitedPlaceIdsOfCollection(tx, collectionId),
+          ),
+          kinds: await postgresVisitRepository.listMyVisitKindsOfCollection(tx, collectionId),
+        }));
+
+      expect(await read(explorerA)).toEqual({
+        progress: { kind: "progress", visited: 1, total: 2 },
+        kinds: [{ placeId: placeIds[0], kind: "on_site" }],
+      });
+      expect(await read(explorerB)).toEqual({
+        progress: { kind: "progress", visited: 0, total: 2 },
+        kinds: [],
+      });
     });
 
     it("(8) lets the function read nothing but what it needs: the owner policies are narrow", async () => {

@@ -393,12 +393,43 @@ test.describe("the result of a visit is visible", () => {
     await page.context().close();
   });
 
+  test("opened from an unsaved collection: its progress, the next place and the button that saves it", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, VIEWPORTS[0]);
+
+    await openBridge(page);
+    await confirmOnSite(page);
+
+    const goals = page.locator("section[aria-label]").filter({ has: page.locator("#co-dalej") });
+    const save = goals.getByRole("button", { name: "Zapisuję kolekcję" });
+
+    await expect(goals.getByRole("link", { name: "Zamek w Malborku" })).toBeVisible();
+    await expect(goals).toContainText("1 z 3 odkrytych");
+    await expect(goals).toContainText("Kolejny cel");
+    await expect(page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" })).toHaveCount(0);
+    await save.click();
+
+    // Saved: the collection is now one of "yours"; the button keeps its place and the focus.
+    const yours = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
+
+    await expect(yours.getByRole("button", { name: "Usuń z zapisanych" })).toBeFocused();
+    await expect(page.getByRole("link", { name: "Wybierz miejsce." })).toHaveAttribute(
+      "href",
+      `/collections/${DEMO_SLUG}#miejsca`,
+    );
+    await page.context().close();
+  });
+
   test("after a visit an unsaved collection is not in 'Twoje', it stays in 'Kolekcje z tym miejscem'", async ({
     browser,
   }) => {
     const page = await signedInPage(browser, VIEWPORTS[0]);
 
     await openBridge(page);
+    // The same place without a collection in the address.
+    await page.goto(new URL(page.url()).pathname);
+    await waitForHydration(page);
     await confirmOnSite(page);
 
     await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
