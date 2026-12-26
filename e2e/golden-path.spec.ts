@@ -294,8 +294,19 @@ test.describe("golden path of a new explorer on a phone", () => {
 
     // The collection is NOT saved: the visit alone is enough.
     await openBridge(page);
+
+    // The page reads itself again after the visit. A `goto` in that moment breaks the request, and
+    // in WebKit Next.js then opens the place page anew, over the address the test asked for.
+    const placePath = new URL(page.url()).pathname;
+    const refreshed = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+
+      return url.pathname === placePath && url.searchParams.has("_rsc");
+    });
+
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     await expect(page.getByRole("status").filter({ hasText: /w Twoim albumie/ })).toBeVisible();
+    await (await refreshed).finished();
 
     await page.goto("/");
 
