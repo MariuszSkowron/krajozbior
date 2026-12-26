@@ -4,9 +4,30 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: `package.json` ma wersję 1.4.0, czyli wydanie wdrożone 26 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
+Stan formalny: `package.json` ma wersję 1.4.1, czyli wydanie wdrożone 26 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
 
 ## [Nieopublikowane]
+
+## [1.4.1] — 2026-12-26
+
+Wydanie wdrożone na serwer 26 grudnia 2026 roku. Poprawki po próbie na prawdziwym telefonie: odwiedzone miejsce pokazuje datę wizyty, zdjęcia w aktualnościach stoją nad tekstem, a ostrzeżenie o terenie pod adresem.
+
+### Dodano
+
+- Właściciel serwisu dostaje e-mail, gdy przybywa błędów aplikacji (#242).
+
+### Zmieniono
+
+- Zdjęcia w aktualnościach na telefonie stoją nad tekstem, na całą szerokość karty, a na ekranie Start mają małą miniaturę (#245).
+- Odwiedzone miejsce pokazuje datę wizyty, a na telefonie po wizycie wraca dolne menu (#245).
+- Kolejny cel po wizycie widać także wtedy, gdy kolekcja nie jest jeszcze zapisana (#245).
+- Ostrzeżenie przy ruinie, terenie prywatnym i ogrodzonym stoi pod adresem, jako zwykły wiersz z danymi miejsca, bez kolorowej etykiety nad przyciskami (#246).
+- Komunikat „Tymczasowo zamknięte do…” jest zwykłym zdaniem, bez kolorowej etykiety (#246).
+
+### Naprawiono
+
+- Po zaznaczeniu wcześniejszej wizyty i odświeżeniu strony zapisana kolekcja nie znika już ze strony miejsca (#245).
+- Odnośnik do miejsca w podpisie zdjęcia pamięta kolekcję, z której się przyszło (#245).
 
 ## [1.4.0] — 2026-12-26
 
