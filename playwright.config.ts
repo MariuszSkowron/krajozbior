@@ -90,6 +90,21 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      // The main paths of an explorer in the engine of Safari, with the profile of a phone: every
+      // browser on an iPhone uses that engine. It is not Safari itself, so it does not replace a
+      // try on a real phone. Run it with `npm run test:e2e:webkit` (docs/testing.md).
+      name: "webkit-phone",
+      use: { ...devices["iPhone 15"] },
+      testMatch: [
+        "golden-path.spec.ts",
+        "first-contact.spec.ts",
+        "login.spec.ts",
+        "public-catalog.spec.ts",
+        "on-site-visit.spec.ts",
+        "save-after-signup.spec.ts",
+      ],
+    },
   ],
   webServer: [
     appServer(port, baseURL),
