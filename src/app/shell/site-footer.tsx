@@ -14,7 +14,7 @@ export function SiteFooter() {
   return (
     <footer className={styles.footer}>
       <nav
-        aria-label="Informacje prawne i kontakt"
+        aria-label="O serwisie, kontakt i dokumenty"
         className={`content-width-wide ${styles.footerRows}`}
       >
         <ul className={`${styles.footerList} ${styles.footerAbout}`}>

@@ -24,7 +24,7 @@ To punkt wejścia dla osób, które oceniają Krajozbiór w konkursie i nie znaj
 
 ## Panel kuratora: dostęp pokazowy
 
-Dostęp pokazowy do panelu kuratora był dla jury w czasie konkursu; nowych dostępów już nie nadajemy. Jeśli masz taki dostęp i chcesz usunąć swoje konto, napisz na kontakt@krajozbior.pl: najpierw odbierzemy dostęp.
+Dostęp pokazowy do panelu kuratora był dla jury w czasie konkursu; nowych dostępów już nie nadajemy. Organizacje pokazowe zawieszamy, a ich kolekcje znikają ze strony. Jeśli masz taki dostęp i chcesz usunąć swoje konto, napisz na kontakt@krajozbior.pl: najpierw odbierzemy dostęp.
 
 ## Który plik odpowiada na które pytanie
 

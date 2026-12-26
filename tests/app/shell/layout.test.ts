@@ -107,7 +107,7 @@ describe("app shell", () => {
     const html = await shell();
     const footer = html.match(/<footer[^>]*>.*<\/footer>/)?.[0] ?? "";
 
-    expect(footer).toContain('aria-label="Informacje prawne i kontakt"');
+    expect(footer).toContain('aria-label="O serwisie, kontakt i dokumenty"');
     for (const [href, label] of [
       ["/regulamin", "Regulamin"],
       ["/polityka-prywatnosci", "Polityka prywatności"],

@@ -255,7 +255,7 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.config\krajozbior-de
 
 ### Dostęp pokazowy dla jury (`-Jury`)
 
-Osoba z jury, która poprosi o dostęp, dostaje rolę kuratora na własny adres e-mail we własnej organizacji pokazowej. Jedno polecenie robi wszystko: pyta, co zrobić, a potem o adres, jeśli jest potrzebny.
+Konkurs się skończył i nowych dostępów nie nadajemy; polecenie zostaje do raportu, zawieszania i odbierania tych, które już są. W czasie konkursu osoba z jury, która poprosiła o dostęp, dostawała rolę kuratora na własny adres e-mail we własnej organizacji pokazowej. Jedno polecenie robi wszystko: pyta, co zrobić, a potem o adres, jeśli jest potrzebny.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.config\krajozbior-deploy\wdroz.ps1" -Jury
