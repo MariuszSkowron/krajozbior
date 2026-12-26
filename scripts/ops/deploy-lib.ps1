@@ -289,10 +289,51 @@ function Start-PayloadProcess([System.Diagnostics.ProcessStartInfo]$psi, [string
   try { $process = [System.Diagnostics.Process]::Start($psi) }
   finally { if ($null -ne $previous) { try { [Console]::InputEncoding = $previous } catch { } } }
   $bytes = $utf8.GetBytes($payload)
-  $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
-  $process.StandardInput.BaseStream.Flush()
-  $process.StandardInput.Close()
+  # A client that ends before it reads everything (no connection, wrong passphrase of the key)
+  # breaks the pipe. That is not an error of its own: the caller reads the exit code and says what
+  # happened. The server runs nothing then, because the payload is one block (New-RemotePayload).
+  try {
+    $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+    $process.StandardInput.BaseStream.Flush()
+    $process.StandardInput.Close()
+  } catch [System.IO.IOException] { }
   return $process
+}
+
+# What the owner reads after -Zamknij: Result goes to the report (never the password), Lines only
+# to the owner's window. The password is shown whenever the server wrote the gate, also after an
+# error, because from that moment it is the valid one.
+function Get-CloseNotice([int]$code, [bool]$gateWritten, [string]$password) {
+  $lines = New-Object System.Collections.Generic.List[object]
+  function Add-Line([string]$text, [string]$color = 'Gray') { $lines.Add(@{ Text = $text; Color = $color }) }
+  switch ($code) {
+    0 {
+      $result = 'wynik: GOTOWE (kod 0)'
+      Add-Line 'GOTOWE: serwis jest zamkniety.' 'Green'
+      Add-Line 'Sprawdz w oknie prywatnym przegladarki, ze strona pyta o haslo.'
+      Add-Line 'Poprawke wdrazasz jak zwykle (-Commit), serwis zostaje przy tym za haslem. Otwiera go -Otworz.'
+    }
+    4 {
+      $result = 'wynik: SERWIS WYLACZONY (kod 4): hasla nie udalo sie wlaczyc, Caddy zatrzymany'
+      Add-Line 'SERWIS WYLACZONY (kod 4): hasla nie udalo sie wlaczyc, wiec serwer wylaczyl cala strone. Nikt nie wejdzie, Ty tez nie.' 'Yellow'
+      if ($gateWritten) { Add-Line 'Napisz agentowi: kod 4 (z raportem). Strone wlaczy wdrozenie poprawki (-Commit), nadal za haslem.' 'Yellow' }
+      else { Add-Line 'Napisz agentowi: kod 4 (z raportem). Po usunieciu przyczyny uruchom -Zamknij jeszcze raz, dopiero potem -Commit.' 'Yellow' }
+    }
+    default {
+      $result = "wynik: BLAD ZAMYKANIA (kod $code): strona moze byc nadal otwarta"
+      Add-Line "NIE UDALO SIE ZAMKNAC SERWISU (kod $code). Strona moze byc nadal otwarta." 'Red'
+      if ($code -eq 255 -and -not $gateWritten) { Add-Line 'Nie bylo polaczenia z serwerem: zle haslo klucza, brak internetu albo serwer nie odpowiada.' 'Red' }
+      if ($code -eq 255 -and $gateWritten) { Add-Line 'Polaczenie zerwalo sie w trakcie; serwer konczy zamykanie sam. Sprawdz strone za 3 minuty.' 'Red' }
+      Add-Line 'Sprobuj jeszcze raz. Gdy znowu sie nie uda, wylacz serwer w panelu netcup (instrukcja awaryjna) i napisz agentowi: blad.' 'Red'
+    }
+  }
+  if ($gateWritten) {
+    Add-Line ''
+    Add-Line '  Haslo zapisane na serwerze:' 'Yellow'
+    Add-Line "    uzytkownik: krajozbior    haslo: $password" 'Yellow'
+    Add-Line '  Zapisz je teraz w menedzerze hasel. Nie trafia do raportu. Zgubione? Uruchom -Zamknij jeszcze raz.'
+  }
+  return @{ Result = $result; Lines = $lines.ToArray() }
 }
 
 # Mode -> account on the server: only the bootstrap connects as root (the key netcup installed);

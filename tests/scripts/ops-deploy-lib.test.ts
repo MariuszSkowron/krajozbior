@@ -1,6 +1,14 @@
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -1754,5 +1762,147 @@ describe("-Bootstrap shows the Caddy password only when the server wrote it (rev
     expect(before).not.toMatch(/haslo: \$gate/);
     expect(text).toMatch(/-match 'bramka hasla Caddy wlaczona'/);
     expect(text).toMatch(/haslo: \$gate/);
+  });
+});
+
+describe("mode zamknij: the password gate put back in an emergency", () => {
+  const deploy = withoutComments(readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8"));
+  const starter = withoutComments(readFileSync(join(OPS_DIR, "wdroz.template.ps1"), "utf8"));
+
+  it("asks first, needs no password vault and sends the new password only as a secret", () => {
+    const start = deploy.indexOf("  'zamknij' {");
+    const mode = deploy.slice(start, deploy.indexOf("\n  }", start));
+
+    expect(start).toBeGreaterThan(0);
+    expect(mode).toContain("Read-YesNo");
+    expect(mode.indexOf("Read-YesNo")).toBeLessThan(mode.indexOf("Add-Secret 'KZ_GATE_PW' $gate"));
+    expect(mode).toContain("New-RandomHex");
+    // In an emergency one passphrase (of the key) is enough.
+    expect(mode).not.toContain("Open-Vault");
+    expect(mode).not.toContain("$plain.");
+  });
+
+  type Notice = { Result: string; Lines: { Text: string; Color: string }[] };
+  const notice = (code: number, gateWritten: boolean) => {
+    const { Result, Lines } = psJson<Notice>(
+      `Get-CloseNotice ${code} $${gateWritten} 'gate-pw-0123456789'`,
+    );
+
+    return { result: Result, text: Lines.map((line) => line.Text).join("\n") };
+  };
+
+  psIt("tells the owner what happened and shows the password whenever the server has it", () => {
+    for (const [code, written, says] of [
+      [0, true, "GOTOWE: serwis jest zamkniety."],
+      [4, true, "SERWIS WYLACZONY (kod 4)"],
+      [4, false, "uruchom -Zamknij jeszcze raz, dopiero potem -Commit"],
+      [1, true, "NIE UDALO SIE ZAMKNAC SERWISU (kod 1)"],
+      [255, false, "Nie bylo polaczenia z serwerem"],
+      [255, true, "serwer konczy zamykanie sam"],
+    ] as const) {
+      const { result, text } = notice(code, written);
+
+      expect(text, `${code} ${written}`).toContain(says);
+      expect(text.includes("haslo: gate-pw-0123456789"), `${code} ${written}`).toBe(written);
+      // The report is read by the agent: never the password.
+      expect(result, `${code} ${written}`).toContain(`(kod ${code})`);
+      expect(result, `${code} ${written}`).not.toContain("gate-pw");
+    }
+  });
+
+  it("deploy.ps1 sends the notice to the window and only its result to the report", () => {
+    expect(deploy).toContain(
+      "if ($Mode -eq 'zamknij' -and $line -match 'bramka hasla Caddy wlaczona') { $script:gateWritten = $true }",
+    );
+    expect(deploy).toContain("$notice = Get-CloseNotice $code $gateWritten $gate");
+    expect(deploy).toContain("Write-Report $notice.Result | Out-Null");
+    expect(deploy).toContain(
+      "foreach ($entry in $notice.Lines) { Write-Say $entry.Text $entry.Color }",
+    );
+    expect(deploy).not.toMatch(/Write-Report[^\n]*\$(gate\b|entry\.|notice\.Lines)/);
+  });
+
+  // A wrong passphrase or no network: the client ends before it reads the payload.
+  it.skipIf(
+    process.platform !== "win32" || powershell !== "powershell.exe" || !existsSync(GIT_BASH),
+  )("a client that ends at once gives its exit code, not an error of the pipe", () => {
+    const result = ps(
+      [
+        "$psi = New-Object System.Diagnostics.ProcessStartInfo",
+        `$psi.FileName = ${psString(GIT_BASH)}`,
+        `$psi.Arguments = '-c "exit 255"'`,
+        "$psi.UseShellExecute = $false",
+        "$psi.RedirectStandardInput = $true",
+        "$psi.RedirectStandardOutput = $true",
+        "$p = Start-PayloadProcess $psi ('x' * 2000000)",
+        "$p.WaitForExit()",
+        "$p.ExitCode",
+      ].join("; "),
+    );
+
+    expect(result.stdout, result.stderr).toBe("255");
+  });
+
+  // wdroz.ps1 starts `powershell`, so the whole way runs only on Windows, where the owner uses it.
+  it.skipIf(process.platform !== "win32" || powershell !== "powershell.exe")(
+    "closes also when GitHub does not answer, with the main fetched before; other modes stop",
+    () => {
+      const box = mkdtempSync(join(tmpdir(), "krajozbior-wdroz-"));
+      const upstream = join(box, "upstream");
+      const git = (...argv: string[]) =>
+        execFileSync(
+          "git",
+          [
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "init.defaultBranch=main",
+          ].concat(argv),
+          { stdio: "pipe" },
+        );
+
+      mkdirSync(join(upstream, "scripts/ops"), { recursive: true });
+      writeFileSync(
+        join(upstream, "scripts/ops/deploy.ps1"),
+        'param($SecretsDir, $Mode, $Sha, $RepoUrl)\nWrite-Host "DEPLOY $Mode"\n',
+      );
+      git("init", "-q", upstream);
+      git("-C", upstream, "add", ".");
+      git("-C", upstream, "commit", "-q", "-m", "x");
+      git("clone", "-q", upstream, join(box, "repo"));
+      git("-C", join(box, "repo"), "remote", "set-url", "origin", join(box, "no-such-place"));
+      copyFileSync(join(OPS_DIR, "wdroz.template.ps1"), join(box, "wdroz.ps1"));
+
+      const run = (mode: string) => {
+        const result = spawnSync(
+          "powershell.exe",
+          ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(box, "wdroz.ps1"), mode],
+          { encoding: "utf8" },
+        );
+
+        return { status: result.status, text: `${result.stdout}${result.stderr}` };
+      };
+      const closing = run("-Zamknij");
+      const opening = run("-Otworz");
+
+      expect(closing.text).toContain("GitHub nie odpowiada");
+      expect(closing.text).toContain("DEPLOY zamknij");
+      expect(closing.status).toBe(0);
+      expect(opening.status).not.toBe(0);
+      expect(opening.text).not.toContain("DEPLOY");
+    },
+  );
+
+  it("wdroz.ps1 has the switch, in the list of modes and in the hint", () => {
+    expect(starter).toContain("[switch]$Zamknij");
+    expect(starter).toContain("if ($Zamknij) { $modes += 'zamknij' }");
+    expect(starter).toMatch(/Podaj -Commit <sha> albo tryb \([^)]*-Zamknij/);
+  });
+
+  psIt("works only on the server, as deploy", () => {
+    expect(ps(`Assert-DeployTarget 'showcase' 'zamknij' '' ''`).stderr).toContain("wymaga serwera");
+    expect(psJson<string>("Get-RemoteUser 'zamknij'")).toBe("deploy");
   });
 });

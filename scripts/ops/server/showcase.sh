@@ -72,6 +72,7 @@ kz_news_target_args() { return 0; }
 kz_require_ops_env_file() { return 0; }
 
 kz_require_gate() { kz_step "bez Caddy (D-E11-8): bramka hasla i Caddyfile nie dotycza pokazu"; }
+kz_stop_open_site() { return 1; }
 
 # Security rule of D-E11-8 kept in the rehearsal: the demo flags must not be known to the server
 # file alone; they may come only from the showcase overlay.
