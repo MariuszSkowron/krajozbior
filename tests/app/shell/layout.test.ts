@@ -107,7 +107,7 @@ describe("app shell", () => {
     const html = await shell();
     const footer = html.match(/<footer[^>]*>.*<\/footer>/)?.[0] ?? "";
 
-    expect(footer).toContain('aria-label="Informacje prawne i kontakt"');
+    expect(footer).toContain('aria-label="O serwisie, kontakt i dokumenty"');
     for (const [href, label] of [
       ["/regulamin", "Regulamin"],
       ["/polityka-prywatnosci", "Polityka prywatności"],
@@ -117,6 +117,19 @@ describe("app shell", () => {
     ]) {
       expect(footer).toMatch(new RegExp(`href="${href}">${label}</a>`));
     }
+  });
+
+  it("keeps the links about the site in the first row of the footer and the documents in the second", async () => {
+    const html = await shell();
+    const footer = html.match(/<footer[^>]*>.*<\/footer>/)?.[0] ?? "";
+    const rows = [...footer.matchAll(/<ul[^>]*>(.*?)<\/ul>/g)].map(([, items]) =>
+      [...items!.matchAll(/<a[^>]*>([^<]*)<\/a>/g)].map(([, label]) => label),
+    );
+
+    expect(rows).toEqual([
+      ["O Krajozbiorze", "Źródła danych", "Kontakt"],
+      ["Regulamin", "Polityka prywatności", "Najważniejsze zasady", "Zgłoś naruszenie"],
+    ]);
   });
 
   it("has the report link in the footer, pointing at the current page (E5-0)", async () => {
