@@ -1,4 +1,6 @@
-import type { DatePrecision } from "./past-visit-request";
+import { warsawToday } from "@/lib/time/warsaw-today";
+
+import { formatPastVisitDate, type DatePrecision } from "./past-visit-request";
 
 // The form of a visit from the past (place page and collection page share it):
 // what the person typed, the body for POST /api/me/visits/past, and the texts of
@@ -133,7 +135,18 @@ export function localDateIso(now: Date): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+/** A no-break space after the day: a badge in two lines never ends with "28" alone. */
+const keepDayWithMonth = (dateText: string) => dateText.replace(/^(\d{1,2}) /, "$1\u00a0");
+
 /** The note on the place page: "Z przeszłości · marzec 2019". */
 export function pastVisitBadgeText(dateText: string): string {
-  return `Z przeszłości · ${dateText}`;
+  return `Z przeszłości · ${keepDayWithMonth(dateText)}`;
+}
+
+/**
+ * The note on the place page of a visit on site: "Odwiedzone · 28 listopada 2026", with the day
+ * in Poland. The date is written like the one of a visit from the past.
+ */
+export function visitedBadgeText(visitedAt: Date): string {
+  return `Odwiedzone · ${keepDayWithMonth(formatPastVisitDate("day", warsawToday(visitedAt)))}`;
 }

@@ -170,7 +170,9 @@ test.describe("confirming a visit on site", () => {
 
     // The place is now visited: the page says so instead of offering the button.
     await a.reload();
-    await expect(a.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
+    await expect(a.getByText(/^Odwiedzone · /)).toBeVisible();
+    // After a visit the phone has its usual menu again: nothing is pinned to the bottom.
+    await expect(a.locator("[data-pinned-action]")).toHaveCount(0);
     await expect(a.getByRole("button", { name: "Potwierdzam wizytę" })).toHaveCount(0);
 
     // Explorer B has no visit and still sees the button.

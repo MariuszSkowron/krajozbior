@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { inCollection } from "@/app/places/[placeId]/place-context";
 import { CollectionComplete } from "@/design-system/components/collection-progress";
 import { PinIcon } from "@/design-system/icons/icons";
 import type { CollectionBanner } from "@/features/catalog/application/catalog-types";
@@ -21,8 +22,15 @@ import styles from "./collection-cover.module.css";
 export function CollectionCover({
   cover,
   eyebrow,
+  collectionSlug,
   children,
-}: Readonly<{ cover: CollectionBanner | null; eyebrow: string; children?: ReactNode }>) {
+}: Readonly<{
+  cover: CollectionBanner | null;
+  eyebrow: string;
+  /** Kolekcja strony: miejsce z podpisu otwiera się w jej kontekście, jak z kafelka. */
+  collectionSlug?: string;
+  children?: ReactNode;
+}>) {
   const text = (
     <div className={styles.text}>
       <p className={styles.eyebrow}>{eyebrow}</p>
@@ -67,7 +75,14 @@ export function CollectionCover({
         {text}
       </div>
       <figcaption>
-        <PhotoCreditLine photo={cover} place={{ id: cover.placeId, name: cover.placeName }} />
+        <PhotoCreditLine
+          photo={cover}
+          place={{
+            id: cover.placeId,
+            name: cover.placeName,
+            href: inCollection(`/places/${cover.placeId}`, collectionSlug),
+          }}
+        />
       </figcaption>
     </figure>
   );

@@ -287,9 +287,8 @@ test.describe("aktualności ze zdjęciami", () => {
         await expect(thumb).toHaveAttribute("src", `/media/p/${photoIds[WITH_PHOTO.slug]}/w400`);
         await expect(thumb).toHaveAttribute("alt", "");
 
-        // S-3, M-1: zwykłe karty biorą miniaturę `w400` na każdej szerokości (kolumna zdjęcia
-        // najwyżej 400 px); karta wyróżniona ma to samo pole zdjęcia, więc też bierze `w400`
-        // (przy gęstości 1), a szerokości pól zdjęć w kartach są równe.
+        // S-3, M-1: przy gęstości 1 każda karta bierze miniaturę `w400` (kolumna zdjęcia na
+        // komputerze i pole na telefonie mają najwyżej 400 px), a szerokości pól zdjęć są równe.
         const fieldWidths: number[] = [];
 
         for (const card of cards) {
@@ -316,11 +315,15 @@ test.describe("aktualności ze zdjęciami", () => {
           expect(Math.abs(fieldWidth - fieldWidths[0]!)).toBeLessThanOrEqual(2);
         }
 
-        // S-2: na telefonie karta jest niska (na ekranie mieszczą się dwie).
+        // Na telefonie zdjęcie stoi nad tekstem, na całą szerokość karty, w proporcjach 3:2.
         if (viewport.width < 768) {
-          for (const card of cards) {
-            expect((await card.boundingBox())!.height).toBeLessThanOrEqual(viewport.height / 2);
-          }
+          const cardBox = (await withPhoto.boundingBox())!;
+          const field = (await thumb.locator("xpath=..").boundingBox())!;
+          const title = (await withPhoto.locator("h2").boundingBox())!;
+
+          expect(Math.abs(field.width - cardBox.width)).toBeLessThanOrEqual(2);
+          expect(Math.abs(field.width / field.height - 3 / 2)).toBeLessThan(0.02);
+          expect(title.y).toBeGreaterThanOrEqual(field.y + field.height);
         }
 
         await thumb.scrollIntoViewIfNeeded();
@@ -379,7 +382,8 @@ test.describe("aktualności ze zdjęciami", () => {
 
         await expect(caption.getByRole("link", { name: "„Zamek aktualności”" })).toHaveAttribute(
           "href",
-          /^\/places\/[0-9a-f-]{36}$/,
+          // The place opens in the context of the collection linked to the news item.
+          /^\/places\/[0-9a-f-]{36}\?kolekcja=aktualnosci-e2e-[0-9a-f]{8}$/,
         );
         await expect(caption).toContainText(`, fot. ${AUTHOR}`);
         await expect(caption).toContainText("zmieniono");
@@ -435,6 +439,11 @@ test.describe("aktualności ze zdjęciami", () => {
         )
         .toBeGreaterThan(0);
       await expect(without.locator("img")).toHaveCount(0);
+      // A small 4:3 thumbnail at the top of the text, not a tall strip of the row's height.
+      const thumbBox = (await withPhoto.locator("img").last().locator("xpath=..").boundingBox())!;
+
+      expect(Math.abs(thumbBox.width / thumbBox.height - 4 / 3)).toBeLessThan(0.03);
+      expect(thumbBox.height).toBeLessThanOrEqual(100);
       // Entry without a photo: the text adds no inset of its own to the card's padding.
       await expect(without.locator("> div")).toHaveCSS("padding", "0px");
       await section.scrollIntoViewIfNeeded();

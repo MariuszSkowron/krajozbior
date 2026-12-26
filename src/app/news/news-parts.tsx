@@ -9,6 +9,7 @@ import {
   formatNewsDate,
   newsDateTime,
   organizationInitial,
+  showsNewsPhotoWhole,
 } from "@/features/news/domain/news-view";
 
 import styles from "./news.module.css";
@@ -70,37 +71,32 @@ export function NewsEventDays({ card }: Readonly<{ card: PublicNewsCard }>) {
 }
 
 /**
- * Wybór pliku na karcie (S-3, M-1): zwykła karta zawsze bierze miniaturę `w400` (jej kolumna
- * zdjęcia ma na komputerze najwyżej 25 rem = 400 px, więc miniatura nie jest rozciągnięta), nie ma
- * więc `srcset` ani `sizes` i lista nie pobiera plików głównych. Karta wyróżniona (jedna na
- * liście) ma to samo pole zdjęcia co pozostałe (równa kolumna), więc różni się tylko tytułem i
- * obramowaniem; jej `sizes` pozwala wziąć ostrzejszy plik przy gęstym ekranie.
- */
-export function cardImageSizes(featured: boolean): string | undefined {
-  return featured ? "(min-width: 48rem) 25rem, 8rem" : undefined;
-}
-
-/**
- * Pole zdjęcia aktualności (lista i Start): ozdoba z pustym `alt`. Zdjęcie spoza proporcji pola
- * pokazuje się w całości, a wolne pasy wypełnia rozmyta, przyciemniona kopia tego samego zdjęcia
- * (ten sam adres i srcSet), ukryta przed czytnikiem ekranu. Rozmiar pola ustawia `className`
- * (karta listy ustawia go w siatce, wiersz na Starcie własną miniaturą).
+ * Pole zdjęcia aktualności (lista i Start): ozdoba z pustym `alt`. Zdjęcie poziome i kwadratowe
+ * wypełnia pole (przycięte stylami). Pionowe i bardzo szeroka panorama pokazują się w całości, a
+ * wolne pasy wypełnia rozmyta, przyciemniona kopia tego samego zdjęcia (ten sam adres i srcSet),
+ * ukryta przed czytnikiem ekranu (`showsNewsPhotoWhole`). Rozmiar pola ustawia `className` (karta
+ * listy ustawia go w siatce, wiersz na Starcie własną miniaturą).
+ *
+ * `responsive`: karta listy. Na telefonie pole ma całą szerokość karty, więc przy gęstym ekranie
+ * przeglądarka bierze plik główny (`srcSet` i `sizes` jak na innych kartach). Miniatura na Starcie
+ * jest mała i zawsze bierze `w400`.
  */
 export function NewsPhoto({
   image,
-  featured = false,
+  responsive = false,
   className,
 }: Readonly<{
   image: NonNullable<ReturnType<typeof cardCoverImage>>;
-  featured?: boolean;
+  responsive?: boolean;
   className?: string;
 }>) {
-  const srcSet = featured ? image.srcSet : undefined;
-  const sizes = featured && image.srcSet !== undefined ? cardImageSizes(featured) : undefined;
+  const srcSet = responsive ? image.srcSet : undefined;
+  const sizes = responsive ? image.sizes : undefined;
+  const whole = showsNewsPhotoWhole(image.width, image.height);
 
   return (
     <div className={className === undefined ? styles.image : `${styles.image} ${className}`}>
-      {image.whole ? (
+      {whole ? (
         // eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora
         <img
           className={styles.imageBackdrop}
@@ -115,7 +111,7 @@ export function NewsPhoto({
       ) : null}
       {/* eslint-disable-next-line @next/next/no-img-element -- plik z własnej trasy, bez optymalizatora */}
       <img
-        className={image.whole ? styles.imageWhole : undefined}
+        className={whole ? styles.imageWhole : undefined}
         src={image.src}
         srcSet={srcSet}
         sizes={sizes}
@@ -130,8 +126,8 @@ export function NewsPhoto({
 }
 
 /**
- * Karta listy: pozioma, na całą szerokość listy: zdjęcie po lewej (na komputerze 1/3, na telefonie
- * wąska kolumna, żeby na ekranie mieściły się dwie karty), tekst obok. `<article>` z jednym
+ * Karta listy na całą szerokość listy: na komputerze zdjęcie po lewej (do 25 rem) i tekst obok, na
+ * telefonie zdjęcie 3:2 nad tekstem. `<article>` z jednym
  * linkiem, tytułem, rozciągniętym na całą kartę. Zdjęcie jest ozdobą (pusty `alt`): tytuł stoi
  * obok; miniatura nie ma podpisu (D-55 pkt 2). Wpis bez zdjęcia jest kartą tekstową na jedną
  * kolumnę, bez pustego pola (S-1).
@@ -147,7 +143,7 @@ export function NewsCard({
 
   return (
     <article className={className}>
-      {image === null ? null : <NewsPhoto image={image} featured={featured} />}
+      {image === null ? null : <NewsPhoto image={image} responsive />}
       <div className={styles.cardBody}>
         <NewsKicker card={card} />
         <h2 className={styles.cardTitle}>

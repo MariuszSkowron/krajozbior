@@ -259,7 +259,7 @@ test.describe("the want-to-see list", () => {
     // The page of the visited place still offers the removal.
     await page.reload();
     await waitForHydration(page);
-    await expect(page.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/^Odwiedzone · /)).toBeVisible();
     await expect(page.getByRole("button", { name: "Potwierdzam wizytę" })).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
 
