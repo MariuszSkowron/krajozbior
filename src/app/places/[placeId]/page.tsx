@@ -502,7 +502,6 @@ export default async function PlacePage({
             message={place.unavailableMessage}
             today={warsawToday(new Date())}
           />
-          <PlaceAccessNotice restriction={place.accessRestriction} />
           {eventNotice.kind === "bars" ? (
             <EventBars bars={eventNotice.bars} heldHref={MY_CARDS_PATH} />
           ) : null}
@@ -524,6 +523,7 @@ export default async function PlacePage({
                   <dd>{formatPlaceAddress(place.address)}</dd>
                 </div>
               )}
+              <PlaceAccessNotice restriction={place.accessRestriction} />
               {place.accessInfo === "" ? null : (
                 <div className={styles.fact}>
                   <dt>Dostęp</dt>
