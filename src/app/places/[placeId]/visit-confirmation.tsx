@@ -196,7 +196,12 @@ function whatNext(items: readonly AfterVisit[], offer: Offer | null) {
           Twoje kolekcje z tym miejscem
         </h3>
       ) : null}
-      <ul className={styles.progress} {...name} id={WHAT_NEXT_ID}>
+      <ul
+        className={styles.progress}
+        // Nazwę z tytułem kolekcji niesie sama sekcja: czytnik ekranu nie powtarza jej przy liście.
+        aria-labelledby={unsaved === undefined ? "co-dalej-naglowek" : undefined}
+        id={WHAT_NEXT_ID}
+      >
         {items.map((item) => {
           const saveId = item.saveId ?? (offer?.slug === item.slug ? offer.saveId : undefined);
           const goal =
@@ -223,7 +228,9 @@ function whatNext(items: readonly AfterVisit[], offer: Offer | null) {
               {saveId === undefined ? null : (
                 <SaveCollectionButton
                   collectionId={saveId}
-                  initialSaved={false}
+                  // Bez `saveId` z serwera kolekcja jest już zapisana (przycisk zamontowany
+                  // od nowa, np. po potwierdzeniu wizyty, nie proponuje zapisu drugi raz).
+                  initialSaved={item.saveId === undefined}
                   placesHref={`/collections/${item.slug}#miejsca`}
                 />
               )}
@@ -649,7 +656,9 @@ export function VisitConfirmation({
           />
         )}
       </div>
-      {pastSaved && past !== null ? whatNext(summary, offer) : null}
+      {/* Zawsze przy wizycie z przeszłości (liczy się jak na miejscu, D-10): te kolekcje nie stoją
+          już w „Kolekcje z tym miejscem”, więc bez tej listy zniknęłyby po odświeżeniu. */}
+      {past !== null ? whatNext(summary, offer) : null}
     </div>
   );
 }

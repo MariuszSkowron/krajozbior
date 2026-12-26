@@ -975,30 +975,37 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
     await context.close();
   });
 
-  test("miejsce: wizyta potwierdzona, odznaka „Odwiedzone” i lista „Chcę zobaczyć”, axe bez naruszeń", async ({
-    browser,
-  }) => {
-    const { context, page } = await placeWithLocation(browser, BRIDGE);
+  for (const theme of ["dark", "light"] as const) {
+    test(`miejsce: wizyta potwierdzona, odznaka „Odwiedzone” i lista „Chcę zobaczyć”, axe bez naruszeń (${theme})`, async ({
+      browser,
+    }) => {
+      // Oba motywy potwierdzają tę samą wizytę, więc każdy zaczyna bez niej.
+      await adminQuery(
+        `delete from public.visits where user_id in (select id from auth.users where email = $1)`,
+        [EXPLORER],
+      );
+      const { context, page } = await placeWithLocation(browser, BRIDGE, theme);
 
-    await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
-    expect(await axeViolations(page)).toEqual([]);
+      await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
 
-    await page.reload();
-    await waitForHydration(page);
-    await expect(page.getByText(/^Odwiedzone · /)).toBeVisible();
-    expect(await axeViolations(page)).toEqual([]);
-    // Po wizycie nic nie jest przypięte: telefon ma zwykłe menu i ono nie zasłania fokusu.
-    await expect(page.locator(DOCK)).toHaveCount(0);
-    await expect(page.locator(NAV_BAR)).toBeVisible();
-    await expect(page.locator(`${NAV_BAR} a`)).toHaveCount(5);
-    expect(await coveredFocus(page, "dark, po wizycie", NAV_BAR)).toEqual([]);
+      await page.reload();
+      await waitForHydration(page);
+      await expect(page.getByText(/^Odwiedzone · /)).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+      // Po wizycie nic nie jest przypięte: telefon ma zwykłe menu i ono nie zasłania fokusu.
+      await expect(page.locator(DOCK)).toHaveCount(0);
+      await expect(page.locator(NAV_BAR)).toBeVisible();
+      await expect(page.locator(`${NAV_BAR} a`)).toHaveCount(5);
+      expect(await coveredFocus(page, `${theme}, po wizycie`, NAV_BAR)).toEqual([]);
 
-    await page.goto("/my/want-to-see");
-    await waitForHydration(page);
-    await expect(page.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
-    expect(await axeViolations(page)).toEqual([]);
-    await context.close();
-  });
+      await page.goto("/my/want-to-see");
+      await waitForHydration(page);
+      await expect(page.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+      await context.close();
+    });
+  }
 
   test("not-found (404): axe bez naruszeń", async ({ browser }) => {
     const { context, page } = await openScreen(browser, "guest", "dark", PHONE, "/nie-ma-takiej");

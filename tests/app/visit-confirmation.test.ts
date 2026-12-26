@@ -510,6 +510,27 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     expect(buttons(summary)).toHaveLength(1);
   });
 
+  it("does not offer the save again when the button is mounted anew after it", () => {
+    const offer = [{ ...summary[0]!, saveId: "c-mosty" }];
+    const savedProp = (state: Record<string, unknown>, items: typeof summary, past: string) => {
+      store.values[0] = state;
+      store.cursor = 0;
+      store.refCursor = 0;
+
+      return flatten(
+        VisitConfirmation({ placeId: "p1", initialWanted: false, past, summary: items }),
+      )
+        .filter((node) => (node.type as { name?: string })?.name === "SaveCollectionButton")
+        .map((node) => (node.props as { initialSaved?: boolean }).initialSaved);
+    };
+    const past = "Z przeszłości · 2018";
+
+    // A visit from the past: the collection is offered.
+    expect(savedProp({ kind: "idle" }, offer, past)).toEqual([false]);
+    // Saved, then confirmed on site: another branch of the layout, so a new button.
+    expect(savedProp({ kind: "recorded", collections: [] }, summary, past)).toEqual([true]);
+  });
+
   it("shows nothing but the box for a visited place with nothing to continue", () => {
     store.values = [{ kind: "idle" }];
 

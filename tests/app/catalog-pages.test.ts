@@ -1518,8 +1518,8 @@ describe("public catalog pages", () => {
 
     describe("the next goal of the collection the explorer came from, when none is saved", () => {
       const slug = "kolekcja-a1b2c3";
-      const openFrom = async (from: string | undefined, saved = false) => {
-        mocks.visited.mockResolvedValue({ status: "ok", value: onSite });
+      const openFrom = async (from: string | undefined, saved = false, visit: unknown = onSite) => {
+        mocks.visited.mockResolvedValue({ status: "ok", value: visit });
         mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
         mocks.progress.mockResolvedValue({
           status: "ok",
@@ -1566,6 +1566,26 @@ describe("public catalog pages", () => {
         expect(html).not.toContain("Kolejny cel");
         expect(html).not.toContain("Zapisuję kolekcję");
       });
+
+      it.each([
+        ["an unsaved collection from the address", slug, false],
+        ["a saved collection from the address", slug, true],
+        ["a saved collection without a collection in the address", undefined, true],
+      ])(
+        "keeps %s on the page exactly once after a visit from the past",
+        async (_, from, saved) => {
+          const html = await openFrom(from, saved, {
+            onSite: false,
+            onSiteAt: null,
+            past: { precision: "month", visitedOn: "2019-03-01" },
+          });
+          // The number line in the head links to the collection too: not a card of it.
+          const body = html.replace(/<header[\s\S]*?<\/header>/, "");
+
+          expect(body.match(new RegExp(`href="/collections/${slug}"`, "g"))).toHaveLength(1);
+          expect(body).toContain("Kolejny cel");
+        },
+      );
 
       it("offers no save for a saved collection", async () => {
         const html = await openFrom(slug, true);
