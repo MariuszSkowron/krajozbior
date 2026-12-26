@@ -1236,9 +1236,12 @@ describe("public catalog pages", () => {
       expect(row).toContain(`<dd><strong>${title}.</strong> `);
       expect(row).toMatch(/nie wchodź|wejście bywa niebezpieczne lub zabronione/i);
 
-      const order = ["<dt>Adres</dt>", "<dt>Wejście na teren</dt>", "<dt>Opis</dt>"].map((dt) =>
-        html.indexOf(dt),
-      );
+      const order = [
+        "<dt>Adres</dt>",
+        "<dt>Wejście na teren</dt>",
+        "<dt>Dostęp</dt>",
+        "<dt>Opis</dt>",
+      ].map((dt) => html.indexOf(dt));
 
       expect(order).not.toContain(-1);
       expect(order).toEqual([...order].sort((a, b) => a - b));

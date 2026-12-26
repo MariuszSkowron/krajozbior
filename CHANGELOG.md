@@ -18,9 +18,9 @@ Wydanie wdrożone na serwer 26 grudnia 2026 roku. Poprawki po próbie na prawdzi
 
 ### Zmieniono
 
-- Zdjęcia w aktualnościach na telefonie stoją nad tekstem, na całą szerokość karty, a na ekranie Start mają małą miniaturę (#245).
+- Na telefonie zdjęcia w aktualnościach stoją nad tekstem, na całą szerokość karty, a na ekranie Start są miniaturami (#245).
 - Odwiedzone miejsce pokazuje datę wizyty, a na telefonie po wizycie wraca dolne menu (#245).
-- Kolejny cel po wizycie widać także wtedy, gdy kolekcja nie jest jeszcze zapisana (#245).
+- Po wizycie w miejscu otwartym z kolekcji widać kolejny cel także wtedy, gdy ta kolekcja nie jest jeszcze zapisana (#245).
 - Ostrzeżenie przy ruinie, terenie prywatnym i ogrodzonym stoi pod adresem, jako zwykły wiersz z danymi miejsca, bez kolorowej etykiety nad przyciskami (#246).
 - Komunikat „Tymczasowo zamknięte do…” jest zwykłym zdaniem, bez kolorowej etykiety (#246).
 
