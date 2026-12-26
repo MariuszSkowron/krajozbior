@@ -90,16 +90,19 @@ async function expectMarkOnFirstScreen(page: Page, size: { width: number; height
   const mark = page.getByText(/^Odwiedzone · /);
 
   await expect(mark).toHaveCount(1);
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  // The browser may restore the scroll position of the previous size: judge the first screen.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await expect(mark).toBeInViewport({ ratio: 1 });
   await expectUncovered(page);
 }
 
 async function expectUncovered(page: Page) {
   const covered = await page.getByText(/^Odwiedzone · /).evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    const points = [box.left + 2, box.left + box.width / 2, box.right - 2].map((x) =>
-      document.elementFromPoint(x, box.top + box.height / 2),
+    // Line by line: a wrapped mark has a gap between its lines, which belongs to no line.
+    const points = [...element.getClientRects()].flatMap((line) =>
+      [line.left + 2, line.left + line.width / 2, line.right - 2].map((x) =>
+        document.elementFromPoint(x, line.top + line.height / 2),
+      ),
     );
 
     return points.some((hit) => hit !== element && !element.contains(hit));

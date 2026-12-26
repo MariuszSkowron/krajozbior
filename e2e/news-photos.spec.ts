@@ -382,7 +382,8 @@ test.describe("aktualności ze zdjęciami", () => {
 
         await expect(caption.getByRole("link", { name: "„Zamek aktualności”" })).toHaveAttribute(
           "href",
-          /^\/places\/[0-9a-f-]{36}$/,
+          // The place opens in the context of the collection linked to the news item.
+          /^\/places\/[0-9a-f-]{36}\?kolekcja=aktualnosci-e2e-[0-9a-f]{8}$/,
         );
         await expect(caption).toContainText(`, fot. ${AUTHOR}`);
         await expect(caption).toContainText("zmieniono");

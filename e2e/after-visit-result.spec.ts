@@ -396,7 +396,8 @@ test.describe("the result of a visit is visible", () => {
   test("opened from an unsaved collection: its progress, the next place and the button that saves it", async ({
     browser,
   }) => {
-    const page = await signedInPage(browser, VIEWPORTS[0]);
+    // The second account: the specs of the first one use most of its limit of visit attempts.
+    const page = await signedInPage(browser, VIEWPORTS[0], EXPLORER_B);
 
     await openBridge(page);
     await confirmOnSite(page);
