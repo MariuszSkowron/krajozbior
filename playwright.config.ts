@@ -98,34 +98,40 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
-    {
-      // The main paths of an explorer in the engine of Safari, with the profile of a phone: every
-      // browser on an iPhone uses that engine. It is not Safari itself, so it does not replace a
-      // try on a real phone. Run it with `npm run test:e2e:webkit` (docs/testing.md).
-      name: "webkit-phone",
-      use: {
-        ...devices["iPhone 15"],
-        baseURL: httpsURL ?? baseURL,
-        // The certificate of the proxy is self-signed.
-        ignoreHTTPSErrors: httpsURL !== undefined,
-      },
-      // Screens that exist only on a computer (the panel of a curator, sign-out in the header).
-      grepInvert: /@desktop/,
-      testMatch: [
-        "golden-path.spec.ts",
-        "first-contact.spec.ts",
-        "login.spec.ts",
-        "public-catalog.spec.ts",
-        "on-site-visit.spec.ts",
-        "save-after-signup.spec.ts",
-      ],
-    },
-  ],
-  webServer: [
-    appServer(port, baseURL, httpsURL === undefined ? {} : { BETTER_AUTH_URL: httpsURL }),
     ...(httpsURL === undefined
       ? []
       : [
+          {
+            // The main paths of an explorer in the engine of Safari, with the profile of a phone:
+            // every browser on an iPhone uses that engine. It is not Safari itself, so it does not
+            // replace a try on a real phone. Run it with `npm run test:e2e:webkit`
+            // (docs/testing.md); without the proxy the project does not exist.
+            name: "webkit-phone",
+            use: {
+              ...devices["iPhone 15"],
+              baseURL: httpsURL,
+              // The certificate of the proxy is self-signed.
+              ignoreHTTPSErrors: true,
+            },
+            // Screens that exist only on a computer (the panel of a curator, sign-out in the header).
+            grepInvert: /@desktop/,
+            testMatch: [
+              "golden-path.spec.ts",
+              "first-contact.spec.ts",
+              "login.spec.ts",
+              "public-catalog.spec.ts",
+              "on-site-visit.spec.ts",
+              "save-after-signup.spec.ts",
+            ],
+          },
+        ]),
+  ],
+  webServer: [
+    ...(httpsURL === undefined
+      ? [appServer(port, baseURL)]
+      : [
+          // Never reused: a server started for Chromium has the http address in its settings.
+          appServer(port, baseURL, { BETTER_AUTH_URL: httpsURL }, false),
           {
             command: `node e2e/https-proxy.mjs ${httpsPort} ${port}`,
             url: httpsURL,

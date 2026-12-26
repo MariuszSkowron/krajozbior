@@ -10,6 +10,7 @@ import http from "node:http";
 import https from "node:https";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pipeline } from "node:stream";
 
 const HOST = "127.0.0.1";
 const [httpsPort, appPort] = process.argv.slice(2).map(Number);
@@ -54,7 +55,8 @@ https
       },
       (answer) => {
         response.writeHead(answer.statusCode ?? 502, answer.rawHeaders);
-        answer.pipe(response);
+        // Unlike `pipe`, it also closes the browser's side when the application breaks off.
+        pipeline(answer, response, () => undefined);
       },
     );
 

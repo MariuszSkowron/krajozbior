@@ -4,6 +4,7 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
+import { withPageRefresh } from "../tests/support/e2e-refresh";
 
 // E2-S2 / E2-S3, PR7: "Potwierdzam wizytę" on the place page, with the position
 // of the device set by Playwright (setGeolocation). Most Tczewski of the demo
@@ -136,7 +137,7 @@ test.describe("confirming a visit on site", () => {
     const b = await signedInPage(browser, EXPLORER_B);
 
     await a.goto(`/collections/${DEMO_SLUG}`);
-    await a.getByRole("button", { name: "Zapisuję kolekcję" }).click();
+    await withPageRefresh(a, () => a.getByRole("button", { name: "Zapisuję kolekcję" }).click());
     await expect(a.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
     // The nearest place not visited yet, counted from the bridge: the castle in Malbork (about 17 km;
     // Gniew is about 29 km). Its address is read from the collection page.
@@ -401,7 +402,9 @@ test.describe("confirming a visit on site", () => {
       await page.setViewportSize({ width: 320, height: 640 });
       // The next goal is said for a saved collection ("Twoje kolekcje z tym miejscem").
       await page.goto(`/collections/${DEMO_SLUG}`);
-      await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
+      await withPageRefresh(page, () =>
+        page.getByRole("button", { name: "Zapisuję kolekcję" }).click(),
+      );
       await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
       await openBridge(page);
       await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
