@@ -6,7 +6,9 @@ import {
   decideExtraRegions,
   decideKind,
   decidePlace,
+  descriptionDiffers,
   diffComposition,
+  referencesAfterUpdate,
   sameIds,
   type ImportKeyState,
   type StoredCollection,
@@ -191,6 +193,7 @@ async function readPlace(
       longitude: row.longitude,
       visitRadiusM: row.visitRadiusM,
     },
+    references: row.descriptionReferences,
   };
 }
 
@@ -382,16 +385,21 @@ async function previewImport(
     const publishable: PublishableCollection[] = [];
     let extraRegionsUpdated = 0;
     let kindUpdated = 0;
+    const keptManualEditKeys: string[] = [];
 
     for (const place of file.places) {
       const key = keys.places.get(place.importKey);
-      const decision = decidePlace(
-        keyState(key),
-        await readPlace(tx, deps, organizationId, key),
-        place.input,
-      );
+      const storedPlace = await readPlace(tx, deps, organizationId, key);
+      const decision = decidePlace(keyState(key), storedPlace, place.input, place.references);
 
       count(places, decision);
+
+      if (
+        decision === "kept_manual_edit" &&
+        descriptionDiffers(storedPlace as StoredPlace, place.input, place.references)
+      ) {
+        keptManualEditKeys.push(place.importKey);
+      }
 
       if (decision === "create") {
         // A new place has no photo rows yet: everything with a valid licence would be created.
@@ -470,6 +478,7 @@ async function previewImport(
       photos,
       orphanedKeys: await deps.imports.countOrphanedKeys(tx, organizationId),
       collectionLimitExceeded: existing + (collections.create ?? 0) > MAX_COLLECTIONS_PER_LIST,
+      ...(keptManualEditKeys.length > 0 ? { keptManualEditKeys } : {}),
       ...(extraRegionsUpdated > 0 ? { extraRegions: { updated: extraRegionsUpdated } } : {}),
       ...(kindUpdated > 0 ? { kind: { updated: kindUpdated } } : {}),
       ...(publish ? { publishable } : {}),
@@ -604,7 +613,12 @@ async function loadCollection(
     }
 
     const storedPlace = await readPlace(tx, deps, organizationId, key);
-    const placeDecision = decidePlace(keyState(key), storedPlace, filePlace.input);
+    const placeDecision = decidePlace(
+      keyState(key),
+      storedPlace,
+      filePlace.input,
+      filePlace.references,
+    );
     let result: PlaceResult;
     // The place the photo block belongs to; stays `null` when the place was not loaded.
     let photoPlaceId: string | null = null;
@@ -615,7 +629,11 @@ async function loadCollection(
         continue;
       }
 
-      const added = must(await addPlace(actor, collectionId, { ...filePlace.input }, bound));
+      const added = must(
+        await addPlace(actor, collectionId, { ...filePlace.input }, bound, {
+          references: filePlace.references,
+        }),
+      );
       const row = await repository.findEditablePlace(tx, added.placeId);
 
       await deps.imports.insertKey(tx, organizationId, "place", placeKey, {
@@ -637,6 +655,14 @@ async function loadCollection(
           entityId,
           { ...filePlace.input, version: (storedPlace as StoredPlace).version },
           bound,
+          undefined,
+          {
+            references: referencesAfterUpdate(
+              storedPlace as StoredPlace,
+              filePlace.input,
+              filePlace.references,
+            ),
+          },
         ),
       );
 

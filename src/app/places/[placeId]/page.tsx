@@ -61,6 +61,7 @@ import { EventBars, EventPlaceExcluded } from "../../event-notice/event-bar";
 import albumStyles from "../../my/collections/collections.module.css";
 import { ReportContentLink } from "../../report-content-link";
 import { PlaceAccessNotice } from "./place-access-notice";
+import { PlaceDescription } from "./place-description";
 import { PlaceUnavailableNotice } from "./place-unavailable-notice";
 import { splitPlaceCollections } from "./collection-groups";
 import { PlaceCollections, type CollectionVisitProgress } from "./place-collections";
@@ -532,7 +533,12 @@ export default async function PlacePage({
               {place.description === "" ? null : (
                 <div className={styles.fact}>
                   <dt>Opis</dt>
-                  <dd>{place.description}</dd>
+                  <dd>
+                    <PlaceDescription
+                      description={place.description}
+                      references={place.descriptionReferences}
+                    />
+                  </dd>
                 </div>
               )}
             </dl>

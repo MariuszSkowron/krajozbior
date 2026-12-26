@@ -590,6 +590,9 @@ function mapOutcome(
             ...(Object.keys(outcome.preview.photos ?? {}).length > 0
               ? { photoStates: outcome.preview.photos }
               : {}),
+            ...(outcome.preview.keptManualEditKeys === undefined
+              ? {}
+              : { keptManualEditKeys: outcome.preview.keptManualEditKeys }),
             orphanedKeys: outcome.preview.orphanedKeys,
             collectionLimitExceeded: outcome.preview.collectionLimitExceeded,
             ...(outcome.preview.extraRegions === undefined

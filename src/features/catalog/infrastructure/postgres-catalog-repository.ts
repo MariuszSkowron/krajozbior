@@ -40,6 +40,7 @@ import {
   MAX_PLACES_PER_COLLECTION,
   MAX_RELATED_COLLECTIONS,
 } from "../domain/limits";
+import { knownReferences, type DescriptionReference } from "../domain/description-reference";
 import { SEARCH_TIME_BUDGET_MS, normalizedSql, remainingBudgetMs } from "../domain/search";
 
 // Raw SQL on the transaction of the use case (user or guest context), so the
@@ -63,7 +64,21 @@ const placeColumns = `id, organization_id as "organizationId", name, description
   to_char(unavailable_until, 'YYYY-MM-DD') as "unavailableUntil",
   unavailable_reason as "unavailableReason", unavailable_message as "unavailableMessage",
   ${unavailableSetOnText("unavailable_set_at")} as "unavailableSetOn",
-  latitude, longitude, visit_radius_m as "visitRadiusM", version`;
+  latitude, longitude, visit_radius_m as "visitRadiusM", version,
+  description_references as "descriptionReferences"`;
+
+// Only acceptable entries leave the database (the CHECK does not look at every field).
+const withReferences = <T extends { descriptionReferences: unknown }>(
+  row: T,
+): Omit<T, "descriptionReferences"> & {
+  descriptionReferences: readonly DescriptionReference[];
+} => ({ ...row, descriptionReferences: knownReferences(row.descriptionReferences) });
+
+const firstPlace = (rows: readonly PlaceRow[]): PlaceRow | null => {
+  const row = first(rows);
+
+  return row === null ? null : withReferences(row);
+};
 
 // The last day of a closure as text, for a place `p`; compared with today in Poland by the caller.
 const unavailableUntilText = `to_char(p.unavailable_until, 'YYYY-MM-DD')`;
@@ -491,7 +506,7 @@ export const postgresCatalogRepository: CatalogRepository = {
   },
 
   async listCollectionPlaces(tx, collectionId) {
-    return tx.em.execute<CuratorPlaceItem[]>(
+    const rows = await tx.em.execute<CuratorPlaceItem[]>(
       `select p.id, p.organization_id as "organizationId", p.name, p.description, p.address,
               p.access_info as "accessInfo", p.access_restriction as "accessRestriction",
               p.event_exclusion as "eventExclusion",
@@ -500,13 +515,16 @@ export const postgresCatalogRepository: CatalogRepository = {
               p.unavailable_message as "unavailableMessage",
               ${unavailableSetOnText("p.unavailable_set_at")} as "unavailableSetOn",
               p.latitude, p.longitude,
-              p.visit_radius_m as "visitRadiusM", p.version, cp.position
+              p.visit_radius_m as "visitRadiusM", p.version,
+              p.description_references as "descriptionReferences", cp.position
          from public.collection_places cp
          join public.places p on p.id = cp.place_id
         where cp.collection_id = ? and app_org_permission(p.organization_id) = 'full_edit'
         order by cp.position`,
       [collectionId],
     );
+
+    return rows.map(withReferences);
   },
 
   async listPlacesOutsideCollection(tx, organizationId, collectionId) {
@@ -545,12 +563,12 @@ export const postgresCatalogRepository: CatalogRepository = {
     return rows.map((row) => row.position);
   },
 
-  async insertPlace(tx, organizationId, values) {
+  async insertPlace(tx, organizationId, values, references) {
     const rows = await tx.em.execute<PlaceRow[]>(
       `insert into public.places
          (organization_id, name, description, address, access_info, access_restriction,
-          event_exclusion, latitude, longitude, visit_radius_m)
-       values (?, ?, ?, ?, ?, ?, coalesce(?::text, 'none'), ?, ?, ?)
+          event_exclusion, latitude, longitude, visit_radius_m, description_references)
+       values (?, ?, ?, ?, ?, ?, coalesce(?::text, 'none'), ?, ?, ?, ?::jsonb)
        returning ${placeColumns}`,
       [
         organizationId,
@@ -564,14 +582,16 @@ export const postgresCatalogRepository: CatalogRepository = {
         values.latitude,
         values.longitude,
         values.visitRadiusM,
+        // The driver expands an array parameter into a list, so the value is sent as text.
+        JSON.stringify(references ?? []),
       ],
     );
 
-    return rows[0] as PlaceRow;
+    return withReferences(rows[0] as PlaceRow);
   },
 
   async findEditablePlace(tx, id) {
-    return first(
+    return firstPlace(
       await tx.em.execute<PlaceRow[]>(
         `select ${placeColumns}
            from public.places
@@ -602,7 +622,7 @@ export const postgresCatalogRepository: CatalogRepository = {
     );
   },
 
-  async updatePlace(tx, id, version, values, availability) {
+  async updatePlace(tx, id, version, values, availability, references) {
     // The closure columns are written only on a deliberate change: otherwise a plain edit (the
     // description, say) leaves them, expired or not, exactly as stored.
     const closure =
@@ -627,12 +647,13 @@ export const postgresCatalogRepository: CatalogRepository = {
     await tx.em.execute(`savepoint place_update`);
 
     try {
-      const row = first(
+      const row = firstPlace(
         await tx.em.execute<PlaceRow[]>(
           `update public.places
               set name = ?, description = ?, address = ?, access_info = ?,
                   access_restriction = ?, event_exclusion = coalesce(?::text, event_exclusion),
-                  latitude = ?, longitude = ?, visit_radius_m = ?${closure.sql},
+                  latitude = ?, longitude = ?, visit_radius_m = ?,
+                  description_references = coalesce(?::jsonb, description_references)${closure.sql},
                   version = version + 1, updated_at = now()
             where id = ? and version = ?
             returning ${placeColumns}`,
@@ -647,6 +668,7 @@ export const postgresCatalogRepository: CatalogRepository = {
             values.latitude,
             values.longitude,
             values.visitRadiusM,
+            references === undefined ? null : JSON.stringify(references),
             ...closure.params,
             id,
             version,
@@ -1105,6 +1127,7 @@ export const postgresCatalogRepository: CatalogRepository = {
     const place = first(
       await tx.em.execute<
         (Omit<PublishedPlace, "organization" | "collections" | "source" | "cover"> & {
+          descriptionReferences: unknown;
           organizationName: string;
           organizationSlug: string;
           attribution: string | null;
@@ -1113,6 +1136,7 @@ export const postgresCatalogRepository: CatalogRepository = {
         })[]
       >(
         `select p.id, p.name, p.description, p.address, p.access_info as "accessInfo",
+                p.description_references as "descriptionReferences",
                 p.access_restriction as "accessRestriction",
                 ${unavailableUntilText} as "unavailableUntil",
                 p.unavailable_reason as "unavailableReason",
@@ -1208,7 +1232,7 @@ export const postgresCatalogRepository: CatalogRepository = {
       place;
 
     return {
-      ...rest,
+      ...withReferences(rest),
       organization: { name: organizationName, slug: organizationSlug },
       collections,
       source: attribution === null ? null : { attribution, wikipediaUrl, wikidataQid },

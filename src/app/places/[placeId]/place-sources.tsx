@@ -5,7 +5,8 @@ import { wikidataUrl } from "@/features/catalog/domain/place-sources";
 
 import styles from "./place-sources.module.css";
 
-// Linia źródeł pod opisem miejsca (spec kolekcji właściciela, 5.7): podpis danych (wymóg licencji),
+// Linia „Dane” pod opisem miejsca (spec kolekcji właściciela, 5.7; D-79: etykieta „Dane”, bo
+// źródła opisu stoją osobno, pod samym opisem): podpis danych (wymóg licencji),
 // odnośnik do strony „Źródła danych” z licencjami, element Wikidanych i artykuł w Wikipedii.
 // Miejsce bez wpisu w źródłach nie ma tej sekcji (`source` to `null`). Poziom nagłówka zależy od
 // miejsca: `h2` na stronie miejsca, `h3` w panelu miejsca (jego tytuł jest już `h2`).
@@ -23,7 +24,7 @@ export function PlaceSources({
   return (
     <section className={styles.sources} aria-labelledby="zrodla-miejsca">
       <Heading id="zrodla-miejsca" className={styles.title}>
-        Źródła
+        Dane
       </Heading>
       <div className={styles.body}>
         <p>

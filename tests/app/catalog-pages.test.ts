@@ -130,6 +130,7 @@ const place = {
     },
   ],
   source: null,
+  descriptionReferences: [],
   cover: null,
 };
 
@@ -1236,6 +1237,80 @@ describe("public catalog pages", () => {
       expect(html).toContain(`aria-labelledby="${headingId}"`);
       expect(html).toMatch(new RegExp(`<strong[^>]*>${title}</strong>`));
       expect(html).toMatch(/nie wchodź|wejście bywa niebezpieczne lub zabronione/i);
+    });
+  });
+
+  describe("the description of a place page and its sources (D-79)", () => {
+    const render = async (value: Record<string, unknown>) => {
+      mocks.place.mockResolvedValue({ status: "ok", value: { ...place, ...value } });
+
+      return withoutJsonLd(
+        renderToStaticMarkup(
+          await placePage.default({ params: Promise.resolve({ placeId: next() }) }),
+        ),
+      ).replaceAll("\u00ad", "");
+    };
+    const references = [
+      { text: "Strona gminy", url: "https://example.org/a" },
+      { text: "Kronika zamku, s. 4" },
+      { text: "Chronik", url: "https://example.org/b", lang: "de" },
+      { text: "Liber", lang: "la" },
+    ];
+
+    it("shows one paragraph whole, without „Czytaj dalej”", async () => {
+      const html = await render({ description: "Jeden akapit.\nDalej ten sam." });
+
+      expect(html).toContain("<p>Jeden akapit.\nDalej ten sam.</p>");
+      expect(html).not.toContain("Czytaj dalej");
+    });
+
+    it("hides the next paragraphs under „Czytaj dalej” and takes the sources with them", async () => {
+      const html = await render({
+        description: "Pierwszy.\n\nDrugi.\n\nTrzeci.",
+        descriptionReferences: references,
+      });
+
+      expect(html).toMatch(
+        /<p>Pierwszy\.<\/p><details[^>]*><summary>Czytaj dalej<\/summary><p tabindex="-1">Drugi\.<\/p><p>Trzeci\.<\/p><details/,
+      );
+    });
+
+    it("lists the sources in the stored order, folded, with links and languages", async () => {
+      const html = await render({ description: "Jeden.", descriptionReferences: references });
+      const list = /<summary>Źródła opisu \(4\)<\/summary><ul>(.*?)<\/ul>/.exec(html)?.[1];
+
+      expect(list).toBe(
+        '<li><a href="https://example.org/a" rel="noopener noreferrer">Strona gminy</a></li>' +
+          "<li><span>Kronika zamku, s. 4</span></li>" +
+          '<li><a href="https://example.org/b" lang="de" hrefLang="de" rel="noopener noreferrer">Chronik</a> (po niemiecku)</li>' +
+          '<li><span lang="la">Liber</span> (po łacinie)</li>',
+      );
+      expect(html).not.toContain("<details open");
+    });
+
+    it("leaves no trace of the list without sources or without a description", async () => {
+      expect(await render({ description: "Jeden." })).not.toContain("Źródła opisu");
+      expect(await render({ description: "", descriptionReferences: references })).not.toContain(
+        "Źródła opisu",
+      );
+    });
+
+    it("keeps the soft hyphens out of the description for search engines", async () => {
+      mocks.place.mockResolvedValue({
+        status: "ok",
+        value: { ...place, description: "Niezwykła opowieść o krzyżackiej warowni." },
+      });
+
+      const html = renderToStaticMarkup(
+        await placePage.default({ params: Promise.resolve({ placeId: next() }) }),
+      );
+      const metadata = await placePage.generateMetadata({
+        params: Promise.resolve({ placeId: next() }),
+      });
+
+      expect(html).toContain("\u00ad");
+      expect(JSON.stringify(jsonLdOf(html))).not.toContain("\u00ad");
+      expect(JSON.stringify(metadata)).not.toContain("\u00ad");
     });
   });
 

@@ -55,6 +55,7 @@ export default async function PlaceEditorPage({
           id: place.id,
           name: place.name,
           description: place.description,
+          descriptionReferences: place.descriptionReferences,
           address: place.address,
           accessInfo: place.accessInfo,
           accessRestriction: place.accessRestriction,
