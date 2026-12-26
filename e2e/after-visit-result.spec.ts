@@ -115,21 +115,26 @@ async function confirmOnSite(page: Page) {
   await expect(button).toHaveCount(0, { timeout: 15_000 });
 }
 
-// The element lies whole in the window and above the pinned bar at the bottom (the page scrolls
-// smoothly, so the check waits for the end of the movement).
+// The element lies whole in the window and above the bar at the bottom: the pinned button or,
+// after a visit, the menu of a phone (the page scrolls smoothly, so the check waits for the end of
+// the movement).
 async function expectInWindowAboveBar(page: Page, element: Locator) {
   await expect
     .poll(
       async () => {
         const box = await element.boundingBox();
-        const bar = await page.locator("[data-pinned-action]").boundingBox();
+        const pinned = page.locator("[data-pinned-action]");
+        const bar = await (
+          (await pinned.count()) > 0 ? pinned : page.locator('nav[aria-label="Główna"]')
+        ).boundingBox();
         const height = page.viewportSize()!.height;
 
         if (box === null) {
           return "no box";
         }
 
-        const barTop = bar === null ? height : bar.y;
+        // On a computer the menu is at the side (from the top), not at the bottom.
+        const barTop = bar === null || bar.y < height / 2 ? height : bar.y;
 
         return box.y >= 0 && box.y + box.height <= barTop
           ? "visible"
@@ -388,12 +393,44 @@ test.describe("the result of a visit is visible", () => {
     await page.context().close();
   });
 
+  test("opened from an unsaved collection: its progress, the next place and the button that saves it", async ({
+    browser,
+  }) => {
+    // The second account: the specs of the first one use most of its limit of visit attempts.
+    const page = await signedInPage(browser, VIEWPORTS[0], EXPLORER_B);
+
+    await openBridge(page);
+    await confirmOnSite(page);
+
+    const goals = page.locator("section[aria-label]").filter({ has: page.locator("#co-dalej") });
+    const save = goals.getByRole("button", { name: "Zapisuję kolekcję" });
+
+    await expect(goals.getByRole("link", { name: "Zamek w Malborku" })).toBeVisible();
+    await expect(goals).toContainText("1 z 3 odkrytych");
+    await expect(goals).toContainText("Kolejny cel");
+    await expect(page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" })).toHaveCount(0);
+    await save.click();
+
+    // Saved: the collection is now one of "yours"; the button keeps its place and the focus.
+    const yours = page.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
+
+    await expect(yours.getByRole("button", { name: "Usuń z zapisanych" })).toBeFocused();
+    await expect(page.getByRole("link", { name: "Wybierz miejsce." })).toHaveAttribute(
+      "href",
+      `/collections/${DEMO_SLUG}#miejsca`,
+    );
+    await page.context().close();
+  });
+
   test("after a visit an unsaved collection is not in 'Twoje', it stays in 'Kolekcje z tym miejscem'", async ({
     browser,
   }) => {
     const page = await signedInPage(browser, VIEWPORTS[0]);
 
     await openBridge(page);
+    // The same place without a collection in the address.
+    await page.goto(new URL(page.url()).pathname);
+    await waitForHydration(page);
     await confirmOnSite(page);
 
     await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();

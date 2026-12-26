@@ -168,7 +168,7 @@ async function expectPlaceScreenIsVisited(page: Page) {
   if ((await photoState.count()) > 0) {
     await expect.soft(photoState).toHaveAttribute("data-state", "visited");
   }
-  await expect.soft(main.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
+  await expect.soft(main.getByText(/^Odwiedzone · /).first()).toBeVisible();
   await expect.soft(main.getByText("Do odkrycia")).toHaveCount(0);
   await expect.soft(progressText(main, 0)).toHaveCount(0);
   // „Co dalej” po wizycie podaje postęp głosem D-71: „1 z 3 odkrytych”, nie „1/3 odwiedzone”.
@@ -213,7 +213,7 @@ test.describe("golden path of a new explorer on a phone", () => {
     await openBridge(page);
 
     // Before the visit: the place is still to be discovered, with 0 of the collection.
-    await expect(page.getByRole("main").getByText("Odwiedzone", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("main").getByText(/^Odwiedzone( · |$)/)).toHaveCount(0);
     await expect(progressText(page.getByRole("main"), 0).first()).toBeAttached();
 
     await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();

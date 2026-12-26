@@ -61,18 +61,28 @@ export const postgresVisitRepository: VisitRepository = {
 
   async getMyVisitOfPlace(tx, placeId) {
     const rows = await tx.em.execute<
-      { kind: string; visitedOn: string | null; precision: string | null }[]
+      {
+        kind: string;
+        visitedAt: string | Date;
+        visitedOn: string | null;
+        precision: string | null;
+      }[]
     >(
-      `select kind, visited_on::text as "visitedOn", date_precision as precision
+      `select kind, visited_at as "visitedAt", visited_on::text as "visitedOn",
+              date_precision as precision
          from public.visits
         where user_id = app_current_user_id() and place_id = ?::uuid
         order by created_at desc, id`,
       [placeId],
     );
     const past = rows.find((row) => row.kind === "past");
+    const onSiteTimes = rows
+      .filter((row) => row.kind === "on_site")
+      .map((row) => new Date(row.visitedAt).getTime());
 
     return {
-      onSite: rows.some((row) => row.kind === "on_site"),
+      onSite: onSiteTimes.length > 0,
+      onSiteAt: onSiteTimes.length > 0 ? new Date(Math.min(...onSiteTimes)) : null,
       past:
         past === undefined
           ? null

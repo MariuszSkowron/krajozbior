@@ -325,7 +325,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
       ),
     ).toBe(true);
     expect(text).toContain("Kolejny cel jest blisko: Zamek w Gniewie");
-    expect(text).toContain("Odwiedzone");
+    expect(text).toContain("Odwiedzone · ");
     expect(
       flatten(root).some(
         (node) => (node.props as { href?: string })?.href === "/places/p2?kolekcja=mosty",
@@ -480,7 +480,7 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     expect(text).not.toContain("Kolejny cel");
   });
 
-  it("keeps the progress and the mark after a reload, without the one-time message", () => {
+  it("keeps the progress after a reload, without the one-time message and without a mark", () => {
     store.values = [{ kind: "idle" }];
 
     const root = VisitConfirmation({ placeId: "p1", initialWanted: false, visited: true, summary });
@@ -488,15 +488,81 @@ describe("VisitConfirmation after a visit (package 2)", () => {
 
     expect(text).not.toContain("jest w Twoim albumie");
     expect(text).toContain("Kolejny cel jest blisko: Zamek w Gniewie");
-    expect(text).toContain("Odwiedzone");
+    // The mark with the date stands above the photo or under the title (the page), only there.
+    expect(text).not.toContain("Odwiedzone");
   });
 
-  it("shows a visited place with nothing to continue without a list", () => {
+  it("keeps the save button of an offered collection after the page sees it saved", () => {
+    const offer = [{ ...summary[0]!, saveId: "c-mosty" }];
+    const buttons = (items: typeof summary) => {
+      store.cursor = 0;
+      store.refCursor = 0;
+
+      return flatten(
+        VisitConfirmation({ placeId: "p1", initialWanted: false, visited: true, summary: items }),
+      ).filter((node) => (node.type as { name?: string })?.name === "SaveCollectionButton");
+    };
     store.values = [{ kind: "idle" }];
 
-    const text = textOf(VisitConfirmation({ placeId: "p1", initialWanted: false, visited: true }));
+    expect(buttons(offer)).toHaveLength(1);
+    // The refresh after the save gives the same collection without the offer: the button, with its
+    // confirmation and focus, stays.
+    expect(buttons(summary)).toHaveLength(1);
+  });
 
-    expect(text).toBe("Odwiedzone");
+  it("does not offer the save again when the button is mounted anew after it", () => {
+    const offer = [{ ...summary[0]!, saveId: "c-mosty" }];
+    const savedProp = (state: Record<string, unknown>, items: typeof summary, past: string) => {
+      store.values[0] = state;
+      store.cursor = 0;
+      store.refCursor = 0;
+
+      return flatten(
+        VisitConfirmation({ placeId: "p1", initialWanted: false, past, summary: items }),
+      )
+        .filter((node) => (node.type as { name?: string })?.name === "SaveCollectionButton")
+        .map((node) => (node.props as { initialSaved?: boolean }).initialSaved);
+    };
+    const past = "Z przeszłości · 2018";
+
+    // A visit from the past: the collection is offered.
+    expect(savedProp({ kind: "idle" }, offer, past)).toEqual([false]);
+    // Saved, then confirmed on site: another branch of the layout, so a new button.
+    expect(savedProp({ kind: "recorded", collections: [] }, summary, past)).toEqual([true]);
+  });
+
+  it("shows nothing but the box for a visited place with nothing to continue", () => {
+    store.values = [{ kind: "idle" }];
+
+    expect(textOf(VisitConfirmation({ placeId: "p1", initialWanted: false, visited: true }))).toBe(
+      "",
+    );
+  });
+
+  it("does not take the place of the phone menu once the place is visited", () => {
+    const pinned = (props: { visited: boolean }, state: Record<string, unknown>) => {
+      store.values = [state];
+      store.cursor = 0;
+      store.refCursor = 0;
+
+      return flatten(VisitConfirmation({ placeId: "p1", initialWanted: false, ...props })).some(
+        (element) => (element.type as { name?: string })?.name === "PinnedAction",
+      );
+    };
+
+    expect(pinned({ visited: false }, { kind: "idle" })).toBe(true);
+    expect(pinned({ visited: true }, { kind: "idle" })).toBe(false);
+    expect(pinned({ visited: false }, { kind: "recorded", collections: [] })).toBe(false);
+  });
+
+  it("dates the visit with today in Poland until the page is read again", () => {
+    vi.useFakeTimers({ now: new Date("2026-11-30T23:30:00Z") });
+    store.values = [{ kind: "recorded", collections: [] }];
+
+    const text = textOf(VisitConfirmation({ placeId: "p1", initialWanted: false }));
+
+    vi.useRealTimers();
+    expect(text).toContain("Odwiedzone · 1\u00a0grudnia 2026");
   });
 
   it("keeps 'Chcę zobaczyć' only for a visited place that is still on the list", () => {

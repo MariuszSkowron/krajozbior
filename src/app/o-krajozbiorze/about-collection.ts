@@ -9,6 +9,7 @@ import { ABOUT_COLLECTION_SLUG } from "./about-collection-slug";
 
 export type AboutCollection = Readonly<{
   href: string;
+  slug: string;
   title: string;
   placeCount: number;
   cover: CollectionBanner;
@@ -28,7 +29,7 @@ export async function loadAboutCollection(): Promise<AboutCollection | null> {
 
     const { slug, title, placeCount, cover } = found.value;
 
-    return { href: `/collections/${slug}`, title, placeCount, cover };
+    return { href: `/collections/${slug}`, slug, title, placeCount, cover };
   } catch (error) {
     logReadFailure("About collection read", error);
 

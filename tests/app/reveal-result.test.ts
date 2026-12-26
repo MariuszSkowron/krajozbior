@@ -12,7 +12,8 @@ function setup(first: { top: number; bottom: number }, last: { top: number; bott
     scrollBy,
   });
   vi.stubGlobal("document", { documentElement: {} });
-  vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "80px" }));
+  // The padding of the page covers whichever bar is at the bottom: the pinned button or the menu.
+  vi.stubGlobal("getComputedStyle", () => ({ scrollPaddingBottom: "80px" }));
 
   const element = (rect: { top: number; bottom: number }) =>
     ({ getBoundingClientRect: () => rect }) as unknown as HTMLElement;

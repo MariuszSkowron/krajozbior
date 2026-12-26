@@ -31,7 +31,8 @@ export interface VisitRepository {
   hasVisitedPlace(tx: TransactionContext, placeId: string): Promise<boolean>;
   /**
    * The kind of the actor's visit of the place (own rows only): whether there is
-   * one confirmed on site, and the visit from the past with its date, if any.
+   * one confirmed on site and when the first of them was, and the visit from the past
+   * with its date, if any.
    */
   getMyVisitOfPlace(tx: TransactionContext, placeId: string): Promise<MyVisitOfPlace>;
   /** For each place of the collection the actor has visited: the kind (on site wins over past). */
@@ -63,6 +64,8 @@ export type VisitKind = (typeof VISIT_KINDS)[number];
 
 export type MyVisitOfPlace = Readonly<{
   onSite: boolean;
+  /** The moment of the FIRST visit on site (the discovery), or null without one. */
+  onSiteAt: Date | null;
   past: Readonly<{ precision: DatePrecision; visitedOn: string | null }> | null;
 }>;
 
