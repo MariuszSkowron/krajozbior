@@ -4,9 +4,35 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: `package.json` ma wersję 1.2.0, czyli wydanie wdrożone 22 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
+Stan formalny: `package.json` ma wersję 1.3.0, czyli wydanie wdrożone 26 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
 
 ## [Nieopublikowane]
+
+## [1.3.0] — 2026-12-26
+
+Wydanie wdrożone na serwer 26 grudnia 2026 roku. Nowa strona „O Krajozbiorze” mówi, czym jest serwis, skąd biorą się kolekcje i kto za nim stoi. Miejsce otwarte z kolekcji pokazuje tę kolekcję, także po założeniu konta.
+
+### Dodano
+
+- Strona „O Krajozbiorze” ze zdjęciem zamku, które prowadzi prosto do kolekcji. Odnośnik do niej jest w stopce każdej strony (#238).
+
+### Zmieniono
+
+- Stopka ma dwa wiersze: w pierwszym „O Krajozbiorze”, „Źródła danych” i kontakt, w drugim, mniejszym pismem, dokumenty i zgłoszenie naruszenia. Odnośniki wyglądają jak reszta nawigacji, bez podkreśleń (#241).
+- Strona „Źródła danych” i plik `llms.txt` podają dokładniej, co pochodzi z OpenStreetMap: mapa i położenie części miejsc (#238).
+- Gość, który w trakcie wydarzenia z kartą specjalną otworzy stronę kolekcji albo miejsca, widzi podpowiedź „Załóż konto, żeby od razu potwierdzić wizytę.” (#237).
+- Aktualność bez okładki ma w danych dla wyszukiwarek domyślny obraz serwisu (#237).
+
+### Naprawiono
+
+- Miejsce, które należy do kilku kolekcji, pokazuje tę, z której je otwarto, a nie pierwszą według alfabetu. Kolekcja zostaje też po zalogowaniu, założeniu konta i zgłoszeniu problemu z miejscem (#239).
+- Odświeżenie strony miejsca po wizycie potwierdzonej z ekranu Start nie uruchamia sprawdzania położenia drugi raz (#239).
+- Odwołane wydarzenie stoi na stronie miejsca pod ogłoszonymi (#237).
+
+### Dokumentacja
+
+- Instrukcje zgodne ze stanem po wydaniu 1.2.0 (#236).
+- README i materiały dla oceniających nie zapraszają już jury do panelu kuratora, bo konkurs się skończył (#241).
 
 ## [1.2.0] — 2026-12-22
 

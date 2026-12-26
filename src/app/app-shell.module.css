@@ -433,11 +433,38 @@
   list-style: none;
 }
 
+.footerRows {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+/* Wiersz o serwisie: mocniejszy, jak odnośniki w nagłówku. */
+.footerAbout {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-strong);
+}
+
+/* Dokumenty: ciszej i mniejszym pismem. */
+.footerDocuments {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+/*
+ * Odnośnik stopki to nawigacja, nie link w akapicie: rozpoznaje się go po położeniu, więc ma
+ * kolor swojego wiersza i bez podkreślenia (accessibility.md, „Linki w tekście”).
+ */
 .footerLink {
   display: inline-flex;
   align-items: center;
   min-height: var(--size-touch-min);
-  color: var(--color-text-accent);
+  color: inherit;
+  text-decoration-line: none;
+}
+
+.footerLink:hover {
+  color: var(--color-text-strong);
+  text-decoration-line: underline;
 }
 
 /*
