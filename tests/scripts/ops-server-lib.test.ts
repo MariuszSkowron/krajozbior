@@ -14,6 +14,8 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
+import { requestErrorLine } from "@/lib/request-error-log";
+
 // Starting Git Bash processes is slow on Windows under load (review F-K4, N3).
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -2134,13 +2136,24 @@ describe("hourly resource check: daily pool of sign-in codes (health-report.sh)"
 // Errors of the application have their own check at healthchecks.io: it sends an e-mail only when
 // the state changes, so in one common check a full disk would hide them and they would hide it.
 describe("hourly count of application errors (health-report.sh)", () => {
-  const CURL = 'printf \'%s\\n\' "$*" >>"$CURL_LOG"\n';
+  // Every argument in its own brackets, so a text split into words would show.
+  const CURL = 'printf \'[%s]\' "$@" >>"$CURL_LOG"\nprintf \'\\n\' >>"$CURL_LOG"\n';
   const HEALTH_URL = "https://hc.example/health";
   const ERRORS_URL = "https://hc.example/errors";
-  const requestError = (route: string) =>
-    JSON.stringify({ event: "app.request_error", name: "TypeError", route, type: "render" });
+  // The real line of the application: the script depends on its field names and their order.
+  const requestError = (routePath: string) =>
+    requestErrorLine(new TypeError("boom"), {
+      routerKind: "App Router",
+      routePath,
+      routeType: "render",
+      revalidateReason: undefined,
+    });
 
-  function runErrors(journal: string[], urls = [HEALTH_URL, ERRORS_URL]) {
+  function runErrors(
+    journal: string[],
+    urls = [HEALTH_URL, ERRORS_URL],
+    journalctl = 'cat "$JOURNAL_SAMPLE"\n',
+  ) {
     const box = sandbox(ENV_PRODUCTION.replace("https://krajozbior.example", ""));
     const sample = join(box.root, "journal.log");
     const curlLog = join(box.root, "curl.log");
@@ -2163,17 +2176,24 @@ describe("hourly count of application errors (health-report.sh)", () => {
         STUB_BIN: stubBin({
           df: "printf 'Use%%\\n 10%%\\n'\n",
           docker: "printf true\n",
-          journalctl: 'cat "$JOURNAL_SAMPLE"\n',
+          journalctl,
           curl: CURL,
         }),
       },
     });
     const calls = existsSync(curlLog) ? readFileSync(curlLog, "utf8") : "";
+    // The address is the last argument of curl.
+    const callsTo = (url: string) =>
+      calls.split("\n").filter((line) => {
+        const address = line.slice(1, -1).split("][").at(-1);
+
+        return address === url || address === `${url}/fail`;
+      });
 
     return {
       output: `${result.stdout}${result.stderr}`,
-      calls,
-      errorCalls: calls.split("\n").filter((line) => line.includes(ERRORS_URL)),
+      healthCalls: callsTo(HEALTH_URL),
+      errorCalls: callsTo(ERRORS_URL),
     };
   }
 
@@ -2190,7 +2210,7 @@ describe("hourly count of application errors (health-report.sh)", () => {
 
     expect(errorCalls).toHaveLength(1);
     expect(errorCalls[0]).toContain(`${ERRORS_URL}/fail`);
-    expect(errorCalls[0]).toContain("bledy aplikacji: 5");
+    expect(errorCalls[0]).toContain("[--data-raw][bledy aplikacji: 5 w ostatniej godzinie (");
     expect(errorCalls[0]).toContain("2x /places/[placeId]");
     expect(errorCalls[0]).toContain("1x Visit request");
     expect(errorCalls[0]).toContain("1x email.send_failed");
@@ -2213,11 +2233,10 @@ describe("hourly count of application errors (health-report.sh)", () => {
   });
 
   bashIt("keeps the errors out of the resource check", () => {
-    const { calls, output } = runErrors(Array(9).fill("Sign-in failed: Error"));
-    const health = calls.split("\n").filter((line) => line.includes(HEALTH_URL));
+    const { healthCalls, output } = runErrors(Array(9).fill("Sign-in failed: Error"));
 
-    expect(health).toHaveLength(1);
-    expect(health[0]).not.toContain("bledy aplikacji");
+    expect(healthCalls).toHaveLength(1);
+    expect(healthCalls[0]).not.toContain("bledy aplikacji");
     expect(output).not.toMatch(/ALARM: .*bledy/);
   });
 
@@ -2232,11 +2251,54 @@ describe("hourly count of application errors (health-report.sh)", () => {
     expect(errorCalls[0]).not.toMatch(/anna|secret|pwned/);
   });
 
-  bashIt("works without the address of the errors check", () => {
-    const { calls, output } = runErrors(Array(5).fill("Sign-in failed: Error"), [HEALTH_URL]);
+  bashIt("does not take the text of an error printed by Next.js for our own line", () => {
+    const { errorCalls } = runErrors([
+      ...Array(5).fill("Sign-in failed: Error"),
+      "Anna Nowak failed: cannot read the visit",
+      "Anna Nowak failed: Error: cannot read the visit",
+      "nowak_failed: cannot read the visit",
+    ]);
 
-    expect(calls).toContain(HEALTH_URL);
-    expect(calls).not.toContain("bledy aplikacji");
+    expect(errorCalls[0]).toContain("[bledy aplikacji: 5 w ostatniej godzinie (5x Sign-in)]");
+  });
+
+  bashIt("counts a thrown value that is not an error", () => {
+    const { errorCalls } = runErrors(Array(5).fill("Sign-out failed: unknown error"));
+
+    expect(errorCalls[0]).toContain("5x Sign-out");
+  });
+
+  bashIt("counts one failed e-mail once, though the application logs two events", () => {
+    const { errorCalls } = runErrors(
+      Array(4)
+        .fill([
+          `{"event":"email.brevo_failed","status":500}`,
+          `{"event":"email.send_failed","reason":"unavailable"}`,
+        ])
+        .flat(),
+    );
+
+    expect(errorCalls[0]).not.toContain("/fail");
+  });
+
+  bashIt("raises both alarms when the log cannot be read, instead of reporting no errors", () => {
+    const { healthCalls, errorCalls, output } = runErrors([], undefined, "exit 1\n");
+
+    expect(errorCalls).toHaveLength(1);
+    expect(errorCalls[0]).toContain("/fail");
+    expect(errorCalls[0]).toContain("nie moge odczytac dziennika aplikacji");
+    expect(healthCalls).toHaveLength(1);
+    expect(healthCalls[0]).toContain("/fail");
+    expect(output).toMatch(/ALARM: .*nie moge odczytac dziennika aplikacji/);
+  });
+
+  bashIt("works without the address of the errors check", () => {
+    const { healthCalls, errorCalls, output } = runErrors(Array(5).fill("Sign-in failed: Error"), [
+      HEALTH_URL,
+    ]);
+
+    expect(healthCalls).toHaveLength(1);
+    expect(errorCalls).toEqual([]);
     expect(output).toContain("ALARM BLEDOW");
   });
 

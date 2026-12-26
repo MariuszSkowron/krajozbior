@@ -16,8 +16,9 @@
 #   repo\        the clean clone itself, used by wdroz.ps1
 # Existing files are kept. Optional -HealthcheckBackupUrl / -HealthcheckRestoreUrl /
 # -HealthcheckHealthUrl / -HealthcheckErrorsUrl / -ImportDir append missing keys to an existing
-# serwer.conf (nothing is replaced). -OdswiezWdroz replaces wdroz.ps1 with the template of this clean clone (which must
-# be on merged main, checked below); the old copy stays as wdroz.ps1.poprzedni.
+# serwer.conf (nothing is replaced). -OdswiezWdroz replaces wdroz.ps1 with the template of this
+# clean clone (which must be on merged main, checked below); the old copy stays as
+# wdroz.ps1.poprzedni.
 # Every git call has the safe options of Get-SafeGitArgs. Nothing is printed except file names
 # and next steps.
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
