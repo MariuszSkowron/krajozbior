@@ -18,7 +18,7 @@ Wydanie wdrożone na serwer 26 grudnia 2026 roku. Nowa strona „O Krajozbiorze�
 
 ### Zmieniono
 
-- Stopka ma dwa wiersze: w pierwszym „O Krajozbiorze”, „Źródła danych” i kontakt, w drugim, mniejszym pismem, dokumenty i zgłoszenie naruszenia. Odnośniki wyglądają jak reszta nawigacji, bez podkreśleń (#240).
+- Stopka ma dwa wiersze: w pierwszym „O Krajozbiorze”, „Źródła danych” i kontakt, w drugim, mniejszym pismem, dokumenty i zgłoszenie naruszenia. Odnośniki wyglądają jak reszta nawigacji, bez podkreśleń (#241).
 - Strona „Źródła danych” i plik `llms.txt` podają dokładniej, co pochodzi z OpenStreetMap: mapa i położenie części miejsc (#238).
 - Gość, który w trakcie wydarzenia z kartą specjalną otworzy stronę kolekcji albo miejsca, widzi podpowiedź „Załóż konto, żeby od razu potwierdzić wizytę.” (#237).
 - Aktualność bez okładki ma w danych dla wyszukiwarek domyślny obraz serwisu (#237).
@@ -32,7 +32,7 @@ Wydanie wdrożone na serwer 26 grudnia 2026 roku. Nowa strona „O Krajozbiorze�
 ### Dokumentacja
 
 - Instrukcje zgodne ze stanem po wydaniu 1.2.0 (#236).
-- README i materiały dla oceniających nie zapraszają już jury do panelu kuratora, bo konkurs się skończył (#240).
+- README i materiały dla oceniających nie zapraszają już jury do panelu kuratora, bo konkurs się skończył (#241).
 
 ## [1.2.0] — 2026-12-22
 
