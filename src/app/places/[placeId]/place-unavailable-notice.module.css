@@ -1,40 +1,21 @@
 /*
- * Informacja o tymczasowym zamknięciu miejsca (D-57, R3): zwarta etykieta (pigułka) w stanie
- * ostrzegawczym, z nagłówkiem w środku i jednym zdaniem pod nią. Znaczenie niesie tekst, nie kolor.
- * Tylko tokeny z tokens.css.
+ * Informacja o tymczasowym zamknięciu miejsca (D-81): pogrubiony nagłówek z datą i powód zaraz po
+ * nim, w jednym akapicie, bez etykiety i bez koloru ostrzeżenia. Tylko tokeny z tokens.css.
  */
 .notice {
-  display: grid;
-  gap: var(--space-sm);
-  justify-items: start;
-  color: var(--color-text-primary);
-}
-
-.notice p {
-  margin: 0;
   max-width: 40rem;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
-.pill {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-md);
-  background: var(--color-feedback-warning-bg);
-  border-radius: var(--radius-pill);
-  color: var(--color-feedback-warning);
-  font-family: var(--font-family-mono);
-  font-size: var(--font-size-xs);
-  letter-spacing: var(--font-tracking-label);
-  text-transform: uppercase;
-}
-
-.title {
+.notice h2,
+.notice p {
+  display: inline;
   margin: 0;
   font: inherit;
   letter-spacing: inherit;
-  text-transform: inherit;
+}
+
+.notice h2 {
+  font-weight: var(--font-weight-strong);
 }

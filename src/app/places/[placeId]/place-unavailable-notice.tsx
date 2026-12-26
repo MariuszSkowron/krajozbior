@@ -37,14 +37,12 @@ export function PlaceUnavailableNotice({
       aria-labelledby={headingId}
       data-testid="place-unavailable-notice"
     >
-      <div className={styles.pill}>
-        <h2 id={headingId} className={styles.title}>
-          Tymczasowo zamknięte do <time dateTime={closed}>{formatUnavailableDay(closed)}</time>
-        </h2>
-      </div>
+      <h2 id={headingId}>
+        Tymczasowo zamknięte do <time dateTime={closed}>{formatUnavailableDay(closed)}</time>.
+      </h2>{" "}
       <p>
         {/* „Inny powód” nic nie mówi odkrywcy: przy nim stoi sam komunikat. */}
-        {reason === "other" ? null : <strong>{UNAVAILABLE_REASON_LABELS[reason]}. </strong>}
+        {reason === "other" ? null : `${UNAVAILABLE_REASON_LABELS[reason]}. `}
         {message}
       </p>
     </section>

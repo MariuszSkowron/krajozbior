@@ -25,6 +25,12 @@ describe("PlaceUnavailableNotice", () => {
     expect(html).toContain("aria-labelledby=");
   });
 
+  it("is a heading and a sentence, without a coloured label (D-81)", () => {
+    expect(render()).toMatch(
+      /^<section [^>]*><h2 id="[^"]+">Tymczasowo zamknięte do <time[^>]*>15 marca 2027<\/time>\.<\/h2> <p>Remont lub prace\. Trwa remont dachu wieży\.<\/p><\/section>$/,
+    );
+  });
+
   it("gives the reason and the message of the curator", () => {
     const html = render();
 
