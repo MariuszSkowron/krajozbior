@@ -1,0 +1,4 @@
+/* Tylko na czas odczytania zaznaczenia przy kopiowaniu: tekst ma swoje litery, nie te z ekranu. */
+.ownLetters * {
+  text-transform: none !important;
+}

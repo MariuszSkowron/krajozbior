@@ -52,6 +52,65 @@ function errorsOf(content: string, profile?: ImportProfile): readonly ImportFile
 const has = (errors: readonly ImportFileError[], line: number | null, path: string, code: string) =>
   errors.some((error) => error.line === line && error.path === path && error.code === code);
 
+describe("sources of a description (description.references, D-79)", () => {
+  const page = { text: "Strona gminy", url: "https://example.org/a", lang: "de" };
+  const withReferences = (value: unknown, base = fullFile) =>
+    edited((items) => {
+      items[4]!.description = { ...items[4]!.description, references: value };
+    }, base);
+
+  it("leaves the field unnamed when the record has none", () => {
+    const result = parseImportFile(fullFile);
+
+    expect(result.ok && result.places.map((item) => "references" in item)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("accepts the list in both profiles, with trimmed texts", () => {
+    for (const profile of ["full", "public"] as const) {
+      const base = profile === "full" ? fullFile : publicFile;
+      const result = parseImportFile(withReferences([page, { text: "  Kronika, s. 4 " }], base), {
+        profile,
+      });
+
+      expect(result.ok && result.places[1]?.references).toEqual([page, { text: "Kronika, s. 4" }]);
+    }
+  });
+
+  it("empties the list of an empty description", () => {
+    const result = parseImportFile(
+      edited((items) => {
+        items[4]!.description = { ...items[4]!.description, text: "", references: [page] };
+      }),
+    );
+
+    expect(result.ok && result.places[1]?.references).toEqual([]);
+  });
+
+  it.each([
+    [[{ text: "" }], "description.references[0].text", "bad_value"],
+    [[page, { text: "a\nb" }], "description.references[1].text", "bad_value"],
+    [[{ text: "a", url: "http://example.org" }], "description.references[0].url", "bad_url"],
+    [[{ text: "a", url: " https://example.org" }], "description.references[0].url", "bad_url"],
+    [[{ text: "a", lang: "pl" }], "description.references[0].lang", "bad_value"],
+    [[{ text: "a", author: "x" }], "description.references[0]", "unknown_field"],
+    [[page, page], "description.references", "duplicate"],
+    [
+      Array.from({ length: 11 }, (_, index) => ({ text: `Z ${index}` })),
+      "description.references",
+      "length_or_range",
+    ],
+  ])("refuses the file for %j with the line and the path", (value, path, code) => {
+    const errors = errorsOf(withReferences(value));
+
+    expect(has(errors, 5, path as string, code as string)).toBe(true);
+    expect(JSON.stringify(errors)).not.toContain("example.org");
+  });
+});
+
 describe("access restriction of a place (E1-S11)", () => {
   const withRestriction = (value: unknown) =>
     edited((items) => {

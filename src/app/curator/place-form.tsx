@@ -12,6 +12,7 @@ import {
   type StoredUnavailability,
   type UnavailableReason,
 } from "@/features/catalog/domain/place-availability";
+import type { DescriptionReference } from "@/features/catalog/domain/description-reference";
 import {
   ACCESS_RESTRICTIONS,
   EVENT_EXCLUSIONS,
@@ -29,6 +30,7 @@ import {
 import { searchAddress } from "./address-search";
 import { callApi } from "./curator-api";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
+import { DescriptionReferencesField } from "./description-references-field";
 import styles from "./curator.module.css";
 import { fieldHint, parseNumberField, withHints } from "./failure-message";
 import {
@@ -87,6 +89,7 @@ type PlaceFormProps = Readonly<
         unavailableReason: UnavailableReason | null;
         unavailableMessage: string | null;
         unavailableSetOn: string | null;
+        descriptionReferences: readonly DescriptionReference[];
       };
     }
 >;
@@ -94,6 +97,7 @@ type PlaceFormProps = Readonly<
 const FIELDS = {
   name: ["place-name", "Nazwa"],
   description: ["place-description", "Opis"],
+  removedDescriptionReferences: ["place-references", "Źródła opisu"],
   address: ["place-address", "Adres"],
   accessInfo: ["place-access", "Dostęp"],
   accessRestriction: ["place-access-restriction", "Wejście na teren"],
@@ -176,7 +180,13 @@ function PlaceFields({
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState<SearchState>({ kind: "idle" });
   const [focusToken, setFocusToken] = useState(0);
+  const [removedReferences, setRemovedReferences] = useState<ReadonlySet<number>>(new Set());
+  // What "Opis" holds, only for the sentences above the sources (the field itself is uncontrolled).
+  const [descriptionText, setDescriptionText] = useState(stored?.description ?? "");
+  const descriptionChanged =
+    descriptionText.replace(/\r\n?/g, "\n").trim() !== (stored?.description ?? "");
   const { setDirty } = useUnsavedChanges();
+  const references = stored?.descriptionReferences ?? [];
   const showMapButton = useRef<HTMLButtonElement>(null);
   const missingNotice = useRef<HTMLParagraphElement>(null);
   const mapHolder = useRef<HTMLDivElement>(null);
@@ -359,6 +369,10 @@ function PlaceFields({
       version: props.place.version,
       ...values,
       ...(clearing ? CLEAR_STATE_BODY : draftBody(draft, wasActive)),
+      // Only the positions to remove, counted in the list of this version (never the list itself).
+      ...(removedReferences.size === 0
+        ? {}
+        : { removedDescriptionReferences: [...removedReferences].sort((a, b) => a - b) }),
     });
 
     if (result.ok) {
@@ -369,6 +383,20 @@ function PlaceFields({
       setPending(false);
       onFeedback(failed(withHints(result.failure, sentValues)));
     }
+  }
+
+  // A click on a button raises no change of the form, so the unsaved state is set here.
+  function toggleReference(position: number) {
+    setDirty(true);
+    setRemovedReferences((current) => {
+      const next = new Set(current);
+
+      if (!next.delete(position)) {
+        next.add(position);
+      }
+
+      return next;
+    });
   }
 
   // "Miejsce znów otwarte" saves the whole form (nothing typed is lost) with the closure taken
@@ -415,7 +443,7 @@ function PlaceFields({
       <Field
         id={FIELDS.description[0]}
         label="Opis"
-        help={`Do ${PLACE_DESCRIPTION_MAX_LENGTH} znaków.`}
+        help={`Do ${PLACE_DESCRIPTION_MAX_LENGTH} znaków. Pusty wiersz zaczyna nowy akapit. Odkrywca najpierw widzi pierwszy, a resztę po dotknięciu „Czytaj dalej”.`}
         invalidHint={hint("description")}
       >
         {(aria) => (
@@ -424,9 +452,20 @@ function PlaceFields({
             name="description"
             rows={5}
             defaultValue={stored?.description ?? ""}
+            onChange={(event) => setDescriptionText(event.target.value)}
           />
         )}
       </Field>
+      {references.length === 0 ? null : (
+        <DescriptionReferencesField
+          id={FIELDS.removedDescriptionReferences[0]}
+          references={references}
+          removed={removedReferences}
+          onToggle={toggleReference}
+          descriptionChanged={descriptionChanged}
+          descriptionEmpty={descriptionText.trim() === ""}
+        />
+      )}
       <div className={styles.row}>
         <Field
           id={FIELDS.address[0]}
