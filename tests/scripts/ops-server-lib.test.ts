@@ -2131,6 +2131,131 @@ describe("hourly resource check: daily pool of sign-in codes (health-report.sh)"
   });
 });
 
+// Errors of the application have their own check at healthchecks.io: it sends an e-mail only when
+// the state changes, so in one common check a full disk would hide them and they would hide it.
+describe("hourly count of application errors (health-report.sh)", () => {
+  const CURL = 'printf \'%s\\n\' "$*" >>"$CURL_LOG"\n';
+  const HEALTH_URL = "https://hc.example/health";
+  const ERRORS_URL = "https://hc.example/errors";
+  const requestError = (route: string) =>
+    JSON.stringify({ event: "app.request_error", name: "TypeError", route, type: "render" });
+
+  function runErrors(journal: string[], urls = [HEALTH_URL, ERRORS_URL]) {
+    const box = sandbox(ENV_PRODUCTION.replace("https://krajozbior.example", ""));
+    const sample = join(box.root, "journal.log");
+    const curlLog = join(box.root, "curl.log");
+    const [health, errors] = urls;
+
+    writeFileSync(sample, `${journal.join("\n")}\n`);
+    writeFileSync(
+      join(box.root, "healthchecks.env"),
+      `HC_HEALTH_URL=${health}\n${errors ? `HC_ERRORS_URL=${errors}\n` : ""}`,
+    );
+    const result = spawnSync(bash ?? "bash", ["-c", `${WITH_STUBS} bash "$KZ_REPORT"`], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        KZ_REPORT: join(SERVER_DIR, "health-report.sh").replaceAll("\\", "/"),
+        JOURNAL_SAMPLE: sample,
+        CURL_LOG: curlLog.replaceAll("\\", "/"),
+        STUB_BIN: stubBin({
+          df: "printf 'Use%%\\n 10%%\\n'\n",
+          docker: "printf true\n",
+          journalctl: 'cat "$JOURNAL_SAMPLE"\n',
+          curl: CURL,
+        }),
+      },
+    });
+    const calls = existsSync(curlLog) ? readFileSync(curlLog, "utf8") : "";
+
+    return {
+      output: `${result.stdout}${result.stderr}`,
+      calls,
+      errorCalls: calls.split("\n").filter((line) => line.includes(ERRORS_URL)),
+    };
+  }
+
+  bashIt("sends a failure with the count and the places at 5 errors in the window", () => {
+    const { errorCalls, output } = runErrors([
+      requestError("/places/[placeId]"),
+      requestError("/places/[placeId]"),
+      "Visit request failed: TypeError",
+      `{"event":"email.send_failed","reason":"network"}`,
+      "card_grant_failed: the card function reported an error, the visit is saved",
+      `{"event":"account.deleted"}`,
+      "ready in 200ms",
+    ]);
+
+    expect(errorCalls).toHaveLength(1);
+    expect(errorCalls[0]).toContain(`${ERRORS_URL}/fail`);
+    expect(errorCalls[0]).toContain("bledy aplikacji: 5");
+    expect(errorCalls[0]).toContain("2x /places/[placeId]");
+    expect(errorCalls[0]).toContain("1x Visit request");
+    expect(errorCalls[0]).toContain("1x email.send_failed");
+    expect(errorCalls[0]).toContain("1x card_grant_failed");
+    expect(output).toContain("ALARM BLEDOW");
+  });
+
+  bashIt("sends a success below 5 errors", () => {
+    const { errorCalls } = runErrors(Array(4).fill("Sign-in failed: Error"));
+
+    expect(errorCalls).toHaveLength(1);
+    expect(errorCalls[0]).not.toContain("/fail");
+  });
+
+  bashIt("sends a success when the log is empty", () => {
+    const { errorCalls } = runErrors([]);
+
+    expect(errorCalls).toHaveLength(1);
+    expect(errorCalls[0]).not.toContain("/fail");
+  });
+
+  bashIt("keeps the errors out of the resource check", () => {
+    const { calls, output } = runErrors(Array(9).fill("Sign-in failed: Error"));
+    const health = calls.split("\n").filter((line) => line.includes(HEALTH_URL));
+
+    expect(health).toHaveLength(1);
+    expect(health[0]).not.toContain("bledy aplikacji");
+    expect(output).not.toMatch(/ALARM: .*bledy/);
+  });
+
+  bashIt("sends only names from our own log lines, never the rest of a line", () => {
+    const { errorCalls } = runErrors([
+      ...Array(5).fill("Sign-in failed: Error"),
+      "anna@example.com failed: secret",
+      `{"event":"app.request_error","name":"Error","route":"/x;$(touch pwned)","type":"render"}`,
+    ]);
+
+    expect(errorCalls[0]).toContain("5x Sign-in");
+    expect(errorCalls[0]).not.toMatch(/anna|secret|pwned/);
+  });
+
+  bashIt("works without the address of the errors check", () => {
+    const { calls, output } = runErrors(Array(5).fill("Sign-in failed: Error"), [HEALTH_URL]);
+
+    expect(calls).toContain(HEALTH_URL);
+    expect(calls).not.toContain("bledy aplikacji");
+    expect(output).toContain("ALARM BLEDOW");
+  });
+
+  bashIt("kz_write_healthchecks_env writes the address of the errors check", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const result = runLib("kz_write_healthchecks_env", {
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      KZ_HC_HEALTH: HEALTH_URL,
+      KZ_HC_ERRORS: ERRORS_URL,
+    });
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(readFileSync(join(box.root, "healthchecks.env"), "utf8")).toBe(
+      `HC_HEALTH_URL=${HEALTH_URL}\nHC_ERRORS_URL=${ERRORS_URL}\n`,
+    );
+  });
+});
+
 describe("daily e-mail about new reports (report-digest.sh and its timer)", () => {
   const DOCKER_LOG =
     'printf \'%s\\n\' "$*" >>"$DOCKER_LOG"\ncp "$KRAJOZBIOR_OPS_ENV_FILE" "$ENV_COPY"\n';

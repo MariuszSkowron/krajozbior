@@ -1,3 +1,14 @@
+import type { Instrumentation } from "next";
+
+import { requestErrorLine } from "./lib/request-error-log";
+
+// Called by Next.js for every server error that no code caught. The hourly check on the server
+// counts these lines and tells the owner by e-mail (docs/deployment.md). The request itself is
+// ignored on purpose: its address and headers can hold personal data.
+export const onRequestError: Instrumentation.onRequestError = (error, _request, context) => {
+  console.error(requestErrorLine(error, context));
+};
+
 // Called once when a Next.js server starts, before it serves requests; never
 // during `next build`. A production server with a missing or wrong setting
 // (above all the e-mail transport and the Brevo key) ends its process here with

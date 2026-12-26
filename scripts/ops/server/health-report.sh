@@ -6,10 +6,14 @@
 # (`email.brevo_rejected`), the daily pool of sign-in codes reached 80% or 100%
 # (`auth.otp_global_limit_*`, `auth.otp_accounts_limit_*`, `auth.otp_new_account_limit_*`) or codes
 # were skipped because a pool was full (`auth.otp_send_skipped`), or the newest backup is older
-# than 26 hours. Prints only counts and names. Keep this file ASCII-only.
+# than 26 hours. Errors of the application go to a separate check (HC_ERRORS_URL, below).
+# Prints only counts and names. Keep this file ASCII-only.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
+
+# So many errors of the application in one window raise the alarm.
+: "${KZ_APP_ERRORS_LIMIT:=5}"
 
 problems=()
 
@@ -66,6 +70,28 @@ otp_new_alarms="$(otp_count 'auth\.otp_new_account_limit_')"
 [ "${otp_new_alarms:-0}" -eq 0 ] || problems+=("pula kodow dla nowych adresow wyczerpana w co najmniej 80% (alarm $otp_new_alarms razy w ostatniej godzinie)")
 otp_skipped="$(otp_count '"event":"auth\.otp_send_skipped","pool":"(accounts|new|new_ip)"')"
 [ "${otp_skipped:-0}" -eq 0 ] || problems+=("pominieto wysylke kodu logowania $otp_skipped razy w ostatniej godzinie (pelna pula albo limit nowych adresow z jednego IP)")
+
+# Errors of the application in the same 65 minutes, with their own check: healthchecks.io sends an
+# e-mail only when the state changes, so in the common check a full disk would hide them (and they
+# would hide it). One line of output per error, only its place: the route pattern of an uncaught
+# error (src/lib/request-error-log.ts), the name of an event ending with _failed, the context of
+# "<context> failed: <class>" (src/lib/log-failure.ts). A line that does not match is not counted,
+# and nothing else from a line leaves the server.
+app_errors="$(printf '%s\n' "$otp_log" | sed -nE \
+  -e 's#^\{"event":"app\.request_error",.*"route":"([][A-Za-z0-9/_.()@-]+)".*$#\1#p' -e t \
+  -e 's#^\{"event":"(app\.request_error|[a-z_.]+_failed)".*$#\1#p' -e t \
+  -e 's#^([A-Za-z][A-Za-z ()._-]{0,60}) failed: .*$#\1#p' -e t \
+  -e 's#^([a-z_]+_failed): .*$#\1#p')"
+app_errors_count="$(printf '%s' "$app_errors" | grep -c . || true)"
+if [ "${app_errors_count:-0}" -ge "$KZ_APP_ERRORS_LIMIT" ]; then
+  app_errors_text="bledy aplikacji: $app_errors_count w ostatniej godzinie ($(printf '%s\n' "$app_errors" |
+    sort | uniq -c | sort -rn |
+    awk 'NR <= 5 {n = $1; sub(/^ *[0-9]+ /, ""); printf "%s%sx %s", (NR > 1 ? ", " : ""), n, $0}'))"
+  kz_step "ALARM BLEDOW: $app_errors_text"
+  kz_ping HC_ERRORS_URL fail "$app_errors_text"
+else
+  kz_ping HC_ERRORS_URL
+fi
 
 if [ "${#problems[@]}" -eq 0 ]; then
   kz_step "zasoby w porzadku (dysk ${used}%, pamiec wolna ${mem}%)"
