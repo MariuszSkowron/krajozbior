@@ -719,8 +719,12 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
     '  "stop proxy" | "kill proxy") [ "$STOP_OK" = 1 ] || return 1; rm -f "$KZ_RUN/caddy" ;;',
     "esac; }",
     'kz_http_code() { if [ ! -f "$KZ_RUN/caddy" ]; then echo 000; elif [ -f "$KZ_RUN/seen" ]; then case "$1" in /api/health) echo "$APP" ;; *) echo 401 ;; esac; else echo "$APP"; fi; }',
-    'mode() { local s=0; ( set -e; "kz_mode_$1" ) || s=$?; echo "== $1: code $s, home $(kz_http_code /)"; }',
-    "GATE_SEEN=1 STOP_OK=1 APP=200; export HASH_OK=1",
+    // A disk in the read-only mode: the mark of the opening cannot be removed.
+    'rm() { if [ "$RM_OK" != 1 ]; then case "$*" in *state/opened*) return 1 ;; esac; fi; command rm "$@"; }',
+    // No `|| s=$?` after the subshell: bash would switch `set -e` off inside it, and the server
+    // runs with `set -e`.
+    'mode() { local s; ( set -e; "kz_mode_$1" ); s=$?; echo "== $1: code $s, home $(kz_http_code /)"; }',
+    "GATE_SEEN=1 STOP_OK=1 RM_OK=1 APP=200; export HASH_OK=1",
     initialized,
     'rm -f "$KZ_GATE_DIR/gate.caddy"; kz_state_set opened x; : >"$KZ_RUN/caddy"',
     `printf '    image: caddy:2\\n    image: \${KRAJOZBIOR_OPS_ENV_FILE}\\n' >"$KZ_SRC/deploy/compose.yaml"`,
@@ -836,6 +840,64 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
 
     expect(result.states.at(-1), result.stdout).toBe("after: home 401");
     expect(result.opened).toBe(false);
+  });
+
+  bashIt("emergency: a failed opening puts the password back also when nobody reads it", () => {
+    const result = emergency(
+      'mode zamknij; APP=500; (mode otworz) | true; echo "== after: home $(kz_http_code /)"',
+    );
+
+    expect(result.states.at(-1), result.stdout).toBe("after: home 401");
+    expect(result.gate).toBe(true);
+  });
+
+  bashIt("emergency: the closing goes on when the mark of the opening cannot be removed", () => {
+    const closed = emergency("RM_OK=0; mode zamknij");
+
+    expect(closed.states.at(-1), closed.stdout).toBe("zamknij: code 0, home 401");
+    expect(closed.stdout).toContain("nie udalo sie usunac znacznika otwarcia");
+
+    const off = emergency("RM_OK=0; HASH_OK=0; mode zamknij");
+
+    expect(off.states.at(-1), off.stdout).toBe("zamknij: code 4, home 000");
+  });
+
+  bashIt("emergency: a failed deployment never stops Caddy of an open service", () => {
+    const result = emergency("APP=500; mode commit");
+
+    expect(result.states.at(-1), result.stdout).toBe("commit: code 1, home 500");
+    expect(result.opened).toBe(true);
+  });
+
+  bashIt("commit: an empty gate file is not a gate", () => {
+    const result = runMode("commit", {}, `${initialized}; : >"$KZ_GATE_DIR/gate.caddy"`);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("brak bramki hasla");
+  });
+
+  // -WylogujWszystkich: the query itself runs on a real database in
+  // tests/integration/ops-sign-out-everyone.test.ts.
+  const psqlAnswers = (answer: string) =>
+    `${initialized}; kz_compose() { echo "compose $*" >&2; ${answer}; }`;
+
+  bashIt("wyloguj: ends every session with one query and reports only numbers", () => {
+    const result = runMode("wyloguj", {}, psqlAnswers('case "$*" in *psql*) echo "12|3" ;; esac'));
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("zakonczone sesje: 12, uniewaznione kody logowania: 3");
+    expect(result.stdout).toContain("GOTOWE: wszyscy wylogowani");
+  });
+
+  bashIt("wyloguj: never says it is done when the database did not confirm it", () => {
+    for (const answer of ["echo 'user=jan@example.com'; return 1", "echo ''", "echo '12'"]) {
+      const result = runMode("wyloguj", {}, psqlAnswers(answer));
+
+      expect(result.status, answer).toBe(1);
+      expect(result.stdout, answer).toContain("powtorz polecenie");
+      expect(result.stdout, answer).not.toContain("GOTOWE");
+      expect(result.stdout, answer).not.toContain("jan@example.com");
+    }
   });
 
   bashIt("a time limit stops a hung docker (KZ_TIMEOUT)", () => {

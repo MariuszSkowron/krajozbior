@@ -9,6 +9,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -1845,8 +1846,9 @@ describe("mode zamknij: the password gate put back in an emergency", () => {
 
   // wdroz.ps1 starts `powershell`, so the whole way runs only on Windows, where the owner uses it.
   it.skipIf(process.platform !== "win32" || powershell !== "powershell.exe")(
-    "closes also when GitHub does not answer, with the main fetched before; other modes stop",
-    () => {
+    "emergency modes work when GitHub does not answer, with the main fetched before; others stop",
+    { timeout: 120_000 },
+    async () => {
       const box = mkdtempSync(join(tmpdir(), "krajozbior-wdroz-"));
       const upstream = join(box, "upstream");
       const git = (...argv: string[]) =>
@@ -1879,7 +1881,7 @@ describe("mode zamknij: the password gate put back in an emergency", () => {
         const result = spawnSync(
           "powershell.exe",
           ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(box, "wdroz.ps1"), mode],
-          { encoding: "utf8" },
+          { encoding: "utf8", timeout: 60_000 },
         );
 
         return { status: result.status, text: `${result.stdout}${result.stderr}` };
@@ -1892,6 +1894,24 @@ describe("mode zamknij: the password gate put back in an emergency", () => {
       expect(closing.status).toBe(0);
       expect(opening.status).not.toBe(0);
       expect(opening.text).not.toContain("DEPLOY");
+
+      // A server that takes the connection and never answers (git has no time limit of its own).
+      const silent = createServer();
+
+      await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+      try {
+        const { port } = silent.address() as AddressInfo;
+
+        git("-C", join(box, "repo"), "remote", "set-url", "origin", `http://127.0.0.1:${port}/x`);
+
+        const signingOut = run("-WylogujWszystkich");
+
+        expect(signingOut.text).toContain("GitHub nie odpowiada");
+        expect(signingOut.text).toContain("DEPLOY wyloguj");
+        expect(signingOut.status).toBe(0);
+      } finally {
+        silent.close();
+      }
     },
   );
 
@@ -1904,5 +1924,31 @@ describe("mode zamknij: the password gate put back in an emergency", () => {
   psIt("works only on the server, as deploy", () => {
     expect(ps(`Assert-DeployTarget 'showcase' 'zamknij' '' ''`).stderr).toContain("wymaga serwera");
     expect(psJson<string>("Get-RemoteUser 'zamknij'")).toBe("deploy");
+  });
+});
+
+describe("mode wyloguj: everybody signs in again", () => {
+  const deploy = withoutComments(readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8"));
+  const starter = withoutComments(readFileSync(join(OPS_DIR, "wdroz.template.ps1"), "utf8"));
+
+  it("asks first and needs no password vault", () => {
+    const start = deploy.indexOf("  'wyloguj' {");
+    const mode = deploy.slice(start, deploy.indexOf("\n  }", start));
+
+    expect(start).toBeGreaterThan(0);
+    expect(mode).toContain("if (-not (Read-YesNo 'Wylogowac wszystkich')) { throw");
+    expect(mode).not.toMatch(/Open-Vault|Add-Secret|\$plain\./);
+    expect(deploy).toMatch(/ValidateSet\([^)]*'wyloguj'/);
+  });
+
+  it("wdroz.ps1 has the switch, in the list of modes and in the hint", () => {
+    expect(starter).toContain("[switch]$WylogujWszystkich");
+    expect(starter).toContain("if ($WylogujWszystkich) { $modes += 'wyloguj' }");
+    expect(starter).toMatch(/Podaj -Commit <sha> albo tryb \([^)]*-WylogujWszystkich/);
+  });
+
+  psIt("works only on the server, as deploy", () => {
+    expect(ps(`Assert-DeployTarget 'showcase' 'wyloguj' '' ''`).stderr).toContain("wymaga serwera");
+    expect(psJson<string>("Get-RemoteUser 'wyloguj'")).toBe("deploy");
   });
 });

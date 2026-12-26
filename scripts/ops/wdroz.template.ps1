@@ -15,6 +15,7 @@
 #   ... wdroz.ps1 -Initial [-Commit <sha>]       first deployment
 #   ... wdroz.ps1 -Admin | -Diagnoza | -Otworz | -OdtworzKopie
 #   ... wdroz.ps1 -Zamknij     emergency: the whole site asks for a password again (-Otworz opens it)
+#   ... wdroz.ps1 -WylogujWszystkich   emergency: ends all sessions, everybody signs in again
 #   ... wdroz.ps1 -Import <full path of a *-public.ndjson file> [-OrgSlug <slug>] [-Publikuj]
 #       -Publikuj (D-68): the preview lists the collections with "publish": true, and after
 #       "tak" they are published together with the load (without it: drafts only)
@@ -38,6 +39,7 @@ param(
   [switch]$Diagnoza,
   [switch]$Otworz,
   [switch]$Zamknij,
+  [switch]$WylogujWszystkich,
   [switch]$OdtworzKopie,
   [string]$Aktualnosci = '',
   [string]$Import = '',
@@ -62,6 +64,7 @@ if ($Admin) { $modes += 'admin' }
 if ($Diagnoza) { $modes += 'diagnoza' }
 if ($Otworz) { $modes += 'otworz' }
 if ($Zamknij) { $modes += 'zamknij' }
+if ($WylogujWszystkich) { $modes += 'wyloguj' }
 if ($OdtworzKopie) { $modes += 'odtworz' }
 if ($Aktualnosci -ne '') { $modes += 'aktualnosci' }
 if ($Import -ne '') { $modes += 'import' }
@@ -76,7 +79,7 @@ if (($Limit -ne 0 -or $PonowBledy -or $OdtworzBrakujace -or $PrzeliczOg) -and -n
 }
 if ($Limit -ne 0 -and ($Limit -lt 1 -or $Limit -gt 5000)) { throw '-Limit musi byc liczba od 1 do 5000.' }
 if ($modes.Count -eq 0) {
-  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -Zamknij, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury, -CofnijKarty).' }
+  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -Zamknij, -WylogujWszystkich, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury, -CofnijKarty).' }
   $modes = @('commit')
 }
 $mode = $modes[0]
@@ -96,12 +99,15 @@ function Invoke-Git([string[]]$argv) {
   return $out.Trim()
 }
 
-# The emergency closing must not depend on GitHub: without it the newest main fetched before is used
-# (still only code that was on origin/main). Every other mode stops here.
+# The emergency modes must not depend on GitHub: without it the newest main fetched before is used
+# (still only code that was on origin/main). Every other mode stops here. A server that takes the
+# connection and stays silent counts as no answer after 15 seconds; git itself would wait for good.
+$env:GIT_HTTP_LOW_SPEED_LIMIT = '1000'
+$env:GIT_HTTP_LOW_SPEED_TIME = '15'
 try { Invoke-Git @('fetch', '--quiet', 'origin', 'main') | Out-Null }
 catch {
-  if ($mode -ne 'zamknij') { throw }
-  Write-Host 'Uwaga: GitHub nie odpowiada. Zamykam serwis skryptem z ostatnio pobranej wersji.' -ForegroundColor Yellow
+  if (@('zamknij', 'wyloguj') -notcontains $mode) { throw }
+  Write-Host 'Uwaga: GitHub nie odpowiada. Uzywam skryptu z ostatnio pobranej wersji.' -ForegroundColor Yellow
 }
 if ($Commit -eq '') { $Commit = Invoke-Git @('rev-parse', 'origin/main') }
 if ($Commit -notmatch '^[0-9a-f]{7,40}$') { throw 'Nieprawidlowy commit.' }

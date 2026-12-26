@@ -11,6 +11,7 @@
 #   zamknij   puts the password gate back in an emergency (new password in the payload) and takes
 #             off the mark of the opening, so a fix can be deployed behind the gate; -Otworz opens
 #             the service again. When the site does not ask for the password, Caddy is stopped (exit 4)
+#   wyloguj   ends all sessions and waiting sign-in codes of all accounts (after a leak)
 #   odtworz   restores the newest real backup with the owner's key into a throw-away container
 #   aktualnosci  news file of the editorial team (spec E7-R, E7-R2b): KZ_IMPORT_PHASE=preview
 #             runs news:import --dry-run, apply writes the whole file (all or nothing); the
@@ -476,6 +477,29 @@ kz_mode_diagnoza() {
   kz_step "GOTOWE: diagnoza"
 }
 
+# Signs everybody out (after a leak or a stolen session): all sessions and all sign-in codes that
+# wait, in one statement, so both or none. Straight in the db container as the superuser, like the
+# dump: it works with every deployed version and needs no password of a role. Only numbers are
+# printed. The operations log has no such operation; the trace is the owner's report.
+KZ_SIGN_OUT_SQL="with s as (delete from auth.sessions returning 1), v as (delete from auth.verifications returning 1) select (select count(*) from s), (select count(*) from v)"
+
+kz_mode_wyloguj() {
+  kz_require_initialized
+  local out
+  out="$(KZ_TIMEOUT=60 kz_compose exec -T -u postgres -e 'PGOPTIONS=-c statement_timeout=30s' \
+    db psql -X -At -v ON_ERROR_STOP=1 -d "$KZ_DB_NAME" -c "$KZ_SIGN_OUT_SQL" 2>/dev/null)" || out=""
+  [[ "$out" =~ ^([0-9]+)\|([0-9]+)$ ]] ||
+    kz_fail "baza nie potwierdzila wylogowania; powtorz polecenie"
+  kz_step "zakonczone sesje: ${BASH_REMATCH[1]}, uniewaznione kody logowania: ${BASH_REMATCH[2]}"
+  kz_step "GOTOWE: wszyscy wylogowani"
+}
+
+# Without the mark -Commit starts Caddy only behind the gate. A mark that cannot be removed (a disk
+# in the read-only mode) must not stop the closing.
+kz_unmark_opened() {
+  rm -f "$KZ_STATE/opened" || kz_step "nie udalo sie usunac znacznika otwarcia ($KZ_STATE/opened)"
+}
+
 # Emergency closing. The mark of the opening goes away in every case, so from now on -Commit starts
 # Caddy only with the gate and expects 401, whatever happens next. The site must really ask for
 # the password; when the gate cannot be written or does not work, Caddy is stopped (exit 4).
@@ -485,7 +509,7 @@ kz_mode_zamknij() {
   # Once started, the closing ends also without the owner's window (lost connection, Ctrl+C).
   trap '' HUP PIPE
   if KZ_TIMEOUT=60 kz_gate_write "$KZ_GATE_PW"; then
-    rm -f "$KZ_STATE/opened"
+    kz_unmark_opened
     # deploy.ps1 shows the password to the owner after this line.
     kz_step "bramka hasla Caddy wlaczona"
     if kz_apply_gate && kz_gate_asks; then
@@ -494,7 +518,7 @@ kz_mode_zamknij() {
     fi
     kz_step "strona nie pyta o haslo, wiec zatrzymuje Caddy"
   else
-    rm -f "$KZ_STATE/opened"
+    kz_unmark_opened
     kz_step "hasla nie zalozono, wiec zatrzymuje Caddy; po usunieciu przyczyny uruchom -Zamknij jeszcze raz"
   fi
   kz_stop_proxy || kz_fail "$KZ_MAYBE_OPEN"
@@ -1042,6 +1066,7 @@ kz_main() {
     diagnoza) kz_mode_diagnoza ;;
     otworz) kz_mode_otworz ;;
     zamknij) kz_mode_zamknij ;;
+    wyloguj) kz_mode_wyloguj ;;
     odtworz) kz_mode_odtworz ;;
     import) kz_mode_import ;;
     zdjecia) kz_mode_zdjecia ;;
