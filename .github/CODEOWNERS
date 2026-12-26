@@ -7,8 +7,9 @@
 #
 # Od 2026-11-21 (decyzja D-39) właściciel jest domyślnym właścicielem całego
 # repozytorium (wzorzec `*` niżej), więc żaden PR nie scali się bez jego
-# zatwierdzenia. Jawna lista ścieżek zostaje: pokazuje, które zmiany są wrażliwe
-# (przegląd poziomu A), i chroni je, gdyby domyślny wpis kiedyś zniknął. Nowa
+# zatwierdzenia. Jawna lista ścieżek zostaje: pokazuje, które zmiany są wrażliwe,
+# i chroni je, gdyby domyślny wpis kiedyś zniknął. Poziom przeglądu wyznacza
+# osobna, krótsza lista (/scripts/lib/review-level.mjs). Nowa
 # funkcja z danymi prywatnymi albo nowa trasa API nadal dopisuje swoje ścieżki do
 # tego pliku w tym samym PR. Ten plik też ma właściciela, więc właściciel widzi
 # każdą zmianę listy.
