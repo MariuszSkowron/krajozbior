@@ -4,7 +4,7 @@
 
 To punkt wejścia dla osób, które oceniają Krajozbiór w konkursie i nie znają projektu. Najpierw podajemy, który plik odpowiada na które pytanie, potem prowadzimy od każdego wymogu konkursu do miejsca, w którym da się go sprawdzić: pliku, testu albo PR-a (propozycji zmiany w kodzie, którą przed scaleniem ktoś sprawdza). Pełna dokumentacja (decyzje właściciela, dzienniki pracy agentów, raporty bezpieczeństwa, plany biznesowe) zostaje w osobnym, prywatnym repozytorium; tutaj są jej jawne streszczenia, a oceniający nie potrzebują dostępu do tamtego repozytorium.
 
-**Stan po konkursie (22.12.2026):** ten folder to materiały dla jury konkursu i opisuje stan zgłoszenia z 29.11.2026 (wydanie 1.0.0). Konkurs jest zamknięty, a serwis działa dalej: po zgłoszeniu wyszły wydania 1.1.0 i 1.2.0 (m.in. karty legendarne, ogłaszanie wydarzeń, dane strukturalne dla wyszukiwarek). Liczby i zdania o planach poniżej odnoszą się do dnia zgłoszenia i nie są aktualizowane; bieżące zmiany opisuje [dziennik zmian](../../CHANGELOG.md).
+**Stan po konkursie (22.12.2026):** ten folder to materiały dla jury konkursu i opisuje stan zgłoszenia z 29.11.2026 (wydanie 1.0.0). Konkurs jest zamknięty, a serwis działa dalej: po zgłoszeniu wychodzą kolejne wydania, od 1.1.0 (karty legendarne i ogłaszanie wydarzeń). Liczby i zdania o planach poniżej odnoszą się do dnia zgłoszenia i nie są aktualizowane; bieżące zmiany opisuje [dziennik zmian](../../CHANGELOG.md).
 
 ## W dwie minuty
 
