@@ -101,6 +101,7 @@ describe("strona „O Krajozbiorze”", () => {
       "„Zamek testowy”, fot. Fikcyjny Autor, Wikimedia Commons · CC BY-SA 3.0 · zmieniono",
     );
     expect(credit).toContain(`href="${COVER.licenseUrl}"`);
+    expect(credit).toContain(`href="/places/${COVER.placeId}?kolekcja=${ABOUT_COLLECTION_SLUG}"`);
   });
 
   it.each([

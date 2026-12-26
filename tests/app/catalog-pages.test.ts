@@ -195,6 +195,38 @@ describe("public catalog pages", () => {
     expect(html).toContain(">Miejsca w kolekcji</h2>");
   });
 
+  it("open the place from the cover credit in the context of the collection, like a card", async () => {
+    mocks.collection.mockResolvedValue({
+      status: "ok",
+      value: {
+        ...collection,
+        cover: {
+          photoId: "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b",
+          width: 1280,
+          height: 853,
+          altText: "Most",
+          title: null,
+          authorText: "Fikcyjny Autor",
+          authorUrl: null,
+          sourceUrl: null,
+          sourceKind: "own",
+          licenseCode: "cc-by-4.0",
+          licenseUrl: null,
+          licenseLabel: "CC BY 4.0",
+          placeId,
+          placeName: "Most Tczewski",
+        },
+      },
+    });
+
+    const html = renderToStaticMarkup(
+      await collectionPage.default({ params: Promise.resolve({ slug: next() }) }),
+    );
+    const caption = html.match(/<figcaption[\s\S]*?<\/figcaption>/)?.[0] ?? "";
+
+    expect(caption).toContain(`href="/places/${placeId}?kolekcja=${collection.slug}"`);
+  });
+
   it("show a thumbnail on the card of a place that has a photo, and none on a card without", async () => {
     const photoId = "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b";
     const withPhoto = {
@@ -1356,8 +1388,8 @@ describe("public catalog pages", () => {
 
   describe("the visit part of a place page", () => {
     const explorer = { id: "u1", role: "user" };
-    const none = { onSite: false, past: null };
-    const onSite = { onSite: true, past: null };
+    const none = { onSite: false, onSiteAt: null, past: null };
+    const onSite = { onSite: true, onSiteAt: new Date("2026-11-28T12:00:00Z"), past: null };
     const render = async () =>
       renderToStaticMarkup(
         await placePage.default({ params: Promise.resolve({ placeId: next() }) }),
@@ -1444,6 +1476,145 @@ describe("public catalog pages", () => {
       expect(html).not.toContain("Do odkrycia");
     });
 
+    it("says when the place was visited under the title of a place without a photo", async () => {
+      mocks.visited.mockResolvedValue({ status: "ok", value: onSite });
+      mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+
+      const html = await render();
+      const header = html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
+
+      expect(header).toMatch(/<p[^>]*data-state="visited"[^>]*><span[^>]*>Odwiedzone · 28\u00a0/);
+      expect(header.indexOf("<h1")).toBeLessThan(header.indexOf('data-state="visited"'));
+      expect(html.match(/Odwiedzone/g)).toHaveLength(1);
+      // Nothing is pinned to the bottom: the phone keeps its usual menu.
+      expect(html).not.toContain("data-pinned-action");
+    });
+
+    it("says when the place was visited on its photo, once", async () => {
+      mocks.place.mockResolvedValue({
+        status: "ok",
+        value: {
+          ...place,
+          cover: {
+            photoId: "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b",
+            width: 1280,
+            height: 853,
+            altText: "Most Tczewski",
+            title: null,
+            authorText: "Fikcyjny Autor",
+            authorUrl: null,
+            sourceUrl: null,
+            sourceKind: "own",
+            licenseCode: "cc-by-4.0",
+            licenseUrl: null,
+            licenseLabel: "CC BY 4.0",
+          },
+        },
+      });
+      mocks.visited.mockResolvedValue({ status: "ok", value: onSite });
+      mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+
+      const html = await render();
+      const figure = html.match(/<figure[\s\S]*?<\/figure>/)?.[0] ?? "";
+
+      expect(figure).toContain("Odwiedzone · 28\u00a0listopada 2026");
+      expect(html.match(/Odwiedzone/g)).toHaveLength(1);
+    });
+
+    describe("the next goal of the collection the explorer came from, when none is saved", () => {
+      const slug = "kolekcja-a1b2c3";
+      const openFrom = async (from: string | undefined, saved = false, visit: unknown = onSite) => {
+        mocks.visited.mockResolvedValue({ status: "ok", value: visit });
+        mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+        mocks.progress.mockResolvedValue({
+          status: "ok",
+          value: { saved, progress: { kind: "progress", visited: 1, total: 20 } },
+        });
+        mocks.collection.mockResolvedValue({ status: "ok", value: collection });
+        mocks.kinds.mockResolvedValue({ status: "ok", value: [] });
+        const id = next();
+
+        return renderToStaticMarkup(
+          await placePage.default({
+            params: Promise.resolve({ placeId: id }),
+            searchParams: Promise.resolve(from === undefined ? {} : { kolekcja: from }),
+          }),
+        );
+      };
+      const goals = (html: string) =>
+        html.match(/<section[^>]*aria-label="Wieże Tczewa"[\s\S]*?<\/section>/)?.[0] ?? "";
+
+      it("shows its progress, the next place and the button that saves it", async () => {
+        const section = goals(await openFrom(slug));
+
+        expect(section).toContain('value="1" max="20"');
+        expect(section).toContain("</span> z 20 odkrytych");
+        expect(section).toContain("Kolejny cel");
+        expect(section).toContain(`?kolekcja=${slug}"`);
+        expect(section).toContain("Zapisuję kolekcję");
+        // It is not one of "your" collections until it is saved.
+        expect(section).not.toContain("Twoje kolekcje z tym miejscem");
+      });
+
+      it("stands there once, not also among the other collections of the place", async () => {
+        const html = await openFrom(slug);
+
+        expect(html).not.toContain("Kolekcje z tym miejscem</h2>");
+      });
+
+      it.each([
+        ["without a collection in the address", undefined],
+        ["with a collection that does not hold the place", "inna-kolekcja"],
+      ])("says nothing %s", async (_, from) => {
+        const html = await openFrom(from);
+
+        expect(html).not.toContain("Kolejny cel");
+        expect(html).not.toContain("Zapisuję kolekcję");
+      });
+
+      it.each([
+        ["an unsaved collection from the address", slug, false],
+        ["a saved collection from the address", slug, true],
+        ["a saved collection without a collection in the address", undefined, true],
+      ])(
+        "keeps %s on the page exactly once after a visit from the past",
+        async (_, from, saved) => {
+          const html = await openFrom(from, saved, {
+            onSite: false,
+            onSiteAt: null,
+            past: { precision: "month", visitedOn: "2019-03-01" },
+          });
+          // The number line in the head links to the collection too: not a card of it.
+          const body = html.replace(/<header[\s\S]*?<\/header>/, "");
+
+          expect(body.match(new RegExp(`href="/collections/${slug}"`, "g"))).toHaveLength(1);
+          expect(body).toContain("Kolejny cel");
+        },
+      );
+
+      it("offers no save for a saved collection", async () => {
+        const html = await openFrom(slug, true);
+
+        expect(html).toContain("Twoje kolekcje z tym miejscem");
+        expect(html).not.toContain("Zapisuję kolekcję");
+      });
+
+      it("offers nothing when it could not be read whether the collection is saved", async () => {
+        mocks.visited.mockResolvedValue({ status: "ok", value: onSite });
+        mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
+        mocks.progress.mockRejectedValue(new Error("db down"));
+
+        const html = renderToStaticMarkup(
+          await placePage.default({
+            params: Promise.resolve({ placeId: next() }),
+            searchParams: Promise.resolve({ kolekcja: slug }),
+          }),
+        );
+
+        expect(html).not.toContain("Zapisuję kolekcję");
+      });
+    });
+
     it("lets an explorer remove a visited place from the list (W1)", async () => {
       mocks.visited.mockResolvedValue({ status: "ok", value: onSite });
       mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: true } });
@@ -1519,7 +1690,7 @@ describe("public catalog pages", () => {
     it("a visit on site wins over one from the past: only 'Odwiedzone'", async () => {
       mocks.visited.mockResolvedValue({
         status: "ok",
-        value: { onSite: true, past: { precision: "year", visitedOn: "2018-01-01" } },
+        value: { ...onSite, past: { precision: "year", visitedOn: "2018-01-01" } },
       });
       mocks.wanted.mockResolvedValue({ status: "ok", value: { wanted: false } });
 

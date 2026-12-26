@@ -5,6 +5,7 @@ import { cache } from "react";
 
 import { getRequestActor, logReadFailure, loginHref, signupHref } from "@/app/request-actor";
 import { CollectionContext } from "@/app/shell/collection-context";
+import { VisitMark } from "@/design-system/components/visit-mark";
 import { getCollectionProgress } from "@/features/album/application/saved-collections";
 import { nextPlaceToVisit } from "@/features/album/domain/next-place";
 import { progressCounts } from "@/features/album/domain/progress";
@@ -32,7 +33,7 @@ import {
   getMyVisitOfPlace,
   listMyVisitKindsOfCollection,
 } from "@/features/visits/application/mark-past-visits";
-import { pastVisitBadgeText } from "@/features/visits/domain/past-visit-form";
+import { pastVisitBadgeText, visitedBadgeText } from "@/features/visits/domain/past-visit-form";
 import { formatPastVisitDate } from "@/features/visits/domain/past-visit-request";
 import { getVisitDeps } from "@/features/visits/infrastructure/visit-deps";
 import { isWantedPlace } from "@/features/want-to-see/application/want-to-see";
@@ -100,7 +101,11 @@ const load = cache(async (placeId: string) => {
 // an explorer gets the visit button (or the note that the place is visited). A
 // failure leaves the public page whole, without the personal part. `returnPath` is the address of
 // this page (with the collection of the visitor) to come back to after signing in.
-async function loadVisit(place: PublishedPlace, returnPath: string) {
+async function loadVisit(
+  place: PublishedPlace,
+  returnPath: string,
+  fromCollection: string | undefined,
+) {
   const placeId = place.id;
   const collectionIds = place.collections.map((collection) => collection.id);
 
@@ -140,8 +145,10 @@ async function loadVisit(place: PublishedPlace, returnPath: string) {
     // The explorer's progress in each collection of the place (usually 1-3); a failed read hides
     // only the progress of that card.
     const progress = new Map<string, CollectionVisitProgress>();
-    // Collections the explorer saved: only they get the "co dalej" block after a visit.
+    // Collections the explorer saved: they get the "co dalej" block after a visit.
     const savedIds = new Set<string>();
+    // Whether every collection was read: without that "none is saved" cannot be said.
+    let allRead = true;
 
     await Promise.all(
       collectionIds.map(async (collectionId) => {
@@ -155,7 +162,10 @@ async function loadVisit(place: PublishedPlace, returnPath: string) {
           if (answer.status === "ok" && answer.value.progress.kind === "progress") {
             progress.set(collectionId, progressCounts(answer.value.progress));
           }
+
+          allRead &&= answer.status === "ok";
         } catch (error) {
+          allRead = false;
           logReadFailure("Place collection progress read", error);
         }
       }),
@@ -167,10 +177,18 @@ async function loadVisit(place: PublishedPlace, returnPath: string) {
 
     // Wizyta z przeszłości też pokazuje „Co dalej” (liczy się jak na miejscu, D-10).
     if (state.value.onSite || past !== null) {
+      // „Twoje kolekcje z tym miejscem” to kolekcje zapisane; pozostałe stoją w „Kolekcje
+      // z tym miejscem” (z postępem), więc ta sama kolekcja nie występuje na stronie dwa razy.
+      // Bez żadnej zapisanej kolekcji, ale z kolekcją w adresie (sprawdzoną: należy do miejsca),
+      // kolejny cel pokazuje właśnie ona, z przyciskiem zapisu.
+      const { yours } = splitPlaceCollections(place.collections, savedIds);
+      const offered =
+        yours.length === 0 && allRead
+          ? place.collections.find(({ slug }) => slug === fromCollection)
+          : undefined;
+
       await Promise.all(
-        // „Twoje kolekcje z tym miejscem” to kolekcje zapisane; pozostałe stoją w „Kolekcje
-        // z tym miejscem” (z postępem), więc ta sama kolekcja nie występuje na stronie dwa razy.
-        splitPlaceCollections(place.collections, savedIds).yours.map(async (collection) => {
+        (offered === undefined ? yours : [offered]).map(async (collection) => {
           let counts = progress.get(collection.id);
           let next: AfterVisit["next"] = null;
 
@@ -199,7 +217,13 @@ async function loadVisit(place: PublishedPlace, returnPath: string) {
           }
 
           if (counts !== undefined) {
-            summary.push({ slug: collection.slug, title: collection.title, ...counts, next });
+            summary.push({
+              slug: collection.slug,
+              title: collection.title,
+              ...counts,
+              next,
+              ...(offered === undefined ? {} : { saveId: collection.id }),
+            });
           }
         }),
       );
@@ -215,6 +239,8 @@ async function loadVisit(place: PublishedPlace, returnPath: string) {
       ),
       summary,
       visited: state.value.onSite,
+      // "Odwiedzone · 28 listopada 2026" (the first visit on site), or null without one.
+      visitedBadge: state.value.onSiteAt ? visitedBadgeText(state.value.onSiteAt) : null,
       past:
         past === null
           ? null
@@ -381,7 +407,11 @@ export default async function PlacePage({
   // parameter is never written into a link.
   const fromSlug = contextSlug(query[PLACE_COLLECTION_PARAM]);
   const fromCollection = place.collections.find(({ slug }) => slug === fromSlug)?.slug;
-  const visit = await loadVisit(place, inCollection(`/places/${place.id}`, fromCollection));
+  const visit = await loadVisit(
+    place,
+    inCollection(`/places/${place.id}`, fromCollection),
+    fromCollection,
+  );
   const eventNotice = await loadEventNotice(
     eventsRead,
     visit.kind === "guest" ? "guest" : visit.kind === "explorer" ? "signed_in" : "unknown",
@@ -392,7 +422,8 @@ export default async function PlacePage({
   // the head: "Miejsce 1 z 13 · …"; without a known one, the first (alphabetically).
   const first = pickContextCollection(place.collections, query[PLACE_COLLECTION_PARAM]);
   // After a visit the saved collections are in "Twoje kolekcje z tym miejscem" (with progress and
-  // the next goal); "Kolekcje z tym miejscem" keeps the rest, so no collection stands there twice.
+  // the next goal; with none saved, the collection the explorer came from stands there instead);
+  // "Kolekcje z tym miejscem" keeps the rest, so no collection stands there twice.
   const inYours =
     visit.kind === "explorer" ? new Set(visit.summary.map(({ slug }) => slug)) : new Set<string>();
   const listedCollections = place.collections.filter(({ slug }) => !inYours.has(slug));
@@ -428,6 +459,12 @@ export default async function PlacePage({
             </p>
           )}
           <h1 className={styles.title}>{place.name}</h1>
+          {/* Bez zdjęcia znacznik wizyty na miejscu stoi pod tytułem (ze zdjęciem: na nim). */}
+          {place.cover === null && visit.kind === "explorer" && visit.visitedBadge !== null ? (
+            <p className={styles.visitedBadge} data-state="visited">
+              <VisitMark>{visit.visitedBadge}</VisitMark>
+            </p>
+          ) : null}
           <p className={styles.curator}>
             <svg
               width="15"
@@ -451,9 +488,9 @@ export default async function PlacePage({
               placeName={place.name}
               state={photoState}
               stateText={
-                photoState === "past" && visit.kind === "explorer"
-                  ? (visit.past ?? undefined)
-                  : undefined
+                visit.kind !== "explorer"
+                  ? undefined
+                  : ((photoState === "visited" ? visit.visitedBadge : visit.past) ?? undefined)
               }
             />
           </div>

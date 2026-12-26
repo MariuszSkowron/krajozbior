@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { BannerPhoto } from "@/app/home/home-banner";
+import { placeHref } from "@/app/places/[placeId]/place-context";
 import { formatPlaceCount } from "@/features/catalog/domain/place-count";
 import { CONTACT_EMAIL } from "@/features/legal/domain/legal-pages";
 import { PhotoCreditLine } from "@/features/photos/ui/photo-credit";
@@ -30,7 +31,7 @@ export const metadata: Metadata = {
 // Kolekcja ze zdjęciem: całe zdjęcie jest linkiem, podpis zdjęcia stoi pod nim, bo linki nie mogą
 // być zagnieżdżone. Nazwę linku daje tytuł kolekcji, więc zdjęcie jest dla czytnika ozdobą.
 function FeaturedCollection({ collection }: Readonly<{ collection: AboutCollection }>) {
-  const { cover, href, title, placeCount } = collection;
+  const { cover, href, slug, title, placeCount } = collection;
 
   return (
     <figure className={styles.featured}>
@@ -42,7 +43,10 @@ function FeaturedCollection({ collection }: Readonly<{ collection: AboutCollecti
         </span>
       </Link>
       <figcaption>
-        <PhotoCreditLine photo={cover} place={{ id: cover.placeId, name: cover.placeName }} />
+        <PhotoCreditLine
+          photo={cover}
+          place={{ id: cover.placeId, name: cover.placeName, href: placeHref(cover.placeId, slug) }}
+        />
       </figcaption>
     </figure>
   );

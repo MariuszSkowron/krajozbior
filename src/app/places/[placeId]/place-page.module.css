@@ -58,6 +58,11 @@
   letter-spacing: var(--font-tracking-display);
 }
 
+/* Rozmiar pisma znacznika na akapicie: po zawinięciu wiersze stoją blisko, jak nad zdjęciem. */
+.visitedBadge {
+  font-size: var(--font-size-xs);
+}
+
 .curator {
   display: flex;
   align-items: center;
@@ -88,6 +93,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
+}
+
+/* Po wizycie bywa, że nie ma już nic do pokazania (bez komunikatu, kolekcji i listy): pusta
+   sekcja z samym ukrytym nagłówkiem nie zostawia przerwy w układzie ani nagłówka w czytniku. */
+.visit:has(> div:empty) {
+  display: none;
 }
 
 .visuallyHidden {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 
+import { SaveCollectionButton } from "@/app/collections/[slug]/save-collection-button";
 import { freshCardFlag } from "@/app/event-notice/fresh-card-flag";
 import { useHydrated } from "@/app/use-hydrated";
 import { CollectionProgress } from "@/design-system/components/collection-progress";
@@ -24,6 +25,7 @@ import {
   type CardWithheldReason,
   type GeolocationProblem,
 } from "@/features/visits/domain/visit-outcome";
+import { visitedBadgeText } from "@/features/visits/domain/past-visit-form";
 
 import { PastVisit } from "./past-visit";
 import { PLACE_CHECK_PARAM, placeHref } from "./place-context";
@@ -74,6 +76,8 @@ export type AfterVisit = Readonly<{
     km: number | null;
     closedUntil: string | null;
   }> | null;
+  /** Set for a collection that is not saved yet: its id, for the button that saves it. */
+  saveId?: string;
 }>;
 
 type Reading = { latitude: number; longitude: number; accuracy: number };
@@ -168,20 +172,38 @@ function focusOnMount(element: HTMLElement | null) {
   element?.focus({ preventScroll: true });
 }
 
-function whatNext(items: readonly AfterVisit[]) {
+/** A collection offered for saving after a visit: kept while the component stays on the page. */
+type Offer = Readonly<{ slug: string; saveId: string }>;
+
+function whatNext(items: readonly AfterVisit[], offer: Offer | null) {
   if (items.length === 0) {
     return null;
   }
 
   // Osobna sekcja pod przyciskami wizyty: wiersz na kolekcję (nazwa, pasek postępu z licznikiem,
-  // w osobnej linii kolejny cel), żeby nie zlewał się z opisem miejsca.
+  // w osobnej linii kolejny cel), żeby nie zlewał się z opisem miejsca. Kolekcja jeszcze
+  // niezapisana nie jest „Twoja”, więc stoi bez tego nagłówka; sekcję nazywa jej tytuł.
+  const unsaved = items.find((item) => item.saveId !== undefined);
+  const name =
+    unsaved === undefined
+      ? { "aria-labelledby": "co-dalej-naglowek" }
+      : { "aria-label": unsaved.title };
+
   return (
-    <section className={styles.whatNext} aria-labelledby="co-dalej-naglowek">
-      <h3 id="co-dalej-naglowek" className={styles.whatNextTitle}>
-        Twoje kolekcje z tym miejscem
-      </h3>
-      <ul className={styles.progress} aria-labelledby="co-dalej-naglowek" id={WHAT_NEXT_ID}>
+    <section className={styles.whatNext} {...name}>
+      {unsaved === undefined ? (
+        <h3 id="co-dalej-naglowek" className={styles.whatNextTitle}>
+          Twoje kolekcje z tym miejscem
+        </h3>
+      ) : null}
+      <ul
+        className={styles.progress}
+        // Nazwę z tytułem kolekcji niesie sama sekcja: czytnik ekranu nie powtarza jej przy liście.
+        aria-labelledby={unsaved === undefined ? "co-dalej-naglowek" : undefined}
+        id={WHAT_NEXT_ID}
+      >
         {items.map((item) => {
+          const saveId = item.saveId ?? (offer?.slug === item.slug ? offer.saveId : undefined);
           const goal =
             item.next === null ? null : nextGoalParts(item.next.km, item.next.closedUntil);
 
@@ -202,6 +224,15 @@ function whatNext(items: readonly AfterVisit[]) {
                   <Link href={placeHref(item.next.id, item.slug)}>{item.next.name}</Link>
                   {goal.trail}
                 </p>
+              )}
+              {saveId === undefined ? null : (
+                <SaveCollectionButton
+                  collectionId={saveId}
+                  // Bez `saveId` z serwera kolekcja jest już zapisana (przycisk zamontowany
+                  // od nowa, np. po potwierdzeniu wizyty, nie proponuje zapisu drugi raz).
+                  initialSaved={item.saveId === undefined}
+                  placesHref={`/collections/${item.slug}#miejsca`}
+                />
               )}
             </li>
           );
@@ -250,10 +281,18 @@ export function VisitConfirmation({
   // Wynik wizyty wjechał już w okno (raz): późniejsze odświeżenie strony nie przesuwa jej znowu.
   const revealed = useRef(false);
   const pastRevealed = useRef(false);
-  // Wizyta z przeszłości zapisana w tej sesji: dopiero wtedy pod przyciskiem stoi „Co dalej”.
+  // Wizyta z przeszłości zapisana w tej sesji: tylko wtedy strona przewija się do „Co dalej”.
   const [pastSaved, setPastSaved] = useState(false);
   // The form of a visit from the past is open: only one main (orange) button at a time.
   const [pastFormOpen, setPastFormOpen] = useState(false);
+  // Po zapisie strona czyta się od nowa i kolekcja nie jest już „do zapisania”; przycisk (z
+  // potwierdzeniem i fokusem) zostaje, więc pamiętamy, której kolekcji dotyczył.
+  const [offer, setOffer] = useState<Offer | null>(null);
+  const offered = summary.find((item) => item.saveId !== undefined);
+
+  if (offered?.saveId !== undefined && offer?.saveId !== offered.saveId) {
+    setOffer({ slug: offered.slug, saveId: offered.saveId });
+  }
 
   useLayoutEffect(() => {
     visitRefreshing.set(refreshing);
@@ -522,13 +561,15 @@ export function VisitConfirmation({
             )}
           </div>
         ) : null}
-        {whatNext(items)}
-        {/* Przypięty stan „Odwiedzone” (telefon); na komputerze `order` stawia go na górze karty. */}
-        <PinnedAction>
-          <p className={styles.visitedMark}>
-            <VisitMark>Odwiedzone</VisitMark>
+        {/* Znacznik z datą stoi na zdjęciu albo pod tytułem i przychodzi z odczytem strony; do
+            tego czasu (i gdy odczyt się nie uda) jest tutaj, z dzisiejszą datą w Polsce. Po
+            wizycie nic nie jest przypięte, więc na telefonie wraca zwykły dolny pasek. */}
+        {visited ? null : (
+          <p>
+            <VisitMark>{visitedBadgeText(new Date())}</VisitMark>
           </p>
-        </PinnedAction>
+        )}
+        {whatNext(items, offer)}
         {wantedEver ? (
           <WantToSeeButton
             placeId={placeId}
@@ -615,7 +656,9 @@ export function VisitConfirmation({
           />
         )}
       </div>
-      {pastSaved && past !== null ? whatNext(summary) : null}
+      {/* Zawsze przy wizycie z przeszłości (liczy się jak na miejscu, D-10): te kolekcje nie stoją
+          już w „Kolekcje z tym miejscem”, więc bez tej listy zniknęłyby po odświeżeniu. */}
+      {past !== null ? whatNext(summary, offer) : null}
     </div>
   );
 }

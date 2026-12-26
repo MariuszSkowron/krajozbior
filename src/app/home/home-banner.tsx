@@ -8,7 +8,7 @@ import { showsWhole } from "@/features/catalog/domain/collection-cover";
 import { THUMB_WIDTH } from "@/features/media/domain/limits";
 
 import { PhotoCreditLine } from "@/features/photos/ui/photo-credit";
-import { placeHref } from "../places/[placeId]/place-context";
+import { inCollection, placeHref } from "../places/[placeId]/place-context";
 
 import styles from "./home-banner.module.css";
 
@@ -57,11 +57,16 @@ export function BannerPhoto({
 export function BannerCredit({
   cover,
   className,
-}: Readonly<{ cover: CollectionBanner; className: string }>) {
+  collectionSlug,
+}: Readonly<{ cover: CollectionBanner; className: string; collectionSlug?: string }>) {
   return (
     <PhotoCreditLine
       photo={cover}
-      place={{ id: cover.placeId, name: cover.placeName }}
+      place={{
+        id: cover.placeId,
+        name: cover.placeName,
+        href: inCollection(`/places/${cover.placeId}`, collectionSlug),
+      }}
       className={className}
       linkClassName={styles.creditLink}
     />
@@ -192,7 +197,13 @@ export function SavedCollectionBanner({
           )}
         </div>
       )}
-      {cover === null ? null : <BannerCredit cover={cover} className={styles.creditBelow} />}
+      {cover === null ? null : (
+        <BannerCredit
+          cover={cover}
+          className={styles.creditBelow}
+          collectionSlug={collectionSlug}
+        />
+      )}
     </div>
   );
 }
