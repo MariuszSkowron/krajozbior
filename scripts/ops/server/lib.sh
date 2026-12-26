@@ -33,7 +33,8 @@ KZ_DB_NAME="krajozbior"
 # Never on the server (security-notes.md, section 2; D-E11-8).
 KZ_DEMO_FLAGS=(ALLOW_DEMO_SEED DEMO_ACCOUNTS_TEST_ONLY EMAIL_OUTBOX_TEST_ONLY)
 
-kz_step() { printf '[krajozbior] %s\n' "$*"; }
+# A message that cannot be written (the owner's window is gone) never stops the work.
+kz_step() { printf '[krajozbior] %s\n' "$*" || true; }
 kz_fail() {
   printf '[krajozbior] BLAD: %s\n' "$*"
   exit 1
@@ -121,9 +122,10 @@ kz_ops_env_write() {
   chmod 600 "$KZ_OPS_ENV"
 }
 
-# docker compose of the server project, from the checked-out commit.
+# docker compose of the server project, from the checked-out commit. KZ_TIMEOUT=<seconds> before
+# the call limits it (emergency closing: a hung Docker must not stop the script for good).
 kz_compose() {
-  docker compose -p "$KZ_PROJECT" -f "$KZ_SRC/deploy/compose.yaml" "$@" </dev/null
+  ${KZ_TIMEOUT:+timeout -k 10 "$KZ_TIMEOUT"} docker compose -p "$KZ_PROJECT" -f "$KZ_SRC/deploy/compose.yaml" "$@" </dev/null
 }
 
 # One operator command in the `ops` container with its own ops.env, removed right after.
@@ -211,28 +213,42 @@ kz_wait_http() {
   return 1
 }
 
-# Caddy password gate (spec 5.4a): writes gate.caddy with a bcrypt hash of the password.
+# Caddy password gate (spec 5.4a): writes gate.caddy with a bcrypt hash of the password. Returns 1
+# with a message when it cannot, and the gate from before stays. Every step is checked explicitly:
+# -Zamknij calls this in a condition (set -e is off there) and then turns the whole site off.
 kz_gate_write() {
   local password="$1" image hash
   image="$(sed -n 's/^[[:space:]]*image:[[:space:]]*\(caddy:[^[:space:]]*\)$/\1/p' "$KZ_SRC/deploy/compose.yaml" | head -n 1)"
-  [ -n "$image" ] || kz_fail "brak obrazu Caddy w compose.yaml"
+  if [ -z "$image" ]; then
+    kz_step "brak obrazu Caddy w compose.yaml"
+    return 1
+  fi
   # The password goes through standard input, never into argv (`ps`, `docker inspect`; review
   # F-K4, S5). Caddy reads one line from a non-terminal stdin and drops the new line (checked
   # with caddy:2: a hash made this way accepts the password in basic_auth).
-  hash="$(printf '%s\n' "$password" | docker run --rm -i "$image" caddy hash-password)"
-  [[ "$hash" =~ ^\$2[aby]\$ ]] || kz_fail "nie udalo sie przygotowac hasla Caddy"
-  mkdir -p "$KZ_GATE_DIR"
-  # Through a temporary file (Caddy reads only *.caddy): a write cut short, e.g. by a full disk,
-  # must not leave an empty or broken gate. Explicit returns: -Zamknij calls this in a condition.
-  if ! kz_gate_content "$hash" >"$KZ_GATE_DIR/gate.tmp"; then
-    rm -f "$KZ_GATE_DIR/gate.tmp"
+  hash="$(printf '%s\n' "$password" |
+    ${KZ_TIMEOUT:+timeout -k 10 "$KZ_TIMEOUT"} docker run --rm -i "$image" caddy hash-password)" || hash=""
+  if ! [[ "$hash" =~ ^\$2[aby]\$ ]]; then
+    kz_step "nie udalo sie przygotowac hasla Caddy"
     return 1
   fi
-  mv -f "$KZ_GATE_DIR/gate.tmp" "$KZ_GATE_DIR/gate.caddy"
+  # Through a temporary file (Caddy reads only *.caddy), flushed to the disk before the swap: a
+  # write cut short by a full disk or a power cut must not leave an empty or broken gate. The
+  # flush itself is best effort; a failed write is caught before it.
+  if ! { mkdir -p "$KZ_GATE_DIR" && kz_gate_content "$hash" >"$KZ_GATE_DIR/gate.tmp" &&
+    { sync "$KZ_GATE_DIR/gate.tmp" 2>/dev/null || true; } &&
+    mv -f "$KZ_GATE_DIR/gate.tmp" "$KZ_GATE_DIR/gate.caddy"; }; then
+    rm -f "$KZ_GATE_DIR/gate.tmp"
+    kz_step "nie udalo sie zapisac bramki hasla"
+    return 1
+  fi
 }
 
+# The only thing without the password is the health check: reading (GET, HEAD) of exactly this
+# address, as the client wrote it. `path` would compare a simplified address, not the one that
+# Caddy passes on.
 kz_gate_content() {
-  printf '@krajozbior_gate not path /api/health\n'
+  printf '@krajozbior_gate not {\n\tmethod GET HEAD\n\tvars {http.request.orig_uri} /api/health\n}\n'
   printf 'basic_auth @krajozbior_gate {\n'
   printf '\tkrajozbior %s\n' "$1"
   printf '}\n'

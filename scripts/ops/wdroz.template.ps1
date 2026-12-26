@@ -96,7 +96,13 @@ function Invoke-Git([string[]]$argv) {
   return $out.Trim()
 }
 
-Invoke-Git @('fetch', '--quiet', 'origin', 'main') | Out-Null
+# The emergency closing must not depend on GitHub: without it the newest main fetched before is used
+# (still only code that was on origin/main). Every other mode stops here.
+try { Invoke-Git @('fetch', '--quiet', 'origin', 'main') | Out-Null }
+catch {
+  if ($mode -ne 'zamknij') { throw }
+  Write-Host 'Uwaga: GitHub nie odpowiada. Zamykam serwis skryptem z ostatnio pobranej wersji.' -ForegroundColor Yellow
+}
 if ($Commit -eq '') { $Commit = Invoke-Git @('rev-parse', 'origin/main') }
 if ($Commit -notmatch '^[0-9a-f]{7,40}$') { throw 'Nieprawidlowy commit.' }
 $sha = Invoke-Git @('rev-parse', '--verify', "$Commit^{commit}")

@@ -108,8 +108,8 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      # Bramka hasła przed otwarciem serwisu (spec 5.4a): plik `gate.caddy` kładzie i zdejmuje
-      # skrypt wdrożenia (scripts/ops/); pusty katalog = serwis otwarty.
+      # Bramka hasła przed otwarciem serwisu (spec 5.4a) i po zamknięciu awaryjnym: plik `gate.caddy`
+      # kładzie i zdejmuje skrypt wdrożenia (scripts/ops/); pusty katalog = serwis otwarty.
       - ${KRAJOZBIOR_CADDY_GATE_DIR:-/srv/krajozbior/caddy-gate}:/etc/caddy/gate:ro
       - caddy-data:/data
       - caddy-config:/config

@@ -489,7 +489,10 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
 
     expect(result.status).toBe(1);
     // N1: the Caddyfile is a single-file bind mount; only a recreated proxy sees the new file.
-    expect(steps(result.stdout).slice(-5)).toEqual([
+    // Between them the closed service (no mark of the opening here) is checked for the password.
+    const calls = steps(result.stdout);
+    expect(calls).toContain("http / 401");
+    expect(calls.filter((line) => !line.startsWith("http ")).slice(-5)).toEqual([
       "site-check",
       `checkout ${PREVIOUS}`,
       "compose up -d --wait app tag=aaaaaaaaaaaa",
@@ -618,7 +621,7 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
     const result = runMode("otworz", {}, `${initialized}; ${PROXY_DOWN}`);
 
     expect(result.status, result.stdout).toBe(0);
-    expect(steps(result.stdout)).toContain(
+    expect(result.stdout).toContain(
       "compose up -d --no-deps --force-recreate proxy tag=aaaaaaaaaaaa",
     );
     expect(existsSync(join(result.root, "state/opened"))).toBe(true);
@@ -634,11 +637,11 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
     const result = runMode("zamknij", { KZ_GATE_PW: GATE_PW }, openedSite);
 
     expect(result.status, result.stdout).toBe(0);
-    expect(steps(result.stdout)).toEqual([
-      "gate-write",
+    // The second address: another spelling of the health check must ask for the password too.
+    expect(steps(result.stdout)).toEqual(["gate-write", "http / 401", "http /API/health 401"]);
+    expect(result.stdout).toContain(
       "compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile tag=aaaaaaaaaaaa",
-      "http / 401",
-    ]);
+    );
     expect(result.stdout).toContain("bramka hasla Caddy wlaczona");
     expect(result.stdout).toContain("GOTOWE: serwis zamkniety haslem");
     expect(result.stdout).not.toContain(GATE_PW);
@@ -661,7 +664,7 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
     const result = runMode("zamknij", { KZ_GATE_PW: GATE_PW }, `${openedSite}; ${PROXY_DOWN}`);
 
     expect(result.status, result.stdout).toBe(0);
-    expect(steps(result.stdout)).toContain(
+    expect(result.stdout).toContain(
       "compose up -d --no-deps --force-recreate proxy tag=aaaaaaaaaaaa",
     );
     expect(result.stdout).not.toContain("stop proxy");
@@ -675,7 +678,7 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
     );
 
     expect(result.status).toBe(4);
-    expect(steps(result.stdout).at(-1)).toBe("compose stop proxy tag=aaaaaaaaaaaa");
+    expect(result.stdout).toContain("compose stop proxy tag=aaaaaaaaaaaa");
     expect(result.stdout).toContain("strona jest calkiem wylaczona");
     expect(result.stdout).not.toContain("GOTOWE");
   });
@@ -692,34 +695,159 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
     expect(result.stdout).toContain("wylacz serwer w panelu dostawcy");
   });
 
-  for (const [name, prepare, env] of [
-    ["without a password", openedSite, {}],
-    [
-      "when the gate cannot be written",
-      `${openedSite}; kz_gate_write() { return 1; }`,
-      { KZ_GATE_PW: GATE_PW },
-    ],
-  ] as const) {
-    bashIt(`zamknij: changes nothing ${name} and says the site is still open`, () => {
-      const result = runMode("zamknij", env, prepare);
+  bashIt("zamknij: changes nothing without a password and says the site is still open", () => {
+    const result = runMode("zamknij", {}, openedSite);
 
-      expect(result.status).toBe(1);
-      expect(result.stdout).toContain("serwis nadal otwarty");
-      expect(result.stdout).not.toContain("bramka hasla Caddy wlaczona");
-      expect(result.stdout).not.toContain("compose");
-      expect(existsSync(join(result.root, "state/opened"))).toBe(true);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("serwis nadal otwarty");
+    expect(result.stdout).not.toContain("bramka hasla Caddy wlaczona");
+    expect(result.stdout).not.toContain("compose");
+    expect(existsSync(join(result.root, "state/opened"))).toBe(true);
+  });
+
+  // The whole way of an emergency on a simulated server: the real modes one after another, and a
+  // Caddy that sees the gate folder only after a reload or a start, as the real one does.
+  const SIMULATED = [
+    `. "${join(SERVER_DIR, "remote.sh").replaceAll("\\", "/")}"`,
+    "sleep() { :; }",
+    'kz_checkout() { echo "checkout"; }; kz_backup() { :; }; kz_assert_no_demo_flags() { :; }',
+    "kz_write_healthchecks_env() { :; }; kz_prune_images() { :; }; kz_ops() { :; }",
+    'caddy_reads() { rm -f "$KZ_RUN/seen"; if [ "$GATE_SEEN" = 1 ] && [ -s "$KZ_GATE_DIR/gate.caddy" ]; then : >"$KZ_RUN/seen"; fi; }',
+    'kz_compose() { case "$*" in',
+    '  *"caddy reload"*) [ -f "$KZ_RUN/caddy" ] || return 1; caddy_reads ;;',
+    '  *"up -d"*proxy) : >"$KZ_RUN/caddy"; caddy_reads ;;',
+    '  "stop proxy" | "kill proxy") [ "$STOP_OK" = 1 ] || return 1; rm -f "$KZ_RUN/caddy" ;;',
+    "esac; }",
+    'kz_http_code() { if [ ! -f "$KZ_RUN/caddy" ]; then echo 000; elif [ -f "$KZ_RUN/seen" ]; then case "$1" in /api/health) echo "$APP" ;; *) echo 401 ;; esac; else echo "$APP"; fi; }',
+    'mode() { local s=0; ( set -e; "kz_mode_$1" ) || s=$?; echo "== $1: code $s, home $(kz_http_code /)"; }',
+    "GATE_SEEN=1 STOP_OK=1 APP=200; export HASH_OK=1",
+    initialized,
+    'rm -f "$KZ_GATE_DIR/gate.caddy"; kz_state_set opened x; : >"$KZ_RUN/caddy"',
+    `printf '    image: caddy:2\\n    image: \${KRAJOZBIOR_OPS_ENV_FILE}\\n' >"$KZ_SRC/deploy/compose.yaml"`,
+    'echo "== start: home $(kz_http_code /)"',
+  ].join("\n");
+
+  function emergency(script: string) {
+    const box = sandbox(ENV_PRODUCTION);
+    // A program, not a function: `timeout` in kz_gate_write starts only programs.
+    const stub = stubBin({
+      docker: `cat >/dev/null; [ "$HASH_OK" = 1 ] || exit 1; echo '$2a$14$abc'\n`,
     });
+    const result = runLib(`${WITH_STUBS}\n${SIMULATED}\nset +e\n${script}`, {
+      STUB_BIN: stub,
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      KZ_COMMIT: SHA,
+      KZ_SITE_HOST: "krajozbior.example",
+      KZ_GATE_PW: GATE_PW,
+    });
+
+    return {
+      stdout: result.stdout,
+      states: result.stdout
+        .split("\n")
+        .filter((line) => line.startsWith("== "))
+        .map((line) => line.slice(3)),
+      gate: existsSync(join(box.root, "caddy-gate/gate.caddy")),
+      opened: existsSync(join(box.root, "state/opened")),
+    };
   }
 
-  bashIt("commit after zamknij: the fix is deployed behind the gate, the site expects 401", () => {
-    const result = runMode(
-      "zamknij",
-      { KZ_GATE_PW: GATE_PW },
-      `${openedSite}; kz_after() { . "${join(SERVER_DIR, "remote.sh").replaceAll("\\", "/")}"; kz_wait_http() { :; }; kz_http_code() { echo 401; }; kz_require_gate && kz_site_ok && echo STILL-CLOSED; }; trap kz_after EXIT`,
+  bashIt("emergency: close, deploy the fix behind the password, open", () => {
+    const result = emergency("mode zamknij; mode commit; mode otworz; mode commit");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 0, home 401",
+      "commit: code 0, home 401",
+      "otworz: code 0, home 200",
+      "commit: code 0, home 200",
+    ]);
+    expect(result.stdout).not.toContain(GATE_PW);
+  });
+
+  bashIt("emergency: a failed opening puts the password back, so a fix can be deployed", () => {
+    const result = emergency("mode zamknij; APP=500; mode otworz; APP=200; mode commit");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 0, home 401",
+      "otworz: code 1, home 401",
+      "commit: code 0, home 401",
+    ]);
+    expect(result.stdout).toContain("serwis zostaje zamkniety");
+    expect(result.gate).toBe(true);
+    expect(result.opened).toBe(false);
+  });
+
+  bashIt("emergency: a failed repeat of the opening does not close an open service", () => {
+    const result = emergency("APP=500; mode otworz");
+
+    expect(result.states.at(-1), result.stdout).toBe("otworz: code 1, home 500");
+    expect(result.stdout).toContain("serwis byl juz otwarty");
+    expect(result.opened).toBe(true);
+  });
+
+  bashIt("emergency: when the password cannot be prepared, the whole site goes off", () => {
+    const result = emergency("HASH_OK=0; mode zamknij; mode commit; HASH_OK=1; mode zamknij");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 4, home 000",
+      "commit: code 1, home 000",
+      "zamknij: code 0, home 401",
+    ]);
+    expect(result.stdout).toContain("hasla nie zalozono");
+    expect(result.stdout).toContain("Zaloz haslo: -Zamknij");
+  });
+
+  bashIt("emergency: a gate that Caddy does not see never leaves the site open", () => {
+    const result = emergency("GATE_SEEN=0; mode zamknij; mode commit; mode otworz");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 4, home 000",
+      "commit: code 1, home 000",
+      "otworz: code 0, home 200",
+    ]);
+    expect(result.stdout).toContain("strona jest wylaczona, bo nie pytala o haslo");
+  });
+
+  bashIt("emergency: says so when the site may still be open", () => {
+    const result = emergency("GATE_SEEN=0; STOP_OK=0; mode zamknij; mode commit; kz_diag_gate");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 1, home 200",
+      "commit: code 1, home 200",
+    ]);
+    expect(result.stdout.match(/strona moze byc nadal otwarta/g)).toHaveLength(2);
+    // The diagnosis shows what the site answers, not only the file.
+    expect(result.stdout).toContain(
+      "bramka hasla: wlaczona (serwis otwarty: nie, strona glowna odpowiada kodem 200)",
+    );
+    expect(result.stdout).toContain("UWAGA: serwis ma byc zamkniety");
+  });
+
+  bashIt("emergency: the closing ends also when nobody reads its output any more", () => {
+    const result = emergency(
+      '(mode zamknij) | true; sleep() { command sleep 0.1; }; for _ in $(seq 50); do [ "$(kz_http_code /)" = 401 ] && break; sleep; done; echo "== after: home $(kz_http_code /)"',
     );
 
-    expect(result.stdout).toContain("strona glowna: 401 (serwis za haslem)");
-    expect(result.stdout).toContain("STILL-CLOSED");
+    expect(result.states.at(-1), result.stdout).toBe("after: home 401");
+    expect(result.opened).toBe(false);
+  });
+
+  bashIt("a time limit stops a hung docker (KZ_TIMEOUT)", () => {
+    const stub = stubBin({ docker: "sleep 30\n" });
+    const started = Date.now();
+    const result = runLib(
+      `${WITH_STUBS} if KZ_TIMEOUT=1 kz_compose stop proxy; then echo OK; else echo "stopped \${KZ_TIMEOUT:-unset}"; fi`,
+      { STUB_BIN: stub },
+    );
+
+    expect(result.stdout.trim()).toBe("stopped unset");
+    expect(Date.now() - started).toBeLessThan(20_000);
   });
 
   bashIt("the gate file is replaced in one step, never left half-written", () => {
@@ -731,7 +859,12 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
       { KZ_ROOT: box.root },
     );
 
-    expect(result.stdout.trim().split("\n")).toEqual(["REFUSED", "old", "gate.caddy"]);
+    expect(result.stdout.trim().split("\n")).toEqual([
+      "[krajozbior] nie udalo sie zapisac bramki hasla",
+      "REFUSED",
+      "old",
+      "gate.caddy",
+    ]);
   });
 
   bashIt("admin: refuses without the address, password or reason", () => {
@@ -2535,11 +2668,13 @@ describe("daily e-mail about new reports (report-digest.sh and its timer)", () =
 });
 
 describe("small helpers", () => {
-  bashIt("writes the Caddy gate with an exception for /api/health", () => {
+  // Exactly the health check, read-only: the exception compares the address as the client sent it.
+  bashIt("writes the Caddy gate with an exception for reading /api/health only", () => {
     const result = runLib("kz_gate_content '$2a$14$abc'");
 
     expect(result.stdout).toBe(
-      "@krajozbior_gate not path /api/health\nbasic_auth @krajozbior_gate {\n\tkrajozbior $2a$14$abc\n}\n",
+      "@krajozbior_gate not {\n\tmethod GET HEAD\n\tvars {http.request.orig_uri} /api/health\n}\n" +
+        "basic_auth @krajozbior_gate {\n\tkrajozbior $2a$14$abc\n}\n",
     );
   });
 

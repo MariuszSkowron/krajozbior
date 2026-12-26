@@ -270,7 +270,7 @@ kz_main() {
   su deploy -s /bin/bash -c "$(declare -f kz_checkout kz_fail kz_step); KZ_SRC='$KZ_SRC' KZ_REPO_URL='$KZ_REPO_URL' kz_checkout '$KZ_COMMIT'"
   kz_bootstrap_updates
   kz_bootstrap_timers
-  if [ -f "$KZ_GATE_DIR/gate.caddy" ]; then
+  if [ -s "$KZ_GATE_DIR/gate.caddy" ]; then
     # Repeated -Bootstrap: the password of the first attempt stays, the new one is not applied.
     kz_step "Bramka juz istnieje - haslo bez zmian (z pierwszego uruchomienia)"
   else

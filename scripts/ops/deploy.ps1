@@ -530,15 +530,12 @@ if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty')
 $plain.Remove('KZ_IMPORT_B64')
 $secretVars.Clear()
 
-# Also after an error: the server keeps this password from the moment it wrote the gate.
-if ($Mode -eq 'zamknij' -and $gateWritten) {
+if ($Mode -eq 'zamknij') {
+  $notice = Get-CloseNotice $code $gateWritten $gate
+  Write-Report $notice.Result | Out-Null
   Write-Say ''
-  Write-Say '  Haslo do zamknietego serwisu:' 'Yellow'
-  Write-Say "    uzytkownik: krajozbior    haslo: $gate" 'Yellow'
-  Write-Say '  Zapisz je teraz w menedzerze hasel. Nie trafia do raportu. Zgubione? Uruchom -Zamknij jeszcze raz.'
-}
-
-if ($code -eq 0 -and $importResult -eq 'declined' -and $Mode -eq 'cofnij-karty') {
+  foreach ($entry in $notice.Lines) { Write-Say $entry.Text $entry.Color }
+} elseif ($code -eq 0 -and $importResult -eq 'declined' -and $Mode -eq 'cofnij-karty') {
   Write-Report 'wynik: NIC NIE COFNIETO (bez zapisu)' | Out-Null
   Write-Say ''
   Write-Say 'Nic nie cofnieto. Karty zostaly bez zmian, a w dzienniku operacji nie ma wpisu.' 'Green'
@@ -553,10 +550,6 @@ if ($code -eq 0 -and $importResult -eq 'declined' -and $Mode -eq 'cofnij-karty')
   if ($Mode -eq 'bootstrap') {
     Write-Say 'Kolejne polaczenia ida jako deploy; logowanie roota przez SSH jest wylaczone.'
     Write-Say 'Po aktualizacji systemu serwer moze sam zrestartowac sie najblizszej nocy o 4:30 (czas serwera). To normalne.'
-  }
-  if ($Mode -eq 'zamknij') {
-    Write-Say 'Serwis jest zamkniety. Sprawdz w oknie prywatnym przegladarki, ze strona pyta o haslo.'
-    Write-Say 'Poprawke wdrazasz jak zwykle (-Commit), serwis zostaje przy tym za haslem. Otwiera go -Otworz.'
   }
   if ($Mode -eq 'import' -and $ImportPublish) {
     Write-Say 'Kolekcje z listy sa opublikowane, reszta zostala szkicami. Sprawdz je na stronie i w panelu kuratora.'
@@ -611,14 +604,6 @@ if ($code -eq 0 -and $importResult -eq 'declined' -and $Mode -eq 'cofnij-karty')
   } elseif ($Mode -eq 'zdjecia' -and $code -eq 3) {
     Write-Report 'wynik: ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa' | Out-Null
     Write-Say 'ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa. Poczekaj 10 minut i uruchom ponownie; to nie awaria.' 'Yellow'
-  } elseif ($Mode -eq 'zamknij' -and $code -eq 4) {
-    Write-Report 'wynik: SERWIS WYLACZONY (kod 4): strona nie pytala o haslo, Caddy zatrzymany' | Out-Null
-    Write-Say 'SERWIS WYLACZONY (kod 4): strona nie zaczela pytac o haslo, wiec serwer wylaczyl ja calkiem. Nikt nie wejdzie, Ty tez nie.' 'Yellow'
-    Write-Say 'Wlaczy ja wdrozenie poprawki (-Commit, strona za haslem) albo -Otworz. Napisz agentowi: kod 4 (z raportem).' 'Yellow'
-  } elseif ($Mode -eq 'zamknij') {
-    Write-Report "wynik: BLAD ZAMYKANIA (kod $code): strona moze byc nadal otwarta" | Out-Null
-    Write-Say "NIE UDALO SIE ZAMKNAC SERWISU (kod $code). Strona moze byc nadal otwarta." 'Red'
-    Write-Say 'Sprobuj jeszcze raz. Gdy to pilne, wylacz serwer w panelu netcup (instrukcja awaryjna) i napisz agentowi: blad.' 'Red'
   } else {
     Write-Report "wynik: BLAD (kod $code)" | Out-Null
     Write-Say "BLAD (kod $code). Napisz agentowi: blad. Raport jest zapisany." 'Red'

@@ -62,8 +62,8 @@ kz_compose_init() {
 
 # Site checks through Caddy: health must be 200; the home page 401 (password gate) until
 # -Otworz has succeeded and again after -Zamknij, 200 while the service is open. A 200 without
-# the mark of the opening means the gate is missing,
-# which breaks the legal condition of spec 5.4a (review F-K4, S3).
+# the mark of the opening means the gate is missing, which breaks the legal condition of spec
+# 5.4a (review F-K4, S3).
 kz_site_ok() {
   kz_wait_http /api/health 200 "${1:-24}" || return 1
   local code
@@ -80,8 +80,46 @@ kz_site_ok() {
 
 # The proxy may start only behind the password gate, unless the service was opened (5.4a).
 kz_require_gate() {
-  [ -f "$KZ_GATE_DIR/gate.caddy" ] || [ -f "$KZ_STATE/opened" ] ||
-    kz_fail "brak bramki hasla ($KZ_GATE_DIR/gate.caddy), a serwis nie byl otwierany (-Otworz); nic nie uruchamiam"
+  [ -s "$KZ_GATE_DIR/gate.caddy" ] || [ -f "$KZ_STATE/opened" ] ||
+    kz_fail "brak bramki hasla ($KZ_GATE_DIR/gate.caddy), a serwis nie jest otwarty; nic nie uruchamiam. Zaloz haslo: -Zamknij"
+}
+
+# Runs a command and passes its output on in one message. Its output never goes straight to the
+# connection: when the owner closes the window, a write there would end the command half-way.
+kz_quiet() {
+  local out status=0
+  out="$("$@" 2>&1)" || status=$?
+  [ -z "$out" ] || kz_step "$out"
+  return "$status"
+}
+
+# Makes Caddy read the gate folder again. A proxy that does not run (stopped by -Zamknij) or does
+# not take the reload is recreated alone, without the application.
+kz_apply_gate() {
+  KZ_TIMEOUT=30 kz_quiet kz_compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile ||
+    KZ_TIMEOUT=60 kz_quiet kz_compose up -d --no-deps --force-recreate proxy
+}
+
+kz_stop_proxy() {
+  KZ_TIMEOUT=40 kz_quiet kz_compose stop proxy || KZ_TIMEOUT=20 kz_quiet kz_compose kill proxy
+}
+
+# True when the site asks for the password. The second address checks that the exception for the
+# health check is as narrow as it should be (kz_gate_content).
+kz_gate_asks() {
+  kz_wait_http / 401 "${1:-6}" && kz_wait_http /API/health 401 1
+}
+
+# A service that is not open may only ask for the password. When it does not (a gate that Caddy
+# does not see), no site is better than an open one: Caddy is stopped. Returns 1 when there was
+# nothing to stop (the service is open, or the gate works) and 2 when Caddy could not be stopped.
+KZ_MAYBE_OPEN="nie udalo sie zatrzymac Caddy: strona moze byc nadal otwarta; wylacz serwer w panelu dostawcy"
+kz_stop_open_site() {
+  [ ! -f "$KZ_STATE/opened" ] || return 1
+  ! kz_gate_asks "${1:-1}" || return 1
+  kz_step "serwis ma byc zamkniety, a strona nie pyta o haslo: zatrzymuje Caddy"
+  kz_stop_proxy || return 2
+  kz_step "strona jest calkiem wylaczona (Caddy zatrzymany)"
 }
 
 # The `ops` service must read its own operator file (/run/krajozbior/ops.env), not
@@ -245,6 +283,8 @@ kz_mode_commit() {
   # Back to the previous version as a whole: code (compose.yaml, Caddyfile), app image and
   # proxy, then the same site check. Migrations are not rolled back (D-E11-7).
   failed="$IMAGE_TAG"
+  # A closed service must not stay open while the previous version is being put back.
+  kz_stop_open_site || true
   KZ_RESTORE_COMMIT=""
   IMAGE_TAG="$previous"
   export IMAGE_TAG
@@ -253,6 +293,12 @@ kz_mode_commit() {
     kz_up_app_proxy && kz_site_ok; then
     kz_fail "wdrozenie $failed nieudane; przywrocono $previous i strona odpowiada. Baza jest juz po migracjach $failed (poprzedni kod dziala na nowym schemacie). Cofniecie migracji = odtworzenie kopii przed wdrozeniem (decyzja czlowieka)"
   fi
+  local stopped=0
+  kz_stop_open_site || stopped=$?
+  case "$stopped" in
+    0) kz_fail "wdrozenie $failed nieudane i powrot do $previous tez nieudany: strona jest wylaczona, bo nie pytala o haslo. Uruchom -Diagnoza i napisz agentowi" ;;
+    2) kz_fail "wdrozenie $failed nieudane i powrot do $previous tez nieudany; $KZ_MAYBE_OPEN" ;;
+  esac
   kz_fail "wdrozenie $failed nieudane i powrot do $previous tez nieudany: serwis moze nie dzialac. Uruchom -Diagnoza i napisz agentowi"
 }
 
@@ -395,10 +441,22 @@ kz_diag_events() {
     'organizacji spoza redakcji z kuratorem | ich kolekcji opublikowanych' "$KZ_DIAG_SQL_D"
 }
 
+# The gate as it should be (file, mark of the opening) and as the site really answers.
+kz_diag_gate() {
+  local code opened="nie" gate="wylaczona"
+  [ ! -s "$KZ_GATE_DIR/gate.caddy" ] || gate="wlaczona"
+  [ ! -f "$KZ_STATE/opened" ] || opened="tak"
+  code="$(kz_http_code /)"
+  printf 'bramka hasla: %s (serwis otwarty: %s, strona glowna odpowiada kodem %s)\n' "$gate" "$opened" "${code:-brak}"
+  if [ "$opened" = "nie" ] && [ "$code" != "401" ] && [ "${code:-000}" != "000" ]; then
+    echo 'UWAGA: serwis ma byc zamkniety, a strona nie pyta o haslo. Uruchom -Zamknij'
+  fi
+}
+
 kz_mode_diagnoza() {
   kz_step "diagnoza (tylko odczyt)"
   printf 'wersja: %s (commit %s)\n' "$(kz_state_get current-tag)" "$(kz_state_get current-commit)"
-  printf 'bramka hasla: %s\n' "$([ -f "$KZ_GATE_DIR/gate.caddy" ] && echo wlaczona || echo wylaczona)"
+  kz_diag_gate
   echo '--- kontenery'
   kz_compose ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}' 2>&1 || true
   echo '--- dysk i pamiec'
@@ -418,49 +476,63 @@ kz_mode_diagnoza() {
   kz_step "GOTOWE: diagnoza"
 }
 
-# Makes Caddy read the gate folder again. A proxy that does not run (stopped by -Zamknij) or does
-# not take the reload is recreated alone, without the application.
-kz_apply_gate() {
-  kz_compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile ||
-    kz_compose up -d --no-deps --force-recreate proxy
-}
-
-# Emergency closing. The order matters: the gate file first (nothing changes when it cannot be
-# written), then the mark of the opening goes away, so from now on -Commit starts Caddy only with
-# the gate and expects 401, whatever happens to the reload. The site must really ask for the
-# password; when it does not, no site is better than an open one, so Caddy is stopped.
+# Emergency closing. The mark of the opening goes away in every case, so from now on -Commit starts
+# Caddy only with the gate and expects 401, whatever happens next. The site must really ask for
+# the password; when the gate cannot be written or does not work, Caddy is stopped (exit 4).
 kz_mode_zamknij() {
   kz_require_initialized
-  local still_open="hasla nie zalozono; serwis nadal otwarty, jesli byl otwarty"
-  [ -n "${KZ_GATE_PW:-}" ] || kz_fail "brak hasla bramki Caddy: $still_open"
-  kz_gate_write "$KZ_GATE_PW" || kz_fail "nie udalo sie zapisac bramki: $still_open"
-  rm -f "$KZ_STATE/opened"
-  # deploy.ps1 shows the password to the owner after this line.
-  kz_step "bramka hasla Caddy wlaczona"
-  if kz_apply_gate && kz_wait_http / 401 6; then
-    kz_step "GOTOWE: serwis zamkniety haslem"
-    return 0
+  [ -n "${KZ_GATE_PW:-}" ] || kz_fail "brak hasla bramki Caddy; nic nie zmieniono, serwis nadal otwarty, jesli byl otwarty"
+  # Once started, the closing ends also without the owner's window (lost connection, Ctrl+C).
+  trap '' HUP PIPE
+  if KZ_TIMEOUT=60 kz_gate_write "$KZ_GATE_PW"; then
+    rm -f "$KZ_STATE/opened"
+    # deploy.ps1 shows the password to the owner after this line.
+    kz_step "bramka hasla Caddy wlaczona"
+    if kz_apply_gate && kz_gate_asks; then
+      kz_step "GOTOWE: serwis zamkniety haslem"
+      return 0
+    fi
+    kz_step "strona nie pyta o haslo, wiec zatrzymuje Caddy"
+  else
+    rm -f "$KZ_STATE/opened"
+    kz_step "hasla nie zalozono, wiec zatrzymuje Caddy; po usunieciu przyczyny uruchom -Zamknij jeszcze raz"
   fi
-  kz_step "strona nie pyta o haslo, wiec zatrzymuje Caddy"
-  kz_compose stop proxy ||
-    kz_fail "nie udalo sie zatrzymac Caddy: strona moze byc nadal otwarta; wylacz serwer w panelu dostawcy"
-  kz_step "strona jest calkiem wylaczona (Caddy zatrzymany); wlaczy ja -Commit (za haslem) albo -Otworz"
+  kz_stop_proxy || kz_fail "$KZ_MAYBE_OPEN"
+  kz_step "strona jest calkiem wylaczona (Caddy zatrzymany)"
   exit 4
 }
 
+# The gate is only put aside until the site answers without it. When it does not, the gate comes
+# back, so the service stays closed and a fix can still be deployed with -Commit.
 kz_mode_otworz() {
   kz_require_initialized
   kz_step "bramka tekstow prawnych (npm run legal:final)"
   if ! kz_ops legal:final; then
     kz_fail "teksty prawne maja znaczniki robocze; serwis zostaje za haslem"
   fi
-  rm -f "$KZ_GATE_DIR/gate.caddy"
+  # As in -Zamknij: from here on the mode ends also without the owner's window.
+  trap '' HUP PIPE
+  local gate="$KZ_GATE_DIR/gate.caddy" kept="$KZ_GATE_DIR/gate.kept"
+  [ ! -f "$gate" ] || mv -f "$gate" "$kept"
   # Always: when an earlier attempt removed the file but the reload failed, a repeat must
   # still reload (review F-K4, S3).
-  kz_apply_gate
-  kz_wait_http / 200 12 || kz_fail "strona glowna nie odpowiada 200 po zdjeciu hasla"
-  kz_state_set opened "$(date -u +%FT%TZ)"
-  kz_step "GOTOWE: serwis otwarty"
+  if kz_apply_gate && kz_wait_http / 200 12; then
+    kz_state_set opened "$(date -u +%FT%TZ)"
+    rm -f "$kept"
+    kz_step "GOTOWE: serwis otwarty"
+    return 0
+  fi
+  if [ -f "$KZ_STATE/opened" ]; then
+    rm -f "$kept"
+    kz_fail "serwis byl juz otwarty, ale strona glowna nie odpowiada 200. Uruchom -Diagnoza i napisz agentowi"
+  fi
+  kz_step "strona glowna nie odpowiada 200 po zdjeciu hasla; przywracam haslo"
+  [ ! -f "$kept" ] || mv -f "$kept" "$gate"
+  kz_apply_gate || true
+  local stopped=0
+  kz_stop_open_site 6 || stopped=$?
+  [ "$stopped" != "2" ] || kz_fail "$KZ_MAYBE_OPEN"
+  kz_fail "serwis zostaje zamkniety. Popraw przyczyne (-Commit), potem powtorz -Otworz"
 }
 
 kz_mode_odtworz() {
