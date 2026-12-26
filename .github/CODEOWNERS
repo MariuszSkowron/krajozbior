@@ -40,6 +40,7 @@
 /src/lib/config/                   @MariuszSkowron
 /src/lib/email/                    @MariuszSkowron
 /src/lib/log-failure.ts            @MariuszSkowron
+/src/lib/request-error-log.ts      @MariuszSkowron
 # Kontrola konfiguracji przy starcie serwera (bez klucza Brevo serwer nie wstaje)
 /src/instrumentation.ts            @MariuszSkowron
 /src/instrumentation-node.ts       @MariuszSkowron
