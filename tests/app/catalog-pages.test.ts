@@ -1196,15 +1196,20 @@ describe("public catalog pages", () => {
       ["private", "Teren prywatny"],
       ["fenced", "Teren ogrodzony"],
       ["ruin", "Ruina"],
-    ])("shows the notice for %s as a section with a heading", async (restriction, title) => {
+    ])("shows the notice for %s as a row under the address (D-81)", async (restriction, title) => {
       const html = await render(restriction);
+      const row = /<div[^>]*data-testid="place-access-notice"[^>]*>(.*?)<\/div>/.exec(html)?.[1];
 
-      expect(html).toContain('data-testid="place-access-notice"');
-      const headingId = /<h2 id="([^"]+)"[^>]*>Wejście na teren<\/h2>/.exec(html)?.[1];
-      expect(headingId).toBeTruthy();
-      expect(html).toContain(`aria-labelledby="${headingId}"`);
-      expect(html).toMatch(new RegExp(`<strong[^>]*>${title}</strong>`));
-      expect(html).toMatch(/nie wchodź|wejście bywa niebezpieczne lub zabronione/i);
+      expect(row).toContain("<dt>Wejście na teren</dt>");
+      expect(row).toContain(`<dd><strong>${title}.</strong> `);
+      expect(row).toMatch(/nie wchodź|wejście bywa niebezpieczne lub zabronione/i);
+
+      const order = ["<dt>Adres</dt>", "<dt>Wejście na teren</dt>", "<dt>Opis</dt>"].map((dt) =>
+        html.indexOf(dt),
+      );
+
+      expect(order).not.toContain(-1);
+      expect(order).toEqual([...order].sort((a, b) => a - b));
     });
   });
 

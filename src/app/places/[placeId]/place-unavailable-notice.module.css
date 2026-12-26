@@ -1,7 +1,7 @@
 /*
- * Informacja o terenie miejsca (D-57, R3): zwarta etykieta (pigułka) w stanie ostrzegawczym z jednym
- * zdaniem pod nią; nie blok nad zdjęciem. Słowo „Wejście na teren” jest nagłówkiem wewnątrz
- * pigułki, nazwa stanu pogrubiona (znaczenie niesie tekst, nie kolor). Tylko tokeny z tokens.css.
+ * Informacja o tymczasowym zamknięciu miejsca (D-57, R3): zwarta etykieta (pigułka) w stanie
+ * ostrzegawczym, z nagłówkiem w środku i jednym zdaniem pod nią. Znaczenie niesie tekst, nie kolor.
+ * Tylko tokeny z tokens.css.
  */
 .notice {
   display: grid;
@@ -30,10 +30,6 @@
   font-size: var(--font-size-xs);
   letter-spacing: var(--font-tracking-label);
   text-transform: uppercase;
-}
-
-.state {
-  font-weight: var(--font-weight-strong);
 }
 
 .title {
