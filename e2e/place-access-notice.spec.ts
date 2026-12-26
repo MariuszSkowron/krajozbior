@@ -145,10 +145,8 @@ test.describe("access notice of a place", () => {
       const notice = guest.getByTestId(NOTICE);
 
       await expect(notice).toBeVisible();
-      await expect(
-        notice.getByRole("heading", { level: 2, name: "Wejście na teren" }),
-      ).toBeVisible();
-      await expect(notice).toContainText("Teren ogrodzony");
+      await expect(notice.getByText("Wejście na teren", { exact: true })).toBeVisible();
+      await expect(notice).toContainText("Teren ogrodzony.");
       await expect(notice).toContainText("nie wchodź");
       await expectNoAccessibilityViolations(guest);
       await context.close();

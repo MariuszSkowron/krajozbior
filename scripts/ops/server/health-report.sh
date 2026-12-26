@@ -6,10 +6,14 @@
 # (`email.brevo_rejected`), the daily pool of sign-in codes reached 80% or 100%
 # (`auth.otp_global_limit_*`, `auth.otp_accounts_limit_*`, `auth.otp_new_account_limit_*`) or codes
 # were skipped because a pool was full (`auth.otp_send_skipped`), or the newest backup is older
-# than 26 hours. Prints only counts and names. Keep this file ASCII-only.
+# than 26 hours. Errors of the application go to a separate check (HC_ERRORS_URL, below).
+# Prints only counts and names. Keep this file ASCII-only.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
+
+# So many errors of the application in one window raise the alarm.
+: "${KZ_APP_ERRORS_LIMIT:=5}"
 
 problems=()
 
@@ -56,7 +60,14 @@ rejected="$(journalctl CONTAINER_NAME="$KZ_PROJECT-app-1" --since '-1h' -o cat -
 # skipped silently because a pool or the per-IP limit of new addresses was full
 # (`auth.otp_send_skipped` with pool accounts, new or new_ip; pool sent, the per-mailbox limit,
 # is not counted).
-otp_log="$(journalctl CONTAINER_NAME="$KZ_PROJECT-app-1" --since '-65min' -o cat --no-pager 2>/dev/null || true)"
+# A log that cannot be read is an alarm of its own: an empty text would look like an hour without
+# a single problem. `--system` matters: without it an account that lost the systemd-journal group
+# reads only its own journal, finds nothing and ends with 0. Docker runs as root, so the lines of
+# the containers are in the system journal.
+log_unreadable="nie moge odczytac dziennika aplikacji"
+log_read=1
+otp_log="$(journalctl --system CONTAINER_NAME="$KZ_PROJECT-app-1" --since '-65min' -o cat --no-pager 2>/dev/null)" || log_read=0
+[ "$log_read" -eq 1 ] || problems+=("$log_unreadable")
 otp_count() { printf '%s\n' "$otp_log" | grep -cE "$1" || true; }
 otp_alarms="$(otp_count 'auth\.otp_global_limit_')"
 [ "${otp_alarms:-0}" -eq 0 ] || problems+=("pula dziennych kodow logowania wyczerpana w co najmniej 80% (alarm $otp_alarms razy w ostatniej godzinie)")
@@ -66,6 +77,33 @@ otp_new_alarms="$(otp_count 'auth\.otp_new_account_limit_')"
 [ "${otp_new_alarms:-0}" -eq 0 ] || problems+=("pula kodow dla nowych adresow wyczerpana w co najmniej 80% (alarm $otp_new_alarms razy w ostatniej godzinie)")
 otp_skipped="$(otp_count '"event":"auth\.otp_send_skipped","pool":"(accounts|new|new_ip)"')"
 [ "${otp_skipped:-0}" -eq 0 ] || problems+=("pominieto wysylke kodu logowania $otp_skipped razy w ostatniej godzinie (pelna pula albo limit nowych adresow z jednego IP)")
+
+# Errors of the application in the same 65 minutes, with their own check: healthchecks.io sends an
+# e-mail only when the state changes, so in the common check a full disk would hide them (and they
+# would hide it). One line of output per log line, only its place: the route pattern of an uncaught
+# error (src/lib/request-error-log.ts), the name of an event ending with _failed, the context of
+# "<context> failed: <class>" (src/lib/log-failure.ts). Next.js prints whole messages of errors to
+# the same log, so our line must end right after the class: a sentence is not counted or sent.
+# One failure can log two lines (a failed read and the page it broke). `email.brevo_*` is left
+# out: the application logs `email.send_failed` for the same message.
+app_errors="$(printf '%s\n' "$otp_log" | sed -nE \
+  -e '/^\{"event":"email\.brevo_/d' \
+  -e 's#^\{"event":"app\.request_error",.*"route":"([][A-Za-z0-9/_.()@-]+)".*$#\1#p' -e t \
+  -e 's#^\{"event":"(app\.request_error|[a-z_.]+_failed)".*$#\1#p' -e t \
+  -e 's#^([A-Za-z][A-Za-z ()._-]{0,60}) failed: ([A-Za-z_$][A-Za-z0-9_$]*|unknown error)$#\1#p' -e t \
+  -e 's#^(card_grant_failed): .*$#\1#p')"
+app_errors_count="$(printf '%s' "$app_errors" | grep -c . || true)"
+if [ "$log_read" -eq 0 ]; then
+  kz_ping HC_ERRORS_URL fail "$log_unreadable"
+elif [ "${app_errors_count:-0}" -ge "$KZ_APP_ERRORS_LIMIT" ]; then
+  app_errors_text="bledy aplikacji: $app_errors_count w ostatniej godzinie ($(printf '%s\n' "$app_errors" |
+    sort | uniq -c | sort -rn |
+    awk 'NR <= 5 {n = $1; sub(/^ *[0-9]+ /, ""); printf "%s%sx %s", (NR > 1 ? ", " : ""), n, $0}'))"
+  kz_step "ALARM BLEDOW: $app_errors_text"
+  kz_ping HC_ERRORS_URL fail "$app_errors_text"
+else
+  kz_ping HC_ERRORS_URL
+fi
 
 if [ "${#problems[@]}" -eq 0 ]; then
   kz_step "zasoby w porzadku (dysk ${used}%, pamiec wolna ${mem}%)"

@@ -354,11 +354,12 @@ test.describe("place page, R3 layout", () => {
       expect(sectionBox.y).toBeGreaterThan(photoBox.y + photoBox.height);
       // Whole photo (contain), never cropped.
       await expect(photo).toHaveCSS("object-fit", "contain");
-      // The access warning is a short label with the heading inside, not a block above the photo.
+      // The access warning is a row under the address (D-81), not a block above the buttons.
       const notice = page.getByTestId("place-access-notice");
+      const addressBox = (await page.getByText("Adres", { exact: true }).boundingBox())!;
 
-      await expect(notice.getByRole("heading", { name: "Wejście na teren" })).toBeVisible();
-      expect((await notice.boundingBox())!.y).toBeGreaterThanOrEqual(factsBox.y);
+      await expect(notice.getByText("Wejście na teren", { exact: true })).toBeVisible();
+      expect((await notice.boundingBox())!.y).toBeGreaterThan(addressBox.y);
       // The collection is below the facts as a card (the name of the card starts with its kind).
       await expect(page.getByRole("link", { name: /^Kolekcja · .*Kolekcja układu/ })).toBeVisible();
       await shot(page, `gosc-1440-${theme}`);

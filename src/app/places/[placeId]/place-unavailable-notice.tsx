@@ -7,12 +7,12 @@ import {
   type UnavailableReason,
 } from "@/features/catalog/domain/place-availability";
 
-import styles from "./place-access-notice.module.css";
+import styles from "./place-unavailable-notice.module.css";
 
 // Informacja o tymczasowym zamknięciu miejsca: nagłówek z datą, powód i komunikat kuratora jako
-// zwykły tekst (nigdy HTML). Sekcja stoi nad informacją o terenie i nad wizytą, a potwierdzanie
-// wizyty działa jak zawsze. Po dniu końca zamknięcia (`today` jest dniem w Polsce) i bez stanu nie
-// renderuje nic. Wygląd jak informacja o terenie: znaczenie niesie tekst, nie kolor.
+// zwykły tekst (nigdy HTML). Sekcja stoi nad wizytą, a potwierdzanie wizyty działa jak zawsze. Po
+// dniu końca zamknięcia (`today` jest dniem w Polsce) i bez stanu nie renderuje nic. Znaczenie
+// niesie tekst, nie kolor.
 export function PlaceUnavailableNotice({
   until,
   reason,
@@ -37,14 +37,12 @@ export function PlaceUnavailableNotice({
       aria-labelledby={headingId}
       data-testid="place-unavailable-notice"
     >
-      <div className={styles.pill}>
-        <h2 id={headingId} className={styles.title}>
-          Tymczasowo zamknięte do <time dateTime={closed}>{formatUnavailableDay(closed)}</time>
-        </h2>
-      </div>
+      <h2 id={headingId}>
+        Tymczasowo zamknięte do <time dateTime={closed}>{formatUnavailableDay(closed)}</time>.
+      </h2>{" "}
       <p>
         {/* „Inny powód” nic nie mówi odkrywcy: przy nim stoi sam komunikat. */}
-        {reason === "other" ? null : <strong>{UNAVAILABLE_REASON_LABELS[reason]}. </strong>}
+        {reason === "other" ? null : `${UNAVAILABLE_REASON_LABELS[reason]}. `}
         {message}
       </p>
     </section>

@@ -132,6 +132,30 @@ describe("serwer.conf (Read-DeployConfig)", () => {
     });
   });
 
+  psIt("reads the address of the application errors check", () => {
+    expect(
+      psJson<Record<string, unknown>>(
+        'Read-DeployConfig "Address=192.0.2.10`nHealthcheckErrorsUrl=https://hc.example/e"',
+      ),
+    ).toMatchObject({ HealthcheckErrorsUrl: "https://hc.example/e" });
+  });
+
+  it("every healthcheck address goes from the secrets script to the server", () => {
+    const deploy = readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8");
+    const secrets = readFileSync(join(OPS_DIR, "new-deploy-secrets.ps1"), "utf8");
+
+    for (const [key, name] of [
+      ["HealthcheckBackupUrl", "KZ_HC_BACKUP"],
+      ["HealthcheckRestoreUrl", "KZ_HC_RESTORE"],
+      ["HealthcheckHealthUrl", "KZ_HC_HEALTH"],
+      ["HealthcheckErrorsUrl", "KZ_HC_ERRORS"],
+    ]) {
+      expect(deploy).toContain(`@('${key}', '${name}')`);
+      expect(secrets).toContain(`[string]$${key} = ''`);
+      expect(secrets).toContain(`${key} = $${key}`);
+    }
+  });
+
   for (const [text, message] of [
     ["Port=22", "Address must be"],
     ["Address=300.1.1.1", "Address must be"],
@@ -139,6 +163,7 @@ describe("serwer.conf (Read-DeployConfig)", () => {
     ["Address=192.0.2.10\nUser=root", "unknown key User"],
     ["Address=192.0.2.10\nBackupPublicKey=age1abc", "BackupPublicKey must be"],
     ["Address=192.0.2.10\nHealthcheckBackupUrl=http://x", "HealthcheckBackupUrl must be"],
+    ["Address=192.0.2.10\nHealthcheckErrorsUrl=http://x", "HealthcheckErrorsUrl must be"],
     ["Address=192.0.2.10\nbroken", "expected KEY=VALUE"],
   ] as const) {
     psIt(`refuses: ${message} (${text.split("\n").at(-1)})`, () => {
