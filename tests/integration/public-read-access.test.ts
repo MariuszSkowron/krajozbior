@@ -223,6 +223,7 @@ describe("public read of collections and places (guest context)", () => {
           },
         ],
         source: null,
+        descriptionReferences: [],
         cover: null,
       },
     });

@@ -1,6 +1,11 @@
 import type { Actor } from "@/features/identity/domain/actor";
 import { warsawToday } from "@/lib/time/warsaw-today";
 
+import {
+  removeReferences,
+  validateReferences,
+  type DescriptionReference,
+} from "../domain/description-reference";
 import { MAX_PLACES_PER_COLLECTION } from "../domain/limits";
 import { nextPosition, validateReorder } from "../domain/order";
 import { validatePlaceInput } from "../domain/place";
@@ -19,6 +24,15 @@ function isVersion(value: unknown): value is number {
 
 export type AddPlaceInput = Readonly<Record<string, unknown>>;
 
+/**
+ * What only the loader of files may say, in an argument of its own: the request body of the panel
+ * reaches the use cases unchanged, so it must never carry the whole list of sources (D-79).
+ */
+export type FromImport = Readonly<{
+  /** The whole new list of sources of the description; absent: keep it (a new place gets none). */
+  references?: readonly DescriptionReference[];
+}>;
+
 // `placeId` links an existing place of the same organization; otherwise the
 // fields create a new place and link it. The place goes to the end of the list.
 export async function addPlace(
@@ -26,6 +40,7 @@ export async function addPlace(
   collectionId: string,
   input: AddPlaceInput,
   deps: CatalogDeps,
+  fromImport: FromImport = {},
 ): Promise<CuratorOutcome<{ placeId: string; position: number }>> {
   const admitted = await admitCurator(actor, deps);
 
@@ -43,6 +58,13 @@ export async function addPlace(
 
   if (form !== null && !form.ok) {
     return { status: "invalid", errors: form.errors };
+  }
+
+  const references =
+    fromImport.references === undefined ? [] : validateReferences(fromImport.references);
+
+  if (references === null) {
+    return { status: "invalid", errors: ["descriptionReferences"] };
   }
 
   return inCuratorContext<{ placeId: string; position: number }>(
@@ -68,11 +90,17 @@ export async function addPlace(
       let placeId: string;
 
       if (existingId === undefined) {
+        const value = (
+          form as { ok: true; value: Parameters<typeof deps.repository.insertPlace>[2] }
+        ).value;
+
         placeId = (
           await deps.repository.insertPlace(
             tx,
             collection.organizationId,
-            (form as { ok: true; value: Parameters<typeof deps.repository.insertPlace>[2] }).value,
+            value,
+            // Without a description there is nothing the sources belong to.
+            value.description === "" ? [] : references,
           )
         ).id;
       } else if (
@@ -108,6 +136,7 @@ export async function updatePlace(
   input: Readonly<Record<string, unknown>>,
   deps: CatalogDeps,
   now: Date = new Date(),
+  fromImport: FromImport = {},
 ): Promise<CuratorOutcome<PlaceRow>> {
   const admitted = await admitCurator(actor, deps);
 
@@ -162,12 +191,39 @@ export async function updatePlace(
       return { status: "invalid", errors: availability.errors } as const;
     }
 
+    // Sources of the description (D-79): the loader names the whole list; the panel only names
+    // positions to remove, counted in the list of this version of the place. An empty description
+    // clears the list.
+    let references: readonly DescriptionReference[] | null | undefined;
+
+    if (fromImport.references !== undefined) {
+      references = validateReferences(fromImport.references);
+
+      if (references === null) {
+        return { status: "invalid", errors: ["descriptionReferences"] } as const;
+      }
+    } else if (input.removedDescriptionReferences !== undefined) {
+      references = removeReferences(
+        current.descriptionReferences,
+        input.removedDescriptionReferences,
+      );
+
+      if (references === null) {
+        return { status: "invalid", errors: ["removedDescriptionReferences"] } as const;
+      }
+    }
+
+    if (form.value.description === "") {
+      references = [];
+    }
+
     const updated = await deps.repository.updatePlace(
       tx,
       placeId,
       version,
       form.value,
       availability,
+      references ?? undefined,
     );
 
     if (updated === null) {

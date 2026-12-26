@@ -8,6 +8,7 @@ import type {
   CollectionStatus,
   Region,
 } from "../domain/collection";
+import type { DescriptionReference } from "../domain/description-reference";
 import type { NearbyCandidate } from "../domain/nearby";
 import type { AccessRestriction, EventExclusion, PlaceInput } from "../domain/place";
 import type { UnavailabilityChange, UnavailableReason } from "../domain/place-availability";
@@ -43,6 +44,8 @@ export type PlaceRow = Readonly<
     unavailableMessage: string | null;
     /** The day (in Poland) the closure was set; shown in the panel only, never to explorers. */
     unavailableSetOn: string | null;
+    /** Sources of the description (D-79), in the order of importance; `[]` when none. */
+    descriptionReferences: readonly DescriptionReference[];
   }
 >;
 
@@ -275,6 +278,8 @@ export type PublishedPlace = Readonly<{
   collections: readonly PlaceCollection[];
   /** Only a place made from a loaded file has one (`place_sources`); other places keep `null`. */
   source: PublishedPlaceSource | null;
+  /** Sources of the description (D-79), in the order of importance; `[]` when none. */
+  descriptionReferences: readonly DescriptionReference[];
   /** The first public photo of the place (D-E4-7) with what its credit needs, or `null`. */
   cover: PlaceCover | null;
 }>;
@@ -410,6 +415,8 @@ export interface CatalogRepository {
     tx: TransactionContext,
     organizationId: string,
     values: PlaceInput,
+    /** Sources of the description; absent: none. */
+    references?: readonly DescriptionReference[],
   ): Promise<PlaceRow>;
   findEditablePlace(tx: TransactionContext, id: string): Promise<PlaceRow | null>;
   /** True when the place exists in the organization and the actor may edit it. */
@@ -425,6 +432,8 @@ export interface CatalogRepository {
     values: PlaceInput,
     /** What to do with the closure: keep it, clear it or write a new one. */
     availability: Exclude<UnavailabilityChange, { kind: "invalid" }>,
+    /** The new list of sources; absent: the stored one stays. */
+    references?: readonly DescriptionReference[],
   ): Promise<PlaceRow | null | Readonly<{ rejected: "unavailableUntil" | "unavailableMessage" }>>;
   /**
    * After a curator changed the description: the source row of the place (if it has one)

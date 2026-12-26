@@ -197,6 +197,69 @@
   font-size: var(--font-size-sm);
 }
 
+/* Źródła opisu w formularzu miejsca (D-79): lista z przyciskiem „Usuń” przy każdej pozycji. */
+.references {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+/*
+ * Komunikat jest zawsze w DOM (czytnik ekranu ogłasza zmianę); pusty nie zajmuje miejsca.
+ * Z tekstem wygląda jak inne komunikaty panelu (`.notice`), z odstępem od nagłówka listy.
+ */
+.referencesCheck:empty {
+  position: absolute;
+}
+
+.references > .notice {
+  margin-block-end: var(--space-sm);
+}
+
+.referencesTitle {
+  margin: 0;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-strong);
+}
+
+.referencesList {
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.referencesList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding-block: var(--space-xs);
+  border-top: 1px solid var(--color-border-subtle);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.referencesList li:last-child {
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.referencesList a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
+}
+
+.referencesList button {
+  flex: none;
+}
+
+.referenceRemoved,
+.referenceRemoved a {
+  color: var(--color-text-meta);
+  text-decoration: line-through;
+}
+
 /* Licznik po przekroczeniu limitu: kolor błędu i pogrubienie, a znaczenie niesie też tekst „Za długo”. */
 .helpOver {
   color: var(--color-feedback-danger);

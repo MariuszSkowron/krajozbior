@@ -5,7 +5,9 @@ import {
   decideExtraRegions,
   decideKind,
   decidePlace,
+  descriptionDiffers,
   diffComposition,
+  referencesAfterUpdate,
   sameIds,
   type ImportKeyState,
   type StoredCollection,
@@ -27,6 +29,45 @@ const placeKey: ImportKeyState = { entityId: "p1", importedVersion: 2, importedP
 const storedPlace = (over: Partial<PlaceInput> = {}, version = 2): StoredPlace => ({
   version,
   content: { ...wantedPlace, ...over },
+  references: [],
+});
+
+const source = { text: "Strona gminy", url: "https://example.org/a" };
+const withSources = (...references: (typeof source)[]): StoredPlace => ({
+  ...storedPlace(),
+  references,
+});
+
+describe("sources of the description (D-79)", () => {
+  it("leaves the stored list alone when the file does not name it and the text is the same", () => {
+    expect(decidePlace(placeKey, withSources(source), wantedPlace)).toBe("noop");
+    expect(referencesAfterUpdate(withSources(source), wantedPlace, undefined)).toBeUndefined();
+  });
+
+  it("updates a place whose list in the file differs, compared by fields", () => {
+    const reordered = { url: source.url, text: source.text };
+
+    expect(decidePlace(placeKey, withSources(source), wantedPlace, [reordered])).toBe("noop");
+    expect(decidePlace(placeKey, withSources(), wantedPlace, [source])).toBe("update");
+    expect(decidePlace(placeKey, withSources(source), wantedPlace, [])).toBe("update");
+    expect(referencesAfterUpdate(withSources(), wantedPlace, [source])).toEqual([source]);
+  });
+
+  it("clears the list of another description when the file has none", () => {
+    const other = { ...wantedPlace, description: "Nowy opis" };
+
+    expect(decidePlace(placeKey, withSources(source), other)).toBe("update");
+    expect(referencesAfterUpdate(withSources(source), other, undefined)).toEqual([]);
+  });
+
+  it("says which places edited by hand differ in the description or the sources", () => {
+    const other = { ...wantedPlace, description: "Nowy opis" };
+
+    expect(descriptionDiffers(withSources(source), other, undefined)).toBe(true);
+    expect(descriptionDiffers(withSources(), wantedPlace, [source])).toBe(true);
+    expect(descriptionDiffers(withSources(source), wantedPlace, [source])).toBe(false);
+    expect(descriptionDiffers(withSources(source), wantedPlace, undefined)).toBe(false);
+  });
 });
 
 describe("decideExtraRegions", () => {

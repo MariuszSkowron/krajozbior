@@ -22,6 +22,7 @@ const stored = {
   unavailableReason: null,
   unavailableMessage: null,
   unavailableSetOn: null,
+  descriptionReferences: [],
   latitude: 54.1,
   longitude: 18.7,
   visitRadiusM: 200,

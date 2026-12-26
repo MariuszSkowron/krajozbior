@@ -31,6 +31,15 @@ import {
   ATTRIBUTION_MAX_LENGTH,
   composeAttribution,
 } from "@/features/catalog/domain/place-sources";
+import {
+  MAX_DESCRIPTION_REFERENCES,
+  REFERENCE_LANGS,
+  hasRepeatedReference,
+  isReferenceText,
+  isReferenceUrl,
+  normalizeReference,
+  type DescriptionReference,
+} from "@/features/catalog/domain/description-reference";
 
 export const IMPORT_SCHEMA_ID = "krajozbior.curation/1";
 
@@ -101,6 +110,29 @@ const optionalText = (max: number) => z.string().max(max).nullish();
 const sourceKey = z.string().regex(SOURCE_KEY_PATTERN);
 const importKey = z.string().regex(IMPORT_KEY_PATTERN);
 const isoDateTime = z.iso.datetime();
+
+// D-79: a source of the description, a text that may have an address.
+const referenceSchema = z.strictObject({
+  text: z.string().refine(isReferenceText, { message: "bad_value" }),
+  url: z.string().refine(isReferenceUrl, { message: "bad_url" }).optional(),
+  lang: z.enum(REFERENCE_LANGS).optional(),
+});
+
+const referencesSchema = z
+  .array(referenceSchema)
+  .max(MAX_DESCRIPTION_REFERENCES)
+  // Entries that are not acceptable are reported above; this one looks only at repetitions.
+  .refine(
+    (list) =>
+      !hasRepeatedReference(
+        list.flatMap((item) => {
+          const reference = normalizeReference(item);
+
+          return reference === null ? [] : [reference];
+        }),
+      ),
+    { message: "duplicate" },
+  );
 
 const batchSchema = z.strictObject({
   type: z.literal("batch"),
@@ -193,6 +225,8 @@ function placeSchema(profile: ImportProfile) {
       text: z.string(),
       method: z.enum(["template", "curator"]),
       sources: z.array(sourceKey).max(20),
+      // Optional: no field means "not named" (`sources` above are keys of data sources).
+      references: referencesSchema.optional(),
     }),
     // The same condition as the `CHECK` of `place_sources.wikipedia_url`: an article address.
     wikipedia_pl: httpsUrl(ALLOWED_HOSTS.article)
@@ -296,6 +330,11 @@ export type ImportPlace = Readonly<{
   locality: string | null;
   descriptionMethod: "template" | "curator";
   descriptionSources: readonly string[];
+  /**
+   * The sources of the description (D-79). Absent: the file does not name them; an empty
+   * description always comes with an empty list, so the list cannot outlive its text.
+   */
+  references?: readonly DescriptionReference[];
   attribution: readonly string[];
   wikipediaUrl: string | null;
   retrievedAt: string;
@@ -751,6 +790,16 @@ export function parseImportFile(
       locality: record.admin.locality ?? null,
       descriptionMethod: record.description.method,
       descriptionSources: record.description.sources,
+      ...(record.description.references === undefined
+        ? {}
+        : {
+            references:
+              (inputs.get(record) as PlaceInput).description === ""
+                ? []
+                : record.description.references.map(
+                    (item) => normalizeReference(item) as DescriptionReference,
+                  ),
+          }),
       attribution: record.attribution,
       wikipediaUrl: record.wikipedia_pl ?? null,
       retrievedAt: record.retrieved_at,
