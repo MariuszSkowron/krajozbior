@@ -194,6 +194,38 @@ describe("public catalog pages", () => {
     expect(html).toContain(">Miejsca w kolekcji</h2>");
   });
 
+  it("open the place from the cover credit in the context of the collection, like a card", async () => {
+    mocks.collection.mockResolvedValue({
+      status: "ok",
+      value: {
+        ...collection,
+        cover: {
+          photoId: "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b",
+          width: 1280,
+          height: 853,
+          altText: "Most",
+          title: null,
+          authorText: "Fikcyjny Autor",
+          authorUrl: null,
+          sourceUrl: null,
+          sourceKind: "own",
+          licenseCode: "cc-by-4.0",
+          licenseUrl: null,
+          licenseLabel: "CC BY 4.0",
+          placeId,
+          placeName: "Most Tczewski",
+        },
+      },
+    });
+
+    const html = renderToStaticMarkup(
+      await collectionPage.default({ params: Promise.resolve({ slug: next() }) }),
+    );
+    const caption = html.match(/<figcaption[\s\S]*?<\/figcaption>/)?.[0] ?? "";
+
+    expect(caption).toContain(`href="/places/${placeId}?kolekcja=${collection.slug}"`);
+  });
+
   it("show a thumbnail on the card of a place that has a photo, and none on a card without", async () => {
     const photoId = "0b6f3a52-7c41-4b7e-9d0a-1c2d3e4f5a6b";
     const withPhoto = {

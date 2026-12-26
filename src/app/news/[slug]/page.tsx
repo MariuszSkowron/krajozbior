@@ -148,7 +148,12 @@ export default async function NewsItemPage({ params }: { params: Params }) {
         <article>
           <div className={`content-width-wide ${styles.coverFrame}`}>
             {back}
-            <CollectionCover cover={item.cover} eyebrow={NEWS_KIND_LABELS[item.kind]}>
+            {/* Kolekcja spoza miejsca z podpisu nie szkodzi: strona miejsca ją pomija. */}
+            <CollectionCover
+              cover={item.cover}
+              eyebrow={NEWS_KIND_LABELS[item.kind]}
+              collectionSlug={item.collection?.slug}
+            >
               <h1>{item.title}</h1>
             </CollectionCover>
           </div>
