@@ -458,6 +458,57 @@ for (const enabled of [false, true]) {
       }
     });
 
+    test("announcing a draft without the number of participants opens the form at that field", async ({
+      page,
+    }) => {
+      test.skip(!enabled, "needs announcing switched on");
+      await signInAsCurator(page);
+      await page.goto(`/curator/collections/${collectionId}`);
+      await waitForHydration(page);
+
+      const events = section(page);
+      const draft = await fillNewEvent(page, "Noc bez liczby", 50);
+
+      await draft.getByRole("radio", { name: "Wszystkie miejsca kolekcji" }).check();
+      await draft.getByRole("button", { name: "Zapisz szkic" }).click();
+
+      const item = events.getByTestId("event-item").filter({ hasText: "Noc bez liczby" });
+      const announce = async () => {
+        await item.getByRole("button", { name: "Ogłoś", exact: true }).click();
+        await item
+          .getByRole("dialog", { name: "Ogłosić wydarzenie?" })
+          .getByRole("button", { name: "Ogłoś wydarzenie" })
+          .click();
+      };
+
+      await expect(status(item, "Zapisano szkic wydarzenia")).toBeVisible();
+      await announce();
+
+      const attendance = item.getByLabel("Spodziewana liczba uczestników");
+
+      await expect(item.getByRole("alert")).toContainText(
+        "Podaj liczbę uczestników, zapisz zmiany i ogłoś jeszcze raz.",
+      );
+      await expect(attendance).toBeFocused();
+      await expect(attendance).toBeInViewport();
+      await expect(attendance).toHaveAttribute("aria-invalid", "true");
+      await expectNoAccessibilityViolations(page);
+
+      await attendance.selectOption({ index: 1 });
+      await item.getByRole("button", { name: "Zapisz zmiany" }).click();
+      await expect(status(item, "Zapisano zmiany wydarzenia")).toBeVisible();
+      await expect(item.getByRole("alert")).toHaveCount(0);
+
+      // Opened again, the form has forgotten the refusal.
+      await item.getByRole("button", { name: "Edytuj" }).click();
+      await expect(attendance).toBeVisible();
+      await expect(item.getByRole("alert")).toHaveCount(0);
+      await item.getByRole("button", { name: "Anuluj" }).click();
+
+      await announce();
+      await expect(status(item, "Wydarzenie ogłoszone.")).toBeVisible();
+    });
+
     test("the lock of the card goes off after 10 s without the refreshed data, the focus stays", async ({
       page,
     }) => {

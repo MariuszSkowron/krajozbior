@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 
 import {
   LegendaryCard,
@@ -28,7 +28,7 @@ import {
 import { CONTACT_EMAIL } from "@/features/legal/domain/legal-pages";
 
 import { callApi } from "./curator-api";
-import { fieldHints } from "./failure-message";
+import { fieldHints, type Failure } from "./failure-message";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
 import { describeEventFailure } from "./events-failure";
@@ -65,6 +65,8 @@ type EventFormProps = Readonly<{
   onCancel: () => void;
   /** The owner waits for the refreshed data: the button keeps saying "Zapisuję…" (K5-03, T-28). */
   busy?: boolean;
+  /** "Ogłoś" was refused because of a field of this form: the form shows it and moves the focus there. */
+  refusal?: Failure | null;
 }>;
 
 const FIELDS = {
@@ -104,6 +106,7 @@ export function EventForm({
   onSaved,
   onCancel,
   busy = false,
+  refusal = null,
 }: EventFormProps) {
   const router = useRouter();
   const uid = useId();
@@ -116,9 +119,32 @@ export function EventForm({
     event?.cardCategory ?? DEFAULT_CARD_CATEGORY,
   );
   const [attendance, setAttendance] = useState<string>(event?.expectedAttendance ?? "");
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(
+    refusal === null ? null : failed(refusal),
+  );
+  const [shownRefusal, setShownRefusal] = useState(refusal);
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
+
+  // A refusal that comes while the form is already open: what is typed stays.
+  if (refusal !== shownRefusal) {
+    setShownRefusal(refusal);
+
+    if (refusal !== null) {
+      setFeedback(failed(refusal));
+    }
+  }
+
+  // After the summary has taken the focus (its effect runs first): the field to fill in takes it.
+  useEffect(() => {
+    const first = (Object.keys(FIELDS) as (keyof typeof FIELDS)[]).find((field) =>
+      refusal?.fields.includes(field),
+    );
+
+    if (first !== undefined) {
+      document.getElementById(`${uid}-${FIELDS[first][0]}`)?.focus();
+    }
+  }, [refusal, uid]);
 
   const start = inputToInstant(startsAt);
   const end = inputToInstant(endsAt);

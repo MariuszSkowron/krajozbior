@@ -19,8 +19,9 @@ import type { PickerPlace } from "@/features/events/domain/place-picker";
 import { callApi } from "./curator-api";
 import { failed, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
+import type { Failure } from "./failure-message";
 import { EventForm, type PanelEvent } from "./events-form";
-import { describeEventFailure } from "./events-failure";
+import { describeAnnounceFailure, describeEventFailure } from "./events-failure";
 import { EventPlaces } from "./events-places";
 import { PENDING_LABELS, QUESTIONS, type Question } from "./events-questions";
 import eventStyles from "./events.module.css";
@@ -217,7 +218,7 @@ function EventItem({
   onDeleted: (message: string) => void;
 }>) {
   const router = useRouter();
-  const [panel, setPanel] = useState<Panel>("none");
+  const [panel, setPanelState] = useState<Panel>("none");
   const [listOpen, setListOpen] = useState(false);
   const [asking, setAsking] = useState<Question>("cancel");
   const [sent, setSent] = useState<Question>("announce");
@@ -228,6 +229,13 @@ function EventItem({
   // The version of the event the request was sent for; while the card still shows it, the
   // refreshed data has not arrived (the version rises with every change), so the card stays locked.
   const [settlingFrom, setSettlingFrom] = useState<number | null>(null);
+  // Why "Ogłoś" was refused, when a field of the form is the cause: the form shows it. A panel
+  // opened or closed by the curator starts without it.
+  const [refusal, setRefusal] = useState<Failure | null>(null);
+  const setPanel = (next: Panel) => {
+    setPanelState(next);
+    setRefusal(null);
+  };
   const [requesting, startTransition] = useTransition();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -260,7 +268,8 @@ function EventItem({
       headingRef.current?.focus();
     }
 
-    setPanel("none");
+    setPanelState("none");
+    setRefusal(null);
     setCardFeedback({ kind: "success", message });
     setAnnounced((count) => count + 1);
   };
@@ -393,12 +402,17 @@ function EventItem({
         `${base}${path}`,
         "collection",
         body,
-        describeEventFailure,
+        question === "announce" ? describeAnnounceFailure : describeEventFailure,
       );
 
       startTransition(() => {
         if (!result.ok) {
-          setCardFeedback(failed(result.failure));
+          if (question === "announce" && canEdit && result.failure.fields.length > 0) {
+            setPanelState("edit");
+            setRefusal(result.failure);
+          } else {
+            setCardFeedback(failed(result.failure));
+          }
 
           return;
         }
@@ -563,6 +577,7 @@ function EventItem({
             onSaved={saved}
             onCancel={() => setPanel("none")}
             busy={busy}
+            refusal={refusal}
           />
         ) : null}
         {panel === "places" && canPlaces ? (
