@@ -340,21 +340,40 @@ function Get-CloseNotice([int]$code, [bool]$gateWritten, [string]$password) {
   return @{ Result = $result; Lines = $lines.ToArray() }
 }
 
+# Another command or a daily job holds the lock on the server (kz_secrets_lock in lib.sh).
+$BusyLines = @(
+  'ZAJETE (kod 5): na serwerze jeszcze trwa inne polecenie albo codzienne zadanie. Nic sie nie zmienilo.',
+  'To nie awaria. Poczekaj kilka minut i uruchom to samo polecenie jeszcze raz. Po 30 minutach nadal zajete? Napisz agentowi: zajete.'
+)
+
 # What the owner reads after -KluczBrevo (exit codes of kz_mode_klucz_brevo). Every other code,
 # also a lost connection, means that the result is not known: the server ends its work alone.
-function Get-BrevoKeyNotice([int]$code) {
+# $busy: another command holds the lock. $sameKey: the pasted key was already in the file.
+function Get-BrevoKeyNotice([int]$code, [bool]$busy = $false, [bool]$sameKey = $false) {
   $lines = New-Object System.Collections.Generic.List[object]
   function Add-Line([string]$text, [string]$color = 'Gray') { $lines.Add(@{ Text = $text; Color = $color }) }
   switch ($code) {
     0 {
       $result = 'wynik: GOTOWE (kod 0)'
-      Add-Line 'GOTOWE: klucz Brevo wymieniony.' 'Green'
+      if ($sameKey) {
+        # "Delete the old key" would delete the one in use.
+        Add-Line 'GOTOWE, ale wkleiles ten sam klucz, ktory juz byl na serwerze. Nie usuwaj go teraz w Brevo.' 'Yellow'
+        Add-Line 'Powtarzasz przerwana wymiane? Wszystko w porzadku. Chciales wymienic klucz? Utworz w Brevo nowy i uruchom polecenie jeszcze raz.' 'Yellow'
+      } else {
+        Add-Line 'GOTOWE: klucz Brevo wymieniony.' 'Green'
+      }
       Add-Line 'Teraz zaloguj sie kodem z e-maila w oknie prywatnym przegladarki.'
-      Add-Line 'Kod przyszedl? Usun stary klucz w panelu Brevo, jesli jeszcze tam jest.'
+      if (-not $sameKey) { Add-Line 'Kod przyszedl? Usun stary klucz w panelu Brevo, jesli jeszcze tam jest.' }
+      Add-Line 'Klucz jest jeszcze w schowku: skopiuj teraz cokolwiek innego.'
     }
     5 {
-      $result = 'wynik: NIC SIE NIE ZMIENILO (kod 5)'
-      Add-Line 'NIC SIE NIE ZMIENILO (kod 5). Powod jest wyzej. Popraw go i uruchom polecenie jeszcze raz.' 'Yellow'
+      if ($busy) {
+        $result = 'wynik: ZAJETE (kod 5): inne polecenie jeszcze trwa, nic sie nie zmienilo'
+        foreach ($text in $BusyLines) { Add-Line $text 'Yellow' }
+      } else {
+        $result = 'wynik: NIC SIE NIE ZMIENILO (kod 5)'
+        Add-Line 'NIC SIE NIE ZMIENILO (kod 5). Powod jest wyzej. Popraw go i uruchom polecenie jeszcze raz.' 'Yellow'
+      }
       Add-Line 'Jesli stary klucz jest juz usuniety w Brevo, kody nie przychodza, dopoki nie zobaczysz GOTOWE.' 'Yellow'
     }
     6 {
@@ -371,7 +390,7 @@ function Get-BrevoKeyNotice([int]$code) {
       $result = "wynik: NIE WIADOMO, CZY WYMIENIONO (kod $code)"
       Add-Line "NIE WIADOMO, CZY WYMIENIONO KLUCZ (kod $code)." 'Red'
       if ($code -eq 255) { Add-Line 'Nie bylo polaczenia z serwerem albo sie zerwalo: zle haslo klucza, brak internetu albo serwer nie odpowiada.' 'Red' }
-      Add-Line 'Odczekaj 5 minut i uruchom to samo polecenie jeszcze raz; mozna je powtarzac. Nie masz juz nowego klucza? Utworz w Brevo nastepny.' 'Red'
+      Add-Line 'Odczekaj 10 minut i uruchom to samo polecenie jeszcze raz; mozna je powtarzac. Nie masz juz nowego klucza? Utworz w Brevo nastepny.' 'Red'
     }
   }
   return @{ Result = $result; Lines = $lines.ToArray() }

@@ -323,6 +323,7 @@
 # więc każda zmiana tych plików musi przejść przez zatwierdzenie właściciela. Pokryte już przez
 # /scripts/; wpisy jawne, żeby nie zniknęły przy zmianie tamtej reguły.
 /scripts/ops/                      @MariuszSkowron
+/tests/scripts/ops-brevo-key.test.ts @MariuszSkowron
 /tests/scripts/ops-deploy-lib.test.ts @MariuszSkowron
 /tests/scripts/ops-server-lib.test.ts @MariuszSkowron
 

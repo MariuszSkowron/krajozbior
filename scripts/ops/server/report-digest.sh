@@ -11,4 +11,5 @@ set -euo pipefail
 # Not in the middle of a change of passwords or keys (and none starts while this runs): the database
 # takes the day before the mail is sent, so a send that fails halfway is not repeated today.
 kz_secrets_lock 600 || kz_fail "nic nie wyslano; zgloszenia wejda do jutrzejszej wiadomosci"
-kz_ops reports:digest
+# At most 30 minutes: a hung job would keep the lock and stop every deployment.
+KZ_TIMEOUT=1800 kz_ops reports:digest

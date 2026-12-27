@@ -45,7 +45,8 @@ const envFile = (key: string) =>
 // Compose, which reads the file on every `up`. DIE kills the script right after the named step.
 const DOCKER = `printf '%s\\n' "$*" >>"$BOX/docker.log"
 case "$*" in
-  "ps -q "*) [ -z "\${OPS_RUNNING:-}" ] || echo container ;;
+  "ps -q "*) [ -z "\${PS_FAILS:-}" ] || exit 1; [ -z "\${OPS_RUNNING:-}" ] || echo container ;;
+  *" config -q") [ -z "\${BROKEN_FILE:-}" ] || { echo "unexpected character in BETTER_AUTH_SECRET=quoted-secret"; exit 1; } ;;
   *" up -d --wait "*" --no-deps --force-recreate app")
     [ "\${DIE:-}" != before-start ] || { kill -KILL "$MAIN"; exit 1; }
     key="$(sed -n 's/^ *\\(export \\)\\{0,1\\}BREVO_API_KEY=//p' "$KZ_ROOT/.env.production" | tail -n 1)"
@@ -100,7 +101,7 @@ function server({ oldTimers = false } = {}) {
           '. "$SCRIPTS/remote.sh"',
           "kz_require_deploy() { :; }",
           'ln() { command ln "$@"; [ "${DIE:-}" != copy ] || kill -KILL $$; }',
-          'mv() { command mv "$@"; [ "${DIE:-}" != swap ] || kill -KILL $$; }',
+          'mv() { command mv "$@"; [ "${DIE:-}" != swap ] || kill -KILL $$; [ -z "${SIGNAL:-}" ] || kill -"$SIGNAL" $$; }',
           script,
         ].join("\n"),
       ],
@@ -191,21 +192,54 @@ describe("a new Brevo key on the server (mode klucz-brevo)", () => {
     expect(site.file()).toBe(envFile(OLD));
   });
 
-  bashIt("a full disk changes nothing", () => {
+  bashIt("a full disk changes nothing, also when only the last line does not fit", () => {
+    for (const fails of ['[ -e "$KZ_ENV.part" ]', '[ "${2:-}" = EMAIL_TRANSPORT=brevo ]']) {
+      const site = server();
+      const { status, output } = site.change(
+        {},
+        NEW,
+        `printf() { ! ${fails} || return 1; builtin printf "$@"; }\nkz_main`,
+      );
+
+      expect(status, output).toBe(5);
+      expect(output).toContain("nie udalo sie zapisac nowego pliku");
+      expect(site.file()).toBe(envFile(OLD));
+      expect(site.docker()).not.toContain("up -d");
+      expect(site.copies()).toEqual([]);
+    }
+  });
+
+  bashIt("a file that was already broken stops it, and Compose does not get to quote it", () => {
     const site = server();
-    // The write into the new file fails; messages (no such file then) still work.
-    const { status, output } = site.change(
-      {},
-      NEW,
-      'printf() { [ ! -e "$KZ_ENV.part" ] || return 1; builtin printf "$@"; }\nkz_main',
-    );
+    const { status, output } = site.change({ BROKEN_FILE: "1" });
 
     expect(status, output).toBe(5);
-    expect(output).toContain("nie udalo sie zapisac nowego pliku");
+    expect(output).toContain("plik srodowiska na serwerze ma blad");
+    expect(output).not.toContain("quoted-secret");
     expect(site.file()).toBe(envFile(OLD));
-    expect(site.docker()).toBe("");
-    expect(site.copies()).toEqual([]);
+    expect(site.docker()).not.toContain("up -d");
   });
+
+  bashIt("says so when the pasted key is the one already in the file", () => {
+    const site = server();
+    const { status, output } = site.change({}, OLD);
+
+    expect(status, output).toBe(0);
+    expect(output).toContain("to ten sam klucz");
+    expect(site.file()).toBe(envFile(OLD));
+    expect(server().change().output).not.toContain("to ten sam klucz");
+  });
+
+  for (const signal of ["HUP", "INT"]) {
+    bashIt(`goes on after ${signal} once the file is changed`, () => {
+      const site = server();
+      const { status, output } = site.change({ SIGNAL: signal });
+
+      expect(status, output).toBe(0);
+      expect(site.app()).toBe(NEW);
+      expect(site.copies()).toEqual([]);
+    });
+  }
 
   bashIt("refuses a file without the variable", () => {
     const site = server();
@@ -289,6 +323,12 @@ describe("a new Brevo key on the server (mode klucz-brevo)", () => {
       expect(refused.status, refused.output).toBe(5);
       expect(refused.output).toContain("inne polecenie jeszcze trwa");
       expect(working.file()).toBe(envFile(OLD));
+
+      // No answer from Docker is not "nothing is at work".
+      const silent = server({ oldTimers: true });
+
+      expect(silent.change({ PS_FAILS: "1" }).status).toBe(5);
+      expect(silent.file()).toBe(envFile(OLD));
 
       // The current timers wait for the lock themselves, so a container alone stops nothing.
       expect(server().change({ OPS_RUNNING: "1" }).status).toBe(0);

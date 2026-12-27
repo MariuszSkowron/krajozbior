@@ -106,7 +106,7 @@ function Invoke-Git([string[]]$argv) {
 # (still only code that was on origin/main). Every other mode stops here. The whole fetch has a time
 # limit: git has none, and its own settings do not cover a server that takes the connection and
 # stays silent before the encryption is set up (then git waits 5 minutes).
-$emergency = @('zamknij', 'wyloguj') -contains $mode
+$emergency = @('zamknij', 'wyloguj', 'klucz-brevo') -contains $mode
 function Invoke-GitFetch([int]$seconds) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   # The full path: a bare name would first be looked up in the current folder, which may be the

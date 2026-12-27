@@ -10,4 +10,5 @@ set -euo pipefail
 
 # Not in the middle of a change of passwords or keys (and none starts while this runs).
 kz_secrets_lock 600 || kz_fail "nic nie usunieto; nastepna proba jutro"
-kz_ops auth:cleanup-abandoned
+# At most 30 minutes: a hung job would keep the lock and stop every deployment.
+KZ_TIMEOUT=1800 kz_ops auth:cleanup-abandoned

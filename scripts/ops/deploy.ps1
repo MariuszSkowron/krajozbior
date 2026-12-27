@@ -446,6 +446,7 @@ function Invoke-RemoteConnection {
     if ($Mode -eq 'zamknij' -and $line -match 'bramka hasla Caddy wlaczona') { $script:gateWritten = $true }
     # KZ_BUSY in lib.sh: another command or a timer holds the lock.
     if ($line -match 'inne polecenie jeszcze trwa') { $script:serverBusy = $true }
+    if ($Mode -eq 'klucz-brevo' -and $line -match 'to ten sam klucz') { $script:sameKey = $true }
     if ($Mode -eq 'aktualnosci') {
       $summary = Format-NewsSummary $safe
       if ($summary) {
@@ -496,6 +497,7 @@ $photosStopped = $false
 $cardsCount = -1
 $gateWritten = $false
 $serverBusy = $false
+$sameKey = $false
 if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty') {
   $flow = Invoke-ImportFlow {
     param($phase)
@@ -553,7 +555,7 @@ $secretVars.Clear()
 
 if ($Mode -eq 'zamknij' -or $Mode -eq 'klucz-brevo') {
   if ($Mode -eq 'zamknij') { $notice = Get-CloseNotice $code $gateWritten $gate }
-  else { $notice = Get-BrevoKeyNotice $code }
+  else { $notice = Get-BrevoKeyNotice $code $serverBusy $sameKey }
   Write-Report $notice.Result | Out-Null
   Write-Say ''
   foreach ($entry in $notice.Lines) { Write-Say $entry.Text $entry.Color }
@@ -604,8 +606,7 @@ if ($Mode -eq 'zamknij' -or $Mode -eq 'klucz-brevo') {
   $newsRefusal = ($Mode -eq 'aktualnosci') -and (Test-NewsRefusalResult $code $script:newsOutcome)
   if ($serverBusy -and $code -eq 5) {
     Write-Report 'wynik: ZAJETE (kod 5): inne polecenie jeszcze trwa, nic sie nie zmienilo' | Out-Null
-    Write-Say 'ZAJETE (kod 5): na serwerze jeszcze trwa inne polecenie albo codzienne zadanie. Nic sie nie zmienilo.' 'Yellow'
-    Write-Say 'To nie awaria. Poczekaj kilka minut i uruchom to samo polecenie jeszcze raz.' 'Yellow'
+    foreach ($text in $BusyLines) { Write-Say $text 'Yellow' }
   } elseif ($newsRefusal -and $code -eq 2) {
     Write-Report 'wynik: PLIK ODRZUCONY (kod 2): nic sie nie zmienilo' | Out-Null
     Write-Say 'PLIK ODRZUCONY (kod 2): w pliku sa bledy (numery linii sa wyzej). Na serwerze nic sie nie zmienilo.' 'Yellow'

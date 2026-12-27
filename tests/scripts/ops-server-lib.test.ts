@@ -900,19 +900,55 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
   );
 
   // A signal in the middle of the opening, at the first pause of the check of the site (docs#124).
-  const INTERRUPT = 'sleep() { [ -n "$STOP" ] || return 0; STOP=""; kill -TERM "$BASHPID"; }';
+  const interrupt = (signal: string) =>
+    `sleep() { [ -n "$STOP" ] || return 0; STOP=""; kill -${signal} "$BASHPID"; }`;
+  const INTERRUPT = interrupt("TERM");
 
   bashIt("emergency: an interrupted opening puts the password back", () => {
-    const result = emergency(`${INTERRUPT}; mode zamknij; APP=500; STOP=1; mode otworz`);
+    for (const signal of ["TERM", "INT"]) {
+      const result = emergency(`${interrupt(signal)}; mode zamknij; APP=500; STOP=1; mode otworz`);
 
-    expect(result.states, result.stdout).toEqual([
-      "start: home 200",
-      "zamknij: code 0, home 401",
-      "otworz: code 143, home 401",
-    ]);
-    expect(result.stdout).toContain("otwieranie przerwane");
+      expect(result.states, result.stdout).toEqual([
+        "start: home 200",
+        "zamknij: code 0, home 401",
+        "otworz: code 143, home 401",
+      ]);
+      expect(result.stdout).toContain("otwieranie przerwane");
+      expect(result.gate).toBe(true);
+      expect(result.opened).toBe(false);
+    }
+  });
+
+  bashIt(
+    "emergency: a signal right after the mark of the opening does not leave the site open",
+    () => {
+      const result = emergency(
+        'mode zamknij; mv() { case "$*" in *gate.kept*gate.caddy) return 1 ;; esac; command mv "$@"; }; kz_state_set() { echo x >"$KZ_STATE/$1"; kill -TERM "$BASHPID"; }; mode otworz',
+      );
+
+      expect(result.states.at(-1), result.stdout).toBe("otworz: code 143, home 000");
+      expect(result.opened).toBe(false);
+    },
+  );
+
+  bashIt("emergency: an opening whose mark cannot be written puts the password back", () => {
+    // A full disk: the file is made, its content is not.
+    const result = emergency(
+      'mode zamknij; kz_state_set() { : >"$KZ_STATE/$1"; return 1; }; mode otworz',
+    );
+
+    expect(result.states.at(-1), result.stdout).toBe("otworz: code 1, home 401");
     expect(result.gate).toBe(true);
     expect(result.opened).toBe(false);
+  });
+
+  bashIt("emergency: a failed opening keeps the newer password of -Zamknij", () => {
+    const result = emergency(
+      'mode zamknij; echo old >"$KZ_GATE_DIR/gate.caddy"; APP=500; STOP=1; sleep() { [ -n "$STOP" ] || return 0; STOP=""; echo newer >"$KZ_GATE_DIR/gate.caddy"; }; mode otworz; echo "gate=$(cat "$KZ_GATE_DIR/gate.caddy") files=$(ls "$KZ_GATE_DIR")"',
+    );
+
+    expect(result.states.at(-1), result.stdout).toBe("otworz: code 1, home 401");
+    expect(result.stdout).toContain("gate=newer files=gate.caddy\n");
   });
 
   bashIt("emergency: an interrupted opening turns the site off when the password fails", () => {
@@ -2822,7 +2858,11 @@ describe("daily e-mail about new reports (report-digest.sh and its timer)", () =
       .join("\n");
 
     expect(code).not.toMatch(/\bdate\b|\bhour\b|\[\[?\s.*-(ge|le|lt|gt)\b/);
-    expect(code).toContain("kz_ops reports:digest");
+    // A hung job must not keep the lock for good.
+    expect(code).toContain("KZ_TIMEOUT=1800 kz_ops reports:digest");
+    expect(readFileSync(join(SERVER_DIR, "cleanup-abandoned.sh"), "utf8")).toContain(
+      "KZ_TIMEOUT=1800 kz_ops auth:cleanup-abandoned",
+    );
   });
 
   bashIt("kz_bootstrap_timers writes the timer at 07:05 in the Polish zone and enables it", () => {

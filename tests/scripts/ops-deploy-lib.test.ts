@@ -2042,10 +2042,28 @@ describe("mode klucz-brevo: a new key for sending e-mails", () => {
       expect(text.includes("GOTOWE:"), `${code}`).toBe(code === 0);
       expect(Result, `${code}`).toContain(`(kod ${code})`);
     }
+
+    const text = (expression: string) =>
+      psJson<Notice>(expression)
+        .Lines.map((line) => line.Text)
+        .join("\n");
+    const busy = text("Get-BrevoKeyNotice 5 $true");
+
+    expect(busy).toContain("ZAJETE (kod 5)");
+    expect(busy).toContain("Poczekaj kilka minut");
+    expect(busy).not.toContain("Popraw go");
+
+    // The key in use must not be deleted as "the old one".
+    const same = text("Get-BrevoKeyNotice 0 $false $true");
+
+    expect(same).toContain("Nie usuwaj go teraz w Brevo");
+    expect(same).not.toContain("Usun stary klucz");
   });
 
   it("deploy.ps1 shows the notice of the mode, and says when another command is at work", () => {
-    expect(deploy).toContain("else { $notice = Get-BrevoKeyNotice $code }");
+    expect(deploy).toContain("else { $notice = Get-BrevoKeyNotice $code $serverBusy $sameKey }");
+    expect(deploy).toContain("-match 'to ten sam klucz') { $script:sameKey = $true }");
+    expect(remote).toContain("to ten sam klucz");
     // The same text on both sides; code 5 alone could come from any program.
     const busy = /^KZ_BUSY="([^"]+)"$/m.exec(lib.replaceAll("\r", ""))?.[1];
 
@@ -2057,6 +2075,8 @@ describe("mode klucz-brevo: a new key for sending e-mails", () => {
   it("wdroz.ps1 has the switch, in the list of modes and in the hint", () => {
     expect(starter).toContain("[switch]$KluczBrevo");
     expect(starter).toContain("if ($KluczBrevo) { $modes += 'klucz-brevo' }");
+    // After a leak it must not wait for GitHub.
+    expect(starter).toMatch(/\$emergency = @\([^)]*'klucz-brevo'/);
     expect(starter).toMatch(/Podaj -Commit <sha> albo tryb \([^)]*-KluczBrevo/);
   });
 

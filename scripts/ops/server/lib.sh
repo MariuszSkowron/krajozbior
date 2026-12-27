@@ -84,7 +84,8 @@ kz_env_prepare() {
 
 # One lock for everything that uses or changes the passwords and keys of the server: two of the
 # owner's commands, or a command and a timer, never run at the same time. kz_secrets_lock <seconds
-# to wait>. The lock belongs to the open file, so the kernel releases it however the script ends.
+# to wait>. The kernel releases it when the script and the programs it started have ended: after a
+# killed script a `docker compose` that still works keeps it, and that is what we want.
 # -Zamknij, -Otworz, -WylogujWszystkich, -Diagnoza and the nightly backup do not take it: they use
 # none of these values, and closing the service must not wait for anything.
 KZ_SECRETS_LOCK="$KZ_RUN/secrets.lock"
@@ -186,7 +187,7 @@ kz_ops() {
     shift
   done
   [ "${1:-}" = "--" ] && shift
-  # Own file per call (a timer and a deployment may run at the same time), removed on exit and
+  # Own file per call (-Otworz does not take the lock, so two calls may overlap), removed on exit and
   # on a signal. The subshell keeps its traps away from the EXIT trap of the calling script.
   mkdir -p "$KZ_RUN"
   (
@@ -227,9 +228,10 @@ kz_checkout() {
   local commit="$1"
   [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || kz_fail "nieprawidlowy commit"
   if [ ! -d "$KZ_SRC/.git" ]; then
-    git clone --quiet "$KZ_REPO_URL" "$KZ_SRC"
+    git clone --quiet "$KZ_REPO_URL" "$KZ_SRC" 9>&-
   fi
-  git -C "$KZ_SRC" fetch --quiet origin main
+  # Without the lock (fd 9): git may leave its housekeeping working in the background.
+  git -C "$KZ_SRC" fetch --quiet origin main 9>&-
   git -C "$KZ_SRC" merge-base --is-ancestor "$commit" origin/main ||
     kz_fail "commit nie jest na origin/main"
   git -C "$KZ_SRC" -c advice.detachedHead=false checkout --quiet --force "$commit"

@@ -571,6 +571,14 @@ kz_brevo_swap() {
   [[ "${KZ_BREVO_KEY:-}" =~ ^[A-Za-z0-9._-]{20,200}$ ]] || { kz_step "to nie wyglada na klucz Brevo"; return 5; }
   kz_timers_quiet || return 5
   kz_brevo_accepts_key || return 5
+  # A file that was broken before: Compose would refuse later and quote it in its message.
+  if ! KZ_TIMEOUT=60 kz_compose config -q >/dev/null 2>&1; then
+    kz_step "plik srodowiska na serwerze ma blad albo Docker nie odpowiada; napisz agentowi: plik srodowiska"
+    return 5
+  fi
+  # deploy.ps1 looks for this text. Not a refusal: after an interrupted run the key is the same.
+  [ "$(kz_env_get "$KZ_ENV" BREVO_API_KEY)" != "$KZ_BREVO_KEY" ] ||
+    kz_step "UWAGA: to ten sam klucz, ktory juz byl zapisany"
   # From here on the mode ends also without the owner's window (lost connection, Ctrl+C).
   trap '' HUP PIPE INT
   kz_env_prepare BREVO_API_KEY "$KZ_BREVO_KEY" || return 5
@@ -637,8 +645,15 @@ kz_mode_zamknij() {
 # Puts the gate back after a failed or interrupted opening. When the site still does not ask for the
 # password, it is turned off. Uses `gate` and `kept` of kz_mode_otworz.
 kz_close_again() {
-  # When the gate cannot come back, go on: kz_stop_open_site then turns the site off.
-  [ ! -f "$kept" ] || mv -f "$kept" "$gate" || kz_step "nie udalo sie przywrocic bramki hasla"
+  # Also a mark that was just written, or half-written on a full disk.
+  kz_unmark_opened
+  if [ -s "$gate" ]; then
+    # -Zamknij wrote a new one in the meantime: its password is the one the owner has.
+    rm -f "$kept" || true
+  else
+    # When the gate cannot come back, go on: kz_stop_open_site then turns the site off.
+    [ ! -f "$kept" ] || mv -f "$kept" "$gate" || kz_step "nie udalo sie przywrocic bramki hasla"
+  fi
   kz_apply_gate || true
   local stopped=0
   kz_stop_open_site 6 || stopped=$?
@@ -677,8 +692,8 @@ kz_mode_otworz() {
   [ ! -f "$gate" ] || mv -f "$gate" "$kept"
   # Always: when an earlier attempt removed the file but the reload failed, a repeat must
   # still reload (review F-K4, S3).
-  if kz_apply_gate && kz_wait_http / 200 12; then
-    kz_state_set opened "$(date -u +%FT%TZ)"
+  # Without the mark the service would stay open and count as closed, so it belongs to the condition.
+  if kz_apply_gate && kz_wait_http / 200 12 && kz_state_set opened "$(date -u +%FT%TZ)"; then
     trap - INT TERM
     rm -f "$kept" "$KZ_CLOSED_NOTE"
     kz_step "GOTOWE: serwis otwarty"
@@ -688,7 +703,7 @@ kz_mode_otworz() {
     rm -f "$kept"
     kz_fail "serwis byl juz otwarty, ale strona glowna nie odpowiada 200. Uruchom -Diagnoza i napisz agentowi"
   fi
-  kz_step "strona glowna nie odpowiada 200 po zdjeciu hasla; przywracam haslo"
+  kz_step "strona glowna nie odpowiada 200 po zdjeciu hasla albo nie udalo sie zapisac znacznika otwarcia; przywracam haslo"
   kz_close_again
   kz_fail "serwis zostaje zamkniety. Popraw przyczyne (-Commit), potem powtorz -Otworz"
 }
