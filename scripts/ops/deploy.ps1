@@ -13,6 +13,8 @@
 #   -Mode otworz      removes the Caddy password gate (only after npm run legal:final passes)
 #   -Mode zamknij     puts the Caddy password gate back in an emergency, with a new password shown
 #                     only in the owner's window. No vault: the passphrase of the key is enough.
+#   -Mode wyloguj     signs everybody out: all sessions and waiting sign-in codes (after a leak).
+#                     No vault, like zamknij.
 #   -Mode odtworz     restores the newest backup with the owner's backup key (exercise, K-8)
 #   -Mode aktualnosci news file of the editorial team (spec E7-R, 14.4, E7-R2b): -NewsFile <full
 #                     path of aktualnosci-<name>.ndjson in ImportDir of serwer.conf>. Same flow as
@@ -61,7 +63,7 @@
 param(
   [string]$SecretsDir = '',
   [Parameter(Mandatory = $true)]
-  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'zamknij', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury', 'cofnij-karty')]
+  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'zamknij', 'wyloguj', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury', 'cofnij-karty')]
   [string]$Mode,
   [Parameter(Mandatory = $true)][string]$Sha,
   [string]$RepoUrl = '',
@@ -261,6 +263,11 @@ switch ($Mode) {
     # the server reports that it wrote this one.
     $gate = New-RandomHex 12
     Add-Secret 'KZ_GATE_PW' $gate
+  }
+  'wyloguj' {
+    Write-Say 'Wylogowanie wszystkich: kazda osoba, Ty tez, zaloguje sie od nowa. Czekajace kody logowania przestaja dzialac.' 'Yellow'
+    Write-Say '  Konta, wizyty i kolekcje zostaja bez zmian. Serwis zostaje otwarty albo zamkniety, jak jest teraz. Trwa to okolo 15 sekund.'
+    if (-not (Read-YesNo 'Wylogowac wszystkich')) { throw 'Nikt nie zostal wylogowany. Nic nie zrobiono.' }
   }
   'aktualnosci' {
     # Checked again right before reading: time passed since the first check, enough to swap the
@@ -556,6 +563,9 @@ if ($Mode -eq 'zamknij') {
   } elseif ($Mode -eq 'import') {
     Write-Say 'Szkice sa na serwerze. Obejrzyj je w panelu kuratora; publikujesz je sam, gdy beda gotowe.'
   }
+  if ($Mode -eq 'wyloguj') {
+    Write-Say 'Wszyscy sa wylogowani. Sprawdz: odswiez strone, na ktorej jestes zalogowany; powinna pokazac przycisk logowania.'
+  }
   if ($Mode -eq 'aktualnosci') {
     Write-Say 'Aktualnosci z pliku sa na serwerze (wycofane z pliku znikaja ze strony). Sprawdz je na stronie Aktualnosci.'
   }
@@ -604,6 +614,11 @@ if ($Mode -eq 'zamknij') {
   } elseif ($Mode -eq 'zdjecia' -and $code -eq 3) {
     Write-Report 'wynik: ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa' | Out-Null
     Write-Say 'ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa. Poczekaj 10 minut i uruchom ponownie; to nie awaria.' 'Yellow'
+  } elseif ($Mode -eq 'wyloguj') {
+    Write-Report "wynik: BLAD WYLOGOWANIA (kod $code): przejete zalogowania moga nadal dzialac" | Out-Null
+    Write-Say "NIE WIADOMO, CZY WYLOGOWANO (kod $code). Przejete zalogowania moga nadal dzialac." 'Red'
+    if ($code -eq 255) { Write-Say 'Nie bylo polaczenia z serwerem albo sie zerwalo: zle haslo klucza, brak internetu albo serwer nie odpowiada.' 'Red' }
+    Write-Say 'Uruchom to samo polecenie jeszcze raz; mozna je powtarzac. Gdy znowu sie nie uda, zamknij serwis (-Zamknij) i napisz agentowi: blad.' 'Red'
   } else {
     Write-Report "wynik: BLAD (kod $code)" | Out-Null
     Write-Say "BLAD (kod $code). Napisz agentowi: blad. Raport jest zapisany." 'Red'
