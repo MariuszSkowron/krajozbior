@@ -477,8 +477,13 @@ kz_mode_diagnoza() {
   echo '--- kopie (najnowsze)'
   # shellcheck disable=SC2012
   ls -1t "$KZ_BACKUPS" 2>/dev/null | head -n 5 || true
-  kz_diag_events
   local service
+  # How the timers ended: a file in the folder does not say that the backup can be restored.
+  for service in backup restore-test; do
+    echo "--- ostatni przebieg: $service"
+    journalctl -u "krajozbior-$service.service" -n 15 -o cat --no-pager 2>&1 | kz_mask || true
+  done
+  kz_diag_events
   for service in app proxy db; do
     echo "--- log $service (200 linii)"
     journalctl CONTAINER_NAME="$KZ_PROJECT-$service-1" -n 200 -o cat --no-pager 2>&1 | kz_mask || true

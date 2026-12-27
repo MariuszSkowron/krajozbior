@@ -330,9 +330,10 @@ kz_postgres_image() {
 
 # Restores an encrypted dump into a throw-away postgres container without network and prints
 # only counts (tables, migrations, rows of the main tables); no personal data.
-# Called in `if` conditions (set -e is off there), so every failure returns explicitly.
+# Called in `if` conditions (set -e is off there), so every failure returns explicitly. The whole
+# way runs on a real database in tests/integration/ops-restore-check.test.ts.
 kz_restore_check() {
-  local dump="$1" identity="$2" name="krajozbior-restore-check-$$" image status=0 ready=0
+  local dump="$1" identity="$2" name="krajozbior-restore-check-$$" image status=0 ready=0 stage
   image="$(kz_postgres_image)"
   if [ -z "$image" ]; then
     kz_step "brak obrazu postgres w compose.yaml"
@@ -354,10 +355,15 @@ kz_restore_check() {
     sleep 2
   done
   {
-    docker exec "$name" psql -q -v ON_ERROR_STOP=1 -U postgres -c \
-      "create role krajozbior_owner; create role krajozbior_app; create role krajozbior_auth; create role krajozbior_ops; create database $KZ_DB_NAME owner krajozbior_owner;" &&
+    # Two `-c`: statements of one `-c` share a transaction, and CREATE DATABASE refuses to run in one.
+    stage="przygotowanie pustej bazy" &&
+      docker exec "$name" psql -q -v ON_ERROR_STOP=1 -U postgres \
+        -c "create role krajozbior_owner; create role krajozbior_app; create role krajozbior_auth; create role krajozbior_ops;" \
+        -c "create database $KZ_DB_NAME owner krajozbior_owner" &&
+      stage="odszyfrowanie i wczytanie kopii" &&
       age -d -i "$identity" "$dump" | docker exec -i "$name" pg_restore --exit-on-error -U postgres -d "$KZ_DB_NAME" &&
-      docker exec "$name" psql -At -U postgres -d "$KZ_DB_NAME" -c \
+      stage="odczyt wczytanych danych" &&
+      docker exec "$name" psql -At -v ON_ERROR_STOP=1 -U postgres -d "$KZ_DB_NAME" -c \
         "select 'tabele=' || count(*) from information_schema.tables where table_schema in ('public','auth');
          select 'migracje=' || count(*) from mikro_orm_migrations;
          select 'kolekcje=' || count(*) from collections;
@@ -365,6 +371,7 @@ kz_restore_check() {
          select 'konta=' || count(*) from auth.users;"
   } </dev/null || status=$?
   docker rm -f "$name" >/dev/null 2>&1 || true
+  [ "$status" = "0" ] || kz_step "sprawdzenie kopii zatrzymalo sie na kroku: $stage"
   return "$status"
 }
 
