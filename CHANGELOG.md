@@ -4,9 +4,22 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: `package.json` ma wersję 1.4.3, czyli wydanie wdrożone 27 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
+Stan formalny: `package.json` ma wersję 1.4.4, czyli wydanie wdrożone 27 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
 
 ## [Nieopublikowane]
+
+## [1.4.4] — 2026-12-27
+
+Wydanie wdrożone na serwer 27 grudnia 2026 roku. Dwie poprawki przed próbą na telefonie w terenie: odnośniki na iPhonie i ogłaszanie wydarzeń w panelu kuratora.
+
+### Dodano
+
+- Test sprawdza każdą tabelę bazy oczami ośmiu osób: kto może odczytać, zmienić i usunąć jej wiersze (#255).
+
+### Naprawiono
+
+- Na iPhonie z systemem iOS 26.2 lub nowszym odnośnik dotknięty tuż po zapisaniu wizyty lub kolekcji otwiera wybraną stronę. Dotąd przy wolnej sieci mogła się otworzyć ponownie ta sama strona (#254).
+- Gdy kurator ogłasza wydarzenie bez liczby uczestników, formularz otwiera się na brakującym polu i mówi, co zrobić (#254).
 
 ## [1.4.3] — 2026-12-27
 
