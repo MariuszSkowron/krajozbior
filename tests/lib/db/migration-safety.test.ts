@@ -21,7 +21,9 @@ const HELP =
 
 type MigrationClass = new (driver: unknown, config: unknown) => Migration;
 
-const files = readdirSync(MIGRATIONS_DIR);
+// The migrator reads `.ts` and `.js` (src/lib/db/config.ts); runs of migrations also leave
+// `.snapshot-*.json` here, which git ignores.
+const files = readdirSync(MIGRATIONS_DIR).filter((file) => /\.[jt]s$/.test(file));
 const names = files.map((file) => file.replace(/\.ts$/, ""));
 
 // The SQL of a migration as the migrator would get it, without a database.
