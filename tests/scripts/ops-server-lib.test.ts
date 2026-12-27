@@ -3324,6 +3324,29 @@ kz_diag_query "t" "k" "select 1" 4; kz_diag_query "u" "k" "select 1" 6`);
     expect(result.stdout).not.toContain("razem: 0");
   });
 
+  bashIt("the report shows how the last backup and the last restore test ended", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const result = runLib(
+      `${WITH_STUBS} . "${remote}"\nkz_compose() { :; }; kz_http_code() { echo 200; }; kz_diag_events() { :; }\nkz_mode_diagnoza`,
+      {
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        KZ_SITE_HOST: "krajozbior.example",
+        STUB_BIN: stubBin({
+          journalctl:
+            'case "$*" in *krajozbior-restore-test.service*) echo "test odtworzenia: nieudany (jan@example.com)" ;; *krajozbior-backup.service*) echo "kopia zapisana" ;; esac\n',
+          systemctl: "exit 0\n",
+          free: "exit 0\n",
+        }),
+      },
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toMatch(/--- ostatni przebieg: backup\nkopia zapisana/);
+    expect(result.stdout).toMatch(/--- ostatni przebieg: restore-test\ntest odtworzenia: nieudany/);
+    expect(result.stdout).not.toContain("jan@example.com");
+  });
+
   bashIt("a failed query is only noted and the diagnosis goes on (exit code 0)", () => {
     const result = runLib(`. "${remote}"
 kz_compose() { return 1; }
