@@ -4,9 +4,28 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: `package.json` ma wersję 1.4.2, czyli wydanie wdrożone 26 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
+Stan formalny: `package.json` ma wersję 1.4.3, czyli wydanie wdrożone 27 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
 
 ## [Nieopublikowane]
+
+## [1.4.3] — 2026-12-27
+
+Wydanie wdrożone na serwer 27 grudnia 2026 roku. Ekrany serwisu się nie zmieniły. Kopia zapasowa jest naprawdę sprawdzana, a właściciel ma narzędzia na wypadek awarii lub włamania.
+
+### Dodano
+
+- Właściciel może jednym poleceniem zamknąć cały serwis hasłem i otworzyć go ponownie (#249).
+- Właściciel może jednym poleceniem zakończyć wszystkie zalogowania; każdy loguje się potem od nowa (#250).
+- Raport o stanie serwera pokazuje wynik ostatniej kopii zapasowej i jej sprawdzenia (#252).
+- Test pilnuje, żeby zmiana w bazie danych nie zepsuła poprzedniej wersji aplikacji, do której wraca się po nieudanym wdrożeniu (#251).
+
+### Zmieniono
+
+- Zmiana w kodzie dostaje status przeglądu tylko wtedy, gdy istnieje raport z tego przeglądu (#247).
+
+### Naprawiono
+
+- Cotygodniowe sprawdzanie kopii zapasowej odtwarza ją w całości. Wcześniej zatrzymywało się na pierwszym kroku (#252).
 
 ## [1.4.2] — 2026-12-26
 
