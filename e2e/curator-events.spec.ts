@@ -487,14 +487,38 @@ for (const enabled of [false, true]) {
       const attendance = item.getByLabel("Spodziewana liczba uczestników");
 
       await expect(item.getByRole("alert")).toContainText(
-        "Podaj liczbę uczestników, zapisz zmiany i ogłoś jeszcze raz.",
+        "Zapisz liczbę uczestników, zanim ogłosisz wydarzenie.",
       );
       await expect(attendance).toBeFocused();
-      await expect(attendance).toBeInViewport();
       await expect(attendance).toHaveAttribute("aria-invalid", "true");
+
+      // The summary may be out of the window, so the field says what to do as well.
+      const atField = item.locator("[id$='-event-attendance-error']");
+
+      await expect(atField).toContainText("Wybierz przedział i zapisz zmiany.");
+      await expect(attendance).toBeInViewport();
+      await expect(atField).toBeInViewport();
       await expectNoAccessibilityViolations(page);
 
+      // Chosen but not saved: the same refusal, and the choice stays.
       await attendance.selectOption({ index: 1 });
+      const chosen = await attendance.inputValue();
+
+      await announce();
+      await expect(attendance).toBeFocused();
+      await expect(attendance).toHaveValue(chosen);
+      await expect(atField).toContainText("Wybierz przedział i zapisz zmiany.");
+
+      // Another refusal takes the place of this one: one message, not two.
+      await page.route("**/events/*/announce", (route) =>
+        route.fulfill({ status: 429, json: { error: "rate_limited" } }),
+      );
+      await announce();
+      await expect(item.getByRole("alert")).toHaveCount(1);
+      await expect(item.getByRole("alert")).toContainText("Za dużo zapisów.");
+      await expect(attendance).toHaveValue(chosen);
+      await page.unroute("**/events/*/announce");
+
       await item.getByRole("button", { name: "Zapisz zmiany" }).click();
       await expect(status(item, "Zapisano zmiany wydarzenia")).toBeVisible();
       await expect(item.getByRole("alert")).toHaveCount(0);

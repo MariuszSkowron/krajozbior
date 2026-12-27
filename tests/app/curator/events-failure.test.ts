@@ -8,8 +8,9 @@ describe("describeAnnounceFailure", () => {
     expect(
       describeAnnounceFailure(400, { error: "invalid", fields: ["expectedAttendance"] }),
     ).toEqual({
-      message: "Podaj liczbę uczestników, zapisz zmiany i ogłoś jeszcze raz.",
+      message: "Zapisz liczbę uczestników, zanim ogłosisz wydarzenie.",
       fields: ["expectedAttendance"],
+      hints: { expectedAttendance: "Wybierz przedział i zapisz zmiany." },
       stale: false,
     });
   });

@@ -86,4 +86,35 @@ test.describe("leaving the page during its refresh", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
+
+  test("a link that opened nothing does not keep the page from being opened anew", async ({
+    page,
+  }) => {
+    const address = `/collections/${DEMO_SLUG}`;
+
+    await page.goto(address);
+    await waitForHydration(page);
+    // The page of the link answers with nothing, so the browser stays here.
+    await page.route("**/o-krajozbiorze", (route) => route.fulfill({ status: 204 }));
+
+    const answered = page.waitForResponse("**/o-krajozbiorze");
+
+    await page.getByRole("contentinfo").getByRole("link", { name: "O Krajozbiorze" }).click();
+    await answered;
+    await page.evaluate(() => {
+      (window as unknown as { seen?: boolean }).seen = true;
+    });
+
+    // The next link stays on the page: it ends the leaving, and the page may open anew.
+    await page.getByRole("link", { name: "Przejdź do treści" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#tresc$/);
+    await page.evaluate((path) => window.location.assign(path), address);
+
+    await expect(page).toHaveURL(new RegExp(`${address}$`));
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { seen?: boolean }).seen === true))
+      .toBe(false);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
 });

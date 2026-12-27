@@ -126,12 +126,15 @@ export function EventForm({
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
 
-  // A refusal that comes while the form is already open: what is typed stays.
+  // A refusal that comes, or goes with the next try, while the form is open: what is typed stays,
+  // and so does the answer to a save of the form.
   if (refusal !== shownRefusal) {
     setShownRefusal(refusal);
 
     if (refusal !== null) {
       setFeedback(failed(refusal));
+    } else if (feedback?.kind === "error" && feedback.message === shownRefusal?.message) {
+      setFeedback(null);
     }
   }
 
@@ -164,11 +167,13 @@ export function EventForm({
       return undefined;
     }
 
+    const rule = (feedback?.kind === "error" && feedback.hints?.[field]) || hintOf(field);
+
     return field === "startsAt"
-      ? timeHint(start, hintOf(field))
+      ? timeHint(start, rule)
       : field === "endsAt"
-        ? timeHint(end, hintOf(field))
-        : hintOf(field);
+        ? timeHint(end, rule)
+        : rule;
   };
 
   async function submit(submitEvent: FormEvent<HTMLFormElement>) {

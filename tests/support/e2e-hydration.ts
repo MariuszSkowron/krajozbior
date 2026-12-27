@@ -8,7 +8,8 @@ import type { Page } from "@playwright/test";
 // Treść strony z własnym `loading.tsx` hydratuje się później niż powłoka: przychodzi ukryta za
 // `<main>`, a React odsłania ją po chwili w miejscu `<template id="B:…">`. Dlatego czekamy też, aż
 // znikną te znaczniki i ożyje każde pole formularza. Hydratacja w trakcie `fill` gubiła zaznaczenie
-// i zostawiała starą treść pola.
+// i zostawiała starą treść pola. Ukrytych pól nie liczymy: do formularza z akcją serwera React
+// dokłada własne (`$ACTION_ID_…`) i nigdy ich nie hydratuje.
 export async function waitForHydration(page: Page): Promise<void> {
   await page.waitForFunction(() => {
     const hydrated = (node: Element) =>
@@ -19,7 +20,7 @@ export async function waitForHydration(page: Page): Promise<void> {
       document.readyState !== "loading" &&
       document.querySelector('template[id^="B:"]') === null &&
       hydrated(root) &&
-      [...root.querySelectorAll("input, select, textarea")].every(hydrated)
+      [...root.querySelectorAll('input:not([type="hidden"]), select, textarea')].every(hydrated)
     );
   });
 }

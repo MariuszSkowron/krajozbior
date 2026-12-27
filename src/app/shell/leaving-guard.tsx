@@ -23,12 +23,16 @@ export function LeavingGuard() {
 
     let leavingUntil = 0;
 
-    // On the window, after React: a click taken over by `<Link>` is already prevented.
+    // On the window, after React: a click taken over by `<Link>` is already prevented. The last link
+    // decides: one that stays here, or one of the application, ends the leaving. WebKit says of a
+    // touched link too that no user started it, so the guard cannot tell it by the event.
     const onClick = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
 
-      if (link instanceof HTMLAnchorElement && leavesDocument(link, event, window.location)) {
-        leavingUntil = Date.now() + LEAVING_LIMIT_MS;
+      if (link instanceof HTMLAnchorElement) {
+        leavingUntil = leavesDocument(link, event, window.location)
+          ? Date.now() + LEAVING_LIMIT_MS
+          : 0;
       }
     };
     const onNavigate = (event: Event) => {

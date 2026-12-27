@@ -396,6 +396,7 @@ function EventItem({
 
     setSent(question);
     setCardFeedback(null);
+    setRefusal(null);
     startTransition(async () => {
       const result = await callApi(
         method,
