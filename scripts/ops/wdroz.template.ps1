@@ -16,6 +16,7 @@
 #   ... wdroz.ps1 -Admin | -Diagnoza | -Otworz | -OdtworzKopie
 #   ... wdroz.ps1 -Zamknij     emergency: the whole site asks for a password again (-Otworz opens it)
 #   ... wdroz.ps1 -WylogujWszystkich   emergency: ends all sessions, everybody signs in again
+#   ... wdroz.ps1 -KluczBrevo   new key for sending e-mails (the script asks for it)
 #   ... wdroz.ps1 -Import <full path of a *-public.ndjson file> [-OrgSlug <slug>] [-Publikuj]
 #       -Publikuj (D-68): the preview lists the collections with "publish": true, and after
 #       "tak" they are published together with the load (without it: drafts only)
@@ -40,6 +41,7 @@ param(
   [switch]$Otworz,
   [switch]$Zamknij,
   [switch]$WylogujWszystkich,
+  [switch]$KluczBrevo,
   [switch]$OdtworzKopie,
   [string]$Aktualnosci = '',
   [string]$Import = '',
@@ -65,6 +67,7 @@ if ($Diagnoza) { $modes += 'diagnoza' }
 if ($Otworz) { $modes += 'otworz' }
 if ($Zamknij) { $modes += 'zamknij' }
 if ($WylogujWszystkich) { $modes += 'wyloguj' }
+if ($KluczBrevo) { $modes += 'klucz-brevo' }
 if ($OdtworzKopie) { $modes += 'odtworz' }
 if ($Aktualnosci -ne '') { $modes += 'aktualnosci' }
 if ($Import -ne '') { $modes += 'import' }
@@ -79,7 +82,7 @@ if (($Limit -ne 0 -or $PonowBledy -or $OdtworzBrakujace -or $PrzeliczOg) -and -n
 }
 if ($Limit -ne 0 -and ($Limit -lt 1 -or $Limit -gt 5000)) { throw '-Limit musi byc liczba od 1 do 5000.' }
 if ($modes.Count -eq 0) {
-  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -Zamknij, -WylogujWszystkich, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury, -CofnijKarty).' }
+  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -Zamknij, -WylogujWszystkich, -KluczBrevo, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury, -CofnijKarty).' }
   $modes = @('commit')
 }
 $mode = $modes[0]

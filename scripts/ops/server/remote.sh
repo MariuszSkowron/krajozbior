@@ -12,6 +12,8 @@
 #             off the mark of the opening, so a fix can be deployed behind the gate; -Otworz opens
 #             the service again. When the site does not ask for the password, Caddy is stopped (exit 4)
 #   wyloguj   ends all sessions and waiting sign-in codes of all accounts (after a leak)
+#   klucz-brevo  new key for sending e-mails (KZ_BREVO_KEY in the payload): checked at Brevo, written
+#             to .env.production, only the application is recreated; own exit codes 5, 6 and 7
 #   odtworz   restores the newest real backup with the owner's key into a throw-away container
 #   aktualnosci  news file of the editorial team (spec E7-R, E7-R2b): KZ_IMPORT_PHASE=preview
 #             runs news:import --dry-run, apply writes the whole file (all or nothing); the
@@ -49,6 +51,8 @@ kz_cleanup() {
   rm -f "$KZ_OPS_ENV" "$KZ_RUN/pg-bootstrap" "$KZ_RUN/restore.key"
   # Files of kz_ops left after SIGKILL; only old ones, a timer may be running right now.
   find "$KZ_RUN" -maxdepth 1 -name 'ops.??????' -mmin +60 -delete 2>/dev/null || true
+  # Copies of .env.production, also of a killed run; only with the lock, or they may be in use.
+  [ -z "$KZ_SECRETS_HELD" ] || rm -f "$KZ_ENV.part" "$KZ_ENV.stary"
   kz_import_clear
   if [ -n "$KZ_RESTORE_COMMIT" ]; then
     (kz_checkout "$KZ_RESTORE_COMMIT") >/dev/null 2>&1 &&
@@ -518,6 +522,83 @@ kz_mode_wyloguj() {
   kz_step "GOTOWE: wszyscy wylogowani"
 }
 
+# --- klucz-brevo (spec 2026-12-27, 5.2) -----------------------------------------------------------
+
+# The timers run the code of the deployed version. An older one does not know the lock, and refusing
+# because of that would block the change of a leaked key exactly after a rollback. So only an `ops`
+# container that works right now stops the command.
+kz_timers_quiet() {
+  local script running
+  for script in cleanup-abandoned.sh report-digest.sh; do
+    grep -q '^kz_secrets_lock ' "$KZ_SRC/scripts/ops/server/$script" 2>/dev/null && continue
+    running="$(docker ps -q --filter "label=com.docker.compose.project=$KZ_PROJECT" \
+      --filter "label=com.docker.compose.service=ops" </dev/null 2>/dev/null)" ||
+      { kz_step "docker nie odpowiada"; return 1; }
+    [ -z "$running" ] || { kz_step "$KZ_BUSY"; return 1; }
+    kz_step "UWAGA: dzialajaca wersja serwisu nie zna blokady zadan nocnych; ide dalej, bo zadne teraz nie dziala"
+    return 0
+  done
+}
+
+# Asks Brevo about the account with the new key, from the server: Brevo can limit a key to IP
+# addresses. The key goes through standard input; the answer has data of the account, so only its
+# status is read. `-q` first: no .curlrc.
+kz_brevo_accepts_key() {
+  local code status=0
+  code="$(printf 'api-key: %s\n' "$KZ_BREVO_KEY" |
+    curl -q -s -o /dev/null -w '%{http_code}' --max-time 20 -H @- https://api.brevo.com/v3/account 2>/dev/null)" || status=$?
+  case "$status:$code" in
+    0:200) return 0 ;;
+    0:401) kz_step "Brevo odrzucilo klucz (kod 401): zly klucz albo adres serwera spoza listy dozwolonych w Brevo (Security, Authorised IPs)" ;;
+    0:*) kz_step "Brevo odpowiedzialo bledem (kod ${code:-brak}); sprobuj za kilka minut" ;;
+    28:*) kz_step "Brevo nie odpowiedzialo w 20 sekund; sprobuj za kilka minut" ;;
+    *) kz_step "brak polaczenia z Brevo (curl, kod $status)" ;;
+  esac
+  return 1
+}
+
+# Only the application, without Caddy: the gate and the mark of the opening stay as they are, also
+# when the service is closed or Caddy is stopped. `--wait` follows the health check of the image.
+kz_recreate_app() {
+  KZ_TIMEOUT=240 kz_quiet kz_compose up -d --wait --wait-timeout 180 --no-deps --force-recreate app
+}
+
+# Returns 0 done, 5 nothing changed, 6 the application did not start and the old key is back,
+# 7 it does not start with the old file either. Called in a condition (set -e is off), so every
+# step is checked here.
+kz_brevo_swap() {
+  local old="$KZ_ENV.stary"
+  [[ "${KZ_BREVO_KEY:-}" =~ ^[A-Za-z0-9._-]{20,200}$ ]] || { kz_step "to nie wyglada na klucz Brevo"; return 5; }
+  kz_timers_quiet || return 5
+  kz_brevo_accepts_key || return 5
+  # From here on the mode ends also without the owner's window (lost connection, Ctrl+C).
+  trap '' HUP PIPE INT
+  kz_env_prepare BREVO_API_KEY "$KZ_BREVO_KEY" || return 5
+  # The old file only gets a second name, so the way back needs no space on the disk.
+  if ! { rm -f "$old" && ln "$KZ_ENV" "$old" && mv -f "$KZ_ENV.part" "$KZ_ENV"; }; then
+    kz_step "nie udalo sie podmienic pliku srodowiska"
+    return 5
+  fi
+  kz_step "nowy klucz zapisany; uruchamiam aplikacje od nowa (do 3 minut)"
+  if kz_recreate_app; then return 0; fi
+  kz_step "aplikacja nie wstala z nowym kluczem; wracam do poprzedniego pliku"
+  if mv -f "$old" "$KZ_ENV" && kz_recreate_app; then return 6; fi
+  return 7
+}
+
+kz_mode_klucz_brevo() {
+  kz_require_initialized
+  local status=0
+  kz_brevo_swap || status=$?
+  case "$status" in
+    0) kz_step "GOTOWE: klucz Brevo wymieniony" ;;
+    5) kz_step "nic sie nie zmienilo (kod 5)" ;;
+    6) kz_step "nowy klucz NIE zostal zapisany; aplikacja dziala z poprzednim (kod 6)" ;;
+    7) kz_step "aplikacja nie dziala ani z nowym, ani z poprzednim plikiem (kod 7)" ;;
+  esac
+  [ "$status" = "0" ] || exit "$status"
+}
+
 # Without the mark -Commit starts Caddy only behind the gate. A mark that cannot be removed (a disk
 # in the read-only mode) must not stop the closing; it no longer counts then (kz_is_opened).
 kz_unmark_opened() {
@@ -553,6 +634,27 @@ kz_mode_zamknij() {
   exit 4
 }
 
+# Puts the gate back after a failed or interrupted opening. When the site still does not ask for the
+# password, it is turned off. Uses `gate` and `kept` of kz_mode_otworz.
+kz_close_again() {
+  # When the gate cannot come back, go on: kz_stop_open_site then turns the site off.
+  [ ! -f "$kept" ] || mv -f "$kept" "$gate" || kz_step "nie udalo sie przywrocic bramki hasla"
+  kz_apply_gate || true
+  local stopped=0
+  kz_stop_open_site 6 || stopped=$?
+  [ "$stopped" != "2" ] || kz_fail "$KZ_MAYBE_OPEN"
+}
+
+# TERM or INT while the gate is put aside. A service that was open before stays open.
+kz_otworz_interrupted() {
+  trap '' INT TERM
+  if [ "$was_opened" = "0" ]; then
+    kz_step "otwieranie przerwane; przywracam haslo"
+    kz_close_again
+  fi
+  exit 143
+}
+
 # The gate is only put aside until the site answers without it. When it does not, the gate comes
 # back, so the service stays closed and a fix can still be deployed with -Commit.
 kz_mode_otworz() {
@@ -566,11 +668,18 @@ kz_mode_otworz() {
   local gate="$KZ_GATE_DIR/gate.caddy" kept="$KZ_GATE_DIR/gate.kept" was_opened=0
   # Before the gate is put aside: a mark that -Zamknij could not remove must not count.
   ! kz_is_opened || was_opened=1
+  # And it must be gone: with it a run killed after the next step would leave a service that counts
+  # as open (docs#124).
+  if [ "$was_opened" = "0" ] && ! rm -f "$KZ_STATE/opened"; then
+    kz_fail "nie udalo sie usunac starego znacznika otwarcia ($KZ_STATE/opened); serwis zostaje zamkniety"
+  fi
+  trap kz_otworz_interrupted INT TERM
   [ ! -f "$gate" ] || mv -f "$gate" "$kept"
   # Always: when an earlier attempt removed the file but the reload failed, a repeat must
   # still reload (review F-K4, S3).
   if kz_apply_gate && kz_wait_http / 200 12; then
     kz_state_set opened "$(date -u +%FT%TZ)"
+    trap - INT TERM
     rm -f "$kept" "$KZ_CLOSED_NOTE"
     kz_step "GOTOWE: serwis otwarty"
     return 0
@@ -580,12 +689,7 @@ kz_mode_otworz() {
     kz_fail "serwis byl juz otwarty, ale strona glowna nie odpowiada 200. Uruchom -Diagnoza i napisz agentowi"
   fi
   kz_step "strona glowna nie odpowiada 200 po zdjeciu hasla; przywracam haslo"
-  # When the gate cannot come back, go on: kz_stop_open_site then turns the site off.
-  [ ! -f "$kept" ] || mv -f "$kept" "$gate" || kz_step "nie udalo sie przywrocic bramki hasla"
-  kz_apply_gate || true
-  local stopped=0
-  kz_stop_open_site 6 || stopped=$?
-  [ "$stopped" != "2" ] || kz_fail "$KZ_MAYBE_OPEN"
+  kz_close_again
   kz_fail "serwis zostaje zamkniety. Popraw przyczyne (-Commit), potem powtorz -Otworz"
 }
 
@@ -1088,7 +1192,13 @@ kz_mode_cofnij_karty() {
 kz_main() {
   trap kz_cleanup EXIT
   kz_require_deploy
+  # Modes that use or change the passwords and keys: one at a time, no waiting (kz_secrets_lock).
   case "$KZ_MODE" in
+    klucz-brevo | initial | commit | admin | import | aktualnosci | zdjecia | jury | cofnij-karty)
+      kz_secrets_lock 0 || { kz_step "nic sie nie zmienilo (kod 5)"; exit 5; } ;;
+  esac
+  case "$KZ_MODE" in
+    klucz-brevo) kz_mode_klucz_brevo ;;
     aktualnosci) kz_mode_aktualnosci ;;
     initial) kz_mode_initial ;;
     commit) kz_mode_commit ;;

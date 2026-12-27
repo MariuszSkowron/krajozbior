@@ -8,4 +8,7 @@ set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
+# Not in the middle of a change of passwords or keys (and none starts while this runs): the database
+# takes the day before the mail is sent, so a send that fails halfway is not repeated today.
+kz_secrets_lock 600 || kz_fail "nic nie wyslano; zgloszenia wejda do jutrzejszej wiadomosci"
 kz_ops reports:digest

@@ -8,4 +8,6 @@ set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
+# Not in the middle of a change of passwords or keys (and none starts while this runs).
+kz_secrets_lock 600 || kz_fail "nic nie usunieto; nastepna proba jutro"
 kz_ops auth:cleanup-abandoned

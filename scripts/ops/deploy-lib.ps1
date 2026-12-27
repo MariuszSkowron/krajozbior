@@ -70,6 +70,10 @@ function Test-EmailAddress([string]$value) {
 function Test-AgePublicKey([string]$value) { return $value -cmatch '^age1[02-9ac-hj-np-z]{58}$' }
 function Test-AgeSecretKey([string]$value) { return $value -cmatch '^AGE-SECRET-KEY-1[02-9AC-HJ-NP-Z]{58}$' }
 
+# Only characters that are safe in .env.production (no space, quote or `$`); the server checks the
+# same pattern (kz_brevo_swap in remote.sh).
+function Test-BrevoKey([string]$value) { return $value -cmatch '^[A-Za-z0-9._-]{20,200}\z' }
+
 # Full lowercase commit hash (40 hex). Short hashes are refused: they are ambiguous.
 function Test-CommitSha([string]$value) { return $value -cmatch '^[0-9a-f]{40}$' }
 
@@ -332,6 +336,43 @@ function Get-CloseNotice([int]$code, [bool]$gateWritten, [string]$password) {
     Add-Line '  Haslo zapisane na serwerze:' 'Yellow'
     Add-Line "    uzytkownik: krajozbior    haslo: $password" 'Yellow'
     Add-Line '  Zapisz je teraz w menedzerze hasel. Nie trafia do raportu. Zgubione? Uruchom -Zamknij jeszcze raz.'
+  }
+  return @{ Result = $result; Lines = $lines.ToArray() }
+}
+
+# What the owner reads after -KluczBrevo (exit codes of kz_mode_klucz_brevo). Every other code,
+# also a lost connection, means that the result is not known: the server ends its work alone.
+function Get-BrevoKeyNotice([int]$code) {
+  $lines = New-Object System.Collections.Generic.List[object]
+  function Add-Line([string]$text, [string]$color = 'Gray') { $lines.Add(@{ Text = $text; Color = $color }) }
+  switch ($code) {
+    0 {
+      $result = 'wynik: GOTOWE (kod 0)'
+      Add-Line 'GOTOWE: klucz Brevo wymieniony.' 'Green'
+      Add-Line 'Teraz zaloguj sie kodem z e-maila w oknie prywatnym przegladarki.'
+      Add-Line 'Kod przyszedl? Usun stary klucz w panelu Brevo, jesli jeszcze tam jest.'
+    }
+    5 {
+      $result = 'wynik: NIC SIE NIE ZMIENILO (kod 5)'
+      Add-Line 'NIC SIE NIE ZMIENILO (kod 5). Powod jest wyzej. Popraw go i uruchom polecenie jeszcze raz.' 'Yellow'
+      Add-Line 'Jesli stary klucz jest juz usuniety w Brevo, kody nie przychodza, dopoki nie zobaczysz GOTOWE.' 'Yellow'
+    }
+    6 {
+      $result = 'wynik: NOWY KLUCZ NIE ZAPISANY (kod 6): aplikacja nie wstala, wrocil poprzedni plik'
+      Add-Line 'NOWY KLUCZ NIE ZOSTAL ZAPISANY (kod 6): aplikacja z nim nie wstala, wiec wrocil poprzedni. Serwis dziala.' 'Yellow'
+      Add-Line 'Stary klucz, jesli go usunieto w Brevo, nie wysyla kodow. Powtorz polecenie; drugi raz to samo: napisz agentowi: kod 6.' 'Yellow'
+    }
+    7 {
+      $result = 'wynik: SERWIS NIE DZIALA (kod 7): aplikacja nie wstala ani z nowym, ani z poprzednim plikiem'
+      Add-Line 'SERWIS NIE DZIALA (kod 7). Uruchom to samo polecenie jeszcze raz.' 'Red'
+      Add-Line 'Drugi raz to samo: uruchom -Diagnoza i napisz agentowi: kod 7.' 'Red'
+    }
+    default {
+      $result = "wynik: NIE WIADOMO, CZY WYMIENIONO (kod $code)"
+      Add-Line "NIE WIADOMO, CZY WYMIENIONO KLUCZ (kod $code)." 'Red'
+      if ($code -eq 255) { Add-Line 'Nie bylo polaczenia z serwerem albo sie zerwalo: zle haslo klucza, brak internetu albo serwer nie odpowiada.' 'Red' }
+      Add-Line 'Odczekaj 5 minut i uruchom to samo polecenie jeszcze raz; mozna je powtarzac. Nie masz juz nowego klucza? Utworz w Brevo nastepny.' 'Red'
+    }
   }
   return @{ Result = $result; Lines = $lines.ToArray() }
 }

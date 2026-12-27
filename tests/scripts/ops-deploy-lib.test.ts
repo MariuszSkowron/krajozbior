@@ -1990,3 +1990,80 @@ describe("mode wyloguj: everybody signs in again", () => {
     expect(psJson<string>("Get-RemoteUser 'wyloguj'")).toBe("deploy");
   });
 });
+
+describe("mode klucz-brevo: a new key for sending e-mails", () => {
+  const deploy = withoutComments(readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8"));
+  const starter = withoutComments(readFileSync(join(OPS_DIR, "wdroz.template.ps1"), "utf8"));
+  const remote = readFileSync(join(OPS_DIR, "server/remote.sh"), "utf8");
+  const lib = readFileSync(join(OPS_DIR, "server/lib.sh"), "utf8");
+
+  it("takes the key without showing it, checks it and sends it only as a secret", () => {
+    const start = deploy.indexOf("  'klucz-brevo' {");
+    const mode = deploy.slice(start, deploy.indexOf("\n  }", start));
+
+    expect(start).toBeGreaterThan(0);
+    expect(mode).toMatch(/\$brevo = \(Read-Secret '[^']+'\)\.Trim\(\)/);
+    expect(mode.indexOf("Test-BrevoKey $brevo")).toBeLessThan(mode.indexOf("Add-Secret"));
+    expect(mode).toContain("Add-Secret 'KZ_BREVO_KEY' $brevo");
+    expect(mode).not.toMatch(/Open-Vault|\$plain\.|Write-(Say|Report)[^\n]*\$brevo/);
+    expect(deploy).toMatch(/ValidateSet\([^)]*'klucz-brevo'/);
+  });
+
+  psIt("accepts only a key that is safe in the file on the server", () => {
+    const good = `xkeysib-${"0a".repeat(32)}-Ab12Cd34Ef56Gh78`;
+    const check = (value: string) => psJson<boolean>(`Test-BrevoKey ${value}`);
+
+    expect(check(psString(good))).toBe(true);
+    for (const bad of ["''", "'short'", psString(`${good} `), psString(`${good}"`)]) {
+      expect(check(bad), bad).toBe(false);
+    }
+    expect(check(`('${good}' + '$HOME')`)).toBe(false);
+    expect(check(`("${good}" + [char]10)`)).toBe(false);
+    // The server checks the same pattern again.
+    expect(remote).toContain('[[ "${KZ_BREVO_KEY:-}" =~ ^[A-Za-z0-9._-]{20,200}$ ]]');
+  });
+
+  psIt("says what happened for every exit code of the server", () => {
+    type Notice = { Result: string; Lines: { Text: string; Color: string }[] };
+
+    for (const [code, says, repeat] of [
+      [0, "GOTOWE: klucz Brevo wymieniony.", false],
+      [5, "NIC SIE NIE ZMIENILO (kod 5)", true],
+      [6, "NOWY KLUCZ NIE ZOSTAL ZAPISANY (kod 6)", true],
+      [7, "SERWIS NIE DZIALA (kod 7)", true],
+      [1, "NIE WIADOMO, CZY WYMIENIONO KLUCZ (kod 1)", true],
+      [255, "Nie bylo polaczenia z serwerem albo sie zerwalo", true],
+    ] as const) {
+      const { Result, Lines } = psJson<Notice>(`Get-BrevoKeyNotice ${code}`);
+      const text = Lines.map((line) => line.Text).join("\n");
+
+      expect(text, `${code}`).toContain(says);
+      expect(/jeszcze raz|Powtorz/.test(text), `${code}`).toBe(repeat);
+      expect(text.includes("GOTOWE:"), `${code}`).toBe(code === 0);
+      expect(Result, `${code}`).toContain(`(kod ${code})`);
+    }
+  });
+
+  it("deploy.ps1 shows the notice of the mode, and says when another command is at work", () => {
+    expect(deploy).toContain("else { $notice = Get-BrevoKeyNotice $code }");
+    // The same text on both sides; code 5 alone could come from any program.
+    const busy = /^KZ_BUSY="([^"]+)"$/m.exec(lib.replaceAll("\r", ""))?.[1];
+
+    expect(busy).toBeTruthy();
+    expect(deploy).toContain(`if ($line -match '${busy}') { $script:serverBusy = $true }`);
+    expect(deploy).toContain("if ($serverBusy -and $code -eq 5) {");
+  });
+
+  it("wdroz.ps1 has the switch, in the list of modes and in the hint", () => {
+    expect(starter).toContain("[switch]$KluczBrevo");
+    expect(starter).toContain("if ($KluczBrevo) { $modes += 'klucz-brevo' }");
+    expect(starter).toMatch(/Podaj -Commit <sha> albo tryb \([^)]*-KluczBrevo/);
+  });
+
+  psIt("works only on the server, as deploy", () => {
+    expect(ps(`Assert-DeployTarget 'showcase' 'klucz-brevo' '' ''`).stderr).toContain(
+      "wymaga serwera",
+    );
+    expect(psJson<string>("Get-RemoteUser 'klucz-brevo'")).toBe("deploy");
+  });
+});
