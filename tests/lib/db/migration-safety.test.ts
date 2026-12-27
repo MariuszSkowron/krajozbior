@@ -9,16 +9,20 @@ import { unsafeMigrationSteps } from "../../support/migration-safety";
 
 const MIGRATIONS_DIR = join(process.cwd(), "src/lib/db/migrations");
 
-// Migrations that may break the previous version of the application, each with the reason why it is
-// safe anyway (for example: "krok 2: od wydania 1.6.0 nikt nie czyta tej kolumny"). The way to go
-// without an exception: docs/engineering.md, "Migracje w dwóch krokach".
-const EXCEPTIONS: Readonly<Record<string, string>> = {};
+// Migrations that may break the previous version of the application: the exact steps (copied from the
+// message of this test) and the reason why they are safe anyway, for example: "krok 2: od wydania
+// 1.6.0 nikt nie czyta tej kolumny". The way to go without an exception: docs/engineering.md,
+// "Migracje w dwóch krokach".
+const EXCEPTIONS: Readonly<Record<string, Readonly<{ steps: string[]; reason: string }>>> = {};
+
+const HELP =
+  "Ta migracja zepsułaby poprzednią wersję aplikacji, do której serwer wraca po nieudanym wdrożeniu. " +
+  "Zobacz docs/engineering.md, „Migracje w dwóch krokach”. Świadomy wyjątek wpisz do EXCEPTIONS w tym pliku.";
 
 type MigrationClass = new (driver: unknown, config: unknown) => Migration;
 
-const names = readdirSync(MIGRATIONS_DIR)
-  .filter((file) => /^Migration\d+.*\.ts$/.test(file))
-  .map((file) => file.replace(/\.ts$/, ""));
+const files = readdirSync(MIGRATIONS_DIR);
+const names = files.map((file) => file.replace(/\.ts$/, ""));
 
 // The SQL of a migration as the migrator would get it, without a database.
 async function queriesOf(name: string, direction: "up" | "down" = "up"): Promise<string[]> {
@@ -42,16 +46,17 @@ async function queriesOf(name: string, direction: "up" | "down" = "up"): Promise
 }
 
 describe("migrations keep the previous version of the application working", () => {
+  // The migrator runs every file of the folder, so a file with another name must not slip by.
+  it("every file of the folder is a migration this test reads", () => {
+    expect(files.filter((file) => !/^Migration\d{14}_\w+\.ts$/.test(file))).toEqual([]);
+    expect(names.length).toBeGreaterThan(40);
+  });
+
   it.each(names)("%s", async (name) => {
     const queries = await queriesOf(name);
 
     expect(queries.length).toBeGreaterThan(0);
-    if (name in EXCEPTIONS) {
-      // An exception without a real problem would hide the next one.
-      expect(unsafeMigrationSteps(queries)).not.toEqual([]);
-    } else {
-      expect(unsafeMigrationSteps(queries)).toEqual([]);
-    }
+    expect(unsafeMigrationSteps(queries), HELP).toEqual(EXCEPTIONS[name]?.steps ?? []);
   });
 
   // The way back of a real migration removes what it added, so it shows that the check sees the SQL
@@ -70,15 +75,18 @@ describe("migrations keep the previous version of the application working", () =
     expect(steps.filter((step) => step.startsWith("usuwa kolumnę"))).toHaveLength(4);
   });
 
-  it("every exception names an existing migration and gives a reason", () => {
-    for (const [name, reason] of Object.entries(EXCEPTIONS)) {
+  it("every exception names an existing migration, its steps and a reason", () => {
+    for (const [name, { steps, reason }] of Object.entries(EXCEPTIONS)) {
       expect(names).toContain(name);
+      expect(steps.length).toBeGreaterThan(0);
       expect(reason.trim().length).toBeGreaterThan(20);
     }
   });
 });
 
 describe("unsafeMigrationSteps", () => {
+  const body = "language sql as $$ select 1 $$;";
+
   it.each([
     ["drop table visits;", "usuwa"],
     ["DROP TABLE IF EXISTS visits CASCADE", "usuwa"],
@@ -91,14 +99,37 @@ describe("unsafeMigrationSteps", () => {
     ["alter table places rename kind to type;", "zmienia nazwę"],
     ["alter table public.places rename to spots;", "zmienia nazwę"],
     ["alter view place_cards rename to cards;", "zmienia nazwę"],
+    ["alter table places set schema archive;", "przenosi tabelę"],
     ["alter table places alter column kind type integer using kind::integer;", "zmienia typ"],
     ["alter table places alter kind set data type integer;", "zmienia typ"],
-    ["alter table places alter column kind set not null;", "wymaga wartości"],
+    ["alter table places alter column kind set not null;", "poprzednia wersja nie poda"],
     ["alter table places alter column kind drop default;", "zabiera wartość domyślną"],
     ["alter table places add column kind text not null check (kind in ('a', 'b'));", "wymaganą"],
+    ["alter table places add column kind text not null default null;", "wymaganą"],
+    // The usual three steps: the previous version still inserts a place without `kind`.
+    [
+      "alter table places add column kind text; update places set kind = 'a'; alter table places alter column kind set not null;",
+      "poprzednia wersja nie poda",
+    ],
+    // A default value of another table does not help.
+    [
+      "alter table visits add column kind text default 'a'; alter table places alter column kind set not null;",
+      "poprzednia wersja nie poda",
+    ],
     ["drop function visit_place(uuid);", "usuwa funkcję"],
+    ["drop procedure tidy_up();", "usuwa funkcję"],
+    [
+      `drop function visit_place(uuid); create function visit_place(p uuid, q text) returns int ${body}`,
+      "zmienia jej argumenty",
+    ],
+    [
+      `drop function a(uuid), b(uuid); create function a(p uuid) returns int ${body}`,
+      "zmienia jej argumenty: b(uuid)",
+    ],
     ["-- a note\nalter table places\n  drop column kind;", "usuwa kolumnę"],
+    ["comment on table places is 'a -- b /* c'; alter table places drop column kind;", "usuwa"],
     ["do $$ begin alter table places drop column kind; end $$;", "bloku DO"],
+    ["do $$ declare n int; begin n := 1; drop table places; end $$;", "bloku DO"],
   ])("refuses: %s", (sql, message) => {
     const steps = unsafeMigrationSteps([sql]);
 
@@ -108,16 +139,20 @@ describe("unsafeMigrationSteps", () => {
 
   it.each([
     "create table spots (id uuid primary key, kind text not null);",
+    "create table spots (id uuid primary key); alter table public.spots add column kind text not null;",
     "alter table places add column kind text;",
     "alter table places add column kind text not null default 'other';",
     "alter table places add constraint kind_check check (kind is not null);",
     "alter table places drop constraint kind_check;",
     "alter table places alter column kind drop not null;",
-    "alter table places add column kind text; update places set kind = 'a'; alter table places alter column kind set not null;",
-    "drop function visit_place(uuid); create function public.visit_place(uuid) returns table (a int) language sql as $$ select 1 $$;",
+    "alter table places add column kind text default 'a'; update places set kind = 'b'; alter table places alter column kind set not null;",
+    `drop function visit_place(uuid); create function public.visit_place(p uuid) returns table (a int) ${body}`,
+    // The previous version calls it with one argument, which still works.
+    `drop function visit_place(uuid); create function visit_place(p uuid, q text default 'a') returns int ${body}`,
     "create or replace function f() returns void language plpgsql as $$ begin drop table x; end $$;",
     "comment on table places is 'drop table places; rename to x';",
     "drop policy a on places; drop trigger b on places; drop index c;",
+    "do $$ begin perform 1; end $$;",
   ])("lets through: %s", (sql) => {
     expect(unsafeMigrationSteps([sql])).toEqual([]);
   });

@@ -3,21 +3,33 @@
 // one (`-Commit` goes back to the previous code, never to the previous schema). The rule and the way
 // around it (two releases) are in docs/engineering.md, "Migracje w dwóch krokach".
 //
-// It reads the text of the SQL, so it does not see everything: narrower privileges, a new CHECK, a
-// changed result of a function or a statement built inside a DO block at run time still need a
-// reviewer.
+// It reads the text of the SQL, so it is a net for the common mistakes, not a proof. What it does not
+// see is listed in docs/engineering.md next to the rule; a reviewer still checks that.
 
-const NAME = String.raw`(?:"[^"]+"|[a-z_][\w$]*)(?:\.(?:"[^"]+"|[a-z_][\w$]*))?`;
+const PART = String.raw`(?:"[^"]+"|[a-z_][\w$]*)`;
+const NAME = `${PART}(?:\\.${PART})?`;
 
-// Comments, text constants and bodies of functions say nothing about the schema itself.
-function readable(sql: string): string {
-  return sql
-    .replace(/\bas\s+(\$\w*\$)[\s\S]*?\1/gi, "as body")
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/--[^\n]*/g, " ")
-    .replace(/'(?:[^']|'')*'/g, "''")
-    .replace(/\s+/g, " ")
-    .toLowerCase();
+// One pass over constants, comments and dollar-quoted text, so none of them is read inside another.
+const QUOTED = /'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\/|(\$\w*\$)[\s\S]*?\1/g;
+
+const tidy = (sql: string) => sql.replace(/\s+/g, " ").trim().toLowerCase();
+const plain = (name: string) => name.replace(/^public\./, "");
+
+// The statements as they matter for the schema. Constants, comments and bodies of functions say
+// nothing about it. A DO block runs at once, so its whole text is returned apart.
+function read(sql: string): { text: string; blocks: string[] } {
+  const blocks: string[] = [];
+  const text = sql.replace(QUOTED, (quoted, tag: string | undefined, offset: number) => {
+    if (quoted.startsWith("'")) return "''";
+    if (tag === undefined) return " ";
+    if (/\bdo\s+(language\s+\w+\s+)?$/i.test(sql.slice(Math.max(0, offset - 60), offset))) {
+      blocks.push(tidy(quoted.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, " ")));
+    }
+
+    return " body ";
+  });
+
+  return { text: tidy(text), blocks };
 }
 
 // Splits at `separator` outside brackets.
@@ -40,93 +52,180 @@ function split(text: string, separator: string): string[] {
   return [...parts, part.trim()].filter(Boolean);
 }
 
-function tableProblems(statement: string, addedColumns: ReadonlySet<string>): string[] {
-  const table = new RegExp(`^alter table (?:if exists )?(?:only )?(${NAME}) (.*)$`).exec(statement);
+// The arguments a caller gives, from the text right after the name of a function: at least `min`
+// (the others have default values), at most `max`. `undefined` without a list.
+function argumentsOf(rest: string): { min: number; max: number } | undefined {
+  if (!rest.trimStart().startsWith("(")) {
+    return undefined;
+  }
 
-  if (table === null) {
+  const text = rest.trimStart();
+  let depth = 0;
+  let end = 0;
+
+  for (; end < text.length; end += 1) {
+    if (text[end] === "(") depth += 1;
+    if (text[end] === ")") depth -= 1;
+    if (depth === 0) break;
+  }
+
+  const given = split(text.slice(1, end), ",").filter((argument) => !argument.startsWith("out "));
+
+  return {
+    min: given.filter((argument) => !/\bdefault\b|=/.test(argument)).length,
+    max: given.length,
+  };
+}
+
+type Known = Readonly<{
+  /** Tables created here: the previous version does not know them. */
+  tables: ReadonlySet<string>;
+  /** `table.column` that gets a default value here, so an old insert without it still works. */
+  defaults: ReadonlySet<string>;
+}>;
+
+const ALTER_TABLE = new RegExp(`^alter table (?:if exists )?(?:only )?(${NAME}) (.*)$`);
+const ADD_COLUMN = new RegExp(
+  `^add (?!constraint\\b|check\\b|foreign key\\b|unique\\b|primary key\\b|exclude\\b)(?:column )?(?:if not exists )?(${PART}) (.*)$`,
+);
+const ALTER_COLUMN = new RegExp(`^alter (?:column )?(${PART}) (.*)$`);
+const HAS_DEFAULT = /\b(default (?!null\b)|generated\b)/;
+
+function known(statements: readonly string[]): Known {
+  const tables = new Set<string>();
+  const defaults = new Set<string>();
+
+  for (const statement of statements) {
+    const created = new RegExp(`^create (?:\\w+ )?table (?:if not exists )?(${NAME})`).exec(
+      statement,
+    );
+
+    if (created !== null) tables.add(plain(created[1]!));
+
+    const altered = ALTER_TABLE.exec(statement);
+
+    for (const action of altered === null ? [] : split(altered[2]!, ",")) {
+      const added = ADD_COLUMN.exec(action);
+      const changed = ALTER_COLUMN.exec(action);
+
+      if (added !== null && HAS_DEFAULT.test(added[2]!)) {
+        defaults.add(`${plain(altered![1]!)}.${added[1]}`);
+      }
+      if (changed !== null && /^set default (?!null\b)/.test(changed[2]!)) {
+        defaults.add(`${plain(altered![1]!)}.${changed[1]}`);
+      }
+    }
+  }
+
+  return { tables, defaults };
+}
+
+function tableProblems(statement: string, { tables, defaults }: Known): string[] {
+  const altered = ALTER_TABLE.exec(statement);
+
+  if (altered === null || tables.has(plain(altered[1]!))) {
     return [];
   }
 
-  return split(table[2]!, ",").flatMap((action) => {
+  const table = plain(altered[1]!);
+
+  return split(altered[2]!, ",").flatMap((action) => {
     if (/^drop (?!constraint\b)/.test(action)) {
       return [`usuwa kolumnę: ${action}`];
     }
     if (/^rename (?!constraint\b)/.test(action)) {
       return [`zmienia nazwę: ${action}`];
     }
-    if (
-      /^add (?!constraint\b|check\b|foreign key\b|unique\b|primary key\b|exclude\b)/.test(action)
-    ) {
-      return /\bnot null\b/.test(action) && !/\b(default|generated)\b/.test(action)
+    if (/^set schema\b/.test(action)) {
+      return [`przenosi tabelę: ${action}`];
+    }
+
+    const added = ADD_COLUMN.exec(action);
+
+    if (added !== null) {
+      return /\b(not null|primary key)\b/.test(added[2]!) && !HAS_DEFAULT.test(added[2]!)
         ? [`dodaje wymaganą kolumnę bez wartości domyślnej: ${action}`]
         : [];
     }
 
-    const column = new RegExp(`^alter (?:column )?(${NAME}) (.*)$`).exec(action);
+    const changed = ALTER_COLUMN.exec(action);
 
-    if (column === null) {
+    if (changed === null) {
       return [];
     }
-    if (/^(set data )?type\b/.test(column[2]!)) {
+    if (/^(set data )?type\b/.test(changed[2]!)) {
       return [`zmienia typ kolumny: ${action}`];
     }
-    if (/^drop default\b/.test(column[2]!)) {
+    if (/^drop (default|identity|expression)\b/.test(changed[2]!)) {
       return [`zabiera wartość domyślną: ${action}`];
     }
 
-    // A column of the same migration is unknown to the previous version.
-    return /^set not null\b/.test(column[2]!) && !addedColumns.has(column[1]!)
-      ? [`wymaga wartości w istniejącej kolumnie: ${action}`]
+    // The previous version does not fill a column it does not know: only a default value helps.
+    return /^set not null\b/.test(changed[2]!) && !defaults.has(`${table}.${changed[1]}`)
+      ? [`wymaga wartości, której poprzednia wersja nie poda: ${action}`]
       : [];
   });
 }
 
 /** The steps that break the previous version of the application, in Polish, for the message of the test. */
 export function unsafeMigrationSteps(queries: readonly string[]): string[] {
-  const statements = queries.flatMap((query) => split(readable(query), ";"));
-  const text = statements.join("; ");
-  const addedColumns = new Set(
-    [...text.matchAll(new RegExp(`\\badd (?:column )?(?:if not exists )?(${NAME}) `, "g"))].map(
-      (match) => match[1]!,
-    ),
-  );
-  const createdFunctions = new Set(
-    [...text.matchAll(new RegExp(`\\bcreate (?:or replace )?function (${NAME})`, "g"))].map(
-      (match) => match[1]!.replace(/^public\./, ""),
-    ),
-  );
+  const parts = queries.map(read);
+  const statements = parts.flatMap(({ text }) => split(text, ";"));
+  const context = known(statements);
+  const created = statements.flatMap((statement) => {
+    const match = new RegExp(`^create (?:or replace )?(?:function|procedure) (${NAME})(.*)$`).exec(
+      statement,
+    );
 
-  return statements.flatMap((statement) => {
-    // `do $$ … $$` is not a function body: its text stays and is searched as a whole.
-    if (statement.startsWith("do ")) {
-      return /\b(drop (table|column|schema|type|view)|rename (to|column)|truncate)\b/.test(
-        statement,
-      )
-        ? [`zmienia schemat w bloku DO: ${statement.slice(0, 120)}`]
-        : [];
-    }
+    return match === null ? [] : [{ name: plain(match[1]!), args: argumentsOf(match[2]!) }];
+  });
 
-    const dropped =
-      /^drop (table|schema|type|domain|sequence|view|materialized view)\b/.exec(statement) ??
-      /^(truncate)\b/.exec(statement);
+  const inBlocks = parts
+    .flatMap(({ blocks }) => blocks)
+    .filter((block) =>
+      /\b(drop (table|column|schema|type|view|function)|rename (to|column)|truncate|set not null)\b/.test(
+        block,
+      ),
+    )
+    .map((block) => `zmienia schemat w bloku DO: ${block.slice(0, 120)}`);
 
-    if (dropped !== null) {
+  const inStatements = statements.flatMap((statement) => {
+    if (
+      /^drop (table|schema|type|domain|sequence|view|materialized view)\b/.test(statement) ||
+      statement.startsWith("truncate ")
+    ) {
       return [`usuwa: ${statement}`];
     }
 
-    const droppedFunction = new RegExp(`^drop function (?:if exists )?(${NAME})`).exec(statement);
+    const dropped = /^drop (?:function|procedure|routine) (?:if exists )?(.*)$/.exec(statement);
 
-    if (droppedFunction !== null) {
-      return createdFunctions.has(droppedFunction[1]!.replace(/^public\./, ""))
-        ? []
-        : [`usuwa funkcję: ${statement}`];
+    if (dropped !== null) {
+      // The previous version calls it with as many arguments as before.
+      return split(dropped[1]!, ",").flatMap((item) => {
+        const match = new RegExp(`^(${NAME})(.*)$`).exec(item);
+        const name = plain(match?.[1] ?? item);
+        const before = argumentsOf(match?.[2] ?? "");
+        const back = created.some(
+          (now) =>
+            now.name === name &&
+            (before === undefined ||
+              now.args === undefined ||
+              (now.args.min <= before.max && before.max <= now.args.max)),
+        );
+
+        return back ? [] : [`usuwa funkcję albo zmienia jej argumenty: ${item}`];
+      });
     }
     if (
-      /^alter (function|view|materialized view|type|schema|sequence) .* rename\b/.test(statement)
+      /^alter (function|procedure|view|materialized view|type|schema|sequence) .* (rename|set schema)\b/.test(
+        statement,
+      )
     ) {
       return [`zmienia nazwę: ${statement}`];
     }
 
-    return tableProblems(statement, addedColumns);
+    return tableProblems(statement, context);
   });
+
+  return [...inStatements, ...inBlocks];
 }
