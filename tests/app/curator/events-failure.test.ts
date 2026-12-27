@@ -1,7 +1,30 @@
 import { describe, expect, it } from "vitest";
 
-import { describeEventFailure } from "@/app/curator/events-failure";
+import { describeAnnounceFailure, describeEventFailure } from "@/app/curator/events-failure";
 import { fieldHints } from "@/app/curator/failure-message";
+
+describe("describeAnnounceFailure", () => {
+  it("names the number of participants, which a draft may leave empty", () => {
+    expect(
+      describeAnnounceFailure(400, { error: "invalid", fields: ["expectedAttendance"] }),
+    ).toEqual({
+      message: "Zapisz liczbę uczestników, zanim ogłosisz wydarzenie.",
+      fields: ["expectedAttendance"],
+      hints: { expectedAttendance: "Wybierz przedział i zapisz zmiany." },
+      stale: false,
+    });
+  });
+
+  it("says every other refusal the same way as a save", () => {
+    for (const [status, body] of [
+      [400, { error: "invalid", fields: ["name"] }],
+      [409, { error: "conflict", reason: "overlapping_event" }],
+      [500, {}],
+    ] as const) {
+      expect(describeAnnounceFailure(status, body)).toEqual(describeEventFailure(status, body));
+    }
+  });
+});
 
 describe("fieldHints of the event (one source for the form and the answer of the server)", () => {
   it("takes the limits from the domain", () => {

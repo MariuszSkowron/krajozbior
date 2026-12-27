@@ -122,6 +122,7 @@ export default defineConfig({
               "public-catalog.spec.ts",
               "on-site-visit.spec.ts",
               "save-after-signup.spec.ts",
+              "leave-during-refresh.spec.ts",
             ],
           },
         ]),

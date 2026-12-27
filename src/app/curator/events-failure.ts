@@ -84,3 +84,20 @@ export function describeEventFailure(status: number, body: Body): Failure {
       return failure(REASONS[body.reason] ?? "Nie udało się zapisać. Spróbuj ponownie za chwilę.");
   }
 }
+
+/**
+ * "Ogłoś" is pressed outside the form, so its refusal names the field a draft may leave empty. Both
+ * sentences also fit a number that is chosen but not saved yet; the second one stands at the field,
+ * because the summary may be out of the window.
+ */
+export function describeAnnounceFailure(status: number, body: Body): Failure {
+  const described = describeEventFailure(status, body);
+
+  return described.fields.includes("expectedAttendance")
+    ? {
+        ...described,
+        message: "Zapisz liczbę uczestników, zanim ogłosisz wydarzenie.",
+        hints: { expectedAttendance: "Wybierz przedział i zapisz zmiany." },
+      }
+    : described;
+}
