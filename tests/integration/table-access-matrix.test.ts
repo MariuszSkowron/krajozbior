@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Client } from "pg";
+import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -9,14 +9,14 @@ import {
   type ScratchDatabase,
 } from "../support/database-harness";
 
-// Every table of the product, one row that is not public, and who may read it. The access tests of
-// each feature say more about their own tables; this one says that no table is left out: a new
-// table without an entry below fails, and so does a policy that starts to show or change the row
-// for anybody else. Everything runs as krajozbior_app, the role of the application.
+// Every table of the product, its rows, and who may read, change and delete them. The access tests
+// of each feature say more about their own tables; this one says that no table is left out: a new
+// table without an entry below fails, and so does a policy that starts to let somebody else in.
+// Everything runs with the privileges of krajozbior_app, the role of the application.
 //
-// Not checked here: INSERT (a private table fills in the owner itself, so an insert is legal and
-// makes a row of one's own) and what the `security definer` functions let through. The tests of the
-// features do that.
+// Not checked here: INSERT, which columns those who may change a row may set, and what the
+// `security definer` functions let through. A new table still needs the tests of section 7 of
+// docs/data-isolation.md. Views are watched by rls-coverage.test.ts.
 
 /** Who tries. "formerCurator" was a member of the organization of the rows and is not any more. */
 const ACTORS = [
@@ -26,6 +26,7 @@ const ACTORS = [
   "curator",
   "otherCurator",
   "formerCurator",
+  "suspendedCurator",
   "administrator",
 ] as const;
 
@@ -35,15 +36,22 @@ const users = Object.fromEntries(
   ACTORS.filter((actor) => actor !== "guest").map((actor) => [actor, randomUUID()]),
 ) as Record<Exclude<Actor, "guest">, string>;
 
-const id = {
-  organization: randomUUID(),
-  otherOrganization: randomUUID(),
-  suspended: randomUUID(),
+const organization = { approved: randomUUID(), other: randomUUID(), suspended: randomUUID() };
+
+// A collection with a place, a photo and an event. Many policies ask whether it is published, so
+// there is a draft and a published one, and one that is published by a suspended organization.
+const contentIds = () => ({
   collection: randomUUID(),
   place: randomUUID(),
-  event: randomUUID(),
   photo: randomUUID(),
-  news: randomUUID(),
+  event: randomUUID(),
+});
+const content = { draft: contentIds(), published: contentIds(), suspended: contentIds() };
+
+const id = {
+  loosePlace: randomUUID(),
+  newsDraft: randomUUID(),
+  newsPublished: randomUUID(),
   audit: randomUUID(),
   application: randomUUID(),
   report: randomUUID(),
@@ -54,66 +62,190 @@ const id = {
   ownItem: randomUUID(),
 };
 
-type Entry = Readonly<{
+const everyone: readonly Actor[] = ACTORS;
+const nobody: readonly Actor[] = [];
+const owner: readonly Actor[] = ["explorer"];
+const team: readonly Actor[] = ["curator"];
+
+type Row = Readonly<{
   /** The columns that name the row. */
-  row: Readonly<Record<string, string>>;
+  key: Readonly<Record<string, string>>;
   /** Who reads the row with a plain query; everybody else gets no row. */
   readers: readonly Actor[];
-  /** The application has no privilege on the table at all: a query ends with an error. */
+}>;
+
+type Entry = Readonly<{
+  rows: readonly Row[];
+  /** Who may change some row of the table, in some column. */
+  updaters: readonly Actor[];
+  /** Who may delete some row of the table. */
+  deleters: readonly Actor[];
+  /** The application has no privilege on the table or on any of its columns. */
   closed?: true;
 }>;
 
-const own: readonly Actor[] = ["explorer"];
-const team: readonly Actor[] = ["curator"];
+/** The rows of a draft, of what is published, and of a suspended organization. */
+const contentRows = (
+  key: (ids: ReturnType<typeof contentIds>) => Row["key"],
+  readersOfPublished = everyone,
+): readonly Row[] => [
+  { key: key(content.draft), readers: team },
+  { key: key(content.published), readers: readersOfPublished },
+  { key: key(content.suspended), readers: nobody },
+];
 
-// A new table gets a row in `seed` and an entry here, with the class of its data in
-// docs/data-isolation.md. A wider list of readers is a security decision.
+// A new table gets its rows in `seed` and an entry here, with the class of its data in
+// docs/data-isolation.md. A longer list of people is a security decision.
 const MATRIX: Readonly<Record<string, Entry>> = {
   // Private: only the person the row belongs to.
-  account_settings: { row: { user_id: users.explorer }, readers: own },
-  curator_applications: { row: { id: id.application }, readers: own },
-  legendary_cards: { row: { id: id.card }, readers: own },
-  profiles: { row: { user_id: users.explorer }, readers: own },
+  account_settings: {
+    rows: [{ key: { user_id: users.explorer }, readers: owner }],
+    updaters: owner,
+    deleters: nobody,
+  },
+  curator_applications: {
+    rows: [{ key: { id: id.application }, readers: owner }],
+    updaters: nobody,
+    deleters: owner,
+  },
+  legendary_cards: {
+    rows: [{ key: { id: id.card }, readers: owner }],
+    updaters: owner,
+    deleters: nobody,
+  },
+  profiles: {
+    rows: [{ key: { user_id: users.explorer }, readers: owner }],
+    updaters: owner,
+    deleters: nobody,
+  },
   saved_collections: {
-    row: { user_id: users.explorer, collection_id: id.collection },
-    readers: own,
+    rows: [{ key: { user_id: users.explorer }, readers: owner }],
+    updaters: nobody,
+    deleters: owner,
   },
-  terms_acceptance: { row: { user_id: users.explorer }, readers: own },
-  user_collection_items: { row: { id: id.ownItem }, readers: own },
-  user_collections: { row: { id: id.ownCollection }, readers: own },
-  visits: { row: { id: id.visit }, readers: own },
-  want_to_see_places: { row: { user_id: users.explorer, place_id: id.place }, readers: own },
-  // The curator reads reports only through functions, which hide the author's account.
-  place_reports: { row: { id: id.report }, readers: own },
+  terms_acceptance: {
+    rows: [{ key: { user_id: users.explorer }, readers: owner }],
+    updaters: nobody,
+    deleters: nobody,
+  },
+  user_collection_items: {
+    rows: [{ key: { id: id.ownItem }, readers: owner }],
+    updaters: nobody,
+    deleters: owner,
+  },
+  user_collections: {
+    rows: [{ key: { id: id.ownCollection }, readers: owner }],
+    updaters: owner,
+    deleters: owner,
+  },
+  visits: {
+    rows: [{ key: { id: id.visit }, readers: owner }],
+    updaters: nobody,
+    deleters: owner,
+  },
+  want_to_see_places: {
+    rows: [{ key: { user_id: users.explorer }, readers: owner }],
+    updaters: nobody,
+    deleters: owner,
+  },
+  // The curator reads and decides reports only through functions, which hide the author's account.
+  place_reports: {
+    rows: [{ key: { id: id.report }, readers: owner }],
+    updaters: nobody,
+    deleters: nobody,
+  },
 
-  // Of an organization: a draft that was never published, and what belongs to it.
-  catalog_import_keys: {
-    row: { organization_id: id.organization, entity_id: id.place },
-    readers: team,
+  // Of an organization: public once published, unless the organization is suspended.
+  collections: {
+    rows: contentRows((ids) => ({ id: ids.collection })),
+    updaters: team,
+    deleters: team,
   },
-  collection_event_places: { row: { event_id: id.event, place_id: id.place }, readers: team },
-  collection_events: { row: { id: id.event }, readers: team },
-  collection_places: { row: { collection_id: id.collection, place_id: id.place }, readers: team },
-  collections: { row: { id: id.collection }, readers: team },
-  place_photos: { row: { id: id.photo }, readers: team },
-  place_sources: { row: { place_id: id.place }, readers: team },
-  places: { row: { id: id.place }, readers: team },
-  // An approved organization is public; a suspended one is seen by its members.
-  organizations: { row: { id: id.suspended }, readers: team },
+  places: {
+    // The last one is in no collection: the only kind of place that may be deleted.
+    rows: [
+      ...contentRows((ids) => ({ id: ids.place })),
+      { key: { id: id.loosePlace }, readers: team },
+    ],
+    updaters: team,
+    deleters: team,
+  },
+  collection_places: {
+    rows: contentRows((ids) => ({ collection_id: ids.collection, place_id: ids.place })),
+    updaters: team,
+    deleters: team,
+  },
+  place_sources: {
+    rows: contentRows((ids) => ({ place_id: ids.place })),
+    updaters: team,
+    deleters: nobody,
+  },
+  place_photos: {
+    rows: contentRows((ids) => ({ id: ids.photo })),
+    updaters: team,
+    deleters: team,
+  },
+  collection_events: {
+    rows: contentRows((ids) => ({ id: ids.event })),
+    updaters: team,
+    deleters: team,
+  },
+  collection_event_places: {
+    rows: contentRows((ids) => ({ event_id: ids.event, place_id: ids.place })),
+    updaters: nobody,
+    deleters: team,
+  },
+  // Which row came from which key of a file is nobody else's business, also after publication.
+  catalog_import_keys: {
+    rows: contentRows((ids) => ({ entity_id: ids.place }), team),
+    updaters: team,
+    deleters: team,
+  },
+  // A suspended organization is seen by its members only.
+  organizations: {
+    rows: [
+      { key: { id: organization.approved }, readers: everyone },
+      { key: { id: organization.suspended }, readers: ["suspendedCurator"] },
+    ],
+    updaters: nobody,
+    deleters: nobody,
+  },
   // A member sees the own membership only.
   organization_members: {
-    row: { organization_id: id.organization, user_id: users.curator },
-    readers: team,
+    rows: [
+      { key: { user_id: users.curator }, readers: team },
+      { key: { user_id: users.suspendedCurator }, readers: ["suspendedCurator"] },
+    ],
+    updaters: nobody,
+    deleters: nobody,
   },
   report_digest_optouts: {
-    row: { organization_id: id.organization, user_id: users.curator },
-    readers: team,
+    rows: [{ key: { user_id: users.curator }, readers: team }],
+    updaters: nobody,
+    deleters: team,
   },
 
-  // Written by an operator: nobody reads a draft of the news through the application.
-  news_posts: { row: { id: id.news }, readers: [] },
-  operations_audit: { row: { id: id.audit }, readers: [], closed: true },
-  report_digests: { row: { id: id.digest }, readers: [], closed: true },
+  // Written by an operator.
+  news_posts: {
+    rows: [
+      { key: { id: id.newsDraft }, readers: nobody },
+      { key: { id: id.newsPublished }, readers: everyone },
+    ],
+    updaters: nobody,
+    deleters: nobody,
+  },
+  operations_audit: {
+    rows: [{ key: { id: id.audit }, readers: nobody }],
+    updaters: nobody,
+    deleters: nobody,
+    closed: true,
+  },
+  report_digests: {
+    rows: [{ key: { id: id.digest }, readers: nobody }],
+    updaters: nobody,
+    deleters: nobody,
+    closed: true,
+  },
 };
 
 // Tables that hold no data of a person or an organization.
@@ -121,91 +253,51 @@ const WITHOUT_ENTRY: Readonly<Record<string, string>> = {
   mikro_orm_migrations: "bookkeeping of the migrations, no privileges for the application",
 };
 
-// One row of each table, put in by the superuser. The triggers are off: they guard how the
-// application changes rows (tested elsewhere), and here only the policies matter. The checks of
-// the columns stay on.
-async function seed(client: Client) {
-  const insert = async (table: string, values: Readonly<Record<string, unknown>>) => {
-    const columns = Object.keys(values);
+type Insert = (table: string, values: Readonly<Record<string, unknown>>) => Promise<void>;
 
-    await client.query(
-      `insert into ${table} (${columns.join(", ")})
-       values (${columns.map((_, index) => `$${index + 1}`).join(", ")})`,
-      Object.values(values),
-    );
-  };
-  const now = new Date();
-  const later = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+const now = new Date();
+const later = new Date(now.getTime() + 2 * 60 * 60 * 1000);
 
-  await client.query("begin");
-  await client.query("set local session_replication_role = replica");
-
-  for (const [name, user] of Object.entries(users)) {
-    await insert("auth.users", {
-      id: user,
-      name,
-      email: `${name}@example.com`,
-      role: name === "administrator" ? "admin" : "user",
-    });
-  }
-
-  for (const [organization, slug, status] of [
-    [id.organization, "gmina", "approved"],
-    [id.otherOrganization, "inna-gmina", "approved"],
-    [id.suspended, "zawieszona", "suspended"],
-  ]) {
-    await insert("organizations", {
-      id: organization,
-      name: slug,
-      slug,
-      kind: "municipality",
-      status,
-    });
-  }
-  for (const [organization, member] of [
-    [id.organization, users.curator],
-    [id.suspended, users.curator],
-    [id.otherOrganization, users.otherCurator],
-    [id.organization, users.formerCurator],
-  ]) {
-    await insert("organization_members", { organization_id: organization, user_id: member });
-  }
-
-  const ofOrganization = { organization_id: id.organization };
+async function seedContent(
+  insert: Insert,
+  name: string,
+  ids: ReturnType<typeof contentIds>,
+  organizationId: string,
+  published: boolean,
+) {
+  const of = { organization_id: organizationId };
 
   await insert("collections", {
-    id: id.collection,
-    ...ofOrganization,
-    slug: "szkic",
-    title: "Szkic",
+    id: ids.collection,
+    ...of,
+    slug: name,
+    title: name,
     region: "pomorskie",
+    ...(published ? { status: "published", first_published_at: now, published_at: now } : {}),
   });
-  await insert("places", {
-    id: id.place,
-    ...ofOrganization,
-    name: "Miejsce",
-    latitude: 54,
-    longitude: 18,
-  });
+  await insert("places", { id: ids.place, ...of, name, latitude: 54, longitude: 18 });
   await insert("collection_places", {
-    collection_id: id.collection,
-    place_id: id.place,
-    ...ofOrganization,
+    collection_id: ids.collection,
+    place_id: ids.place,
+    ...of,
     position: 1,
   });
   await insert("place_sources", {
-    place_id: id.place,
-    ...ofOrganization,
+    place_id: ids.place,
+    ...of,
     description_method: "curator",
     attribution: "Redakcja",
     retrieved_at: now,
   });
   await insert("place_photos", {
-    id: id.photo,
-    place_id: id.place,
-    ...ofOrganization,
+    id: ids.photo,
+    place_id: ids.place,
+    ...of,
     position: 1,
-    file_state: "pending_fetch",
+    file_state: "ready",
+    storage_key: randomUUID(),
+    width: 1200,
+    height: 800,
     alt_text: "Most",
     source_kind: "commons_import",
     author_text: "Autor",
@@ -218,34 +310,100 @@ async function seed(client: Client) {
     created_by: null,
   });
   await insert("catalog_import_keys", {
-    ...ofOrganization,
+    ...of,
     entity_kind: "place",
-    import_key: "proba:1",
-    entity_id: id.place,
+    import_key: `proba:${name}`,
+    entity_id: ids.place,
     batch_id: "proba",
     imported_version: 1,
   });
   await insert("collection_events", {
-    id: id.event,
-    collection_id: id.collection,
-    ...ofOrganization,
+    id: ids.event,
+    collection_id: ids.collection,
+    ...of,
     name: "Noc Muzeów",
     starts_at: now,
     ends_at: later,
     scope: "selected_places",
+    ...(published ? { status: "announced", expected_attendance: "up_to_100" } : {}),
   });
-  await insert("collection_event_places", {
-    event_id: id.event,
-    place_id: id.place,
+  await insert("collection_event_places", { event_id: ids.event, place_id: ids.place, ...of });
+}
+
+// Rows the application itself could have made, put in by the superuser: what an explorer saved
+// points at what is published, as the policies of INSERT demand. The triggers are off, because
+// they guard how a row changes; the checks of the columns stay on.
+async function seed(client: Client) {
+  const insert: Insert = async (table, values) => {
+    const columns = Object.keys(values);
+
+    await client.query(
+      `insert into ${table} (${columns.join(", ")})
+       values (${columns.map((_, index) => `$${index + 1}`).join(", ")})`,
+      Object.values(values),
+    );
+  };
+
+  await client.query("begin");
+  await client.query("set local session_replication_role = replica");
+
+  for (const [name, user] of Object.entries(users)) {
+    await insert("auth.users", {
+      id: user,
+      name,
+      email: `${name}@example.com`,
+      role: name === "administrator" ? "admin" : "user",
+    });
+  }
+  for (const [slug, organizationId] of Object.entries(organization)) {
+    await insert("organizations", {
+      id: organizationId,
+      name: slug,
+      slug,
+      kind: "municipality",
+      status: slug === "suspended" ? "suspended" : "approved",
+    });
+  }
+  for (const [organizationId, member] of [
+    [organization.approved, users.curator],
+    [organization.approved, users.formerCurator],
+    [organization.other, users.otherCurator],
+    [organization.suspended, users.suspendedCurator],
+  ]) {
+    await insert("organization_members", { organization_id: organizationId, user_id: member });
+  }
+
+  await seedContent(insert, "draft", content.draft, organization.approved, false);
+  await seedContent(insert, "published", content.published, organization.approved, true);
+  await seedContent(insert, "suspended", content.suspended, organization.suspended, true);
+
+  const ofOrganization = { organization_id: organization.approved };
+
+  await insert("places", {
+    id: id.loosePlace,
     ...ofOrganization,
+    name: "Poza kolekcją",
+    latitude: 54,
+    longitude: 18,
   });
   await insert("news_posts", {
-    id: id.news,
+    id: id.newsDraft,
     ...ofOrganization,
     slug: "szkic",
     kind: "guide",
     title: "Szkic aktualności",
     lead: "Wstęp",
+  });
+  await insert("news_posts", {
+    id: id.newsPublished,
+    ...ofOrganization,
+    slug: "aktualnosc",
+    kind: "guide",
+    title: "Aktualność",
+    lead: "Wstęp",
+    status: "published",
+    first_published_at: now,
+    published_at: now,
   });
   await insert("report_digests", {
     id: id.digest,
@@ -268,22 +426,26 @@ async function seed(client: Client) {
   });
 
   const ofExplorer = { user_id: users.explorer };
+  const { collection, place, event } = content.published;
 
   await insert("account_settings", { ...ofExplorer, theme: "dark" });
   await insert("profiles", { ...ofExplorer, first_name: "Anna" });
   await insert("terms_acceptance", { ...ofExplorer, terms_version: "1.2" });
-  await insert("saved_collections", { ...ofExplorer, collection_id: id.collection });
-  await insert("want_to_see_places", { ...ofExplorer, place_id: id.place });
+  await insert("saved_collections", { ...ofExplorer, collection_id: collection });
+  await insert("want_to_see_places", { ...ofExplorer, place_id: place });
   await insert("visits", {
     id: id.visit,
     ...ofExplorer,
-    place_id: id.place,
+    place_id: place,
     kind: "past",
     date_precision: "unknown",
   });
   await insert("legendary_cards", {
     id: id.card,
     ...ofExplorer,
+    event_id: event,
+    place_id: place,
+    collection_id: collection,
     event_name: "Noc Muzeów",
     collection_title: "Kolekcja",
     place_name: "Miejsce",
@@ -301,7 +463,7 @@ async function seed(client: Client) {
   await insert("user_collection_items", {
     id: id.ownItem,
     user_collection_id: id.ownCollection,
-    place_id: id.place,
+    place_id: place,
     place_name_snapshot: "Miejsce",
     position: 1,
   });
@@ -316,7 +478,7 @@ async function seed(client: Client) {
   await insert("place_reports", {
     id: id.report,
     ...ofOrganization,
-    place_id: id.place,
+    place_id: place,
     place_name_snapshot: "Miejsce",
     author_id: users.explorer,
     category: "closed",
@@ -327,17 +489,20 @@ async function seed(client: Client) {
   await client.query("commit");
 }
 
-/** "reached": a row was found and only a rule of its values stopped the statement. */
+/**
+ * "refused": no privilege. "reached": the policies let a row through, and only its new value was
+ * refused (a constraint, a trigger, WITH CHECK), so another value may pass.
+ */
 type Outcome = "nothing" | "refused" | "reached" | number;
 
-// One statement as the actor, undone at once.
+// One statement as the actor, undone at once. The caller has opened a transaction.
 async function attempt(
   client: Client,
   actor: Actor,
   sql: string,
-  params: readonly unknown[],
+  params: readonly unknown[] = [],
 ): Promise<Outcome> {
-  await client.query("begin");
+  await client.query("savepoint attempt");
   try {
     await client.query("select set_config('app.user_id', $1, true)", [
       actor === "guest" ? "" : users[actor],
@@ -347,58 +512,97 @@ async function attempt(
 
     return rowCount === null || rowCount === 0 ? "nothing" : rowCount;
   } catch (error) {
-    const { code = "" } = error as { code?: string };
+    const {
+      code = "",
+      routine,
+      where,
+    } = error as { code?: string; routine?: string; where?: string };
 
-    // insufficient_privilege: no grant, or the row would leave the policy.
-    if (code === "42501") return "refused";
-    // A broken constraint (class 23) or an exception of a trigger: the policies let the row through.
-    if (/^23|^P0001$/.test(code)) return "reached";
-    throw error;
+    // 42501 is also the code of WITH CHECK, and of a trigger (its own refusal or a function it may
+    // not call, then with the place in `where`): those come after a row was found.
+    if (code === "42501") {
+      return routine === "aclcheck_error" && where === undefined ? "refused" : "reached";
+    }
+    // The rest of class 42 is a mistake of this file; a lost connection has no such code.
+    if (!/^[0-9A-Z]{5}$/.test(code) || code.startsWith("42")) throw error;
+
+    return "reached";
   } finally {
-    await client.query("rollback");
+    await client.query("rollback to savepoint attempt");
   }
 }
 
-const condition = (row: Entry["row"]) =>
-  Object.keys(row)
+const passes = (outcome: Outcome) => outcome !== "nothing" && outcome !== "refused";
+
+const condition = (key: Row["key"]) =>
+  Object.keys(key)
     .map((column, index) => `"${column}" = $${index + 1}`)
     .join(" and ");
 
-/** What the table lets through against its entry, in words; an empty list is what we want. */
-async function leaks(
-  client: Client,
-  table: string,
-  { row, readers, closed }: Entry,
-  columns: readonly string[],
-): Promise<string[]> {
+// The columns that can be set: a generated one refuses every UPDATE, so it proves nothing.
+const columnsOf = async (client: Client, table: string) =>
+  (
+    await client.query<{ name: string }>(
+      `select attname as name from pg_attribute
+        where attrelid = to_regclass($1) and attnum > 0 and not attisdropped and attgenerated = ''`,
+      [`public.${table}`],
+    )
+  ).rows.map(({ name }) => name);
+
+/** Where the table differs from its entry, in words; an empty list is what we want. */
+async function differences(client: Client, table: string): Promise<string[]> {
+  const { rows, updaters, deleters, closed } = MATRIX[table]!;
   const found: string[] = [];
-  const where = condition(row);
-  const params = Object.values(row);
+  const columns = await columnsOf(client, table);
+
+  if (columns.length === 0) found.push(`${table}: no columns found`);
+
+  // TRUNCATE asks no policy at all; the other two let a role build on the table.
+  const { rows: privileges } = await client.query<{ more: boolean; any: boolean }>(
+    `select has_table_privilege('krajozbior_app', $1, 'truncate, references, trigger') as more,
+            has_table_privilege('krajozbior_app', $1, 'select, insert, update, delete')
+              or has_any_column_privilege('krajozbior_app', $1, 'select, insert, update') as any`,
+    [`public.${table}`],
+  );
+
+  if (privileges[0]!.more) found.push(`${table}: the application may TRUNCATE or more`);
+  if (closed && privileges[0]!.any) found.push(`${table}: the application has a privilege`);
 
   for (const actor of ACTORS) {
-    const read = await attempt(client, actor, `select 1 from "${table}" where ${where}`, params);
-    const expected: Outcome = readers.includes(actor) ? 1 : closed ? "refused" : "nothing";
+    for (const { key, readers } of rows) {
+      const read = await attempt(
+        client,
+        actor,
+        `select 1 from "${table}" where ${condition(key)}`,
+        Object.values(key),
+      );
+      const expected: Outcome = readers.includes(actor) ? 1 : closed ? "refused" : "nothing";
 
-    if (read !== expected) {
-      found.push(`${table}: ${actor} reads ${read}, expected ${expected}`);
-    }
-
-    if (readers.includes(actor)) continue;
-
-    const passes = (outcome: Outcome) => outcome !== "nothing" && outcome !== "refused";
-
-    // Without a condition and without reading a column: PostgreSQL then asks only the policies of
-    // the change, so a policy that is too wide shows even when the row itself cannot be read. The
-    // seed gives these actors no row of their own that they may change. Column by column: the
-    // application may change some columns only, and one of them is enough.
-    for (const column of columns) {
-      if (passes(await attempt(client, actor, `update "${table}" set "${column}" = default`, []))) {
-        found.push(`${table}: ${actor} changes ${column}`);
+      if (read !== expected) {
+        found.push(
+          `${table}: ${actor} reads ${read}, expected ${expected} (${JSON.stringify(key)})`,
+        );
       }
     }
 
-    if (passes(await attempt(client, actor, `delete from "${table}"`, []))) {
-      found.push(`${table}: ${actor} deletes the row`);
+    // Without a condition and without reading a column: PostgreSQL then asks only the policies of
+    // the change, so a policy that is too wide shows even when the row itself cannot be read.
+    // Column by column: the application may change some columns only, and one of them is enough.
+    const changed: string[] = [];
+
+    for (const column of columns) {
+      if (passes(await attempt(client, actor, `update "${table}" set "${column}" = default`))) {
+        changed.push(column);
+      }
+    }
+    if (changed.length > 0 !== updaters.includes(actor)) {
+      found.push(`${table}: ${actor} changes ${changed.join(", ") || "nothing"}`);
+    }
+
+    const deletes = passes(await attempt(client, actor, `delete from "${table}"`));
+
+    if (deletes !== deleters.includes(actor)) {
+      found.push(`${table}: ${actor} ${deletes ? "deletes" : "does not delete"}`);
     }
   }
 
@@ -421,19 +625,116 @@ const productTables = async (client: Client) =>
 const withoutEntry = async (client: Client) =>
   (await productTables(client)).filter((name) => !(name in MATRIX) && !(name in WITHOUT_ENTRY));
 
-// The columns that can be set: a generated one refuses every UPDATE, so it proves nothing.
-const columnsOf = async (client: Client, table: string) =>
-  (
-    await client.query<{ name: string }>(
-      `select attname as name from pg_attribute
-        where attrelid = to_regclass($1) and attnum > 0 and not attisdropped and attgenerated = ''`,
-      [`public.${table}`],
-    )
-  ).rows.map(({ name }) => name);
+// Mistakes in the database, each with what the check of the table must then say. A mistake lives
+// in a transaction that is rolled back.
+const IN_PUBLISHED = `exists (
+  select from public.collection_places cp join public.collections c on c.id = cp.collection_id
+   where cp.place_id = %.place_id and c.status = 'published')`;
+
+const MISTAKES: readonly (readonly [name: string, table: string, sql: string, says: string])[] = [
+  [
+    "everybody reads the visits in published places",
+    "visits",
+    `create policy mistake on visits for select to krajozbior_app
+       using (${IN_PUBLISHED.replace("%", "visits")})`,
+    "guest reads 1, expected nothing",
+  ],
+  [
+    "everybody uncovers a card",
+    "legendary_cards",
+    `create policy mistake on legendary_cards for update to krajozbior_app
+       using (true) with check (opened_at is not null)`,
+    "otherExplorer changes opened_at",
+  ],
+  [
+    "everybody takes over a visit",
+    "visits",
+    `grant update (user_id) on visits to krajozbior_app;
+     create policy mistake on visits for update to krajozbior_app
+       using (true) with check (user_id = (select app_current_user_id()))`,
+    "otherExplorer changes user_id",
+  ],
+  [
+    "everybody changes a published collection",
+    "collections",
+    `create policy mistake on collections for update to krajozbior_app
+       using (status = 'published') with check (true)`,
+    "otherCurator changes ",
+  ],
+  [
+    "everybody deletes from a list",
+    "want_to_see_places",
+    `create policy mistake on want_to_see_places for delete to krajozbior_app using (true)`,
+    "guest deletes",
+  ],
+  [
+    "a member of a suspended organization keeps the rights",
+    "places",
+    `create policy mistake on places to krajozbior_app using (exists (
+       select from organization_members m where m.organization_id = places.organization_id
+         and m.user_id = (select app_current_user_id())))`,
+    "suspendedCurator changes ",
+  ],
+  [
+    "an applicant decides the own application",
+    "curator_applications",
+    `grant update (status) on curator_applications to krajozbior_app;
+     create policy mistake on curator_applications for update to krajozbior_app
+       using (applicant_user_id = (select app_current_user_id()))`,
+    "explorer changes status",
+  ],
+  [
+    "a column of a closed table is readable",
+    "operations_audit",
+    `grant select (reason) on operations_audit to krajozbior_app`,
+    "the application has a privilege",
+  ],
+  [
+    "the application may empty a table",
+    "saved_collections",
+    `grant truncate on saved_collections to krajozbior_app`,
+    "the application may TRUNCATE or more",
+  ],
+  [
+    "a new column that everybody may change",
+    "news_posts",
+    `alter table news_posts add column views integer not null default 0;
+     grant update (views) on news_posts to krajozbior_app;
+     create policy mistake on news_posts for update to krajozbior_app using (true)`,
+    "guest changes views",
+  ],
+  [
+    "a policy hides the row from its owner",
+    "profiles",
+    `create policy mistake on profiles as restrictive for select to krajozbior_app using (false)`,
+    "explorer reads nothing, expected 1",
+  ],
+];
 
 let db: ScratchDatabase;
 
-describe("who reads and changes the rows of every table", () => {
+// One transaction, never committed, with the privileges of the application.
+async function asApplication<T>(
+  before: string | null,
+  work: (client: Client) => Promise<T>,
+): Promise<T> {
+  // A mistake needs the owner of the tables first, so the superuser makes it and steps down.
+  return withClient(before === null ? db.urls.krajozbior_app : db.adminUrl, async (client) => {
+    await client.query("begin");
+    if (before !== null) {
+      await client.query(before);
+      await client.query("set local role krajozbior_app");
+    }
+
+    const result = await work(client);
+
+    await client.query("rollback");
+
+    return result;
+  });
+}
+
+describe("who reads, changes and deletes the rows of every table", () => {
   beforeAll(async () => {
     db = await createScratchDatabase("krajozbior_integration_table_access_matrix");
     await db.migrate();
@@ -458,71 +759,46 @@ describe("who reads and changes the rows of every table", () => {
       ).toEqual([]);
 
       // Without its row a table would pass whatever its policies say.
-      for (const [table, { row }] of Object.entries(MATRIX)) {
-        const { rowCount } = await client.query(
-          `select 1 from "${table}" where ${condition(row)}`,
-          Object.values(row),
+      for (const [table, { rows }] of Object.entries(MATRIX)) {
+        for (const { key } of rows) {
+          const { rowCount } = await client.query(
+            `select 1 from "${table}" where ${condition(key)}`,
+            Object.values(key),
+          );
+
+          expect(rowCount, `${table} ${JSON.stringify(key)}`).toBe(1);
+        }
+      }
+
+      for (const table of Object.keys(WITHOUT_ENTRY)) {
+        const { rows } = await client.query<{ any: boolean }>(
+          `select has_table_privilege('krajozbior_app', $1,
+                    'select, insert, update, delete, truncate, references, trigger')
+                  or has_any_column_privilege('krajozbior_app', $1, 'select, insert, update') as any`,
+          [`public.${table}`],
         );
 
-        expect(rowCount, table).toBe(1);
+        expect(rows[0]!.any, table).toBe(false);
       }
     });
   });
 
-  it.each(Object.keys(MATRIX))("%s: only its readers", async (table) => {
-    const columns = await withClient(db.adminUrl, (client) => columnsOf(client, table));
-
-    expect(columns.length).toBeGreaterThan(0);
-    expect(
-      await withClient(db.urls.krajozbior_app, (client) =>
-        leaks(client, table, MATRIX[table]!, columns),
-      ),
-    ).toEqual([]);
+  it.each(Object.keys(MATRIX))("%s: as in its entry", async (table) => {
+    expect(await asApplication(null, (client) => differences(client, table))).toEqual([]);
   });
 
-  it("notices a table without an entry, a policy that is too wide and one that is too narrow", async () => {
-    await withClient(db.urls.krajozbior_owner, (client) =>
-      client.query(`
-        create table public.integration_new_table (id int);
-        create policy integration_wide_read on public.visits
-          for select to krajozbior_app using (true);
-        create policy integration_wide_change on public.collections
-          for update to krajozbior_app using (true) with check (true);
-        create policy integration_wide_delete on public.want_to_see_places
-          for delete to krajozbior_app using (true);
-        create policy integration_narrow on public.profiles
-          as restrictive for select to krajozbior_app using (false);
-      `),
-    );
+  it("notices a table without an entry", async () => {
+    await withClient(db.adminUrl, async (client) => {
+      await client.query("begin");
+      await client.query("create table public.integration_new_table (id int)");
+      expect(await withoutEntry(client)).toEqual(["integration_new_table"]);
+      await client.query("rollback");
+    });
+  });
 
-    try {
-      const check = (table: string, columns: readonly string[]) =>
-        withClient(db.urls.krajozbior_app, (client) =>
-          leaks(client, table, MATRIX[table]!, columns),
-        );
+  it.each(MISTAKES)("notices that %s", async (_name, table, sql, says) => {
+    const found = await asApplication(sql, (client) => differences(client, table));
 
-      expect(await withClient(db.adminUrl, withoutEntry)).toEqual(["integration_new_table"]);
-      expect(await check("visits", ["id"])).toContain("visits: guest reads 1, expected nothing");
-      // Neither of the two shows the row: only a change without a condition finds them.
-      expect(await check("collections", ["title"])).toContain(
-        "collections: otherCurator changes title",
-      );
-      expect(await check("want_to_see_places", ["user_id"])).toContain(
-        "want_to_see_places: guest deletes the row",
-      );
-      expect(await check("profiles", ["user_id"])).toEqual([
-        "profiles: explorer reads nothing, expected 1",
-      ]);
-    } finally {
-      await withClient(db.urls.krajozbior_owner, (client) =>
-        client.query(`
-          drop table public.integration_new_table;
-          drop policy integration_wide_read on public.visits;
-          drop policy integration_wide_change on public.collections;
-          drop policy integration_wide_delete on public.want_to_see_places;
-          drop policy integration_narrow on public.profiles;
-        `),
-      );
-    }
+    expect(found.join("\n")).toContain(`${table}: ${says}`);
   });
 });
