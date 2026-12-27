@@ -137,12 +137,14 @@ it("never quotes a row that the database refuses", async () => {
   await admin(
     `create table restore_probe (value text check (current_database() like 'krajozbior_integration%'))`,
   );
+  await admin("alter table restore_probe owner to krajozbior_owner");
   await admin(`insert into restore_probe values ($1)`, [EMAIL]);
   try {
     const output = restoreCheck(takeDump("refused-row.dump"));
 
     expect(output).toContain("REFUSED");
-    expect(output).toContain("restore_probe");
+    // The database refused the row itself, so there was something to quote.
+    expect(output).toContain('relation "restore_probe" violates check constraint');
     expect(output).not.toContain("kowalski");
   } finally {
     await admin("drop table restore_probe");
