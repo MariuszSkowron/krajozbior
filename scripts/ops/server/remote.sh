@@ -601,7 +601,7 @@ kz_mode_odtworz() {
     kz_step "GOTOWE: kopia odtworzona kluczem wlasciciela (K-8, K-19)"
   else
     rm -f "$KZ_RUN/restore.key"
-    kz_fail "odtworzenie nieudane (zly klucz albo uszkodzona kopia)"
+    kz_fail "odtworzenie nieudane; krok i powod sa wyzej (przy odszyfrowaniu: zly klucz albo uszkodzona kopia)"
   fi
 }
 
