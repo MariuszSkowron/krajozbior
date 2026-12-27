@@ -899,6 +899,103 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
     },
   );
 
+  // A signal in the middle of the opening, at the first pause of the check of the site (docs#124).
+  const interrupt = (signal: string) =>
+    `sleep() { [ -n "$STOP" ] || return 0; STOP=""; kill -${signal} "$BASHPID"; }`;
+  const INTERRUPT = interrupt("TERM");
+
+  bashIt("emergency: an interrupted opening puts the password back", () => {
+    for (const signal of ["TERM", "INT"]) {
+      const result = emergency(`${interrupt(signal)}; mode zamknij; APP=500; STOP=1; mode otworz`);
+
+      expect(result.states, result.stdout).toEqual([
+        "start: home 200",
+        "zamknij: code 0, home 401",
+        "otworz: code 143, home 401",
+      ]);
+      expect(result.stdout).toContain("otwieranie przerwane");
+      expect(result.gate).toBe(true);
+      expect(result.opened).toBe(false);
+    }
+  });
+
+  bashIt(
+    "emergency: a signal right after the mark of the opening does not leave the site open",
+    () => {
+      const result = emergency(
+        'mode zamknij; mv() { case "$*" in *gate.kept*gate.caddy) return 1 ;; esac; command mv "$@"; }; kz_state_set() { echo x >"$KZ_STATE/$1"; kill -TERM "$BASHPID"; }; mode otworz',
+      );
+
+      expect(result.states.at(-1), result.stdout).toBe("otworz: code 143, home 000");
+      expect(result.opened).toBe(false);
+    },
+  );
+
+  bashIt("emergency: an opening whose mark cannot be written puts the password back", () => {
+    // A full disk: the file is made, its content is not.
+    const result = emergency(
+      'mode zamknij; kz_state_set() { : >"$KZ_STATE/$1"; return 1; }; mode otworz',
+    );
+
+    expect(result.states.at(-1), result.stdout).toBe("otworz: code 1, home 401");
+    expect(result.gate).toBe(true);
+    expect(result.opened).toBe(false);
+  });
+
+  bashIt("emergency: a failed opening keeps the newer password of -Zamknij", () => {
+    const result = emergency(
+      'mode zamknij; echo old >"$KZ_GATE_DIR/gate.caddy"; APP=500; STOP=1; sleep() { [ -n "$STOP" ] || return 0; STOP=""; echo newer >"$KZ_GATE_DIR/gate.caddy"; }; mode otworz; echo "gate=$(cat "$KZ_GATE_DIR/gate.caddy") files=$(ls "$KZ_GATE_DIR")"',
+    );
+
+    expect(result.states.at(-1), result.stdout).toBe("otworz: code 1, home 401");
+    expect(result.stdout).toContain("gate=newer files=gate.caddy\n");
+  });
+
+  bashIt("emergency: an interrupted opening turns the site off when the password fails", () => {
+    const result = emergency(
+      `${INTERRUPT}; mode zamknij; APP=500; GATE_SEEN=0; STOP=1; mode otworz`,
+    );
+
+    expect(result.states.at(-1), result.stdout).toBe("otworz: code 143, home 000");
+  });
+
+  bashIt("emergency: an interrupted repeat of the opening does not close an open service", () => {
+    const result = emergency(`${INTERRUPT}; APP=500; STOP=1; mode otworz; APP=200; mode commit`);
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "otworz: code 143, home 500",
+      "commit: code 0, home 200",
+    ]);
+    expect(result.opened).toBe(true);
+  });
+
+  bashIt("emergency: after a killed opening no deployment opens the site by an old mark", () => {
+    const result = emergency(
+      'RM_OK=0; mode zamknij; RM_OK=1; mv() { command mv "$@"; case "$*" in *gate.kept) kill -KILL "$BASHPID" ;; esac; }; mode otworz; mode commit',
+    );
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 0, home 401",
+      "otworz: code 137, home 401",
+      "commit: code 1, home 401",
+    ]);
+    expect(result.stdout).toContain("Zaloz haslo: -Zamknij");
+    expect(result.opened).toBe(false);
+  });
+
+  bashIt("emergency: the opening also takes away the note of a closing without a password", () => {
+    const result = emergency("HASH_OK=0; mode zamknij; HASH_OK=1; mode otworz; mode commit");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 4, home 000",
+      "otworz: code 0, home 200",
+      "commit: code 0, home 200",
+    ]);
+  });
+
   bashIt("emergency: a gate that stopped working next to a left mark turns the site off", () => {
     const result = emergency("RM_OK=0; mode zamknij; GATE_SEEN=0; mode commit");
 
@@ -1483,7 +1580,7 @@ describe("mode aktualnosci: news file to the server (remote.sh, E7-R2b)", () => 
   bashIt("kz_main runs the mode for KZ_MODE=aktualnosci and leaves nothing behind", () => {
     const result = runNews(
       { KZ_IMPORT_PHASE: "preview", KZ_MODE: "aktualnosci" },
-      `kz_require_deploy() { :; }\nkz_state_set initialized x; kz_state_set current-tag "aaaaaaaaaaaa"\nmkdir -p "$KZ_SRC/scripts"; echo '"news:import"' >"$KZ_SRC/package.json"\necho "--confirm-host" >"$KZ_SRC/scripts/news-import.ts"\n${opsStub(0)}`,
+      `kz_require_deploy() { :; }\nkz_secrets_lock() { :; }\nkz_state_set initialized x; kz_state_set current-tag "aaaaaaaaaaaa"\nmkdir -p "$KZ_SRC/scripts"; echo '"news:import"' >"$KZ_SRC/package.json"\necho "--confirm-host" >"$KZ_SRC/scripts/news-import.ts"\n${opsStub(0)}`,
       "kz_main",
     );
 
@@ -2734,7 +2831,8 @@ describe("daily e-mail about new reports (report-digest.sh and its timer)", () =
         SCRIPT: script,
         KZ_ROOT: box.root,
         KZ_RUN: box.run,
-        STUB_BIN: stubBin({ docker: DOCKER_LOG }),
+        // The lock itself: tests/scripts/ops-brevo-key.test.ts.
+        STUB_BIN: stubBin({ docker: DOCKER_LOG, flock: "exit 0\n" }),
         DOCKER_LOG: `${box.root}/docker.log`,
         ENV_COPY: `${box.root}/ops-env-copy`,
       },
@@ -2760,7 +2858,11 @@ describe("daily e-mail about new reports (report-digest.sh and its timer)", () =
       .join("\n");
 
     expect(code).not.toMatch(/\bdate\b|\bhour\b|\[\[?\s.*-(ge|le|lt|gt)\b/);
-    expect(code).toContain("kz_ops reports:digest");
+    // A hung job must not keep the lock for good.
+    expect(code).toContain("KZ_TIMEOUT=1800 kz_ops reports:digest");
+    expect(readFileSync(join(SERVER_DIR, "cleanup-abandoned.sh"), "utf8")).toContain(
+      "KZ_TIMEOUT=1800 kz_ops auth:cleanup-abandoned",
+    );
   });
 
   bashIt("kz_bootstrap_timers writes the timer at 07:05 in the Polish zone and enables it", () => {
@@ -3185,7 +3287,7 @@ describe("mode cofnij-karty: legendary cards taken back (remote.sh, W-2)", () =>
   bashIt("kz_main runs the mode for KZ_MODE=cofnij-karty", () => {
     const result = runCards(
       { KZ_IMPORT_PHASE: "preview", KZ_MODE: "cofnij-karty" },
-      `kz_require_deploy() { :; }\n${READY}\n${opsStub(0)}`,
+      `kz_require_deploy() { :; }\nkz_secrets_lock() { :; }\n${READY}\n${opsStub(0)}`,
       "kz_main",
     );
 

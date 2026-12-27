@@ -55,6 +55,54 @@ kz_env_get() {
   sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}${name}=//p" "$file" | tail -n 1
 }
 
+# Writes the complete new .env.production next to the old one ($KZ_ENV.part, mode 600): every
+# assignment of NAME gets the new value, all other lines stay byte for byte. Only shell builtins
+# touch the value, so it is never an argument of a process. Returns 1 (and leaves no file) when
+# NAME is not in the file or the write fails; the old file is not changed here.
+kz_env_prepare() {
+  local name="$1" value="$2" part="$KZ_ENV.part" line end
+  local assignment="^[[:space:]]*(export[[:space:]]+)?${name}="
+  rm -f "$part" || return 1
+  if ! grep -qE "$assignment" "$KZ_ENV"; then
+    kz_step "w pliku srodowiska nie ma $name"
+    return 1
+  fi
+  if ! (
+    umask 077
+    while end=$'\n'; IFS= read -r line || { end=""; [ -n "$line" ]; }; do
+      if [[ "$line" =~ $assignment ]]; then line="${BASH_REMATCH[0]}$value"; fi
+      printf '%s%s' "$line" "$end" || exit 1
+    done <"$KZ_ENV" >"$part"
+  ) 2>/dev/null || [ "$(kz_env_get "$part" "$name")" != "$value" ]; then
+    rm -f "$part"
+    kz_step "nie udalo sie zapisac nowego pliku srodowiska (pelny dysk?)"
+    return 1
+  fi
+  # Best effort, as for the gate file: a power cut must not leave an empty file after the swap.
+  sync "$part" 2>/dev/null || true
+}
+
+# One lock for everything that uses or changes the passwords and keys of the server: two of the
+# owner's commands, or a command and a timer, never run at the same time. kz_secrets_lock <seconds
+# to wait>. The kernel releases it when the script and the programs it started have ended: after a
+# killed script a `docker compose` that still works keeps it, and that is what we want.
+# -Zamknij, -Otworz, -WylogujWszystkich, -Diagnoza and the nightly backup do not take it: they use
+# none of these values, and closing the service must not wait for anything.
+KZ_SECRETS_LOCK="$KZ_RUN/secrets.lock"
+KZ_SECRETS_HELD=""
+kz_secrets_lock() {
+  command -v flock >/dev/null || { kz_step "brak programu flock"; return 1; }
+  mkdir -p "$KZ_RUN" || return 1
+  { exec 9>>"$KZ_SECRETS_LOCK"; } 2>/dev/null || { kz_step "nie moge otworzyc blokady $KZ_SECRETS_LOCK"; return 1; }
+  if ! flock -w "$1" 9; then
+    kz_step "$KZ_BUSY"
+    return 1
+  fi
+  KZ_SECRETS_HELD=1
+}
+# deploy.ps1 looks for this text (exit code 5 alone could come from any program).
+KZ_BUSY="inne polecenie jeszcze trwa"
+
 # Prints every demo flag named anywhere in the given files (empty = clean).
 kz_find_demo_flags() {
   local flag file
@@ -139,7 +187,7 @@ kz_ops() {
     shift
   done
   [ "${1:-}" = "--" ] && shift
-  # Own file per call (a timer and a deployment may run at the same time), removed on exit and
+  # Own file per call (-Otworz does not take the lock, so two calls may overlap), removed on exit and
   # on a signal. The subshell keeps its traps away from the EXIT trap of the calling script.
   mkdir -p "$KZ_RUN"
   (
@@ -180,9 +228,10 @@ kz_checkout() {
   local commit="$1"
   [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || kz_fail "nieprawidlowy commit"
   if [ ! -d "$KZ_SRC/.git" ]; then
-    git clone --quiet "$KZ_REPO_URL" "$KZ_SRC"
+    git clone --quiet "$KZ_REPO_URL" "$KZ_SRC" 9>&-
   fi
-  git -C "$KZ_SRC" fetch --quiet origin main
+  # Without the lock (fd 9): git may leave its housekeeping working in the background.
+  git -C "$KZ_SRC" fetch --quiet origin main 9>&-
   git -C "$KZ_SRC" merge-base --is-ancestor "$commit" origin/main ||
     kz_fail "commit nie jest na origin/main"
   git -C "$KZ_SRC" -c advice.detachedHead=false checkout --quiet --force "$commit"

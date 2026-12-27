@@ -15,6 +15,8 @@
 #                     only in the owner's window. No vault: the passphrase of the key is enough.
 #   -Mode wyloguj     signs everybody out: all sessions and waiting sign-in codes (after a leak).
 #                     No vault, like zamknij.
+#   -Mode klucz-brevo new key for sending e-mails, pasted by the owner. The server asks Brevo
+#                     whether the key works and only then writes it. No vault, nobody signed out.
 #   -Mode odtworz     restores the newest backup with the owner's backup key (exercise, K-8)
 #   -Mode aktualnosci news file of the editorial team (spec E7-R, 14.4, E7-R2b): -NewsFile <full
 #                     path of aktualnosci-<name>.ndjson in ImportDir of serwer.conf>. Same flow as
@@ -63,7 +65,7 @@
 param(
   [string]$SecretsDir = '',
   [Parameter(Mandatory = $true)]
-  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'zamknij', 'wyloguj', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury', 'cofnij-karty')]
+  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'zamknij', 'wyloguj', 'klucz-brevo', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury', 'cofnij-karty')]
   [string]$Mode,
   [Parameter(Mandatory = $true)][string]$Sha,
   [string]$RepoUrl = '',
@@ -269,6 +271,15 @@ switch ($Mode) {
     Write-Say '  Konta, wizyty i kolekcje zostaja bez zmian. Serwis zostaje otwarty albo zamkniety, jak jest teraz. Trwa to okolo 15 sekund.'
     if (-not (Read-YesNo 'Wylogowac wszystkich')) { throw 'Nikt nie zostal wylogowany. Nic nie zrobiono.' }
   }
+  'klucz-brevo' {
+    Write-Say 'Wymiana klucza do wysylki e-maili (kody logowania). Nikt nie zostanie wylogowany, strona milknie na chwile.' 'Yellow'
+    Write-Say '  1. Otworz https://app.brevo.com -> SMTP & API -> API keys.'
+    Write-Say '  2. Stary klucz wyciekl? Usun go tam teraz, a po wymianie uruchom -WylogujWszystkich. To zwykla wymiana? Usun go dopiero na koncu, gdy kod przyjdzie.'
+    Write-Say '  3. Utworz nowy klucz (Generate a new API key, nazwa: krajozbior-server) i skopiuj go.'
+    $brevo = (Read-Secret 'Nowy klucz API Brevo (wklej, znakow nie widac)').Trim()
+    if (-not (Test-BrevoKey $brevo)) { throw 'To nie wyglada na klucz Brevo (20-200 liter, cyfr, kropek i kresek, bez spacji). Nic nie zrobiono.' }
+    Add-Secret 'KZ_BREVO_KEY' $brevo
+  }
   'aktualnosci' {
     # Checked again right before reading: time passed since the first check, enough to swap the
     # file or its folder for a shortcut (same as import, review S2).
@@ -433,6 +444,9 @@ function Invoke-RemoteConnection {
       Read-Host 'Gdy zapiszesz, nacisnij Enter (serwer czeka)' | Out-Null
     }
     if ($Mode -eq 'zamknij' -and $line -match 'bramka hasla Caddy wlaczona') { $script:gateWritten = $true }
+    # KZ_BUSY in lib.sh: another command or a timer holds the lock.
+    if ($line -match 'inne polecenie jeszcze trwa') { $script:serverBusy = $true }
+    if ($Mode -eq 'klucz-brevo' -and $line -match 'to ten sam klucz') { $script:sameKey = $true }
     if ($Mode -eq 'aktualnosci') {
       $summary = Format-NewsSummary $safe
       if ($summary) {
@@ -482,6 +496,8 @@ $photosRemaining = $false
 $photosStopped = $false
 $cardsCount = -1
 $gateWritten = $false
+$serverBusy = $false
+$sameKey = $false
 if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty') {
   $flow = Invoke-ImportFlow {
     param($phase)
@@ -537,8 +553,9 @@ if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty')
 $plain.Remove('KZ_IMPORT_B64')
 $secretVars.Clear()
 
-if ($Mode -eq 'zamknij') {
-  $notice = Get-CloseNotice $code $gateWritten $gate
+if ($Mode -eq 'zamknij' -or $Mode -eq 'klucz-brevo') {
+  if ($Mode -eq 'zamknij') { $notice = Get-CloseNotice $code $gateWritten $gate }
+  else { $notice = Get-BrevoKeyNotice $code $serverBusy $sameKey }
   Write-Report $notice.Result | Out-Null
   Write-Say ''
   foreach ($entry in $notice.Lines) { Write-Say $entry.Text $entry.Color }
@@ -587,7 +604,10 @@ if ($Mode -eq 'zamknij') {
 } else {
   Write-Say ''
   $newsRefusal = ($Mode -eq 'aktualnosci') -and (Test-NewsRefusalResult $code $script:newsOutcome)
-  if ($newsRefusal -and $code -eq 2) {
+  if ($serverBusy -and $code -eq 5) {
+    Write-Report 'wynik: ZAJETE (kod 5): inne polecenie jeszcze trwa, nic sie nie zmienilo' | Out-Null
+    foreach ($text in $BusyLines) { Write-Say $text 'Yellow' }
+  } elseif ($newsRefusal -and $code -eq 2) {
     Write-Report 'wynik: PLIK ODRZUCONY (kod 2): nic sie nie zmienilo' | Out-Null
     Write-Say 'PLIK ODRZUCONY (kod 2): w pliku sa bledy (numery linii sa wyzej). Na serwerze nic sie nie zmienilo.' 'Yellow'
     Write-Say 'To nie awaria. Napisz agentowi: kod 2 (z raportem); po poprawce pliku powtorz to samo polecenie.' 'Yellow'

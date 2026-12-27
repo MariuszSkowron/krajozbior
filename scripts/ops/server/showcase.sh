@@ -71,6 +71,9 @@ kz_news_target_args() { return 0; }
 
 kz_require_ops_env_file() { return 0; }
 
+# Git Bash has no flock; the showcase has no timers and one operator.
+kz_secrets_lock() { return 0; }
+
 kz_require_gate() { kz_step "bez Caddy (D-E11-8): bramka hasla i Caddyfile nie dotycza pokazu"; }
 kz_stop_open_site() { return 1; }
 
