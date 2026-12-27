@@ -11,12 +11,14 @@ import {
 
 // Every table of the product, its rows, and who may read, change and delete them. The access tests
 // of each feature say more about their own tables; this one says that no table is left out: a new
-// table without an entry below fails, and so does a policy that starts to let somebody else in.
-// Everything runs with the privileges of krajozbior_app, the role of the application.
+// table without an entry below fails, and so does a policy that lets somebody else to one of the
+// rows of `seed`. Everything runs with the privileges of krajozbior_app, the role of the
+// application.
 //
-// Not checked here: INSERT, which columns those who may change a row may set, and what the
-// `security definer` functions let through. A new table still needs the tests of section 7 of
-// docs/data-isolation.md. Views are watched by rls-coverage.test.ts.
+// Not checked here: INSERT, which columns a reader may read and those who may change a row may set,
+// in which state of a row they may do it, and what the `security definer` functions let through. A
+// new table still needs the tests of section 7 of docs/data-isolation.md. Views are watched by
+// rls-coverage.test.ts.
 
 /** Who tries. "formerCurator" was a member of the organization of the rows and is not any more. */
 const ACTORS = [
@@ -36,27 +38,42 @@ const users = Object.fromEntries(
   ACTORS.filter((actor) => actor !== "guest").map((actor) => [actor, randomUUID()]),
 ) as Record<Exclude<Actor, "guest">, string>;
 
+/** Another member of the organization of the curator: does not try, only has rows. */
+const colleague = randomUUID();
+
 const organization = { approved: randomUUID(), other: randomUUID(), suspended: randomUUID() };
 
 // A collection with a place, a photo and an event. Many policies ask whether it is published, so
-// there is a draft and a published one, and one that is published by a suspended organization.
+// there is a draft, a published one, one that is not published any more, and one that is published
+// by a suspended organization.
 const contentIds = () => ({
   collection: randomUUID(),
   place: randomUUID(),
   photo: randomUUID(),
   event: randomUUID(),
 });
-const content = { draft: contentIds(), published: contentIds(), suspended: contentIds() };
+const content = {
+  draft: contentIds(),
+  published: contentIds(),
+  withdrawn: contentIds(),
+  suspended: contentIds(),
+};
 
 const id = {
   loosePlace: randomUUID(),
+  draftEvent: randomUUID(),
+  hiddenPhoto: randomUUID(),
+  waitingPhoto: randomUUID(),
   newsDraft: randomUUID(),
   newsPublished: randomUUID(),
+  newsWithdrawn: randomUUID(),
   audit: randomUUID(),
   application: randomUUID(),
   report: randomUUID(),
+  orphanReport: randomUUID(),
   digest: randomUUID(),
   visit: randomUUID(),
+  visitOnSite: randomUUID(),
   card: randomUUID(),
   ownCollection: randomUUID(),
   ownItem: randomUUID(),
@@ -65,9 +82,12 @@ const id = {
 const everyone: readonly Actor[] = ACTORS;
 const nobody: readonly Actor[] = [];
 const owner: readonly Actor[] = ["explorer"];
+const bothExplorers: readonly Actor[] = ["explorer", "otherExplorer"];
 const team: readonly Actor[] = ["curator"];
 
 type Row = Readonly<{
+  /** The state of the row, for the message; needed when the table has more than one. */
+  is?: string;
   /** The columns that name the row. */
   key: Readonly<Record<string, string>>;
   /** Who reads the row with a plain query; everybody else gets no row. */
@@ -84,18 +104,20 @@ type Entry = Readonly<{
   closed?: true;
 }>;
 
-/** The rows of a draft, of what is published, and of a suspended organization. */
+/** The rows of a draft, of what is published or was, and of a suspended organization. */
 const contentRows = (
   key: (ids: ReturnType<typeof contentIds>) => Row["key"],
   readersOfPublished = everyone,
 ): readonly Row[] => [
-  { key: key(content.draft), readers: team },
-  { key: key(content.published), readers: readersOfPublished },
-  { key: key(content.suspended), readers: nobody },
+  { is: "draft", key: key(content.draft), readers: team },
+  { is: "published", key: key(content.published), readers: readersOfPublished },
+  { is: "withdrawn", key: key(content.withdrawn), readers: team },
+  { is: "of a suspended organization", key: key(content.suspended), readers: nobody },
 ];
 
-// A new table gets its rows in `seed` and an entry here, with the class of its data in
-// docs/data-isolation.md. A longer list of people is a security decision.
+// A new table gets an entry here, with the class of its data in docs/data-isolation.md, and rows in
+// `seed`: one for every state a policy asks about, and one of a neighbour (a colleague, another
+// explorer). A longer list of people is a security decision.
 const MATRIX: Readonly<Record<string, Entry>> = {
   // Private: only the person the row belongs to.
   account_settings: {
@@ -119,9 +141,12 @@ const MATRIX: Readonly<Record<string, Entry>> = {
     deleters: nobody,
   },
   saved_collections: {
-    rows: [{ key: { user_id: users.explorer }, readers: owner }],
+    rows: [
+      { is: "own", key: { user_id: users.explorer }, readers: owner },
+      { is: "of the other", key: { user_id: users.otherExplorer }, readers: ["otherExplorer"] },
+    ],
     updaters: nobody,
-    deleters: owner,
+    deleters: bothExplorers,
   },
   terms_acceptance: {
     rows: [{ key: { user_id: users.explorer }, readers: owner }],
@@ -139,18 +164,27 @@ const MATRIX: Readonly<Record<string, Entry>> = {
     deleters: owner,
   },
   visits: {
-    rows: [{ key: { id: id.visit }, readers: owner }],
+    rows: [
+      { is: "from the past", key: { id: id.visit }, readers: owner },
+      { is: "on site", key: { id: id.visitOnSite }, readers: owner },
+    ],
     updaters: nobody,
     deleters: owner,
   },
   want_to_see_places: {
-    rows: [{ key: { user_id: users.explorer }, readers: owner }],
+    rows: [
+      { is: "own", key: { user_id: users.explorer }, readers: owner },
+      { is: "of the other", key: { user_id: users.otherExplorer }, readers: ["otherExplorer"] },
+    ],
     updaters: nobody,
-    deleters: owner,
+    deleters: bothExplorers,
   },
   // The curator reads and decides reports only through functions, which hide the author's account.
   place_reports: {
-    rows: [{ key: { id: id.report }, readers: owner }],
+    rows: [
+      { is: "with an author", key: { id: id.report }, readers: owner },
+      { is: "of a deleted account", key: { id: id.orphanReport }, readers: nobody },
+    ],
     updaters: nobody,
     deleters: nobody,
   },
@@ -165,7 +199,7 @@ const MATRIX: Readonly<Record<string, Entry>> = {
     // The last one is in no collection: the only kind of place that may be deleted.
     rows: [
       ...contentRows((ids) => ({ id: ids.place })),
-      { key: { id: id.loosePlace }, readers: team },
+      { is: "in no collection", key: { id: id.loosePlace }, readers: team },
     ],
     updaters: team,
     deleters: team,
@@ -181,17 +215,31 @@ const MATRIX: Readonly<Record<string, Entry>> = {
     deleters: nobody,
   },
   place_photos: {
-    rows: contentRows((ids) => ({ id: ids.photo })),
+    rows: [
+      ...contentRows((ids) => ({ id: ids.photo })),
+      { is: "hidden, of a published place", key: { id: id.hiddenPhoto }, readers: team },
+      { is: "not fetched, of a published place", key: { id: id.waitingPhoto }, readers: team },
+    ],
     updaters: team,
     deleters: team,
   },
   collection_events: {
-    rows: contentRows((ids) => ({ id: ids.event })),
+    rows: [
+      ...contentRows((ids) => ({ id: ids.event })),
+      { is: "a draft in a published collection", key: { id: id.draftEvent }, readers: team },
+    ],
     updaters: team,
     deleters: team,
   },
   collection_event_places: {
-    rows: contentRows((ids) => ({ event_id: ids.event, place_id: ids.place })),
+    rows: [
+      ...contentRows((ids) => ({ event_id: ids.event, place_id: ids.place })),
+      {
+        is: "of a draft in a published collection",
+        key: { event_id: id.draftEvent },
+        readers: team,
+      },
+    ],
     updaters: nobody,
     deleters: team,
   },
@@ -204,8 +252,8 @@ const MATRIX: Readonly<Record<string, Entry>> = {
   // A suspended organization is seen by its members only.
   organizations: {
     rows: [
-      { key: { id: organization.approved }, readers: everyone },
-      { key: { id: organization.suspended }, readers: ["suspendedCurator"] },
+      { is: "approved", key: { id: organization.approved }, readers: everyone },
+      { is: "suspended", key: { id: organization.suspended }, readers: ["suspendedCurator"] },
     ],
     updaters: nobody,
     deleters: nobody,
@@ -213,14 +261,22 @@ const MATRIX: Readonly<Record<string, Entry>> = {
   // A member sees the own membership only.
   organization_members: {
     rows: [
-      { key: { user_id: users.curator }, readers: team },
-      { key: { user_id: users.suspendedCurator }, readers: ["suspendedCurator"] },
+      { is: "own", key: { user_id: users.curator }, readers: team },
+      { is: "of a colleague", key: { user_id: colleague }, readers: nobody },
+      {
+        is: "in a suspended organization",
+        key: { user_id: users.suspendedCurator },
+        readers: ["suspendedCurator"],
+      },
     ],
     updaters: nobody,
     deleters: nobody,
   },
   report_digest_optouts: {
-    rows: [{ key: { user_id: users.curator }, readers: team }],
+    rows: [
+      { is: "own", key: { user_id: users.curator }, readers: team },
+      { is: "of a colleague", key: { user_id: colleague }, readers: nobody },
+    ],
     updaters: nobody,
     deleters: team,
   },
@@ -228,8 +284,9 @@ const MATRIX: Readonly<Record<string, Entry>> = {
   // Written by an operator.
   news_posts: {
     rows: [
-      { key: { id: id.newsDraft }, readers: nobody },
-      { key: { id: id.newsPublished }, readers: everyone },
+      { is: "draft", key: { id: id.newsDraft }, readers: nobody },
+      { is: "published", key: { id: id.newsPublished }, readers: everyone },
+      { is: "withdrawn", key: { id: id.newsWithdrawn }, readers: nobody },
     ],
     updaters: nobody,
     deleters: nobody,
@@ -258,12 +315,36 @@ type Insert = (table: string, values: Readonly<Record<string, unknown>>) => Prom
 const now = new Date();
 const later = new Date(now.getTime() + 2 * 60 * 60 * 1000);
 
+const insertPhoto = (
+  insert: Insert,
+  values: Readonly<{ id: string; organization_id: string; place_id: string; position: number }> &
+    Readonly<Record<string, unknown>>,
+) =>
+  insert("place_photos", {
+    file_state: "ready",
+    storage_key: randomUUID(),
+    width: 1200,
+    height: 800,
+    alt_text: "Most",
+    source_kind: "commons_import",
+    author_text: "Autor",
+    source_url: "https://commons.wikimedia.org/wiki/File:Most.jpg",
+    commons_file: `Most ${values.position}.jpg`,
+    license_code: "cc0-1.0",
+    license_url: "https://creativecommons.org/publicdomain/zero/1.0/",
+    license_label: "CC0 1.0",
+    rights_statement: "commons",
+    // Who added a photo gives no right to it once out of the organization.
+    created_by: users.formerCurator,
+    ...values,
+  });
+
 async function seedContent(
   insert: Insert,
   name: string,
   ids: ReturnType<typeof contentIds>,
   organizationId: string,
-  published: boolean,
+  state: "draft" | "published" | "withdrawn",
 ) {
   const of = { organization_id: organizationId };
 
@@ -273,7 +354,8 @@ async function seedContent(
     slug: name,
     title: name,
     region: "pomorskie",
-    ...(published ? { status: "published", first_published_at: now, published_at: now } : {}),
+    ...(state === "draft" ? {} : { first_published_at: now, published_at: now }),
+    ...(state === "published" ? { status: "published" } : {}),
   });
   await insert("places", { id: ids.place, ...of, name, latitude: 54, longitude: 18 });
   await insert("collection_places", {
@@ -289,26 +371,7 @@ async function seedContent(
     attribution: "Redakcja",
     retrieved_at: now,
   });
-  await insert("place_photos", {
-    id: ids.photo,
-    place_id: ids.place,
-    ...of,
-    position: 1,
-    file_state: "ready",
-    storage_key: randomUUID(),
-    width: 1200,
-    height: 800,
-    alt_text: "Most",
-    source_kind: "commons_import",
-    author_text: "Autor",
-    source_url: "https://commons.wikimedia.org/wiki/File:Most.jpg",
-    commons_file: "Most.jpg",
-    license_code: "cc0-1.0",
-    license_url: "https://creativecommons.org/publicdomain/zero/1.0/",
-    license_label: "CC0 1.0",
-    rights_statement: "commons",
-    created_by: null,
-  });
+  await insertPhoto(insert, { id: ids.photo, place_id: ids.place, ...of, position: 1 });
   await insert("catalog_import_keys", {
     ...of,
     entity_kind: "place",
@@ -325,7 +388,7 @@ async function seedContent(
     starts_at: now,
     ends_at: later,
     scope: "selected_places",
-    ...(published ? { status: "announced", expected_attendance: "up_to_100" } : {}),
+    ...(state === "draft" ? {} : { status: "announced", expected_attendance: "up_to_100" }),
   });
   await insert("collection_event_places", { event_id: ids.event, place_id: ids.place, ...of });
 }
@@ -347,7 +410,7 @@ async function seed(client: Client) {
   await client.query("begin");
   await client.query("set local session_replication_role = replica");
 
-  for (const [name, user] of Object.entries(users)) {
+  for (const [name, user] of Object.entries({ ...users, colleague })) {
     await insert("auth.users", {
       id: user,
       name,
@@ -366,6 +429,7 @@ async function seed(client: Client) {
   }
   for (const [organizationId, member] of [
     [organization.approved, users.curator],
+    [organization.approved, colleague],
     [organization.approved, users.formerCurator],
     [organization.other, users.otherCurator],
     [organization.suspended, users.suspendedCurator],
@@ -373,11 +437,39 @@ async function seed(client: Client) {
     await insert("organization_members", { organization_id: organizationId, user_id: member });
   }
 
-  await seedContent(insert, "draft", content.draft, organization.approved, false);
-  await seedContent(insert, "published", content.published, organization.approved, true);
-  await seedContent(insert, "suspended", content.suspended, organization.suspended, true);
+  await seedContent(insert, "draft", content.draft, organization.approved, "draft");
+  await seedContent(insert, "published", content.published, organization.approved, "published");
+  await seedContent(insert, "withdrawn", content.withdrawn, organization.approved, "withdrawn");
+  await seedContent(insert, "suspended", content.suspended, organization.suspended, "published");
 
   const ofOrganization = { organization_id: organization.approved };
+  const ofPublishedPlace = { ...ofOrganization, place_id: content.published.place };
+
+  await insertPhoto(insert, {
+    id: id.hiddenPhoto,
+    ...ofPublishedPlace,
+    position: 2,
+    hidden_at: now,
+  });
+  await insertPhoto(insert, {
+    id: id.waitingPhoto,
+    ...ofPublishedPlace,
+    position: 3,
+    file_state: "pending_fetch",
+    storage_key: null,
+    width: null,
+    height: null,
+  });
+  await insert("collection_events", {
+    id: id.draftEvent,
+    ...ofOrganization,
+    collection_id: content.published.collection,
+    name: "Szkic wydarzenia",
+    starts_at: now,
+    ends_at: later,
+    scope: "selected_places",
+  });
+  await insert("collection_event_places", { event_id: id.draftEvent, ...ofPublishedPlace });
 
   await insert("places", {
     id: id.loosePlace,
@@ -405,6 +497,18 @@ async function seed(client: Client) {
     first_published_at: now,
     published_at: now,
   });
+  await insert("news_posts", {
+    id: id.newsWithdrawn,
+    ...ofOrganization,
+    slug: "wycofana",
+    kind: "guide",
+    title: "Wycofana aktualność",
+    lead: "Wstęp",
+    status: "withdrawn",
+    first_published_at: now,
+    published_at: now,
+    withdrawn_at: now,
+  });
   await insert("report_digests", {
     id: id.digest,
     ...ofOrganization,
@@ -415,6 +519,7 @@ async function seed(client: Client) {
     recipients: 1,
   });
   await insert("report_digest_optouts", { ...ofOrganization, user_id: users.curator });
+  await insert("report_digest_optouts", { ...ofOrganization, user_id: colleague });
   await insert("operations_audit", {
     id: id.audit,
     operation: "grant_curator",
@@ -431,14 +536,23 @@ async function seed(client: Client) {
   await insert("account_settings", { ...ofExplorer, theme: "dark" });
   await insert("profiles", { ...ofExplorer, first_name: "Anna" });
   await insert("terms_acceptance", { ...ofExplorer, terms_version: "1.2" });
-  await insert("saved_collections", { ...ofExplorer, collection_id: collection });
-  await insert("want_to_see_places", { ...ofExplorer, place_id: place });
+  for (const user_id of [users.explorer, users.otherExplorer]) {
+    await insert("saved_collections", { user_id, collection_id: collection });
+    await insert("want_to_see_places", { user_id, place_id: place });
+  }
   await insert("visits", {
     id: id.visit,
     ...ofExplorer,
     place_id: place,
     kind: "past",
     date_precision: "unknown",
+  });
+  await insert("visits", {
+    id: id.visitOnSite,
+    ...ofExplorer,
+    place_id: place,
+    kind: "on_site",
+    client_visit_id: randomUUID(),
   });
   await insert("legendary_cards", {
     id: id.card,
@@ -475,25 +589,27 @@ async function seed(client: Client) {
     applicant_role: "Pracownik",
     contact: "kontakt@example.com",
   });
-  await insert("place_reports", {
-    id: id.report,
-    ...ofOrganization,
-    place_id: place,
-    place_name_snapshot: "Miejsce",
-    author_id: users.explorer,
-    category: "closed",
-  });
+  for (const [report, author] of [
+    [id.report, users.explorer],
+    [id.orphanReport, null],
+  ]) {
+    await insert("place_reports", {
+      id: report,
+      ...ofOrganization,
+      place_id: place,
+      place_name_snapshot: "Miejsce",
+      author_id: author,
+      category: "closed",
+    });
+  }
 
   // Taken away the way an operator does it, with everything else left as it was.
   await client.query("delete from organization_members where user_id = $1", [users.formerCurator]);
   await client.query("commit");
 }
 
-/**
- * "refused": no privilege. "reached": the policies let a row through, and only its new value was
- * refused (a constraint, a trigger, WITH CHECK), so another value may pass.
- */
-type Outcome = "nothing" | "refused" | "reached" | number;
+/** A number of rows, or "refused": the statement ended with an error of the database. */
+type Outcome = "nothing" | "refused" | number;
 
 // One statement as the actor, undone at once. The caller has opened a transaction.
 async function attempt(
@@ -512,39 +628,29 @@ async function attempt(
 
     return rowCount === null || rowCount === 0 ? "nothing" : rowCount;
   } catch (error) {
-    const {
-      code = "",
-      routine,
-      where,
-    } = error as { code?: string; routine?: string; where?: string };
+    const { code = "" } = error as { code?: string };
 
-    // 42501 is also the code of WITH CHECK, and of a trigger (its own refusal or a function it may
-    // not call, then with the place in `where`): those come after a row was found.
-    if (code === "42501") {
-      return routine === "aclcheck_error" && where === undefined ? "refused" : "reached";
-    }
-    // The rest of class 42 is a mistake of this file; a lost connection has no such code.
-    if (!/^[0-9A-Z]{5}$/.test(code) || code.startsWith("42")) throw error;
+    // Class 42 without 42501 is a mistake of this file; a lost connection has no such code.
+    if (!/^[0-9A-Z]{5}$/.test(code) || (code.startsWith("42") && code !== "42501")) throw error;
 
-    return "reached";
+    return "refused";
   } finally {
     await client.query("rollback to savepoint attempt");
   }
 }
-
-const passes = (outcome: Outcome) => outcome !== "nothing" && outcome !== "refused";
 
 const condition = (key: Row["key"]) =>
   Object.keys(key)
     .map((column, index) => `"${column}" = $${index + 1}`)
     .join(" and ");
 
-// The columns that can be set: a generated one refuses every UPDATE, so it proves nothing.
-const columnsOf = async (client: Client, table: string) =>
+// The columns the application has the privilege to set. The others need no policy: nobody sets them.
+const settableColumns = async (client: Client, table: string) =>
   (
     await client.query<{ name: string }>(
       `select attname as name from pg_attribute
-        where attrelid = to_regclass($1) and attnum > 0 and not attisdropped and attgenerated = ''`,
+        where attrelid = to_regclass($1) and attnum > 0 and not attisdropped
+          and has_column_privilege('krajozbior_app', attrelid, attnum, 'update')`,
       [`public.${table}`],
     )
   ).rows.map(({ name }) => name);
@@ -553,23 +659,25 @@ const columnsOf = async (client: Client, table: string) =>
 async function differences(client: Client, table: string): Promise<string[]> {
   const { rows, updaters, deleters, closed } = MATRIX[table]!;
   const found: string[] = [];
-  const columns = await columnsOf(client, table);
-
-  if (columns.length === 0) found.push(`${table}: no columns found`);
+  const columns = await settableColumns(client, table);
 
   // TRUNCATE asks no policy at all; the other two let a role build on the table.
-  const { rows: privileges } = await client.query<{ more: boolean; any: boolean }>(
+  const { rows: privileges } = await client.query<{ more: boolean; any: boolean; del: boolean }>(
     `select has_table_privilege('krajozbior_app', $1, 'truncate, references, trigger') as more,
             has_table_privilege('krajozbior_app', $1, 'select, insert, update, delete')
-              or has_any_column_privilege('krajozbior_app', $1, 'select, insert, update') as any`,
+              or has_any_column_privilege('krajozbior_app', $1, 'select, insert, update') as any,
+            has_table_privilege('krajozbior_app', $1, 'delete') as del`,
     [`public.${table}`],
   );
+  const { more, any, del } = privileges[0]!;
 
-  if (privileges[0]!.more) found.push(`${table}: the application may TRUNCATE or more`);
-  if (closed && privileges[0]!.any) found.push(`${table}: the application has a privilege`);
+  if (more) found.push(`${table}: the application may TRUNCATE or more`);
+  if (closed && any) found.push(`${table}: the application has a privilege`);
 
   for (const actor of ACTORS) {
-    for (const { key, readers } of rows) {
+    let seen = 0;
+
+    for (const { is = "its only row", key, readers } of rows) {
       const read = await attempt(
         client,
         actor,
@@ -579,19 +687,29 @@ async function differences(client: Client, table: string): Promise<string[]> {
       const expected: Outcome = readers.includes(actor) ? 1 : closed ? "refused" : "nothing";
 
       if (read !== expected) {
-        found.push(
-          `${table}: ${actor} reads ${read}, expected ${expected} (${JSON.stringify(key)})`,
-        );
+        found.push(`${table}: ${actor} reads ${read}, expected ${expected} (${is})`);
       }
+      if (typeof read === "number") seen += read;
     }
 
     // Without a condition and without reading a column: PostgreSQL then asks only the policies of
-    // the change, so a policy that is too wide shows even when the row itself cannot be read.
-    // Column by column: the application may change some columns only, and one of them is enough.
+    // the change, so a policy that is too wide shows even when the row itself cannot be read. The
+    // privilege is there, so whatever is not "nothing" means that a row was found: an error comes
+    // from its new value (a constraint, a trigger, WITH CHECK), and another value may pass.
     const changed: string[] = [];
+    const change = async (sql: string, name: string) => {
+      const outcome = await attempt(client, actor, sql);
+
+      if (outcome === "nothing") return false;
+      if (typeof outcome === "number" && outcome > seen) {
+        found.push(`${table}: ${actor} ${name} of ${outcome} rows and sees ${seen}`);
+      }
+
+      return true;
+    };
 
     for (const column of columns) {
-      if (passes(await attempt(client, actor, `update "${table}" set "${column}" = default`))) {
+      if (await change(`update "${table}" set "${column}" = default`, `changes ${column}`)) {
         changed.push(column);
       }
     }
@@ -599,7 +717,7 @@ async function differences(client: Client, table: string): Promise<string[]> {
       found.push(`${table}: ${actor} changes ${changed.join(", ") || "nothing"}`);
     }
 
-    const deletes = passes(await attempt(client, actor, `delete from "${table}"`));
+    const deletes = del && (await change(`delete from "${table}"`, "deletes any"));
 
     if (deletes !== deleters.includes(actor)) {
       found.push(`${table}: ${actor} ${deletes ? "deletes" : "does not delete"}`);
@@ -627,17 +745,49 @@ const withoutEntry = async (client: Client) =>
 
 // Mistakes in the database, each with what the check of the table must then say. A mistake lives
 // in a transaction that is rolled back.
-const IN_PUBLISHED = `exists (
-  select from public.collection_places cp join public.collections c on c.id = cp.collection_id
-   where cp.place_id = %.place_id and c.status = 'published')`;
-
 const MISTAKES: readonly (readonly [name: string, table: string, sql: string, says: string])[] = [
   [
     "everybody reads the visits in published places",
     "visits",
-    `create policy mistake on visits for select to krajozbior_app
-       using (${IN_PUBLISHED.replace("%", "visits")})`,
+    `create policy mistake on visits for select to krajozbior_app using (exists (
+       select from collection_places cp join collections c on c.id = cp.collection_id
+        where cp.place_id = visits.place_id and c.status = 'published'))`,
     "guest reads 1, expected nothing",
+  ],
+  [
+    "a withdrawn collection stays public",
+    "collections",
+    `create policy mistake on collections for select to krajozbior_app
+       using (first_published_at is not null)`,
+    "guest reads 1, expected nothing (withdrawn)",
+  ],
+  [
+    "a hidden photo stays public",
+    "place_photos",
+    `create policy mistake on place_photos for select to krajozbior_app
+       using (file_state = 'ready')`,
+    "guest reads 1, expected nothing (hidden, of a published place)",
+  ],
+  [
+    "a member reads the membership of a colleague",
+    "organization_members",
+    `create policy mistake on organization_members for select to krajozbior_app
+       using (app_org_permission(organization_id) is not null)`,
+    "curator reads 1, expected nothing (of a colleague)",
+  ],
+  [
+    "a member deletes the setting of a colleague",
+    "report_digest_optouts",
+    `create policy mistake on report_digest_optouts for delete to krajozbior_app
+       using (app_org_permission(organization_id) is not null)`,
+    "curator deletes any of 2 rows and sees 1",
+  ],
+  [
+    "a former member changes the photos they added",
+    "place_photos",
+    `create policy mistake on place_photos for update to krajozbior_app
+       using (created_by = (select app_current_user_id()))`,
+    "formerCurator changes ",
   ],
   [
     "everybody uncovers a card",
