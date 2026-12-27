@@ -481,7 +481,9 @@ kz_mode_diagnoza() {
   # How the timers ended: a file in the folder does not say that the backup can be restored.
   for service in backup restore-test; do
     echo "--- ostatni przebieg: $service"
-    journalctl -u "krajozbior-$service.service" -n 15 -o cat --no-pager 2>&1 | kz_mask || true
+    # With the time: the lines usually come from several runs.
+    journalctl -u "krajozbior-$service.service" -n 15 -o short-iso --no-hostname --no-pager 2>&1 |
+      kz_mask || true
   done
   kz_diag_events
   for service in app proxy db; do

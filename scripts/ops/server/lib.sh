@@ -328,19 +328,47 @@ kz_postgres_image() {
   sed -n 's/^[[:space:]]*image:[[:space:]]*\(postgres:[^[:space:]]*\)$/\1/p' "$KZ_SRC/deploy/compose.yaml" | head -n 1
 }
 
+# Messages of PostgreSQL without the data: a row it refuses is quoted in DETAIL and CONTEXT, and a
+# wrong value as a constant after a colon. The output goes to the journal and to the owner's report.
+kz_without_rows() {
+  { grep -v -E '^(DETAIL|CONTEXT|HINT|QUERY|STATEMENT|LINE [0-9]+):' |
+    sed -E 's/: "[^"]*"/: "..."/g' | cut -c1-300; } || true
+}
+
+# One step of the check: its output without the data and, when it fails, its name.
+kz_restore_step() {
+  local step="$1" out status=0
+  shift
+  out="$("$@" 2>&1 </dev/null)" || status=$?
+  [ -z "$out" ] || printf '%s\n' "$out" | kz_without_rows
+  [ "$status" = "0" ] || kz_step "sprawdzenie kopii zatrzymalo sie na kroku: $step"
+  return "$status"
+}
+
+# Own pipefail: a key that stops fitting half-way must never look like a success.
+kz_restore_load() (
+  set -o pipefail
+  age -d -i "$2" "$3" | docker exec -i "$1" pg_restore --exit-on-error -U postgres -d "$KZ_DB_NAME"
+)
+
 # Restores an encrypted dump into a throw-away postgres container without network and prints
 # only counts (tables, migrations, rows of the main tables); no personal data.
+# The decrypted data stays in memory only: the data folder is a tmpfs (in place of the anonymous
+# volume of the image, which `docker rm` would leave on the disk), the log of the container is off,
+# and `timeout` ends the container also when this script is killed.
 # Called in `if` conditions (set -e is off there), so every failure returns explicitly. The whole
 # way runs on a real database in tests/integration/ops-restore-check.test.ts.
 kz_restore_check() {
-  local dump="$1" identity="$2" name="krajozbior-restore-check-$$" image status=0 ready=0 stage
+  local dump="$1" identity="$2" name="krajozbior-restore-check-$$" image status=0 ready=0
   image="$(kz_postgres_image)"
   if [ -z "$image" ]; then
     kz_step "brak obrazu postgres w compose.yaml"
     return 1
   fi
-  if ! docker run -d --rm --name "$name" --network none -e POSTGRES_PASSWORD="$(kz_secret)" \
-    "$image" >/dev/null </dev/null; then
+  # The folder is the one PostgreSQL 17 images declare as a volume (18 moved it).
+  if ! docker run -d --rm --name "$name" --network none --log-driver none \
+    --tmpfs /var/lib/postgresql/data:rw,size=2g -e POSTGRES_PASSWORD="$(kz_secret)" \
+    --entrypoint timeout "$image" -k 10 1800 docker-entrypoint.sh postgres >/dev/null </dev/null; then
     kz_step "nie udalo sie uruchomic kontenera do odtworzenia"
     return 1
   fi
@@ -354,24 +382,23 @@ kz_restore_check() {
     fi
     sleep 2
   done
-  {
-    # Two `-c`: statements of one `-c` share a transaction, and CREATE DATABASE refuses to run in one.
-    stage="przygotowanie pustej bazy" &&
-      docker exec "$name" psql -q -v ON_ERROR_STOP=1 -U postgres \
-        -c "create role krajozbior_owner; create role krajozbior_app; create role krajozbior_auth; create role krajozbior_ops;" \
-        -c "create database $KZ_DB_NAME owner krajozbior_owner" &&
-      stage="odszyfrowanie i wczytanie kopii" &&
-      age -d -i "$identity" "$dump" | docker exec -i "$name" pg_restore --exit-on-error -U postgres -d "$KZ_DB_NAME" &&
-      stage="odczyt wczytanych danych" &&
-      docker exec "$name" psql -At -v ON_ERROR_STOP=1 -U postgres -d "$KZ_DB_NAME" -c \
-        "select 'tabele=' || count(*) from information_schema.tables where table_schema in ('public','auth');
-         select 'migracje=' || count(*) from mikro_orm_migrations;
-         select 'kolekcje=' || count(*) from collections;
-         select 'miejsca=' || count(*) from places;
-         select 'konta=' || count(*) from auth.users;"
-  } </dev/null || status=$?
-  docker rm -f "$name" >/dev/null 2>&1 || true
-  [ "$status" = "0" ] || kz_step "sprawdzenie kopii zatrzymalo sie na kroku: $stage"
+  # Two `-c`: statements of one `-c` share a transaction, and CREATE DATABASE refuses to run in one.
+  # The last step refuses a backup without accounts: the service always has at least one.
+  kz_restore_step "przygotowanie pustej bazy" \
+    docker exec "$name" psql -q -v ON_ERROR_STOP=1 -U postgres \
+    -c "create role krajozbior_owner; create role krajozbior_app; create role krajozbior_auth; create role krajozbior_ops;" \
+    -c "create database $KZ_DB_NAME owner krajozbior_owner" &&
+    kz_restore_step "odszyfrowanie i wczytanie kopii" kz_restore_load "$name" "$identity" "$dump" &&
+    kz_restore_step "odczyt wczytanych danych" \
+      docker exec "$name" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d "$KZ_DB_NAME" -c \
+      "select 'tabele=' || count(*) from information_schema.tables where table_schema in ('public','auth');
+       select 'migracje=' || count(*) from mikro_orm_migrations;
+       select 'kolekcje=' || count(*) from collections;
+       select 'miejsca=' || count(*) from places;
+       select 'konta=' || count(*) from auth.users;" \
+      -c "do \$check\$ begin if not exists (select from mikro_orm_migrations) or not exists (select from auth.users) then raise exception 'kopia nie ma migracji albo kont'; end if; end \$check\$" ||
+    status=$?
+  docker rm -f -v "$name" >/dev/null 2>&1 || true
   return "$status"
 }
 
