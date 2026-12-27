@@ -69,7 +69,7 @@ function restoreCheck(file: string, age = 'cat "${@: -1}"') {
     "docker() {",
     "  local status=0",
     '  command docker "$@" || status=$?',
-    '  if [ "$1" = run ]; then command docker inspect -f "mounts={{json .Mounts}} log={{.HostConfig.LogConfig.Type}}" "$name" >&2; fi',
+    '  if [ "$1" = run ]; then command docker inspect -f "mounts={{json .Mounts}} log={{.HostConfig.LogConfig.Type}} runs={{json .Config.Entrypoint}}{{json .Config.Cmd}}" "$name" >&2; fi',
     '  return "$status"',
     "}",
     // Without the caller's pipefail: the function must not depend on it.
@@ -110,6 +110,8 @@ it("restores a dump of the real schema, in memory only, and leaves nothing behin
   expect(output).toContain("konta=1");
   // No volume: `docker rm` would leave the decrypted database on the disk of the server.
   expect(output).toContain("mounts=[] log=none");
+  // When the script is killed, only this limit ends the container.
+  expect(output).toContain('runs=["timeout"]["-k","10","1800",');
   expect(output).toContain("left=[]");
 });
 
@@ -132,20 +134,30 @@ it("refuses a dump whose decryption fails at the very end", () => {
   expect(output).not.toContain("RESTORED");
 });
 
-it("never quotes a row that the database refuses", async () => {
-  // Correct in this database, refused in the restored one, which has another name.
-  await admin(
-    `create table restore_probe (value text check (current_database() like 'krajozbior_integration%'))`,
-  );
+// Correct in this database, refused in the restored one, which has another name. The two ways in which
+// PostgreSQL quotes data: the whole row, and the value it cannot read.
+const HERE = "current_database() like 'krajozbior_integration%'";
+
+it.each([
+  [`check (${HERE})`, 'relation "restore_probe" violates check constraint'],
+  [
+    `check ((case when ${HERE} then '1' else value end)::int > 0)`,
+    'invalid input syntax for type integer: "..."',
+  ],
+])("never quotes a row that the database refuses: %s", async (check, message) => {
+  // A note of an explorer: several lines and a quotation mark.
+  const note = `notatka\nul. Lipowa 5, "Zamek" Nowak\n${EMAIL}\nERROR bez dwukropka, tel. 600100200`;
+
+  await admin(`create table restore_probe (value text ${check})`);
   await admin("alter table restore_probe owner to krajozbior_owner");
-  await admin(`insert into restore_probe values ($1)`, [EMAIL]);
+  await admin(`insert into restore_probe values ($1)`, [note]);
   try {
     const output = restoreCheck(takeDump("refused-row.dump"));
 
     expect(output).toContain("REFUSED");
     // The database refused the row itself, so there was something to quote.
-    expect(output).toContain('relation "restore_probe" violates check constraint');
-    expect(output).not.toContain("kowalski");
+    expect(output).toContain(message);
+    expect(output).not.toMatch(/notatka|Lipowa|Zamek|Nowak|kowalski|600100200/);
   } finally {
     await admin("drop table restore_probe");
   }

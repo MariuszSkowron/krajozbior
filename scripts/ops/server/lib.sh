@@ -328,11 +328,12 @@ kz_postgres_image() {
   sed -n 's/^[[:space:]]*image:[[:space:]]*\(postgres:[^[:space:]]*\)$/\1/p' "$KZ_SRC/deploy/compose.yaml" | head -n 1
 }
 
-# Messages of PostgreSQL without the data: a row it refuses is quoted in DETAIL and CONTEXT, and a
-# wrong value as a constant after a colon. The output goes to the journal and to the owner's report.
+# Only the numbers of the check and the first line of an error, never the data: PostgreSQL quotes a
+# row it refuses in DETAIL and CONTEXT (also over several lines) and a wrong value after a colon.
+# Everything unknown is dropped. The output goes to the journal and to the owner's report.
 kz_without_rows() {
-  { grep -v -E '^(DETAIL|CONTEXT|HINT|QUERY|STATEMENT|LINE [0-9]+):' |
-    sed -E 's/: "[^"]*"/: "..."/g' | cut -c1-300; } || true
+  { grep -E '^((pg_restore|psql|age|docker|Error response from daemon|Error|ERROR|FATAL): |(tabele|migracje|kolekcje|miejsca|konta)=[0-9]+$)' |
+    sed -E 's/: ".*$/: "..."/' | cut -c1-300; } || true
 }
 
 # One step of the check: its output without the data and, when it fails, its name.
@@ -355,7 +356,8 @@ kz_restore_load() (
 # only counts (tables, migrations, rows of the main tables); no personal data.
 # The decrypted data stays in memory only: the data folder is a tmpfs (in place of the anonymous
 # volume of the image, which `docker rm` would leave on the disk), the log of the container is off,
-# and `timeout` ends the container also when this script is killed.
+# and `timeout` ends the container also when this script is killed. The memory limit protects the
+# working service, and no core file is written.
 # Called in `if` conditions (set -e is off there), so every failure returns explicitly. The whole
 # way runs on a real database in tests/integration/ops-restore-check.test.ts.
 kz_restore_check() {
@@ -367,6 +369,7 @@ kz_restore_check() {
   fi
   # The folder is the one PostgreSQL 17 images declare as a volume (18 moved it).
   if ! docker run -d --rm --name "$name" --network none --log-driver none \
+    --memory 3g --memory-swap 3g --ulimit core=0 \
     --tmpfs /var/lib/postgresql/data:rw,size=2g -e POSTGRES_PASSWORD="$(kz_secret)" \
     --entrypoint timeout "$image" -k 10 1800 docker-entrypoint.sh postgres >/dev/null </dev/null; then
     kz_step "nie udalo sie uruchomic kontenera do odtworzenia"
