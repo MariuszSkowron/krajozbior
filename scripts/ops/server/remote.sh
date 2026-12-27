@@ -11,6 +11,7 @@
 #   zamknij   puts the password gate back in an emergency (new password in the payload) and takes
 #             off the mark of the opening, so a fix can be deployed behind the gate; -Otworz opens
 #             the service again. When the site does not ask for the password, Caddy is stopped (exit 4)
+#   wyloguj   ends all sessions and waiting sign-in codes of all accounts (after a leak)
 #   odtworz   restores the newest real backup with the owner's key into a throw-away container
 #   aktualnosci  news file of the editorial team (spec E7-R, E7-R2b): KZ_IMPORT_PHASE=preview
 #             runs news:import --dry-run, apply writes the whole file (all or nothing); the
@@ -60,6 +61,15 @@ kz_compose_init() {
     -f "$KZ_SRC/deploy/compose.init.yaml" "$@" </dev/null
 }
 
+# Open only with the mark of the opening and without a sign that -Zamknij closed the service. The
+# mark alone is not enough: on a disk in the read-only mode -Zamknij cannot remove it. The sign is
+# the gate or, when the gate could not be written either, a note in memory (KZ_RUN is a tmpfs, so
+# it lasts until a restart of the server).
+KZ_CLOSED_NOTE="$KZ_RUN/closed"
+kz_is_opened() {
+  [ -f "$KZ_STATE/opened" ] && [ ! -s "$KZ_GATE_DIR/gate.caddy" ] && [ ! -e "$KZ_CLOSED_NOTE" ]
+}
+
 # Site checks through Caddy: health must be 200; the home page 401 (password gate) until
 # -Otworz has succeeded and again after -Zamknij, 200 while the service is open. A 200 without
 # the mark of the opening means the gate is missing, which breaks the legal condition of spec
@@ -68,7 +78,7 @@ kz_site_ok() {
   kz_wait_http /api/health 200 "${1:-24}" || return 1
   local code
   code="$(kz_http_code /)"
-  if [ -f "$KZ_STATE/opened" ]; then
+  if kz_is_opened; then
     [ "$code" = "200" ] && { kz_step "strona glowna: 200 (serwis otwarty)"; return 0; }
   else
     [ "$code" = "401" ] && { kz_step "strona glowna: 401 (serwis za haslem)"; return 0; }
@@ -80,7 +90,7 @@ kz_site_ok() {
 
 # The proxy may start only behind the password gate, unless the service was opened (5.4a).
 kz_require_gate() {
-  [ -s "$KZ_GATE_DIR/gate.caddy" ] || [ -f "$KZ_STATE/opened" ] ||
+  [ -s "$KZ_GATE_DIR/gate.caddy" ] || kz_is_opened ||
     kz_fail "brak bramki hasla ($KZ_GATE_DIR/gate.caddy), a serwis nie jest otwarty; nic nie uruchamiam. Zaloz haslo: -Zamknij"
 }
 
@@ -115,7 +125,7 @@ kz_gate_asks() {
 # nothing to stop (the service is open, or the gate works) and 2 when Caddy could not be stopped.
 KZ_MAYBE_OPEN="nie udalo sie zatrzymac Caddy: strona moze byc nadal otwarta; wylacz serwer w panelu dostawcy"
 kz_stop_open_site() {
-  [ ! -f "$KZ_STATE/opened" ] || return 1
+  ! kz_is_opened || return 1
   ! kz_gate_asks "${1:-1}" || return 1
   kz_step "serwis ma byc zamkniety, a strona nie pyta o haslo: zatrzymuje Caddy"
   kz_stop_proxy || return 2
@@ -445,7 +455,7 @@ kz_diag_events() {
 kz_diag_gate() {
   local code opened="nie" gate="wylaczona"
   [ ! -s "$KZ_GATE_DIR/gate.caddy" ] || gate="wlaczona"
-  [ ! -f "$KZ_STATE/opened" ] || opened="tak"
+  ! kz_is_opened || opened="tak"
   code="$(kz_http_code /)"
   printf 'bramka hasla: %s (serwis otwarty: %s, strona glowna odpowiada kodem %s)\n' "$gate" "$opened" "${code:-brak}"
   if [ "$opened" = "nie" ] && [ "$code" != "401" ] && [ "${code:-000}" != "000" ]; then
@@ -476,16 +486,49 @@ kz_mode_diagnoza() {
   kz_step "GOTOWE: diagnoza"
 }
 
-# Emergency closing. The mark of the opening goes away in every case, so from now on -Commit starts
-# Caddy only with the gate and expects 401, whatever happens next. The site must really ask for
-# the password; when the gate cannot be written or does not work, Caddy is stopped (exit 4).
+# Signs everybody out (after a leak or a stolen session): all sessions and all sign-in codes that
+# wait, in one statement, so both or none. Straight in the db container as the superuser, like the
+# dump: it works with every deployed version and needs no password of a role. Only numbers are
+# printed. The operations log has no such operation; the trace is the owner's report.
+KZ_SIGN_OUT_SQL="with s as (delete from auth.sessions returning 1), v as (delete from auth.verifications returning 1) select (select count(*) from s), (select count(*) from v)"
+
+# Twice: a sign-in that is just under way uses up its code first and writes its session a moment
+# later, so the first pass can miss it.
+kz_mode_wyloguj() {
+  kz_require_initialized
+  local pass out status sessions=0 codes=0
+  for pass in 1 2; do
+    [ "$pass" = "1" ] || sleep 10
+    status=0
+    out="$(KZ_TIMEOUT=60 kz_compose exec -T -u postgres -e 'PGOPTIONS=-c statement_timeout=30s' \
+      db psql -X -At -v ON_ERROR_STOP=1 -d "$KZ_DB_NAME" -c "$KZ_SIGN_OUT_SQL" 2>/dev/null)" || status=$?
+    [ "$status" = "0" ] && [[ "$out" =~ ^([0-9]+)\|([0-9]+)$ ]] ||
+      kz_fail "baza nie potwierdzila wylogowania (przebieg $pass z 2, kod $status); powtorz polecenie"
+    sessions=$((sessions + BASH_REMATCH[1]))
+    codes=$((codes + BASH_REMATCH[2]))
+  done
+  kz_step "zakonczone sesje: $sessions, uniewaznione kody logowania: $codes"
+  kz_step "GOTOWE: wszyscy wylogowani"
+}
+
+# Without the mark -Commit starts Caddy only behind the gate. A mark that cannot be removed (a disk
+# in the read-only mode) must not stop the closing; it no longer counts then (kz_is_opened).
+kz_unmark_opened() {
+  rm -f "$KZ_STATE/opened" || kz_step "nie udalo sie usunac znacznika otwarcia ($KZ_STATE/opened)"
+}
+
+# Emergency closing. The service no longer counts as open in every case (kz_is_opened), so from now
+# on -Commit starts Caddy only with the gate and expects 401, whatever happens next. The site must
+# really ask for the password; when the gate cannot be written or does not work, Caddy is stopped
+# (exit 4).
 kz_mode_zamknij() {
   kz_require_initialized
   [ -n "${KZ_GATE_PW:-}" ] || kz_fail "brak hasla bramki Caddy; nic nie zmieniono, serwis nadal otwarty, jesli byl otwarty"
   # Once started, the closing ends also without the owner's window (lost connection, Ctrl+C).
   trap '' HUP PIPE
   if KZ_TIMEOUT=60 kz_gate_write "$KZ_GATE_PW"; then
-    rm -f "$KZ_STATE/opened"
+    kz_unmark_opened
+    rm -f "$KZ_CLOSED_NOTE" || true
     # deploy.ps1 shows the password to the owner after this line.
     kz_step "bramka hasla Caddy wlaczona"
     if kz_apply_gate && kz_gate_asks; then
@@ -494,7 +537,8 @@ kz_mode_zamknij() {
     fi
     kz_step "strona nie pyta o haslo, wiec zatrzymuje Caddy"
   else
-    rm -f "$KZ_STATE/opened"
+    kz_unmark_opened
+    { mkdir -p "$KZ_RUN" && : >"$KZ_CLOSED_NOTE"; } 2>/dev/null || true
     kz_step "hasla nie zalozono, wiec zatrzymuje Caddy; po usunieciu przyczyny uruchom -Zamknij jeszcze raz"
   fi
   kz_stop_proxy || kz_fail "$KZ_MAYBE_OPEN"
@@ -512,22 +556,25 @@ kz_mode_otworz() {
   fi
   # As in -Zamknij: from here on the mode ends also without the owner's window.
   trap '' HUP PIPE
-  local gate="$KZ_GATE_DIR/gate.caddy" kept="$KZ_GATE_DIR/gate.kept"
+  local gate="$KZ_GATE_DIR/gate.caddy" kept="$KZ_GATE_DIR/gate.kept" was_opened=0
+  # Before the gate is put aside: a mark that -Zamknij could not remove must not count.
+  ! kz_is_opened || was_opened=1
   [ ! -f "$gate" ] || mv -f "$gate" "$kept"
   # Always: when an earlier attempt removed the file but the reload failed, a repeat must
   # still reload (review F-K4, S3).
   if kz_apply_gate && kz_wait_http / 200 12; then
     kz_state_set opened "$(date -u +%FT%TZ)"
-    rm -f "$kept"
+    rm -f "$kept" "$KZ_CLOSED_NOTE"
     kz_step "GOTOWE: serwis otwarty"
     return 0
   fi
-  if [ -f "$KZ_STATE/opened" ]; then
+  if [ "$was_opened" = "1" ]; then
     rm -f "$kept"
     kz_fail "serwis byl juz otwarty, ale strona glowna nie odpowiada 200. Uruchom -Diagnoza i napisz agentowi"
   fi
   kz_step "strona glowna nie odpowiada 200 po zdjeciu hasla; przywracam haslo"
-  [ ! -f "$kept" ] || mv -f "$kept" "$gate"
+  # When the gate cannot come back, go on: kz_stop_open_site then turns the site off.
+  [ ! -f "$kept" ] || mv -f "$kept" "$gate" || kz_step "nie udalo sie przywrocic bramki hasla"
   kz_apply_gate || true
   local stopped=0
   kz_stop_open_site 6 || stopped=$?
@@ -1042,6 +1089,7 @@ kz_main() {
     diagnoza) kz_mode_diagnoza ;;
     otworz) kz_mode_otworz ;;
     zamknij) kz_mode_zamknij ;;
+    wyloguj) kz_mode_wyloguj ;;
     odtworz) kz_mode_odtworz ;;
     import) kz_mode_import ;;
     zdjecia) kz_mode_zdjecia ;;
