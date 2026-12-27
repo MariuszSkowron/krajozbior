@@ -477,8 +477,15 @@ kz_mode_diagnoza() {
   echo '--- kopie (najnowsze)'
   # shellcheck disable=SC2012
   ls -1t "$KZ_BACKUPS" 2>/dev/null | head -n 5 || true
-  kz_diag_events
   local service
+  # How the timers ended: a file in the folder does not say that the backup can be restored.
+  for service in backup restore-test; do
+    echo "--- ostatni przebieg: $service"
+    # With the time: the lines usually come from several runs.
+    journalctl -u "krajozbior-$service.service" -n 15 -o short-iso --no-hostname --no-pager 2>&1 |
+      kz_mask || true
+  done
+  kz_diag_events
   for service in app proxy db; do
     echo "--- log $service (200 linii)"
     journalctl CONTAINER_NAME="$KZ_PROJECT-$service-1" -n 200 -o cat --no-pager 2>&1 | kz_mask || true
@@ -596,7 +603,7 @@ kz_mode_odtworz() {
     kz_step "GOTOWE: kopia odtworzona kluczem wlasciciela (K-8, K-19)"
   else
     rm -f "$KZ_RUN/restore.key"
-    kz_fail "odtworzenie nieudane (zly klucz albo uszkodzona kopia)"
+    kz_fail "odtworzenie nieudane; krok i powod sa wyzej (przy odszyfrowaniu: zly klucz, uszkodzona kopia albo za malo pamieci lub czasu: limit 2 GB i 30 minut)"
   fi
 }
 
