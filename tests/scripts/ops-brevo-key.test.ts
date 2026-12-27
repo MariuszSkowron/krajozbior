@@ -95,8 +95,9 @@ function server({ oldTimers = false } = {}) {
           "export PATH MAIN=$$",
           "exec 2>&1 </dev/null",
           "set -euo pipefail",
-          `. "${slashes(SERVER_DIR)}/lib.sh"`,
-          `. "${slashes(SERVER_DIR)}/remote.sh"`,
+          // A variable, not the path in the text of the command (CodeQL).
+          '. "$SCRIPTS/lib.sh"',
+          '. "$SCRIPTS/remote.sh"',
           "kz_require_deploy() { :; }",
           'ln() { command ln "$@"; [ "${DIE:-}" != copy ] || kill -KILL $$; }',
           'mv() { command mv "$@"; [ "${DIE:-}" != swap ] || kill -KILL $$; }',
@@ -105,7 +106,14 @@ function server({ oldTimers = false } = {}) {
       ],
       {
         encoding: "utf8",
-        env: { ...process.env, BOX: box, KZ_ROOT: root, KZ_RUN: `${box}/run`, ...env },
+        env: {
+          ...process.env,
+          SCRIPTS: slashes(SERVER_DIR),
+          BOX: box,
+          KZ_ROOT: root,
+          KZ_RUN: `${box}/run`,
+          ...env,
+        },
       },
     );
 
@@ -355,7 +363,7 @@ describe("one lock for the commands that use the passwords and keys", () => {
         `${envFile(OLD)}\nDATABASE_AUTH_URL=x\nBETTER_AUTH_SECRET=x\nBETTER_AUTH_URL=x\nAUTH_CLIENT_IP_HEADER=x\n`,
       );
       const { status, output } = site.run(
-        `${HOLD.replace("sleep 20", "sleep 3")}\nstart=$SECONDS\nbash "${slashes(SERVER_DIR)}/${timer}"\necho "waited=$((SECONDS - start))"`,
+        `${HOLD.replace("sleep 20", "sleep 3")}\nstart=$SECONDS\nbash "$SCRIPTS/${timer}"\necho "waited=$((SECONDS - start))"`,
       );
 
       expect(status, output).toBe(0);
@@ -367,7 +375,7 @@ describe("one lock for the commands that use the passwords and keys", () => {
       const site = server();
 
       writeFileSync(`${site.box}/bin/flock`, "#!/usr/bin/env bash\nexit 1\n", { mode: 0o755 });
-      const { status, output } = site.run(`bash "${slashes(SERVER_DIR)}/${timer}"`);
+      const { status, output } = site.run(`bash "$SCRIPTS/${timer}"`);
 
       expect(status, output).toBe(1);
       expect(output).toContain("inne polecenie jeszcze trwa");
