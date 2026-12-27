@@ -12,6 +12,7 @@ import { siteUrl } from "@/lib/site-url";
 import styles from "./app-shell.module.css";
 import { geist, geistMono, instrumentSerif } from "./fonts";
 import { AccountArea } from "./shell/account-area";
+import { LeavingGuard } from "./shell/leaving-guard";
 import { MainNav } from "./shell/main-nav";
 import { SiteFooter } from "./shell/site-footer";
 import { loadAuthPhoto } from "./auth-photo-loader";
@@ -110,6 +111,7 @@ export default async function RootLayout({
           )}
         </main>
         <SiteFooter />
+        <LeavingGuard />
       </body>
     </html>
   );

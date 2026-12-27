@@ -322,6 +322,7 @@ test.describe("description of a place and its sources", () => {
     const field = page.getByLabel("Opis", { exact: true });
 
     await field.fill("");
+    await expect(field).toHaveValue("");
     await field.press("ControlOrMeta+v");
     await expect(field).toHaveValue(`${FIRST}\n\n${SECOND}\n\n${THIRD}`);
     await page.getByRole("button", { name: "Zapisz zmiany" }).click();
