@@ -364,6 +364,8 @@ function Get-BrevoKeyNotice([int]$code, [bool]$busy = $false, [bool]$sameKey = $
       }
       Add-Line 'Teraz zaloguj sie kodem z e-maila w oknie prywatnym przegladarki.'
       if (-not $sameKey) { Add-Line 'Kod przyszedl? Usun stary klucz w panelu Brevo, jesli jeszcze tam jest.' }
+      # The codes are in the text of the e-mails, which the key could read; a session outlives the key.
+      Add-Line 'Klucz wyciekl? Uruchom teraz -WylogujWszystkich: ktos mogl czytac kody logowania.' 'Yellow'
       Add-Line 'Klucz jest jeszcze w schowku: skopiuj teraz cokolwiek innego.'
     }
     5 {

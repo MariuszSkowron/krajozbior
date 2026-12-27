@@ -2058,6 +2058,12 @@ describe("mode klucz-brevo: a new key for sending e-mails", () => {
 
     expect(same).toContain("Nie usuwaj go teraz w Brevo");
     expect(same).not.toContain("Usun stary klucz");
+
+    // A leaked key could read the sign-in codes, and a session outlives the key.
+    for (const done of [same, text("Get-BrevoKeyNotice 0")]) {
+      expect(done).toContain("Klucz wyciekl? Uruchom teraz -WylogujWszystkich");
+    }
+    expect(deploy).toMatch(/Stary klucz wyciekl\?[^\n]*-WylogujWszystkich/);
   });
 
   it("deploy.ps1 shows the notice of the mode, and says when another command is at work", () => {

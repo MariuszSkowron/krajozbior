@@ -274,7 +274,7 @@ switch ($Mode) {
   'klucz-brevo' {
     Write-Say 'Wymiana klucza do wysylki e-maili (kody logowania). Nikt nie zostanie wylogowany, strona milknie na chwile.' 'Yellow'
     Write-Say '  1. Otworz https://app.brevo.com -> SMTP & API -> API keys.'
-    Write-Say '  2. Stary klucz wyciekl? Usun go tam teraz. To zwykla wymiana? Usun go dopiero na koncu, gdy kod przyjdzie.'
+    Write-Say '  2. Stary klucz wyciekl? Usun go tam teraz, a po wymianie uruchom -WylogujWszystkich. To zwykla wymiana? Usun go dopiero na koncu, gdy kod przyjdzie.'
     Write-Say '  3. Utworz nowy klucz (Generate a new API key, nazwa: krajozbior-server) i skopiuj go.'
     $brevo = (Read-Secret 'Nowy klucz API Brevo (wklej, znakow nie widac)').Trim()
     if (-not (Test-BrevoKey $brevo)) { throw 'To nie wyglada na klucz Brevo (20-200 liter, cyfr, kropek i kresek, bez spacji). Nic nie zrobiono.' }
