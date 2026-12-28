@@ -53,7 +53,7 @@ const environment = [
   `DATABASE_AUTH_URL=postgres://krajozbior_auth:${OLD.krajozbior_auth}@db:5432/krajozbior`,
   `BETTER_AUTH_SECRET=${OLD_SECRET}`,
   "BETTER_AUTH_URL=https://krajozbior.example",
-  "BREVO_API_KEY=xkeysib-stays-0123456789",
+  `BREVO_API_KEY=${"x".repeat(24)}`,
   "",
 ].join("\n");
 
