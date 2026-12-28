@@ -22,8 +22,10 @@
 # Every git call has the safe options of Get-SafeGitArgs. Nothing is printed except file names
 # and next steps.
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
+# [CmdletBinding()]: an unknown switch is an error, never silently ignored (the old -Rotate; new
+# passwords: wdroz.ps1 -WymienHasla).
+[CmdletBinding()]
 param(
-  [switch]$Rotate,
   [string]$ReportDir = '',
   [string]$HealthcheckBackupUrl = '',
   [string]$HealthcheckRestoreUrl = '',
@@ -36,10 +38,6 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'deploy-lib.ps1')
-
-if ($Rotate) {
-  throw 'Rotacja hasel rol (procedura 8.10 pkt 5) nie jest jeszcze gotowa; zostaje na F-P8.'
-}
 
 if (-not $env:USERPROFILE) {
   throw 'Brak zmiennej USERPROFILE: ten skrypt dziala tylko z czystej kopii w folderze sekretow na Windows. Nic nie zrobiono.'

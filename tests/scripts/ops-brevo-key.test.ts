@@ -192,8 +192,8 @@ describe("a new Brevo key on the server (mode klucz-brevo)", () => {
     expect(site.file()).toBe(envFile(OLD));
   });
 
-  bashIt("a full disk changes nothing, also when only the last line does not fit", () => {
-    for (const fails of ['[ -e "$KZ_ENV.part" ]', '[ "${2:-}" = EMAIL_TRANSPORT=brevo ]']) {
+  bashIt("a full disk changes nothing, also when only one line in the middle does not fit", () => {
+    for (const fails of ['[ -e "$KZ_ENV.part" ]', '[[ "${2:-}" = EMAIL_FROM=* ]]']) {
       const site = server();
       const { status, output } = site.change(
         {},
@@ -392,6 +392,29 @@ describe("one lock for the commands that use the passwords and keys", () => {
     );
 
     expect(output).toContain("taken");
+  });
+
+  // git may leave its housekeeping working in the background after the command has ended.
+  linuxIt("a program that git leaves behind does not keep the lock", () => {
+    const site = server();
+
+    writeFileSync(
+      `${site.box}/bin/git`,
+      '#!/usr/bin/env bash\ncase "$*" in *clone*|*fetch*) sleep 20 >/dev/null 2>&1 & ;; esac\n',
+      { mode: 0o755 },
+    );
+    for (const cloned of [false, true]) {
+      if (cloned) mkdirSync(`${site.root}/src/.git`);
+      const { status, output } = site.run(
+        [
+          `(KZ_REPO_URL=x; kz_secrets_lock 0; kz_checkout ${"a".repeat(40)})`,
+          'kz_secrets_lock 0 && echo "free"',
+        ].join("\n"),
+      );
+
+      expect(status, output).toBe(0);
+      expect(output).toContain("free");
+    }
   });
 
   for (const timer of TIMERS) {
