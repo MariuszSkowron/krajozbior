@@ -14,6 +14,9 @@
 #   wyloguj   ends all sessions and waiting sign-in codes of all accounts (after a leak)
 #   klucz-brevo  new key for sending e-mails (KZ_BREVO_KEY in the payload): checked at Brevo, written
 #             to .env.production, only the application is recreated; own exit codes 5, 6 and 7
+#   wymien-hasla  new passwords of the four database roles and a new session secret (KZ_OWNER_PW and
+#             KZ_OPS_PW in the payload, the rest is made here); everybody is signed out, only the
+#             application is recreated; own exit codes 5 (nothing changed), 8 and 9
 #   odtworz   restores the newest real backup with the owner's key into a throw-away container
 #   aktualnosci  news file of the editorial team (spec E7-R, E7-R2b): KZ_IMPORT_PHASE=preview
 #             runs news:import --dry-run, apply writes the whole file (all or nothing); the
@@ -498,21 +501,34 @@ kz_mode_diagnoza() {
 }
 
 # Signs everybody out (after a leak or a stolen session): all sessions and all sign-in codes that
-# wait, in one statement, so both or none. Straight in the db container as the superuser, like the
-# dump: it works with every deployed version and needs no password of a role. Only numbers are
-# printed. The operations log has no such operation; the trace is the owner's report.
+# wait, in one statement, so both or none. Straight in the db container, so it works with every
+# deployed version. Only numbers are printed. The operations log has no such operation; the trace is
+# the owner's report.
+# As krajozbior_auth, the role that the application uses for the same tables, never as the superuser:
+# code attached to a table runs with the rights of whoever changes its rows, and after a leak the
+# database may hold code that is not ours.
 KZ_SIGN_OUT_SQL="with s as (delete from auth.sessions returning 1), v as (delete from auth.verifications returning 1) select (select count(*) from s), (select count(*) from v)"
+
+# kz_sign_out <password of krajozbior_auth>: prints "sessions|codes". The password goes through the
+# environment, only the name of the variable is an argument.
+kz_sign_out() {
+  PGPASSWORD="$1" timeout -k 10 60 docker exec -e PGPASSWORD \
+    -e 'PGOPTIONS=-c statement_timeout=30s -c search_path=pg_catalog' "$KZ_PROJECT-db-1" \
+    psql -X -w -At -v ON_ERROR_STOP=1 -c "$KZ_SIGN_OUT_SQL" \
+    "host=db user=krajozbior_auth dbname=$KZ_DB_NAME connect_timeout=10" 2>/dev/null </dev/null
+}
 
 # Twice: a sign-in that is just under way uses up its code first and writes its session a moment
 # later, so the first pass can miss it.
 kz_mode_wyloguj() {
   kz_require_initialized
-  local pass out status sessions=0 codes=0
+  local pass out status password sessions=0 codes=0
+  password="$(kz_env_get "$KZ_ENV" KRAJOZBIOR_AUTH_DB_PASSWORD)"
+  [ -n "$password" ] || kz_fail "w pliku srodowiska nie ma hasla roli krajozbior_auth; nikt nie zostal wylogowany"
   for pass in 1 2; do
     [ "$pass" = "1" ] || sleep 10
     status=0
-    out="$(KZ_TIMEOUT=60 kz_compose exec -T -u postgres -e 'PGOPTIONS=-c statement_timeout=30s' \
-      db psql -X -At -v ON_ERROR_STOP=1 -d "$KZ_DB_NAME" -c "$KZ_SIGN_OUT_SQL" 2>/dev/null)" || status=$?
+    out="$(kz_sign_out "$password")" || status=$?
     [ "$status" = "0" ] && [[ "$out" =~ ^([0-9]+)\|([0-9]+)$ ]] ||
       kz_fail "baza nie potwierdzila wylogowania (przebieg $pass z 2, kod $status); powtorz polecenie"
     sessions=$((sessions + BASH_REMATCH[1]))
@@ -603,6 +619,168 @@ kz_mode_klucz_brevo() {
     5) kz_step "nic sie nie zmienilo (kod 5)" ;;
     6) kz_step "nowy klucz NIE zostal zapisany; aplikacja dziala z poprzednim (kod 6)" ;;
     7) kz_step "aplikacja nie dziala ani z nowym, ani z poprzednim plikiem (kod 7)" ;;
+  esac
+  [ "$status" = "0" ] || exit "$status"
+}
+
+# --- wymien-hasla (spec 2026-12-27, 5.3) ----------------------------------------------------------
+
+KZ_DB_ROLES=(krajozbior_owner krajozbior_app krajozbior_auth krajozbior_ops)
+# Printed by psql only after the commit: with its input cut half-way psql changes nothing, but it
+# still ends with status 0.
+KZ_PASSWORDS_SET="KZ_PASSWORDS_SET"
+# deploy.ps1 looks for this text.
+KZ_WRONG_ACCEPTED="baza przyjmuje zle haslo"
+# How long to wait for the database after its restart, in seconds.
+: "${KZ_DB_WAIT:=90}"
+
+# SQL from standard input as the superuser over the socket in the db container; no password needed.
+# Only for statements that run no code stored in the database (it may not be ours after a leak): no
+# tables, no functions. Error messages are dropped: they may quote a part of the input.
+kz_db_admin() {
+  timeout -k 10 90 docker compose -p "$KZ_PROJECT" -f "$KZ_SRC/deploy/compose.yaml" exec -T -u postgres \
+    -e 'PGOPTIONS=-c transaction_timeout=60s -c search_path=pg_catalog' \
+    db psql -X -q -At -v ON_ERROR_STOP=1 -d "$KZ_DB_NAME" 2>/dev/null
+}
+
+# \password makes psql compute the SCRAM hash itself: the plain password never reaches the database
+# or its log. It is read from the same input, twice. All four or none.
+kz_passwords_sql() {
+  printf 'begin;\n'
+  printf '\\password %s\n%s\n%s\n' \
+    krajozbior_owner "$KZ_OWNER_PW" "$KZ_OWNER_PW" \
+    krajozbior_app "$1" "$1" \
+    krajozbior_auth "$2" "$2" \
+    krajozbior_ops "$KZ_OPS_PW" "$KZ_OPS_PW"
+  printf 'commit;\n\\echo %s\n' "$KZ_PASSWORDS_SET"
+}
+
+# Signs in like the application: over the network, with a password. Returns 0 when the database takes
+# the password, 1 when it refuses it, 2 when there is no clear answer.
+kz_db_login() {
+  local out
+  if out="$(PGPASSWORD="$2" timeout -k 5 30 docker exec -e PGPASSWORD "$KZ_PROJECT-db-1" \
+    psql -X -w -At -c 'select 1' "host=db user=$1 dbname=$KZ_DB_NAME connect_timeout=10" 2>&1 </dev/null)"; then
+    return 0
+  fi
+  case "$out" in *"password authentication failed"*) return 1 ;; esac
+  return 2
+}
+
+# Signs in with a random password. Returns 0 when the database refuses it, 1 when it takes it (then
+# no other sign-in proves anything), 2 when there is no clear answer.
+kz_db_refuses_wrong() {
+  local login=0
+  kz_db_login krajozbior_app "$(kz_secret)" || login=$?
+  case "$login" in
+    0) kz_step "$KZ_WRONG_ACCEPTED"; return 1 ;;
+    1) return 0 ;;
+  esac
+  kz_step "nie udalo sie sprawdzic, czy baza odrzuca zle haslo"
+  return 2
+}
+
+# Restarts the database and waits until it answers. The restart ends every connection, also one that
+# was opened with an old password or has not finished signing in yet (the list of connections does
+# not show those), and it runs nothing stored in the database.
+kz_db_restart() {
+  local login end
+  KZ_TIMEOUT=120 kz_quiet kz_compose restart -t 60 db || return 1
+  end=$((SECONDS + KZ_DB_WAIT))
+  while :; do
+    login=0
+    kz_db_login krajozbior_app "$1" || login=$?
+    [ "$login" = "2" ] || return 0
+    [ "$SECONDS" -lt "$end" ] || return 1
+    sleep 1
+  done
+}
+
+# Returns 0 done, 5 nothing changed, 8 the passwords are changed but the service does not work, 9 not
+# known whether they are changed. There is no way back to the old passwords: they may have leaked.
+# The same command again repairs every state, because the superuser over the socket needs none of
+# them. Called in a condition (set -e is off), so every step is checked here.
+kz_passwords_swap() {
+  local app auth session out role confirmed=0 status=0 login=0 password_re='^[A-Za-z0-9]{16,128}$'
+  [[ "${KZ_OWNER_PW:-}" =~ $password_re ]] && [[ "${KZ_OPS_PW:-}" =~ $password_re ]] ||
+    { kz_step "brak nowych hasel z komputera"; return 5; }
+  kz_timers_quiet || return 5
+  if ! KZ_TIMEOUT=60 kz_compose config -q >/dev/null 2>&1; then
+    kz_step "plik srodowiska na serwerze ma blad albo Docker nie odpowiada; napisz agentowi: plik srodowiska"
+    return 5
+  fi
+  [ "$(printf 'select 1;\n' | kz_db_admin)" = "1" ] || { kz_step "baza nie odpowiada"; return 5; }
+  app="$(kz_secret)"
+  auth="$(kz_secret)"
+  session="$(kz_secret 32)"
+  [[ "$app$auth$session" =~ ^[0-9a-f]{160}$ ]] || { kz_step "nie udalo sie wylosowac hasel"; return 5; }
+
+  # From here on the mode ends also without the owner's window (lost connection, Ctrl+C).
+  trap '' HUP PIPE INT
+  # The whole new file first: a full disk must stop the change before the database, not after it.
+  kz_env_prepare \
+    KRAJOZBIOR_APP_DB_PASSWORD "$app" \
+    KRAJOZBIOR_AUTH_DB_PASSWORD "$auth" \
+    DATABASE_URL "postgres://krajozbior_app:$app@$KZ_DB_HOST/$KZ_DB_NAME" \
+    DATABASE_AUTH_URL "postgres://krajozbior_auth:$auth@$KZ_DB_HOST/$KZ_DB_NAME" \
+    BETTER_AUTH_SECRET "$session" || return 5
+
+  out="$(kz_passwords_sql "$app" "$auth" 2>/dev/null | kz_db_admin)" || true
+  [[ "$out" != *"$KZ_PASSWORDS_SET"* ]] || confirmed=1
+  kz_step "uruchamiam baze od nowa, zeby zerwac wszystkie dawne polaczenia"
+  if ! kz_db_restart "$app"; then
+    kz_step "baza nie wstala po restarcie albo nie udalo sie jej zrestartowac"
+    status=8
+  fi
+  if [ "$confirmed" = "0" ]; then
+    # Nothing of this change works in the database after the restart, so the new password tells what
+    # happened, provided that the database checks passwords at all.
+    [ "$status" = "0" ] || return 9
+    kz_db_refuses_wrong || return 9
+    kz_db_login krajozbior_app "$app" || login=$?
+    case "$login" in
+      0) ;;
+      1) kz_step "baza nie przyjela nowych hasel"; return 5 ;;
+      *) return 9 ;;
+    esac
+  fi
+  kz_step "hasla w bazie zmienione; wylogowuje wszystkich i uruchamiam aplikacje od nowa (do 3 minut)"
+
+  # The old cookies stop working with the new session secret anyway; this also ends the waiting codes.
+  out="$(kz_sign_out "$auth")" || out=""
+  if [[ "$out" =~ ^([0-9]+)\|([0-9]+)$ ]]; then
+    kz_step "zakonczone sesje: ${BASH_REMATCH[1]}, uniewaznione kody logowania: ${BASH_REMATCH[2]}"
+  else
+    kz_step "nie udalo sie skasowac dawnych sesji i kodow logowania"
+    status=8
+  fi
+  mv -f "$KZ_ENV.part" "$KZ_ENV" || { kz_step "nie udalo sie podmienic pliku srodowiska"; return 8; }
+  kz_recreate_app || { kz_step "aplikacja nie wstala z nowymi haslami"; status=8; }
+
+  # The health check of the application uses one role only, so all four are checked here.
+  for role in "${KZ_DB_ROLES[@]}"; do
+    case "$role" in
+      krajozbior_owner) out="$KZ_OWNER_PW" ;;
+      krajozbior_app) out="$app" ;;
+      krajozbior_auth) out="$auth" ;;
+      krajozbior_ops) out="$KZ_OPS_PW" ;;
+    esac
+    kz_db_login "$role" "$out" || { kz_step "rola $role nie loguje sie nowym haslem"; status=8; }
+  done
+  # Without this the check above would prove nothing on a database that takes every password.
+  kz_db_refuses_wrong || status=8
+  return "$status"
+}
+
+kz_mode_wymien_hasla() {
+  kz_require_initialized
+  local status=0
+  kz_passwords_swap || status=$?
+  case "$status" in
+    0) kz_step "GOTOWE: hasla wymienione, wszyscy wylogowani" ;;
+    5) kz_step "nic sie nie zmienilo (kod 5)" ;;
+    8) kz_step "hasla sa zmienione, ale nie wszystko dziala (kod 8)" ;;
+    *) kz_step "nie wiadomo, czy hasla sie zmienily (kod $status)" ;;
   esac
   [ "$status" = "0" ] || exit "$status"
 }
@@ -701,7 +879,7 @@ kz_mode_otworz() {
   fi
   if [ "$was_opened" = "1" ]; then
     rm -f "$kept"
-    kz_fail "serwis byl juz otwarty, ale strona glowna nie odpowiada 200. Uruchom -Diagnoza i napisz agentowi"
+    kz_fail "serwis byl juz otwarty, ale strona glowna nie odpowiada 200 albo nie udalo sie zapisac znacznika otwarcia. Uruchom -Diagnoza i napisz agentowi"
   fi
   kz_step "strona glowna nie odpowiada 200 po zdjeciu hasla albo nie udalo sie zapisac znacznika otwarcia; przywracam haslo"
   kz_close_again
@@ -1209,11 +1387,12 @@ kz_main() {
   kz_require_deploy
   # Modes that use or change the passwords and keys: one at a time, no waiting (kz_secrets_lock).
   case "$KZ_MODE" in
-    klucz-brevo | initial | commit | admin | import | aktualnosci | zdjecia | jury | cofnij-karty)
+    klucz-brevo | wymien-hasla | initial | commit | admin | import | aktualnosci | zdjecia | jury | cofnij-karty)
       kz_secrets_lock 0 || { kz_step "nic sie nie zmienilo (kod 5)"; exit 5; } ;;
   esac
   case "$KZ_MODE" in
     klucz-brevo) kz_mode_klucz_brevo ;;
+    wymien-hasla) kz_mode_wymien_hasla ;;
     aktualnosci) kz_mode_aktualnosci ;;
     initial) kz_mode_initial ;;
     commit) kz_mode_commit ;;

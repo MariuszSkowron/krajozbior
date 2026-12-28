@@ -17,6 +17,7 @@
 #   ... wdroz.ps1 -Zamknij     emergency: the whole site asks for a password again (-Otworz opens it)
 #   ... wdroz.ps1 -WylogujWszystkich   emergency: ends all sessions, everybody signs in again
 #   ... wdroz.ps1 -KluczBrevo   new key for sending e-mails (the script asks for it)
+#   ... wdroz.ps1 -WymienHasla   new passwords of the database, everybody signs in again
 #   ... wdroz.ps1 -Import <full path of a *-public.ndjson file> [-OrgSlug <slug>] [-Publikuj]
 #       -Publikuj (D-68): the preview lists the collections with "publish": true, and after
 #       "tak" they are published together with the load (without it: drafts only)
@@ -42,6 +43,7 @@ param(
   [switch]$Zamknij,
   [switch]$WylogujWszystkich,
   [switch]$KluczBrevo,
+  [switch]$WymienHasla,
   [switch]$OdtworzKopie,
   [string]$Aktualnosci = '',
   [string]$Import = '',
@@ -68,6 +70,7 @@ if ($Otworz) { $modes += 'otworz' }
 if ($Zamknij) { $modes += 'zamknij' }
 if ($WylogujWszystkich) { $modes += 'wyloguj' }
 if ($KluczBrevo) { $modes += 'klucz-brevo' }
+if ($WymienHasla) { $modes += 'wymien-hasla' }
 if ($OdtworzKopie) { $modes += 'odtworz' }
 if ($Aktualnosci -ne '') { $modes += 'aktualnosci' }
 if ($Import -ne '') { $modes += 'import' }
@@ -82,7 +85,7 @@ if (($Limit -ne 0 -or $PonowBledy -or $OdtworzBrakujace -or $PrzeliczOg) -and -n
 }
 if ($Limit -ne 0 -and ($Limit -lt 1 -or $Limit -gt 5000)) { throw '-Limit musi byc liczba od 1 do 5000.' }
 if ($modes.Count -eq 0) {
-  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -Zamknij, -WylogujWszystkich, -KluczBrevo, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury, -CofnijKarty).' }
+  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -Zamknij, -WylogujWszystkich, -KluczBrevo, -WymienHasla, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury, -CofnijKarty).' }
   $modes = @('commit')
 }
 $mode = $modes[0]
@@ -106,7 +109,7 @@ function Invoke-Git([string[]]$argv) {
 # (still only code that was on origin/main). Every other mode stops here. The whole fetch has a time
 # limit: git has none, and its own settings do not cover a server that takes the connection and
 # stays silent before the encryption is set up (then git waits 5 minutes).
-$emergency = @('zamknij', 'wyloguj', 'klucz-brevo') -contains $mode
+$emergency = @('zamknij', 'wyloguj', 'klucz-brevo', 'wymien-hasla') -contains $mode
 function Invoke-GitFetch([int]$seconds) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   # The full path: a bare name would first be looked up in the current folder, which may be the

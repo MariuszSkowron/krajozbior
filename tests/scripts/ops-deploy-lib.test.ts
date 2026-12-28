@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   symlinkSync,
   writeFileSync,
@@ -2053,16 +2054,23 @@ describe("mode klucz-brevo: a new key for sending e-mails", () => {
     expect(busy).toContain("Poczekaj kilka minut");
     expect(busy).not.toContain("Popraw go");
 
-    // The key in use must not be deleted as "the old one".
+    // The key in use must not be deleted as "the old one", unless it is the one that leaked: then it
+    // goes first, and signing everybody out before a new key would give nothing.
     const same = text("Get-BrevoKeyNotice 0 $false $true");
 
-    expect(same).toContain("Nie usuwaj go teraz w Brevo");
     expect(same).not.toContain("Usun stary klucz");
+    expect(same).not.toContain("Klucz wyciekl? Uruchom teraz -WylogujWszystkich");
+    expect(same).toContain(
+      "Wlasnie ten klucz wyciekl? Usun go w Brevo teraz, utworz nowy i uruchom polecenie jeszcze raz, a na koncu -WylogujWszystkich",
+    );
+    expect(same).toContain(
+      "Powtarzasz przerwana wymiane? Wszystko w porzadku, tego klucza nie usuwaj",
+    );
 
     // A leaked key could read the sign-in codes, and a session outlives the key.
-    for (const done of [same, text("Get-BrevoKeyNotice 0")]) {
-      expect(done).toContain("Klucz wyciekl? Uruchom teraz -WylogujWszystkich");
-    }
+    expect(text("Get-BrevoKeyNotice 0")).toContain(
+      "Klucz wyciekl? Uruchom teraz -WylogujWszystkich",
+    );
     expect(deploy).toMatch(/Stary klucz wyciekl\?[^\n]*-WylogujWszystkich/);
   });
 
@@ -2091,5 +2099,236 @@ describe("mode klucz-brevo: a new key for sending e-mails", () => {
       "wymaga serwera",
     );
     expect(psJson<string>("Get-RemoteUser 'klucz-brevo'")).toBe("deploy");
+  });
+});
+
+// The server side runs on a real database in tests/integration/ops-password-change.test.ts.
+describe("mode wymien-hasla: new passwords of the database", () => {
+  const deploy = withoutComments(readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8"));
+  const starter = withoutComments(readFileSync(join(OPS_DIR, "wdroz.template.ps1"), "utf8"));
+  const remote = readFileSync(join(OPS_DIR, "server/remote.sh"), "utf8");
+  const VAULT = (name: string) =>
+    `KRAJOZBIOR_OWNER_DB_PASSWORD=${name}ownerpassword01\nKRAJOZBIOR_OPS_DB_PASSWORD=${name}opspassword0001\n`;
+
+  // `age` of the tests turns the text around: a stand-in that leaves no plain text in the file.
+  const ENCRYPT =
+    "{ param($text, $file) $c = $text.ToCharArray(); [array]::Reverse($c); [IO.File]::WriteAllText($file, (-join $c)) }";
+  const DECRYPT =
+    '{ param($file) $c = [IO.File]::ReadAllText($file).ToCharArray(); [array]::Reverse($c); (-join $c) -split "`n" }';
+  const WHEN = "([datetime]'2026-12-28T10:15:00')";
+  const PENDING = "magazyn.age.nowy-20261228-101500";
+
+  function folder(files: Record<string, string> = { "magazyn.age": VAULT("old") }) {
+    const box = mkdtempSync(join(tmpdir(), "krajozbior-vault-"));
+
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(box, name), text);
+
+    return {
+      vault: psString(join(box, "magazyn.age")),
+      pending: psString(join(box, PENDING)),
+      files: () =>
+        Object.fromEntries(
+          readdirSync(box)
+            .sort()
+            .map((name) => [name, readFileSync(join(box, name), "utf8")]),
+        ),
+    };
+  }
+
+  psIt("makes a new vault next to the old one and opens it before anything else happens", () => {
+    const { vault, files } = folder();
+    const made = psJson<{ File: string; Owner: string; Ops: string }>(
+      `New-PendingVault ${vault} ${WHEN} ${ENCRYPT} ${DECRYPT}`,
+    );
+
+    expect(made.File.endsWith(PENDING)).toBe(true);
+    expect(made.Owner).toMatch(/^[0-9a-f]{48}$/);
+    expect(made.Ops).toMatch(/^[0-9a-f]{48}$/);
+    expect(made.Ops).not.toBe(made.Owner);
+    expect(Object.keys(files())).toEqual(["magazyn.age", PENDING]);
+    expect(files()["magazyn.age"]).toBe(VAULT("old"));
+    expect(files()[PENDING]).not.toContain(made.Owner);
+  });
+
+  psIt("a typing mistake in the passphrase ends it there and leaves only the old vault", () => {
+    for (const [encrypt, decrypt] of [
+      [ENCRYPT, "{ param($file) }"],
+      [ENCRYPT, "{ param($file) throw 'age' }"],
+      [ENCRYPT, `{ param($file) ${psString(VAULT("other"))} }`],
+      ["{ param($text, $file) }", DECRYPT],
+      ["{ param($text, $file) [IO.File]::WriteAllText($file, 'half'); throw 'age' }", DECRYPT],
+    ]) {
+      const { vault, files } = folder();
+      const result = ps(`New-PendingVault ${vault} ${WHEN} ${encrypt} ${decrypt}`);
+
+      expect(result.status, encrypt + decrypt).toBe(1);
+      expect(files()).toEqual({ "magazyn.age": VAULT("old") });
+    }
+  });
+
+  psIt("leaves the right vaults for every answer of the server", () => {
+    const EARLIER = "magazyn.age.nowy-20261227-090000";
+    const withoutOwn = {
+      "magazyn.age": VAULT("old"),
+      "magazyn.age.poprzedni": VAULT("older"),
+      [EARLIER]: VAULT("earlier"),
+      "serwer.conf": "x",
+    };
+    const all = { ...withoutOwn, [PENDING]: VAULT("new") };
+    const replaced = {
+      "magazyn.age": VAULT("new"),
+      "magazyn.age.poprzedni": VAULT("old"),
+      "serwer.conf": "x",
+    };
+
+    for (const [code, answer, left] of [
+      [0, { Vault: "replaced", Earlier: false }, replaced],
+      [8, { Vault: "replaced", Earlier: false }, replaced],
+      [5, { Vault: "removed", Earlier: true }, withoutOwn],
+      [9, { Vault: "kept", Earlier: true }, all],
+      [1, { Vault: "kept", Earlier: true }, all],
+      [255, { Vault: "kept", Earlier: true }, all],
+    ] as const) {
+      const { vault, pending, files } = folder(all);
+
+      expect(psJson(`Complete-VaultChange ${vault} ${pending} ${code}`), `${code}`).toEqual(answer);
+      expect(files(), `${code}`).toEqual(left);
+    }
+
+    // Without an earlier attempt, and on a new computer without any vault.
+    const usual = folder({ "magazyn.age": VAULT("old"), [PENDING]: VAULT("new") });
+
+    expect(psJson(`Complete-VaultChange ${usual.vault} ${usual.pending} 5`)).toEqual({
+      Vault: "removed",
+      Earlier: false,
+    });
+    expect(usual.files()).toEqual({ "magazyn.age": VAULT("old") });
+
+    const fresh = folder({ [PENDING]: VAULT("new") });
+
+    expect(psJson(`Complete-VaultChange ${fresh.vault} ${fresh.pending} 0`)).toEqual({
+      Vault: "replaced",
+      Earlier: false,
+    });
+    expect(fresh.files()).toEqual({ "magazyn.age": VAULT("new") });
+  });
+
+  psIt("says when the new vault could not take its place, and keeps every file", () => {
+    const gone = folder();
+
+    // The new vault is missing: the same path as a file that another program holds.
+    expect(psJson(`Complete-VaultChange ${gone.vault} ${gone.pending} 0`)).toEqual({
+      Vault: "failed",
+      Earlier: false,
+    });
+    expect(gone.files()).toEqual({ "magazyn.age": VAULT("old") });
+  });
+
+  type Notice = { Result: string; Lines: { Text: string; Color: string }[] };
+  const notice = (args: string) => {
+    const { Result, Lines } = psJson<Notice>(`Get-PasswordsNotice ${args}`);
+
+    return { result: Result, text: Lines.map((line) => line.Text).join("\n") };
+  };
+
+  psIt("says what happened for every exit code of the server", () => {
+    for (const [code, says, repeat] of [
+      [0, "GOTOWE: hasla wymienione, wszyscy wylogowani.", false],
+      [5, "NIC SIE NIE ZMIENILO (kod 5)", true],
+      [8, "HASLA ZMIENIONE, SERWIS NIE DZIALA (kod 8)", true],
+      [9, "NIE WIADOMO, CZY ZMIENIONO HASLA (kod 9)", true],
+      [1, "NIE WIADOMO, CZY ZMIENIONO HASLA (kod 1)", true],
+      [255, "Nie bylo polaczenia z serwerem albo sie zerwalo", true],
+    ] as const) {
+      const { result, text } = notice(`${code}`);
+
+      expect(text, `${code}`).toContain(says);
+      expect(text.includes("jeszcze raz"), `${code}`).toBe(repeat);
+      expect(text.includes("GOTOWE"), `${code}`).toBe(code === 0);
+      expect(result, `${code}`).toContain(`(kod ${code})`);
+    }
+
+    // The Brevo key lies in the same file on the server, and new passwords do not undo changes made
+    // with the old ones.
+    expect(notice("0").text).toContain("-KluczBrevo");
+    expect(notice("0").text).toContain("Napisz agentowi: sprawdz baze");
+  });
+
+  psIt("adds what the owner must know in the rare cases", () => {
+    expect(notice("5 $true").text).toContain("ZAJETE (kod 5)");
+    expect(notice("5").text).not.toContain("poprzednie moglo zmienic hasla");
+    for (const busy of ["$false", "$true"]) {
+      expect(notice(`5 ${busy} $true`).text).toContain(
+        "poprzednie moglo zmienic hasla. Powtarzaj, az zobaczysz GOTOWE",
+      );
+    }
+
+    const failed = notice("0 $false $false $true");
+
+    expect(failed.text).toMatch(
+      /^HASLA NA SERWERZE SA NOWE, ALE MAGAZYN .*\nUruchom .* jeszcze raz/,
+    );
+    expect(failed.text).not.toContain("GOTOWE");
+    expect(failed.result).not.toContain("GOTOWE");
+    // The agent reads only the line of the result.
+    expect(notice("8 $false $false $true").result).toContain("magazyn na komputerze zostal stary");
+    expect(notice("8").result).not.toContain("magazyn");
+
+    // Repeating does not repair it, so the owner is never told to repeat.
+    for (const [args, says] of [
+      ["8 $false $false $false $true", "HASLA ZMIENIONE, ALE BAZA PRZYJMUJE TEZ ZLE HASLO"],
+      ["8 $false $false $true $true", "MAGAZYN NA TYM KOMPUTERZE ZOSTAL STARY"],
+      ["9 $false $false $false $true", "NIE WIADOMO, CZY ZMIENIONO HASLA (kod 9)"],
+    ]) {
+      const wrong = notice(args);
+
+      expect(wrong.text, args).toContain(says);
+      expect(wrong.text, args).toContain("-Zamknij");
+      expect(wrong.text, args).not.toContain("jeszcze raz");
+      expect(wrong.result.toLowerCase(), args).toContain("baza przyjmuje zle haslo");
+    }
+  });
+
+  it("deploy.ps1 asks, checks the new vault and only then connects; it never opens the old one", () => {
+    const start = deploy.indexOf("  'wymien-hasla' {");
+    const mode = deploy.slice(start, deploy.indexOf("\n  }", start));
+
+    expect(start).toBeGreaterThan(0);
+    expect(mode).toContain("if (-not (Read-YesNo 'Wymienic hasla')) { throw");
+    expect(mode.indexOf("Read-YesNo")).toBeLessThan(mode.indexOf("New-PendingVault $vaultFile"));
+    expect(mode).toContain("Add-Secret 'KZ_OWNER_PW' $pendingVault.Owner");
+    expect(mode).toContain("Add-Secret 'KZ_OPS_PW' $pendingVault.Ops");
+    expect(mode).not.toMatch(/Open-Vault|\$plain\./);
+    expect(deploy).toMatch(/ValidateSet\([^)]*'wymien-hasla'/);
+    expect(deploy).toContain("$change = Complete-VaultChange $vaultFile $pendingVault.File $code");
+    expect(deploy).toContain(
+      "$notice = Get-PasswordsNotice $code $serverBusy $change.Earlier ($change.Vault -eq 'failed') $wrongAccepted",
+    );
+
+    // The same text on both sides.
+    const wrong = /^KZ_WRONG_ACCEPTED="([^"]+)"$/m.exec(remote.replaceAll("\r", ""))?.[1];
+
+    expect(wrong).toBeTruthy();
+    expect(deploy).toContain(`-match '${wrong}') { $script:wrongAccepted = $true }`);
+  });
+
+  it("wdroz.ps1 has the switch, also without GitHub; the old -Rotate is gone", () => {
+    expect(starter).toContain("[switch]$WymienHasla");
+    expect(starter).toContain("if ($WymienHasla) { $modes += 'wymien-hasla' }");
+    expect(starter).toMatch(/\$emergency = @\([^)]*'wymien-hasla'/);
+    expect(starter).toMatch(/Podaj -Commit <sha> albo tryb \([^)]*-WymienHasla/);
+
+    const secrets = withoutComments(readFileSync(join(OPS_DIR, "new-deploy-secrets.ps1"), "utf8"));
+
+    expect(secrets).not.toContain("Rotate");
+    // An old command with -Rotate is an error, not a run without it.
+    expect(secrets).toMatch(/\[CmdletBinding\(\)\]\s*param\(/);
+  });
+
+  psIt("works only on the server, as deploy", () => {
+    expect(ps(`Assert-DeployTarget 'showcase' 'wymien-hasla' '' ''`).stderr).toContain(
+      "wymaga serwera",
+    );
+    expect(psJson<string>("Get-RemoteUser 'wymien-hasla'")).toBe("deploy");
   });
 });

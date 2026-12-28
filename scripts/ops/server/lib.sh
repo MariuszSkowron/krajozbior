@@ -55,25 +55,41 @@ kz_env_get() {
   sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}${name}=//p" "$file" | tail -n 1
 }
 
-# Writes the complete new .env.production next to the old one ($KZ_ENV.part, mode 600): every
-# assignment of NAME gets the new value, all other lines stay byte for byte. Only shell builtins
-# touch the value, so it is never an argument of a process. Returns 1 (and leaves no file) when
-# NAME is not in the file or the write fails; the old file is not changed here.
+# Writes the complete new .env.production next to the old one ($KZ_ENV.part, mode 600):
+# kz_env_prepare NAME VALUE [NAME VALUE ...]. Every assignment of a NAME gets its new value, all
+# other lines stay byte for byte. Only shell builtins touch the values, so they are never an argument
+# of a process. Returns 1 (and leaves no file) when a NAME is not in the file or the write fails; the
+# old file is not changed here.
 kz_env_prepare() {
-  local name="$1" value="$2" part="$KZ_ENV.part" line end
-  local assignment="^[[:space:]]*(export[[:space:]]+)?${name}="
+  local part="$KZ_ENV.part" line end i
+  local -a names=() values=() assignments=()
+  while [ "$#" -ge 2 ]; do
+    names+=("$1")
+    values+=("$2")
+    assignments+=("^[[:space:]]*(export[[:space:]]+)?$1=")
+    shift 2
+  done
   rm -f "$part" || return 1
-  if ! grep -qE "$assignment" "$KZ_ENV"; then
-    kz_step "w pliku srodowiska nie ma $name"
+  for i in "${!names[@]}"; do
+    grep -qE "${assignments[$i]}" "$KZ_ENV" && continue
+    kz_step "w pliku srodowiska nie ma ${names[$i]}"
     return 1
-  fi
+  done
   if ! (
     umask 077
     while end=$'\n'; IFS= read -r line || { end=""; [ -n "$line" ]; }; do
-      if [[ "$line" =~ $assignment ]]; then line="${BASH_REMATCH[0]}$value"; fi
+      for i in "${!names[@]}"; do
+        if [[ "$line" =~ ${assignments[$i]} ]]; then
+          line="${BASH_REMATCH[0]}${values[$i]}"
+          break
+        fi
+      done
       printf '%s%s' "$line" "$end" || exit 1
     done <"$KZ_ENV" >"$part"
-  ) 2>/dev/null || [ "$(kz_env_get "$part" "$name")" != "$value" ]; then
+    for i in "${!names[@]}"; do
+      [ "$(kz_env_get "$part" "${names[$i]}")" = "${values[$i]}" ] || exit 1
+    done
+  ) 2>/dev/null; then
     rm -f "$part"
     kz_step "nie udalo sie zapisac nowego pliku srodowiska (pelny dysk?)"
     return 1

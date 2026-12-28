@@ -24,3 +24,6 @@ c0c3860ae50d1e6105918940e77980ab8af8350c:tests/features/media/domain.test.ts:gen
 # (okładka kolekcji, E4-3); to nazwa folderu na dysku, nie sekret.
 485770f401dbadc7ba6afed9768396f25fd3e979:tests/features/photos/infrastructure/disk-photo-reader.test.ts:generic-api-key:36
 00a9a7c67e2475cbd7114ad2f295c3bd10788b29:tests/features/photos/infrastructure/disk-photo-reader.test.ts:generic-api-key:35
+#
+# Zmyślony klucz Brevo w pliku środowiska testu wymiany haseł; zastąpiony "x".repeat(24).
+f294dfe7b9471f9ef5866a7d87f47aad20ccfcc7:tests/integration/ops-password-change.test.ts:generic-api-key:56

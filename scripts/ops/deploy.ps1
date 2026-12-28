@@ -17,6 +17,9 @@
 #                     No vault, like zamknij.
 #   -Mode klucz-brevo new key for sending e-mails, pasted by the owner. The server asks Brevo
 #                     whether the key works and only then writes it. No vault, nobody signed out.
+#   -Mode wymien-hasla  new passwords of all database roles and a new session secret (everybody signs
+#                     in again). Makes a new vault; the old one is not needed, so it also works on a
+#                     new computer. The new vault replaces the old one after the server's answer.
 #   -Mode odtworz     restores the newest backup with the owner's backup key (exercise, K-8)
 #   -Mode aktualnosci news file of the editorial team (spec E7-R, 14.4, E7-R2b): -NewsFile <full
 #                     path of aktualnosci-<name>.ndjson in ImportDir of serwer.conf>. Same flow as
@@ -65,7 +68,7 @@
 param(
   [string]$SecretsDir = '',
   [Parameter(Mandatory = $true)]
-  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'zamknij', 'wyloguj', 'klucz-brevo', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury', 'cofnij-karty')]
+  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'zamknij', 'wyloguj', 'klucz-brevo', 'wymien-hasla', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury', 'cofnij-karty')]
   [string]$Mode,
   [Parameter(Mandatory = $true)][string]$Sha,
   [string]$RepoUrl = '',
@@ -280,6 +283,27 @@ switch ($Mode) {
     if (-not (Test-BrevoKey $brevo)) { throw 'To nie wyglada na klucz Brevo (20-200 liter, cyfr, kropek i kresek, bez spacji). Nic nie zrobiono.' }
     Add-Secret 'KZ_BREVO_KEY' $brevo
   }
+  'wymien-hasla' {
+    Write-Say 'Wymiana hasel bazy: stare przestana dzialac, a kazda osoba, Ty tez, zaloguje sie od nowa. Strona milknie na kilkadziesiat sekund.' 'Yellow'
+    Write-Say '  Konta, wizyty i kolekcje zostaja bez zmian. Serwis zostaje otwarty albo zamkniety, jak jest teraz.'
+    Write-Say '  Ktos obcy moze byc na serwerze? Odpowiedz nie: zobaczylby nowe hasla. Najpierw instrukcja awaryjna, "Wyciek danych albo wlamanie".' 'Yellow'
+    if (-not (Read-YesNo 'Wymienic hasla')) { throw 'Hasla zostaja bez zmian. Nic nie zrobiono.' }
+    $ageTool = Get-Tool 'age.exe'
+    Write-Say 'Powstaje nowy magazyn hasel. Haslo wdrozeniowe wpiszesz trzy razy: dwa razy do zapisu i raz na probe. Nie zostawiaj pustego.' 'Yellow'
+    Write-Say '  Zwykla wymiana: wpisz DOTYCHCZASOWE haslo wdrozeniowe.'
+    Write-Say '  Po kradziezy laptopa: wpisz NOWE, to samo, ktore ma juz nowy klucz do serwera.'
+    $pendingVault = New-PendingVault $vaultFile (Get-Date) {
+      param($text, $file)
+      $text | & $ageTool -p -o $file
+      if ($LASTEXITCODE -ne 0) { throw 'Nie udalo sie zapisac nowego magazynu hasel (rozne hasla?). Nic sie nie zmienilo; uruchom polecenie jeszcze raz.' }
+    } {
+      param($file)
+      Write-Host 'Proba: wpisz to samo haslo jeszcze raz.' -ForegroundColor Yellow
+      & $ageTool -d $file
+    }
+    Add-Secret 'KZ_OWNER_PW' $pendingVault.Owner
+    Add-Secret 'KZ_OPS_PW' $pendingVault.Ops
+  }
   'aktualnosci' {
     # Checked again right before reading: time passed since the first check, enough to swap the
     # file or its folder for a shortcut (same as import, review S2).
@@ -447,6 +471,8 @@ function Invoke-RemoteConnection {
     # KZ_BUSY in lib.sh: another command or a timer holds the lock.
     if ($line -match 'inne polecenie jeszcze trwa') { $script:serverBusy = $true }
     if ($Mode -eq 'klucz-brevo' -and $line -match 'to ten sam klucz') { $script:sameKey = $true }
+    # KZ_WRONG_ACCEPTED in remote.sh.
+    if ($Mode -eq 'wymien-hasla' -and $line -match 'baza przyjmuje zle haslo') { $script:wrongAccepted = $true }
     if ($Mode -eq 'aktualnosci') {
       $summary = Format-NewsSummary $safe
       if ($summary) {
@@ -498,6 +524,7 @@ $cardsCount = -1
 $gateWritten = $false
 $serverBusy = $false
 $sameKey = $false
+$wrongAccepted = $false
 if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty') {
   $flow = Invoke-ImportFlow {
     param($phase)
@@ -553,8 +580,12 @@ if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty')
 $plain.Remove('KZ_IMPORT_B64')
 $secretVars.Clear()
 
-if ($Mode -eq 'zamknij' -or $Mode -eq 'klucz-brevo') {
+if ($Mode -eq 'zamknij' -or $Mode -eq 'klucz-brevo' -or $Mode -eq 'wymien-hasla') {
   if ($Mode -eq 'zamknij') { $notice = Get-CloseNotice $code $gateWritten $gate }
+  elseif ($Mode -eq 'wymien-hasla') {
+    $change = Complete-VaultChange $vaultFile $pendingVault.File $code
+    $notice = Get-PasswordsNotice $code $serverBusy $change.Earlier ($change.Vault -eq 'failed') $wrongAccepted
+  }
   else { $notice = Get-BrevoKeyNotice $code $serverBusy $sameKey }
   Write-Report $notice.Result | Out-Null
   Write-Say ''

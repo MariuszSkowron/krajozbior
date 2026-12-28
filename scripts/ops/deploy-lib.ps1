@@ -357,15 +357,19 @@ function Get-BrevoKeyNotice([int]$code, [bool]$busy = $false, [bool]$sameKey = $
       $result = 'wynik: GOTOWE (kod 0)'
       if ($sameKey) {
         # "Delete the old key" would delete the one in use.
-        Add-Line 'GOTOWE, ale wkleiles ten sam klucz, ktory juz byl na serwerze. Nie usuwaj go teraz w Brevo.' 'Yellow'
-        Add-Line 'Powtarzasz przerwana wymiane? Wszystko w porzadku. Chciales wymienic klucz? Utworz w Brevo nowy i uruchom polecenie jeszcze raz.' 'Yellow'
+        Add-Line 'GOTOWE, ale wkleiles ten sam klucz, ktory juz byl na serwerze.' 'Yellow'
+        Add-Line 'Wlasnie ten klucz wyciekl? Usun go w Brevo teraz, utworz nowy i uruchom polecenie jeszcze raz, a na koncu -WylogujWszystkich.' 'Yellow'
+        Add-Line 'To zwykla wymiana? Utworz w Brevo nowy klucz i uruchom polecenie jeszcze raz.'
+        Add-Line 'Powtarzasz przerwana wymiane? Wszystko w porzadku, tego klucza nie usuwaj. Wyciekl poprzedni? Uruchom teraz -WylogujWszystkich.'
       } else {
         Add-Line 'GOTOWE: klucz Brevo wymieniony.' 'Green'
       }
       Add-Line 'Teraz zaloguj sie kodem z e-maila w oknie prywatnym przegladarki.'
-      if (-not $sameKey) { Add-Line 'Kod przyszedl? Usun stary klucz w panelu Brevo, jesli jeszcze tam jest.' }
-      # The codes are in the text of the e-mails, which the key could read; a session outlives the key.
-      Add-Line 'Klucz wyciekl? Uruchom teraz -WylogujWszystkich: ktos mogl czytac kody logowania.' 'Yellow'
+      if (-not $sameKey) {
+        Add-Line 'Kod przyszedl? Usun stary klucz w panelu Brevo, jesli jeszcze tam jest.'
+        # The codes are in the text of the e-mails, which the key could read; a session outlives the key.
+        Add-Line 'Klucz wyciekl? Uruchom teraz -WylogujWszystkich: ktos mogl czytac kody logowania.' 'Yellow'
+      }
       Add-Line 'Klucz jest jeszcze w schowku: skopiuj teraz cokolwiek innego.'
     }
     5 {
@@ -393,6 +397,124 @@ function Get-BrevoKeyNotice([int]$code, [bool]$busy = $false, [bool]$sameKey = $
       Add-Line "NIE WIADOMO, CZY WYMIENIONO KLUCZ (kod $code)." 'Red'
       if ($code -eq 255) { Add-Line 'Nie bylo polaczenia z serwerem albo sie zerwalo: zle haslo klucza, brak internetu albo serwer nie odpowiada.' 'Red' }
       Add-Line 'Odczekaj 10 minut i uruchom to samo polecenie jeszcze raz; mozna je powtarzac. Nie masz juz nowego klucza? Utworz w Brevo nastepny.' 'Red'
+    }
+  }
+  return @{ Result = $result; Lines = $lines.ToArray() }
+}
+
+# --- -WymienHasla: the password vault on the owner's computer --------------------------------------
+# The new vault waits next to the old one (magazyn.age.nowy-<time>) until the server says what
+# happened. A file that stays means a run whose result nobody knows.
+
+function Get-PendingVaults([string]$vaultFile) {
+  Get-ChildItem -LiteralPath (Split-Path -Parent $vaultFile) -File |
+    Where-Object { $_.Name -like "$(Split-Path -Leaf $vaultFile).nowy-*" } | ForEach-Object { $_.FullName }
+}
+
+# Random passwords of `owner` and `ops` in a new encrypted file. $encrypt (text, file) and $decrypt
+# (file) run age, which asks for the passphrase itself; the plain text never touches the disk. The
+# file is opened again before anything changes on the server, so a typing mistake in the new
+# passphrase cannot lock the owner out. A failure or Ctrl+C leaves no file.
+function New-PendingVault([string]$vaultFile, [datetime]$when, [scriptblock]$encrypt, [scriptblock]$decrypt) {
+  $file = "$vaultFile.nowy-$($when.ToString('yyyyMMdd-HHmmss'))"
+  $checked = $false
+  try {
+    $text = New-VaultText
+    & $encrypt $text $file | Out-Null
+    if (-not (Test-Path -LiteralPath $file)) { throw 'Nie udalo sie utworzyc nowego magazynu hasel. Nic sie nie zmienilo; uruchom polecenie jeszcze raz.' }
+    $wanted = ConvertFrom-VaultText $text
+    try { $found = ConvertFrom-VaultText ((& $decrypt $file) -join "`n") } catch { $found = $null }
+    if (-not $found -or $found.Owner -cne $wanted.Owner -or $found.Ops -cne $wanted.Ops) {
+      throw 'Nowy magazyn nie otwiera sie wpisanym haslem (literowka?). Nic sie nie zmienilo; uruchom polecenie jeszcze raz.'
+    }
+    $checked = $true
+    return @{ File = $file; Owner = $wanted.Owner; Ops = $wanted.Ops }
+  } finally {
+    if (-not $checked -and (Test-Path -LiteralPath $file)) { Remove-Item -LiteralPath $file -Force }
+  }
+}
+
+# After the answer of the server ($code, see kz_passwords_swap in remote.sh). 0 and 8: the passwords
+# in the database are the new ones, so the new vault takes the place of the old one and vaults of
+# earlier runs go away. 5: this run changed nothing, only its own vault goes away. Every other code:
+# not known, both stay. Vault = replaced | failed | removed | kept; Earlier = a vault of an earlier
+# run without a known result is still there.
+function Complete-VaultChange([string]$vaultFile, [string]$pending, [int]$code) {
+  $earlier = @(Get-PendingVaults $vaultFile | Where-Object { (Split-Path -Leaf $_) -ne (Split-Path -Leaf $pending) })
+  if ($code -eq 0 -or $code -eq 8) {
+    try {
+      if (Test-Path -LiteralPath $vaultFile) { [IO.File]::Replace($pending, $vaultFile, "$vaultFile.poprzedni") }
+      else { [IO.File]::Move($pending, $vaultFile) }
+    } catch { return @{ Vault = 'failed'; Earlier = $false } }
+    foreach ($file in $earlier) { try { Remove-Item -LiteralPath $file -Force -ErrorAction Stop } catch { } }
+    return @{ Vault = 'replaced'; Earlier = $false }
+  }
+  if ($code -eq 5) {
+    try { Remove-Item -LiteralPath $pending -Force -ErrorAction Stop } catch { }
+    return @{ Vault = 'removed'; Earlier = ($earlier.Count -gt 0) }
+  }
+  return @{ Vault = 'kept'; Earlier = ($earlier.Count -gt 0) }
+}
+
+# What the owner reads after -WymienHasla. $busy: another command holds the lock. $earlier and
+# $vaultFailed come from Complete-VaultChange. $wrongAccepted: the database took a wrong password,
+# which repeating the command does not repair.
+function Get-PasswordsNotice([int]$code, [bool]$busy = $false, [bool]$earlier = $false, [bool]$vaultFailed = $false, [bool]$wrongAccepted = $false) {
+  $lines = New-Object System.Collections.Generic.List[object]
+  function Add-Line([string]$text, [string]$color = 'Gray') { $lines.Add(@{ Text = $text; Color = $color }) }
+  if ($vaultFailed) {
+    Add-Line 'HASLA NA SERWERZE SA NOWE, ALE MAGAZYN NA TYM KOMPUTERZE ZOSTAL STARY.' 'Red'
+    if ($wrongAccepted) { Add-Line 'Napisz o tym agentowi: magazyn.' 'Red' }
+    else { Add-Line 'Uruchom to samo polecenie jeszcze raz, bo bez tego -Commit, -Admin i -Import nie zadzialaja. Drugi raz to samo: napisz agentowi: magazyn.' 'Red' }
+  }
+  switch ($code) {
+    0 {
+      if ($vaultFailed) {
+        $result = 'wynik: HASLA WYMIENIONE (kod 0), ale magazyn na komputerze zostal stary'
+      } else {
+        $result = 'wynik: GOTOWE (kod 0)'
+        Add-Line 'GOTOWE: hasla wymienione, wszyscy wylogowani.' 'Green'
+      }
+      Add-Line 'Zaloguj sie od nowa kodem z e-maila w oknie prywatnym przegladarki.'
+      Add-Line 'Stare hasla wyciekly? Napisz agentowi: sprawdz baze. Ktos mogl cos w niej zmienic, a nowe hasla tego nie cofna.' 'Yellow'
+      Add-Line 'To po kradziezy laptopa albo po przywroceniu migawki serwera? Wymien teraz takze klucz do e-maili: -KluczBrevo.' 'Yellow'
+    }
+    5 {
+      if ($busy) {
+        $result = 'wynik: ZAJETE (kod 5): inne polecenie jeszcze trwa, nic sie nie zmienilo'
+        foreach ($text in $BusyLines) { Add-Line $text 'Yellow' }
+      } else {
+        $result = 'wynik: NIC SIE NIE ZMIENILO (kod 5)'
+        Add-Line 'NIC SIE NIE ZMIENILO (kod 5). Powod jest wyzej. Uruchom polecenie jeszcze raz; drugi raz to samo: napisz agentowi: kod 5.' 'Yellow'
+      }
+      if ($earlier) {
+        $result += '; wynik wczesniejszej proby nieznany'
+        Add-Line 'Uwaga: tak skonczylo sie to uruchomienie, ale poprzednie moglo zmienic hasla. Powtarzaj, az zobaczysz GOTOWE.' 'Red'
+      }
+    }
+    8 {
+      if ($wrongAccepted) {
+        $result = 'wynik: BAZA PRZYJMUJE ZLE HASLO (kod 8): hasla zmienione'
+        Add-Line 'HASLA ZMIENIONE, ALE BAZA PRZYJMUJE TEZ ZLE HASLO (kod 8). Powtarzanie tego nie naprawi.' 'Red'
+        Add-Line 'Zamknij serwis (-Zamknij) i napisz agentowi: baza przyjmuje zle haslo.' 'Red'
+      } else {
+        $result = 'wynik: HASLA ZMIENIONE, SERWIS NIE DZIALA (kod 8)'
+        Add-Line 'HASLA ZMIENIONE, SERWIS NIE DZIALA (kod 8). Uruchom to samo polecenie jeszcze raz.' 'Red'
+        Add-Line 'Drugi raz to samo: uruchom -Diagnoza i napisz agentowi: kod 8.' 'Red'
+      }
+      if ($vaultFailed) { $result += '; magazyn na komputerze zostal stary' }
+    }
+    default {
+      $result = "wynik: NIE WIADOMO, CZY ZMIENIONO HASLA (kod $code)"
+      Add-Line "NIE WIADOMO, CZY ZMIENIONO HASLA (kod $code)." 'Red'
+      if ($wrongAccepted) {
+        $result += '; baza przyjmuje zle haslo'
+        Add-Line 'BAZA PRZYJMUJE ZLE HASLO. Powtarzanie tego nie naprawi.' 'Red'
+        Add-Line 'Zamknij serwis (-Zamknij) i napisz agentowi: baza przyjmuje zle haslo.' 'Red'
+      } else {
+        if ($code -eq 255) { Add-Line 'Nie bylo polaczenia z serwerem albo sie zerwalo: zle haslo klucza, brak internetu albo serwer nie odpowiada.' 'Red' }
+        Add-Line 'Odczekaj 10 minut i uruchom to samo polecenie jeszcze raz; mozna je powtarzac. Do tego czasu inne polecenia moga nie dzialac.' 'Red'
+      }
     }
   }
   return @{ Result = $result; Lines = $lines.ToArray() }
