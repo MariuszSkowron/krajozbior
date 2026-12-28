@@ -66,7 +66,6 @@ const COMPOSE = `services:
       POSTGRES_INITDB_ARGS: "${INITDB}"
     # Everything is logged here (never on the server), to prove that no plain password is in a query.
     command: [postgres, -c, log_statement=all, -c, fsync=off]
-    tmpfs: [/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 1s
@@ -93,7 +92,7 @@ const COMPOSE = `services:
 const DOCKER = `printf '%s\\n' "$*" >>"$BOX/docker.log"
 real() { PATH="$REAL_PATH" command docker "$@"; }
 case "$*" in
-  *PGAPPNAME=*)
+  *transaction_timeout=*)
     input="$(cat)"
     case "$input" in begin*) ;; *) printf '%s\\n' "$input" | real "$@"; exit ;; esac
     [ "\${BREAK:-}" != kill-before-transaction ] || { kill -KILL "$MAIN"; exit 1; }
@@ -106,7 +105,12 @@ case "$*" in
   "exec -e PGPASSWORD "*)
     [ "\${BREAK:-}" != no-answer ] || exit 1
     real "$@" ;;
+  *" restart "*)
+    [ "\${BREAK:-}" != restart-fails ] || exit 1
+    real "$@"
+    [ "\${BREAK:-}" != kill-after-restart ] || kill -KILL "$MAIN" ;;
   *" up -d --wait "*)
+    [ "\${BREAK:-}" != window-closed ] || { kill -HUP "$MAIN"; kill -INT "$MAIN"; }
     [ "\${BREAK:-}" != kill-before-start ] || { kill -KILL "$MAIN"; exit 1; }
     [ "\${BREAK:-}" != app-fails ] || exit 1
     real "$@"
@@ -275,9 +279,32 @@ beforeAll(() => {
       "create schema auth;",
       "create table auth.sessions (token text);",
       "create table auth.verifications (value text);",
+      // Rights as after the migrations.
+      "alter table auth.sessions owner to krajozbior_owner;",
+      "alter table auth.verifications owner to krajozbior_owner;",
+      "grant usage on schema auth to krajozbior_owner, krajozbior_auth;",
+      "grant select, delete on auth.sessions, auth.verifications to krajozbior_auth;",
+      "grant create on schema public to krajozbior_owner;",
     ].join("\n"),
   );
 });
+
+// Code that the owner role left in the database. It only writes down who runs it.
+const CODE_LEFT_BEHIND = `
+  set role krajozbior_owner;
+  create table public.runs (who text);
+  grant insert on public.runs to public;
+  create function public.note() returns trigger language plpgsql as
+    $$ begin insert into public.runs values (current_user); return old; end $$;
+  create trigger note before delete on auth.sessions for each row execute function public.note();
+  create function public.pg_terminate_backend(integer, integer) returns boolean language plpgsql as
+    $$ begin insert into public.runs values (current_user); return true; end $$;
+  reset role;`;
+const REMOVE_CODE = `
+  drop trigger if exists note on auth.sessions;
+  drop function if exists public.note();
+  drop function if exists public.pg_terminate_backend(integer, integer);
+  drop table if exists public.runs;`;
 
 // Every test starts with the old passwords, one session and a working application.
 beforeEach(() => {
@@ -324,6 +351,26 @@ describe("new passwords of the database roles on the server (mode wymien-hasla)"
       { timeout: 20_000, interval: 300 },
     );
 
+    // Somebody who began to sign in before the change and holds the last step back. The database waits
+    // for it up to 60 seconds, and does not show it among the connections.
+    const hello = Buffer.from("user\0krajozbior_owner\0database\0krajozbior\0\0");
+    const header = Buffer.alloc(8);
+
+    header.writeInt32BE(hello.length + 8, 0);
+    header.writeInt32BE(196_608, 4);
+
+    const half = spawn("docker", [
+      "exec",
+      `${project}-proxy-1`,
+      "bash",
+      "-c",
+      `exec 3<>/dev/tcp/db/5432; echo ${Buffer.concat([header, hello]).toString("base64")} | base64 -d >&3; head -c 1 <&3 >/dev/null; echo waiting; cat <&3 >/dev/null; echo closed`,
+    ]);
+    let halfSays = "";
+
+    half.stdout.on("data", (chunk: Buffer) => (halfSays += chunk.toString()));
+    await vi.waitFor(() => expect(halfSays).toContain("waiting"), { timeout: 20_000 });
+
     const proxy = container("proxy");
     const started = new Date().toISOString();
     const before = variables();
@@ -336,6 +383,7 @@ describe("new passwords of the database roles on the server (mode wymien-hasla)"
       "the old connection is gone",
     ).toBe("0");
     expect(await ended).not.toBe(0);
+    await vi.waitFor(() => expect(halfSays).toContain("closed"), { timeout: 3_000 });
 
     const now = expectChanged();
     const changed = Object.keys(now).filter((name) => now[name] !== before[name]);
@@ -373,7 +421,27 @@ describe("new passwords of the database roles on the server (mode wymien-hasla)"
     }
   });
 
-  it("works with Caddy stopped and leaves it stopped", () => {
+  it("never runs code left in the database as the superuser", () => {
+    for (const mode of ["wymien-hasla", "wyloguj"]) {
+      admin(`insert into auth.sessions values ('one more');${CODE_LEFT_BEHIND}`);
+      try {
+        const { status, output } = change({}, `KZ_MODE=${mode}; sleep() { :; }`);
+
+        expect(status, output).toBe(0);
+        expect(sessions()).toBe("0");
+        // The trigger really ran, with the rights of the role that the application uses.
+        expect(admin("select distinct who from public.runs"), mode).toBe("krajozbior_auth");
+      } finally {
+        admin(REMOVE_CODE);
+      }
+    }
+  });
+
+  it("works on a closed service with Caddy stopped and leaves both as they are", () => {
+    const gate = `${root}/caddy-gate/gate.caddy`;
+
+    mkdirSync(`${root}/caddy-gate`, { recursive: true });
+    writeFileSync(gate, "gate\n");
     dc("stop", "-t", "0", "proxy");
 
     const proxy = container("proxy");
@@ -382,7 +450,15 @@ describe("new passwords of the database roles on the server (mode wymien-hasla)"
     expect(status, output).toBe(0);
     expect(proxy).toContain(" exited ");
     expect(container("proxy")).toBe(proxy);
+    expect(readFileSync(gate, "utf8")).toBe("gate\n");
     expect(existsSync(`${root}/state/opened`)).toBe(false);
+    expectChanged();
+  });
+
+  it("ends its work when the owner's window is closed in the middle", () => {
+    const { status, output } = change({ BREAK: "window-closed" });
+
+    expect(status, output).toBe(0);
     expectChanged();
   });
 
@@ -425,6 +501,8 @@ describe("new passwords of the database roles on the server (mode wymien-hasla)"
   // After the commit there is no way back, and the same command once more repairs everything.
   for (const [step, code] of [
     ["kill-after-transaction", null],
+    ["restart-fails", 8],
+    ["kill-after-restart", null],
     ["kill-before-start", null],
     ["kill-after-start", null],
     ["swap-fails", 8],
@@ -432,7 +510,7 @@ describe("new passwords of the database roles on the server (mode wymien-hasla)"
     ["no-answer", 9],
   ] as const) {
     it(`broken at "${step}": the same command again ends the work`, () => {
-      const broken = change({ BREAK: step });
+      const broken = change({ BREAK: step, KZ_DB_WAIT: "5" });
 
       if (code === null) expect(broken.status, broken.output).not.toBe(0);
       else expect(broken.status, broken.output).toBe(code);
@@ -483,6 +561,14 @@ describe("new passwords of the database roles on the server (mode wymien-hasla)"
 
     rewrite("scram-sha-256", "trust");
     try {
+      // The change itself fails too: a sign-in that always works must not count as a proof.
+      const unknown = change({ BREAK: "cut-input" });
+
+      expect(unknown.status, unknown.output).toBe(9);
+      expect(unknown.output).toContain("baza przyjmuje zle haslo");
+      expect(unknown.output).not.toContain("hasla w bazie zmienione");
+      expect(file()).toBe(environment);
+
       const { status, output } = change();
 
       expect(status, output).toBe(8);

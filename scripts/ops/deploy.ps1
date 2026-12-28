@@ -284,7 +284,7 @@ switch ($Mode) {
     Add-Secret 'KZ_BREVO_KEY' $brevo
   }
   'wymien-hasla' {
-    Write-Say 'Wymiana hasel bazy: stare przestana dzialac, a kazda osoba, Ty tez, zaloguje sie od nowa. Strona milknie na kilkanascie sekund.' 'Yellow'
+    Write-Say 'Wymiana hasel bazy: stare przestana dzialac, a kazda osoba, Ty tez, zaloguje sie od nowa. Strona milknie na kilkadziesiat sekund.' 'Yellow'
     Write-Say '  Konta, wizyty i kolekcje zostaja bez zmian. Serwis zostaje otwarty albo zamkniety, jak jest teraz.'
     Write-Say '  Ktos obcy moze byc na serwerze? Odpowiedz nie: zobaczylby nowe hasla. Najpierw instrukcja awaryjna, "Wyciek danych albo wlamanie".' 'Yellow'
     if (-not (Read-YesNo 'Wymienic hasla')) { throw 'Hasla zostaja bez zmian. Nic nie zrobiono.' }

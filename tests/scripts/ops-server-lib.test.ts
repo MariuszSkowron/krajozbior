@@ -1031,10 +1031,12 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
   // -WylogujWszystkich: the query itself runs on a real database in
   // tests/integration/ops-sign-out-everyone.test.ts.
   const psqlAnswers = (answer: string) =>
-    `${initialized}; sleep() { echo "sleep $*"; }; kz_compose() { ${answer}; }`;
-  // Numbers only for the real query on the real database; the second pass finds one more session.
+    `${initialized}; sleep() { echo "sleep $*"; }; timeout() { shift 3; "$@"; }; docker() { ${answer}; }`;
+  // Numbers only for the real query on the real database, as the role of the application and with its
+  // password from the environment file; the second pass finds one more session.
   const signedOut = [
-    'case "$*" in "exec -T -u postgres "*" db psql "*" -d $KZ_DB_NAME -c $KZ_SIGN_OUT_SQL") ;; *) return 9 ;; esac',
+    'case "$*" in "exec -e PGPASSWORD "*" $KZ_PROJECT-db-1 psql "*" -c $KZ_SIGN_OUT_SQL host=db user=krajozbior_auth dbname=$KZ_DB_NAME "*) ;; *) return 9 ;; esac',
+    'case "$PGPASSWORD" in auth-pw-*) ;; *) return 9 ;; esac',
     'case "$KZ_SIGN_OUT_SQL" in *"delete from auth.sessions "*"delete from auth.verifications "*) ;; *) return 9 ;; esac',
     'if [ -f "$KZ_RUN/pass" ]; then echo "1|0"; else : >"$KZ_RUN/pass"; echo "12|3"; fi',
   ].join("; ");

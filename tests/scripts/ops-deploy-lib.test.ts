@@ -2248,8 +2248,10 @@ describe("mode wymien-hasla: new passwords of the database", () => {
       expect(result, `${code}`).toContain(`(kod ${code})`);
     }
 
-    // The Brevo key lies in the same file on the server.
+    // The Brevo key lies in the same file on the server, and new passwords do not undo changes made
+    // with the old ones.
     expect(notice("0").text).toContain("-KluczBrevo");
+    expect(notice("0").text).toContain("Napisz agentowi: sprawdz baze");
   });
 
   psIt("adds what the owner must know in the rare cases", () => {
@@ -2263,16 +2265,28 @@ describe("mode wymien-hasla: new passwords of the database", () => {
 
     const failed = notice("0 $false $false $true");
 
-    expect(failed.text).toMatch(/^HASLA NA SERWERZE SA NOWE, ALE MAGAZYN .* jeszcze raz\./);
+    expect(failed.text).toMatch(
+      /^HASLA NA SERWERZE SA NOWE, ALE MAGAZYN .*\nUruchom .* jeszcze raz/,
+    );
     expect(failed.text).not.toContain("GOTOWE");
     expect(failed.result).not.toContain("GOTOWE");
+    // The agent reads only the line of the result.
+    expect(notice("8 $false $false $true").result).toContain("magazyn na komputerze zostal stary");
+    expect(notice("8").result).not.toContain("magazyn");
 
-    // Repeating does not repair it, so the owner is not told to repeat.
-    const wrong = notice("8 $false $false $false $true");
+    // Repeating does not repair it, so the owner is never told to repeat.
+    for (const [args, says] of [
+      ["8 $false $false $false $true", "HASLA ZMIENIONE, ALE BAZA PRZYJMUJE TEZ ZLE HASLO"],
+      ["8 $false $false $true $true", "MAGAZYN NA TYM KOMPUTERZE ZOSTAL STARY"],
+      ["9 $false $false $false $true", "NIE WIADOMO, CZY ZMIENIONO HASLA (kod 9)"],
+    ]) {
+      const wrong = notice(args);
 
-    expect(wrong.text).toContain("BAZA PRZYJMUJE TEZ ZLE HASLO");
-    expect(wrong.text).toContain("-Zamknij");
-    expect(wrong.text).not.toContain("jeszcze raz");
+      expect(wrong.text, args).toContain(says);
+      expect(wrong.text, args).toContain("-Zamknij");
+      expect(wrong.text, args).not.toContain("jeszcze raz");
+      expect(wrong.result.toLowerCase(), args).toContain("baza przyjmuje zle haslo");
+    }
   });
 
   it("deploy.ps1 asks, checks the new vault and only then connects; it never opens the old one", () => {

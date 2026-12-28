@@ -463,8 +463,9 @@ function Get-PasswordsNotice([int]$code, [bool]$busy = $false, [bool]$earlier = 
   $lines = New-Object System.Collections.Generic.List[object]
   function Add-Line([string]$text, [string]$color = 'Gray') { $lines.Add(@{ Text = $text; Color = $color }) }
   if ($vaultFailed) {
-    Add-Line 'HASLA NA SERWERZE SA NOWE, ALE MAGAZYN NA TYM KOMPUTERZE ZOSTAL STARY. Uruchom to samo polecenie jeszcze raz.' 'Red'
-    Add-Line 'Bez tego -Commit, -Admin i -Import nie zadzialaja. Drugi raz to samo: napisz agentowi: magazyn.' 'Red'
+    Add-Line 'HASLA NA SERWERZE SA NOWE, ALE MAGAZYN NA TYM KOMPUTERZE ZOSTAL STARY.' 'Red'
+    if ($wrongAccepted) { Add-Line 'Napisz o tym agentowi: magazyn.' 'Red' }
+    else { Add-Line 'Uruchom to samo polecenie jeszcze raz, bo bez tego -Commit, -Admin i -Import nie zadzialaja. Drugi raz to samo: napisz agentowi: magazyn.' 'Red' }
   }
   switch ($code) {
     0 {
@@ -475,7 +476,8 @@ function Get-PasswordsNotice([int]$code, [bool]$busy = $false, [bool]$earlier = 
         Add-Line 'GOTOWE: hasla wymienione, wszyscy wylogowani.' 'Green'
       }
       Add-Line 'Zaloguj sie od nowa kodem z e-maila w oknie prywatnym przegladarki.'
-      Add-Line 'Hasla mogly wyciec z serwera? Klucz do e-maili lezy w tym samym pliku: wymien go teraz przez -KluczBrevo.' 'Yellow'
+      Add-Line 'Stare hasla wyciekly? Napisz agentowi: sprawdz baze. Ktos mogl cos w niej zmienic, a nowe hasla tego nie cofna.' 'Yellow'
+      Add-Line 'To po kradziezy laptopa albo po przywroceniu migawki serwera? Wymien teraz takze klucz do e-maili: -KluczBrevo.' 'Yellow'
     }
     5 {
       if ($busy) {
@@ -500,12 +502,19 @@ function Get-PasswordsNotice([int]$code, [bool]$busy = $false, [bool]$earlier = 
         Add-Line 'HASLA ZMIENIONE, SERWIS NIE DZIALA (kod 8). Uruchom to samo polecenie jeszcze raz.' 'Red'
         Add-Line 'Drugi raz to samo: uruchom -Diagnoza i napisz agentowi: kod 8.' 'Red'
       }
+      if ($vaultFailed) { $result += '; magazyn na komputerze zostal stary' }
     }
     default {
       $result = "wynik: NIE WIADOMO, CZY ZMIENIONO HASLA (kod $code)"
       Add-Line "NIE WIADOMO, CZY ZMIENIONO HASLA (kod $code)." 'Red'
-      if ($code -eq 255) { Add-Line 'Nie bylo polaczenia z serwerem albo sie zerwalo: zle haslo klucza, brak internetu albo serwer nie odpowiada.' 'Red' }
-      Add-Line 'Odczekaj 10 minut i uruchom to samo polecenie jeszcze raz; mozna je powtarzac. Do tego czasu inne polecenia moga nie dzialac.' 'Red'
+      if ($wrongAccepted) {
+        $result += '; baza przyjmuje zle haslo'
+        Add-Line 'BAZA PRZYJMUJE ZLE HASLO. Powtarzanie tego nie naprawi.' 'Red'
+        Add-Line 'Zamknij serwis (-Zamknij) i napisz agentowi: baza przyjmuje zle haslo.' 'Red'
+      } else {
+        if ($code -eq 255) { Add-Line 'Nie bylo polaczenia z serwerem albo sie zerwalo: zle haslo klucza, brak internetu albo serwer nie odpowiada.' 'Red' }
+        Add-Line 'Odczekaj 10 minut i uruchom to samo polecenie jeszcze raz; mozna je powtarzac. Do tego czasu inne polecenia moga nie dzialac.' 'Red'
+      }
     }
   }
   return @{ Result = $result; Lines = $lines.ToArray() }

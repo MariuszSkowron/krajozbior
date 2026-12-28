@@ -12,7 +12,7 @@ import {
 } from "../support/database-harness";
 
 // `wdroz.ps1 -WylogujWszystkich` (mode `wyloguj` of remote.sh). The text of the query is read from
-// the script, so this is the query that runs on the server, as the superuser like there.
+// the script, so this is the query that runs on the server, as krajozbior_auth like there.
 const remote = readFileSync(
   join(process.cwd(), "scripts", "ops", "server", "remote.sh"),
   "utf8",
@@ -55,7 +55,7 @@ it("ends all sessions and sign-in codes, and keeps the accounts", async () => {
     [later],
   );
 
-  const counts = await withClient(db.adminUrl, async (client) =>
+  const counts = await withClient(db.urls.krajozbior_auth, async (client) =>
     client.query({ text: query, rowMode: "array" }),
   );
 
