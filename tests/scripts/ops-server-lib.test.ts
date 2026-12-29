@@ -3674,6 +3674,19 @@ describe("media archive of the photo volume (E4-0b2)", () => {
     expect(list(box.backups).filter((n) => n.endsWith("-full.tar.age"))).toHaveLength(2);
   });
 
+  bashIt("a full archive stays due also when the size of the volume cannot be read", () => {
+    const box = mediaBox();
+
+    expect(runLib(`${WITH_STUBS} kz_media_archive weekly`, box.env).status).toBe(0);
+    // No digits in the answer of the container.
+    const failed = nightly(box, { VOLUME_BYTES: "?" }, { date: SUNDAY });
+
+    expect(failed.status).toBe(1);
+    expect(failed.stdout).toContain("nie da sie odczytac rozmiaru wolumenu");
+    expect(runLib(`${WITH_STUBS} sleep 1; kz_media_archive daily`, box.env).status).toBe(0);
+    expect(list(box.backups).filter((n) => n.endsWith("-full.tar.age"))).toHaveLength(2);
+  });
+
   bashIt("restore test is skipped without the volume", () => {
     const box = mediaBox();
     const result = runLib(`${WITH_STUBS} kz_media_restore_check recipient identity`, {
@@ -3889,9 +3902,165 @@ describe("media archive of the photo volume (E4-0b2)", () => {
 
       expect(full.status).toBe(1);
       expect(full.stdout).toContain("ALARM: za malo miejsca");
+      expect(full.stdout).toContain("nic nie zmieniono");
       expect(box.read("a")).toBeUndefined();
       // Not a single call to Docker, so nothing could change.
       expect(existsSync(box.env.DOCKER_LOG)).toBe(false);
+    });
+
+    // The key file of age-keygen; the key is its last line.
+    const KEY_FILE = ["# created: 2026-01-01T00:00:00Z", "# public key: age1qqq", KEY];
+
+    bashIt("takes the key alone and the whole key file, with any line ends", () => {
+      const box = chainBox();
+      const pastes = {
+        "the whole file": `${KEY_FILE.join("\n")}\n`,
+        "no line end after the last line": KEY_FILE.join("\n"),
+        "CRLF and empty lines": `\r\n${KEY_FILE.join("\r\n\r\n")}\r\n\r\n`,
+        "one line, as a password manager can save it": `${KEY_FILE.join(" ")}\n`,
+        "the key alone": `${KEY}\n`,
+        "the key alone without a line end": KEY,
+      };
+
+      for (const [name, paste] of Object.entries(pastes)) {
+        rmSync(join(box.media, "place", "a"), { recursive: true });
+        const result = runLib(`${WITH_STUBS} printf %s "$PASTE" | bash "$SCRIPT"`, {
+          ...box.env,
+          PASTE: paste,
+        });
+
+        expect(result.status, `${name}: ${result.stdout}`).toBe(0);
+        expect(box.read("a"), name).toBe("a");
+        expect(result.stdout, name).not.toContain(KEY);
+      }
+    });
+
+    bashIt("leaves nothing of the pasted text for the shell, also after a refusal", () => {
+      const box = mediaBox();
+      const script = join(SERVER_DIR, "restore-media.sh").replaceAll("\\", "/");
+      const paste = (text: string) =>
+        runLib(
+          `${WITH_STUBS} printf %s "$PASTE" | { bash "$SCRIPT" || echo "status=$?"; echo "left=[$(cat)]"; }`,
+          { ...box.env, SCRIPT: script, PASTE: text },
+        ).stdout;
+      const refused = "to nie wyglada na klucz kopii";
+
+      for (const text of [
+        `some text\n${KEY}\nmore`,
+        `${KEY}Q\n${KEY}\n`,
+        `${"# comment\n".repeat(40)}${KEY}\n`,
+        "# created\n# public key\n",
+        "",
+      ]) {
+        const output = paste(text);
+
+        expect(output).toContain(refused);
+        expect(output).toContain("status=1\nleft=[]");
+        expect(output).not.toContain(KEY);
+      }
+      // A good key with something after it: there is no archive here, so the script ends right away.
+      const accepted = paste(`${KEY_FILE.join("\n")}\necho one\necho two`);
+
+      expect(accepted).not.toContain(refused);
+      expect(accepted).toContain("status=1\nleft=[]");
+      expect(accepted).not.toContain(KEY);
+    });
+
+    bashIt("a signal at the prompt ends the script and the rest of the paste is dropped", () => {
+      const box = mediaBox();
+      const result = runLib(
+        `${WITH_STUBS} { echo "# created"; until [ -e "$KZ_RUN/sent" ]; do sleep 0.1; done; echo "$TEST_KEY"; } | {
+          bash "$SCRIPT" <&0 >"$KZ_RUN/out" 2>&1 & pid=$!
+          until grep -q Wklej "$KZ_RUN/out"; do sleep 0.1; done
+          sleep 0.5
+          kill -TERM "$pid" || true
+          touch "$KZ_RUN/sent"
+          code=0; wait "$pid" || code=$?
+          echo "status=$code left=[$(cat)]"; cat "$KZ_RUN/out"
+        }`,
+        {
+          ...box.env,
+          TEST_KEY: KEY,
+          SCRIPT: join(SERVER_DIR, "restore-media.sh").replaceAll("\\", "/"),
+        },
+      );
+
+      expect(result.stdout).toContain("status=143 left=[]");
+      expect(result.stdout).not.toContain(KEY);
+    });
+
+    bashIt("a signal while an archive is unpacked removes the volume of the restore", () => {
+      const box = chainBox();
+      const slow = `case "$*" in *" tar -x "*) touch "$STUB_STATE/unpacking"; sleep 60 ;; esac\n`;
+      const programs = { ...box.programs, docker: `${slow}${VOLUMES_DOCKER}` };
+      const env = { ...box.env, STUB_BIN: stubBin(programs) };
+
+      rmSync(join(box.media, "place", "a"), { recursive: true });
+      for (const signal of ["TERM", "HUP", "INT"]) {
+        // The signal goes to the whole group of processes, as from a closed or interrupted terminal.
+        const result = runLib(
+          `${WITH_STUBS} set -m; rm -f "$STUB_STATE/unpacking" "$DOCKER_LOG"
+          bash "$SCRIPT" <<<"$TEST_KEY" & pid=$!
+          until [ -e "$STUB_STATE/unpacking" ]; do sleep 0.1; done
+          kill -${signal} -- "-$pid"
+          code=0; wait "$pid" || code=$?
+          echo "status=$code"`,
+          env,
+        );
+        const log = readFileSync(box.env.DOCKER_LOG, "utf8");
+
+        expect(result.stdout, signal).toContain("status=143");
+        expect(log, signal).toMatch(/^volume create krajozbior-media-restore-\d{14}$/m);
+        expect(log, signal).toMatch(/^volume rm krajozbior-media-restore-\d{14}$/m);
+        expect(readdirSync(box.vols).sort(), signal).toEqual([
+          "krajozbior-media",
+          "krajozbior-media-backup-state",
+        ]);
+        expect(readdirSync(box.run), signal).toEqual([]);
+        expect(box.read("a"), signal).toBeUndefined();
+      }
+    });
+
+    bashIt("refuses when the volume of the restore is already there, and leaves it", () => {
+      const box = chainBox();
+      const taken = 'case "$*" in "volume inspect "*-restore-*) exit 0 ;; esac\n';
+      const programs = { ...box.programs, docker: `${taken}${VOLUMES_DOCKER}` };
+      const result = runLib(RESTORE, { ...box.env, STUB_BIN: stubBin(programs) });
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("juz istnieje; nic nie zmieniono");
+      // The stub logs every other call: nothing was created, removed or unpacked.
+      expect(existsSync(box.env.DOCKER_LOG)).toBe(false);
+    });
+
+    bashIt("when nothing was missing it says so and names the older archives", () => {
+      const box = chainBox();
+
+      // The loss, and then the archive of the next night, already without the lost photo.
+      rmSync(join(box.media, "place", "a"), { recursive: true });
+      expect(runLib(`${WITH_STUBS} kz_media_archive daily`, box.env).status).toBe(0);
+      const newest = list(box.backups).sort()[3];
+      const nothing = runLib(RESTORE, box.env);
+
+      expect(nothing.status, nothing.stdout).toBe(0);
+      expect(nothing.stdout).not.toContain("GOTOWE");
+      expect(nothing.stdout).toContain(`nic nie brakowalo wzgledem archiwum ${newest}`);
+      expect(nothing.stdout).toContain("ostatnie archiwum sprzed alarmu");
+      expect(nothing.stdout).toContain(
+        `w nazwie):\n${box.archives.map((n) => `  ${n}\n`).join("")}`,
+      );
+      expect(nothing.stdout).not.toContain(`  ${newest}\n`);
+      expect(box.read("a")).toBeUndefined();
+
+      const before = runLib(`${RESTORE} "${box.archives[2]}"`, box.env);
+
+      expect(before.stdout).toContain("GOTOWE: przywrocono brakujacych plikow: 1;");
+      expect(box.read("a")).toBe("a");
+      // The oldest archive has nothing before it.
+      expect(runLib(`${RESTORE} "${box.archives[0]}"`, box.env).stdout).toContain("GOTOWE");
+      expect(runLib(`${RESTORE} "${box.archives[0]}"`, box.env).stdout).toContain(
+        "starszych archiwow nie ma",
+      );
     });
   });
 });

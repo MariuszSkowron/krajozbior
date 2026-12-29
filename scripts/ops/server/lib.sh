@@ -703,14 +703,16 @@ kz_media_archive() {
   [ -n "$head" ] && [ "$head" = "$(basename "${first:-none}")" ] || mode=full
   kz_media_sh state || mode=full
   size="$(kz_media_sh size | tr -dc '0-9')"
+  # In both cases below a full archive that was due stays due: the next night does not go back to the
+  # old chain.
   if [ -z "$size" ]; then
     kz_step "archiwum zdjec nieudane (nie da sie odczytac rozmiaru wolumenu)"
+    [ "$mode" != "full" ] || rm -f "$KZ_STATE/media-chain-head"
     return 1
   fi
   if ! kz_media_space_ok "$KZ_BACKUPS" "$size"; then
     KZ_MEDIA_PROBLEM="pominieta, za malo miejsca na dysku"
     kz_step "archiwum zdjec pominiete, kopia bazy bez zmian"
-    # A full archive that was due stays due: the next night does not go back to the old chain.
     [ "$mode" != "full" ] || rm -f "$KZ_STATE/media-chain-head"
     return 1
   fi
@@ -860,7 +862,8 @@ kz_media_copy_missing() {
 # Brings lost photos back (restore-media.sh): kz_media_restore [archive name]. The chain is unpacked
 # into a new, empty volume and only the files missing in the service are copied from there. The new
 # volume disappears at the end, also after an error or a signal. With a name the chain ends at that
-# archive (the last good one before a damaged one, or an older chain). Needs KZ_RESTORE_KEY.
+# archive (the last good one before a damaged one or before the loss). When nothing was missing, it
+# prints the names of the older archives. Needs KZ_RESTORE_KEY.
 kz_media_restore() (
   chain="$(kz_media_latest_chain "${1:-}")"
   last="$(basename "$(tail -n 1 <<<"$chain")")"
@@ -874,7 +877,7 @@ kz_media_restore() (
   # Twice: the new volume and, when everything is missing, the copies in the volume of the service.
   dir="${KZ_DOCKER_DIR:-/var/lib/docker}"
   [ -d "$dir" ] || dir="$KZ_BACKUPS"
-  kz_media_space_ok "$dir" "$((size * 2))" || return 1
+  kz_media_space_ok "$dir" "$((size * 2))" || { kz_step "przywracanie nie ruszylo; nic nie zmieniono"; return 1; }
   volume="$KZ_MEDIA_VOLUME-restore-$(date -u +%Y%m%d%H%M%S)"
   # `docker volume create` accepts a volume that is already there, and this one must be empty.
   if docker volume inspect "$volume" >/dev/null 2>&1 </dev/null; then
@@ -895,5 +898,22 @@ kz_media_restore() (
     kz_step "kopiowanie brakujacych plikow przerwane; powtorz polecenie (gotowe pliki zostana pominiete)"
     return 1
   fi
-  kz_step "GOTOWE: przywrocono brakujacych plikow: $restored; istniejacych nie zmieniono"
+  if [ "$restored" != 0 ]; then
+    kz_step "GOTOWE: przywrocono brakujacych plikow: $restored; istniejacych nie zmieniono"
+    return 0
+  fi
+  # The archive of the night of the alarm is made after the loss, so it does not have the lost photos.
+  kz_step "nic nie brakowalo wzgledem archiwum $last; nic nie zmieniono"
+  older=""
+  while IFS= read -r file; do
+    [ "$(basename "$file")" != "$last" ] || break
+    older+="  $(basename "$file")"$'\n'
+  done < <(kz_list_media_archives)
+  if [ -z "$older" ]; then
+    kz_step "starszych archiwow nie ma"
+    return 0
+  fi
+  kz_step "jesli zdjecia zniknely wczesniej, podaj ostatnie archiwum sprzed alarmu: bash $0 <nazwa archiwum>"
+  kz_step "starsze archiwa (data i godzina UTC w nazwie):"
+  printf '%s' "$older"
 )
