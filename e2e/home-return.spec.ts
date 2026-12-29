@@ -8,8 +8,8 @@ import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
 import { waitForEntrance } from "./scroll-support";
 
-// D-58 pkt 4 (paczka 6): powody do powrotu na Starcie. Gość widzi „Miejsce dnia”, „Nowe kolekcje”
-// i „Aktualności i wydarzenia” (z demo aktualności seedu); odkrywca z zapisaną kolekcją w toku
+// D-58 pkt 4 (paczka 6): powody do powrotu na Starcie. Gość widzi „Miejsce dnia”, „Nowe opisy”
+// (docs#129), „Nowe kolekcje” i „Aktualności i wydarzenia” (z demo aktualności seedu); odkrywca z zapisaną kolekcją w toku
 // widzi też „Do odkrycia w Twoich kolekcjach”, a z wizytą w niezapisanej kolekcji zachętę do
 // zapisu. Stany puste, oba motywy, telefon i komputer, axe. Wymaga zmigrowanej bazy z seedem;
 // bez niej spec jest pomijany. Zdjęcie miejsca ma wiersz w bazie bez pliku (adres zdjęcia nie jest
@@ -58,17 +58,27 @@ async function seed(client: Client): Promise<Seeded> {
     placeIds.push(placeId);
   }
 
-  await client.query(
-    `insert into public.place_photos
-       (organization_id, place_id, position, file_state, storage_key, width, height, alt_text,
-        source_kind, title, author_text, source_url, license_code, license_url, license_label,
-        rights_statement, commons_file)
-     values ($1, $2, 1, 'ready', $3, 1600, 1067, 'Zamek testowy', 'commons_import', 'Zamek testowy',
-             'Fikcyjny Autor', 'https://commons.wikimedia.org/wiki/File:Zamek_powody.jpg',
-             'cc-by-sa-3.0', 'https://creativecommons.org/licenses/by-sa/3.0/pl/',
-             'CC BY-SA 3.0 PL', 'commons-import/1', $4)`,
-    [organizationId, placeIds[0], randomUUID(), `Zamek-powody-${suffix}.jpg`],
-  );
+  // Two places with a photo and sources of the description: one of them may be the place of the
+  // day, which "Nowe opisy" leaves out, so the section still has the other one.
+  for (const [index, placeId] of placeIds.slice(0, 2).entries()) {
+    await client.query(
+      `insert into public.place_photos
+         (organization_id, place_id, position, file_state, storage_key, width, height, alt_text,
+          source_kind, title, author_text, source_url, license_code, license_url, license_label,
+          rights_statement, commons_file)
+       values ($1, $2, 1, 'ready', $3, 1600, 1067, 'Zamek testowy', 'commons_import',
+               'Zamek testowy', 'Fikcyjny Autor',
+               'https://commons.wikimedia.org/wiki/File:Zamek_powody.jpg',
+               'cc-by-sa-3.0', 'https://creativecommons.org/licenses/by-sa/3.0/pl/',
+               'CC BY-SA 3.0 PL', 'commons-import/1', $4)`,
+      [organizationId, placeId, randomUUID(), `Zamek-powody-${index}-${suffix}.jpg`],
+    );
+    await client.query(
+      `update public.places set description_references = '[{"text":"Strona gminy"}]'::jsonb
+        where id = $1`,
+      [placeId],
+    );
+  }
   await client.query(
     `update public.collections set status = 'published', first_published_at = now() where id = $1`,
     [collectionId],
@@ -225,8 +235,8 @@ test.describe("home page: reasons to return", () => {
     }
   });
 
-  for (const size of SIZES) {
-    test(`a guest sees the place of the day, the new collections and the news at ${size.name}`, async ({
+  for (const size of [...SIZES, { name: "320", width: 320, height: 640 }]) {
+    test(`a guest sees the place of the day, the new descriptions, the new collections and the news at ${size.name}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: size.width, height: size.height });
@@ -241,6 +251,22 @@ test.describe("home page: reasons to return", () => {
         /^\/places\/[0-9a-f-]{36}$/,
       );
       await expect(day.getByText(/^z kolekcji /)).toBeVisible();
+
+      const described = region(page, "Nowe opisy");
+
+      await expect(
+        described.getByRole("link", { name: /^Miejsce powodów [12] / }).first(),
+      ).toHaveAttribute("href", /^\/places\/[0-9a-f-]{36}$/);
+      await expect(described.getByText("Opis miejsca testowego.").first()).toBeVisible();
+      await expect(described.getByText(/^z kolekcji /).first()).toBeVisible();
+      expect(await described.getByRole("listitem").count()).toBeLessThanOrEqual(3);
+      // Right after "Miejsce dnia", and without the place shown there.
+      expect((await described.boundingBox())!.y).toBeGreaterThan((await day.boundingBox())!.y);
+      await expect(
+        described.locator(
+          `a[href="${await day.getByRole("link", { name: "Zobacz miejsce" }).getAttribute("href")}"]`,
+        ),
+      ).toHaveCount(0);
 
       const fresh = region(page, "Nowe kolekcje");
 
