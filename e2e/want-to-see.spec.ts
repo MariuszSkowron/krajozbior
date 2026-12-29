@@ -1,4 +1,11 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import axe from "axe-core";
 import { Client } from "pg";
 
@@ -15,6 +22,7 @@ const password = process.env.DEMO_ACCOUNT_PASSWORD;
 const DEMO_SLUG = "demo-mosty-i-zamki-nad-wisla";
 const EXPLORER_A = "user@demo.krajozbior.local";
 const EXPLORER_B = "user2@demo.krajozbior.local";
+const ADMIN = "admin@demo.krajozbior.local";
 // About 6 km north of the bridge: out of the radius.
 const FAR = { latitude: 54.1468, longitude: 18.7919 };
 // The bridge itself (radius 200 m).
@@ -87,8 +95,8 @@ async function adminQuery<T>(sql: string, params: unknown[] = []): Promise<T[]> 
 // Visits this spec created (the client ids of its own requests), removed by id.
 const createdVisitIds: string[] = [];
 
-// Removes only what this spec creates: list entries of the two explorers for
-// the places of the demo collection (no other spec saves those), and the visits
+// Removes only what this spec creates: list entries of the two explorers and the
+// administrator for the places of the demo collection, and the visits
 // recorded here, by their client id. Other specs share the demo accounts and may
 // run in parallel, so nothing is deleted by user alone.
 async function cleanUp() {
@@ -99,7 +107,7 @@ async function cleanUp() {
           select cp.place_id from public.collection_places cp
             join public.collections c on c.id = cp.collection_id
            where c.slug = $2)`,
-    [[EXPLORER_A, EXPLORER_B], DEMO_SLUG],
+    [[EXPLORER_A, EXPLORER_B, ADMIN], DEMO_SLUG],
   );
 
   if (createdVisitIds.length > 0) {
@@ -121,6 +129,25 @@ async function openBridge(page: Page) {
 }
 
 const wantButton = (page: Page) => page.getByRole("button", { name: "Chcę zobaczyć", exact: true });
+
+// Confirms the visit on the open place page and records its id for the cleanup.
+async function confirmVisit(page: Page) {
+  const request = page.waitForRequest(
+    (candidate) => candidate.method() === "POST" && candidate.url().includes("/visits"),
+  );
+
+  await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
+  createdVisitIds.push(((await request).postDataJSON() as { clientVisitId: string }).clientVisitId);
+  await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
+}
+
+// The number in the title of a part of the list equals the number of its tiles (also hidden ones).
+async function expectCountMatchesTiles(title: Locator, part: Locator) {
+  await expect(title).toHaveText(/\(\d+\)$/);
+  const count = Number(/\((\d+)\)$/.exec((await title.textContent()) ?? "")?.[1]);
+
+  await expect(part.locator("li")).toHaveCount(count);
+}
 
 test.describe("the want-to-see list", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
@@ -235,9 +262,7 @@ test.describe("the want-to-see list", () => {
     await expect(a.getByRole("link", { name: /Most Tczewski/ })).toHaveCount(0);
   });
 
-  test("after a visit the place can still be removed from the list, and the list marks it (W1)", async ({
-    browser,
-  }) => {
+  test("after a visit the place can still be removed from the list (W1)", async ({ browser }) => {
     // Sign-in, a visit, a reload and an accessibility check: it ran 30.5 s on a loaded machine.
     test.setTimeout(90_000);
     const page = await signedInPage(browser, EXPLORER_A, BRIDGE);
@@ -245,16 +270,7 @@ test.describe("the want-to-see list", () => {
     await openBridge(page);
     await wantButton(page).click();
     await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
-
-    const request = page.waitForRequest(
-      (candidate) => candidate.method() === "POST" && candidate.url().includes("/visits"),
-    );
-
-    await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
-    createdVisitIds.push(
-      ((await request).postDataJSON() as { clientVisitId: string }).clientVisitId,
-    );
-    await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
+    await confirmVisit(page);
 
     // The page of the visited place still offers the removal.
     await page.reload();
@@ -262,6 +278,24 @@ test.describe("the want-to-see list", () => {
     await expect(page.getByText(/^Odwiedzone · /)).toBeVisible();
     await expect(page.getByRole("button", { name: "Potwierdzam wizytę" })).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
+
+    await page.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" }).click();
+    await expect(page.getByText("Usunięto z listy „Chcę zobaczyć”.")).toBeVisible();
+    await page.goto("/my/want-to-see");
+    await expect(page.getByRole("heading", { level: 1, name: "Chcę zobaczyć" })).toBeVisible();
+    // A plain locator: it also sees a link hidden in the collapsed part.
+    await expect(page.getByRole("main").locator("a", { hasText: "Most Tczewski" })).toHaveCount(0);
+  });
+
+  test("visited places are in a collapsed part of the list", async ({ browser }) => {
+    test.setTimeout(90_000);
+    // The administrator's list is written by no other spec, so it can be left without plans.
+    const page = await signedInPage(browser, ADMIN, BRIDGE);
+
+    await openBridge(page);
+    await wantButton(page).click();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
+    await confirmVisit(page);
 
     // A second place, not visited, stays a plan.
     await page.goto(`/collections/${DEMO_SLUG}`);
@@ -278,12 +312,18 @@ test.describe("the want-to-see list", () => {
     const main = page.getByRole("main");
     const bridge = page.getByRole("link", { name: /Most Tczewski/ });
     const castle = page.getByRole("link", { name: /Zamek w Gniewie/ });
-    const summary = main.locator("summary", { hasText: "Już odwiedzone (1)" });
+    const summary = main.locator("summary", { hasText: "Już odwiedzone (" });
     const details = main.locator("details");
+    const plans = main.getByRole("region", { name: /^Zapisane miejsca \(\d+\)$/ });
+    const visitedPart = main.getByRole("region", { name: /^Już odwiedzone \(\d+\)$/ });
 
-    await expect(main.getByRole("heading", { name: "Zapisane miejsca (1)" })).toBeVisible();
+    await expectCountMatchesTiles(plans.getByRole("heading", { level: 2 }), plans);
+    await expectCountMatchesTiles(summary, visitedPart);
     await expect(castle).toBeVisible();
-    await expect(summary).toHaveText("Już odwiedzone (1)");
+    await expect(plans.locator("a", { hasText: "Zamek w Gniewie" })).toHaveCount(1);
+    await expect(plans.locator("a", { hasText: "Most Tczewski" })).toHaveCount(0);
+    await expect(visitedPart.locator("a", { hasText: "Most Tczewski" })).toHaveCount(1);
+    await expect(visitedPart.locator("a", { hasText: "Zamek w Gniewie" })).toHaveCount(0);
     await expect(details).not.toHaveAttribute("open", "");
     await expect(bridge).toBeHidden();
     expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -307,6 +347,7 @@ test.describe("the want-to-see list", () => {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       ),
     ).toBeLessThanOrEqual(0);
+    expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
     // The state is not remembered.
     await page.reload();

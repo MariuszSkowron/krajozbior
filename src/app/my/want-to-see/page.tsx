@@ -92,10 +92,12 @@ export default async function WantToSeePage() {
         </section>
       )}
       {visited.length === 0 ? null : (
-        <details className={styles.visited}>
-          <summary>{`Już odwiedzone (${visited.length})`}</summary>
-          {tiles(visited)}
-        </details>
+        <section aria-labelledby="odwiedzone">
+          <details className={styles.visited}>
+            <summary id="odwiedzone">{`Już odwiedzone (${visited.length})`}</summary>
+            {tiles(visited)}
+          </details>
+        </section>
       )}
     </div>
   );

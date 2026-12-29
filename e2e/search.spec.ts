@@ -243,6 +243,18 @@ test.describe("search", () => {
     await expect(
       main.getByRole("link", { name: /Szukaj w całej Polsce|Zobacz wszystkie kolekcje/ }),
     ).toHaveText(["Szukaj w całej Polsce", "Zobacz wszystkie kolekcje"]);
+    // Touch targets of at least 44 px, also on the narrowest phone.
+    const viewport = page.viewportSize()!;
+
+    for (const width of [viewport.width, 320]) {
+      await page.setViewportSize({ width, height: viewport.height });
+      for (const name of ["Szukaj w całej Polsce", "Zobacz wszystkie kolekcje"]) {
+        const box = await main.getByRole("link", { name }).boundingBox();
+
+        expect(box!.height, `${name}, ${width} px`).toBeGreaterThanOrEqual(44);
+      }
+    }
+    await page.setViewportSize(viewport);
     await main.getByRole("link", { name: "Szukaj w całej Polsce" }).click();
     await expect(
       main.getByText("Nie mamy jeszcze takiego miejsca ani kolekcji.", { exact: true }),
