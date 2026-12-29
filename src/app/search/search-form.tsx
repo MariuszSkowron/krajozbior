@@ -7,7 +7,7 @@ import styles from "./search.module.css";
 
 // Wyszukiwarka jako zwykły formularz GET (D-E12-4): z JavaScriptem nawigacja po stronie klienta,
 // bez niego zwykłe przejście na `/search?q=…`. Pole ma widoczną etykietę; formularz to obszar
-// wyszukiwania (`role="search"`). Strona główna pokazuje samo pole, `/search` także województwo.
+// wyszukiwania (`role="search"`). Strona główna i `/search` mają też wybór województwa.
 export function SearchForm({
   id,
   phrase = "",
@@ -28,7 +28,7 @@ export function SearchForm({
       action="/search"
       role="search"
       aria-label="Wyszukiwarka miejsc i kolekcji"
-      className={outlineButton && !withRegion ? `${styles.form} ${styles.inline}` : styles.form}
+      className={outlineButton ? `${styles.form} ${styles.inline}` : styles.form}
     >
       <div className={styles.field}>
         <label htmlFor={`${id}-q`}>Szukaj miejsc i kolekcji</label>

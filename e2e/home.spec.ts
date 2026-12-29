@@ -5,6 +5,7 @@ import { Client } from "pg";
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
 import { jsonLdBlocks } from "../tests/support/e2e-json-ld";
+import { waitForEntrance } from "./scroll-support";
 
 // E12-1: the home page of a guest and of a signed-in explorer. The sign-out messages and
 // the phone layout need no database. The rest needs a migrated, seeded database like the
@@ -86,6 +87,43 @@ async function expectEveryLinkWorks(page: Page) {
 
     expect(response.status(), `GET ${target}`).toBe(200);
   }
+}
+
+// The search form on a phone, with normal and doubled text: nothing sticks out of the screen and
+// every field and the button stay at least 44 px high.
+async function expectSearchFormFits(page: Page) {
+  const viewport = page.viewportSize()!;
+
+  for (const width of [320, 390]) {
+    for (const fontSize of ["100%", "200%"]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.reload();
+      await waitForHydration(page);
+      await page.addStyleTag({ content: `html { font-size: ${fontSize}; }` });
+      await waitForEntrance(page);
+
+      const where = `${width} px, text ${fontSize}`;
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      const search = page.getByRole("main").getByRole("search");
+
+      expect(overflow, where).toBeLessThanOrEqual(0);
+      for (const control of [
+        search.getByRole("searchbox"),
+        search.getByRole("combobox", { name: "Województwo" }),
+        search.getByRole("button", { name: "Szukaj" }),
+      ]) {
+        const box = (await control.boundingBox())!;
+
+        expect(box.height, where).toBeGreaterThanOrEqual(44);
+        expect(box.x, where).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, where).toBeLessThanOrEqual(width);
+      }
+    }
+  }
+
+  await page.setViewportSize(viewport);
 }
 
 async function signedInPage(browser: Browser, email: string): Promise<Page> {
@@ -211,6 +249,9 @@ test.describe("home page with the catalog", () => {
 
     await expectEveryLinkWorks(page);
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
+    await expectSearchFormFits(page);
+    await page.setViewportSize({ width: 320, height: 844 });
+    await inBothThemes(page, () => expectNoAccessibilityViolations(page));
   });
 
   test("an explorer sees the album: the saved collection first with 1/3, the visit from the past, 1 discovered place; explorer B sees none of it", async ({
@@ -276,6 +317,7 @@ test.describe("home page with the catalog", () => {
 
     await expectEveryLinkWorks(a);
     await inBothThemes(a, () => expectNoAccessibilityViolations(a));
+    await expectSearchFormFits(a);
 
     // Explorer B has nothing of A's: the start of a new explorer, no album of zeros.
     await b.goto("/");
@@ -285,6 +327,7 @@ test.describe("home page with the catalog", () => {
     await expect(b.getByText("Pierwsza wizyta jeszcze przed Tobą")).toBeVisible();
     await expect(b.getByRole("region", { name: "Twój album" })).toHaveCount(0);
     await expect(b.getByRole("link", { name: /Mosty i zamki/ }).first()).not.toContainText("1/3");
+    await expectSearchFormFits(b);
 
     await a.context().close();
     await b.context().close();

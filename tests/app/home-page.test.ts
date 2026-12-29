@@ -182,6 +182,16 @@ const album = {
   ],
 };
 
+// The album of an explorer who has not visited or saved anything yet.
+function newAlbum() {
+  return {
+    ...album,
+    summary: { discoveredPlaces: 0, regions: 0, savedCollections: 0 },
+    favorites: [],
+    recentVisits: [],
+  };
+}
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
@@ -412,9 +422,24 @@ describe("home page of a guest", () => {
     expect(html).toMatch(
       /<input [^>]*type="search"[^>]*name="q"|<input [^>]*name="q"[^>]*type="search"/,
     );
-    expect(html).not.toContain("<select");
     expect(html).toMatch(/<a [^>]*href="\/search"[^>]*>Wszystkie kolekcje<\/a>/);
     expect(mocks.getHomeAlbum).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a guest", null, album],
+    ["a new explorer", { id, role: "user" }, newAlbum()],
+    ["an explorer with an album", { id, role: "user" }, album],
+  ])("offers the voivodeship next to the phrase to %s", async (_, actor, value) => {
+    mocks.getActor.mockResolvedValue(actor);
+    mocks.getHomeAlbum.mockResolvedValue({ status: "ok", value });
+    const html = await render();
+
+    expect(html.match(/role="search"/g)).toHaveLength(1);
+    expect(html).toMatch(/<label [^>]*for="home-search-region"[^>]*>Województwo<\/label>/);
+    expect(html).toMatch(/<select (?=[^>]*id="home-search-region")(?=[^>]*name="region")/);
+    // No choice is preselected: the search covers the whole country.
+    expect(html).toMatch(/<option value="" selected="">Wszystkie województwa<\/option>/);
   });
 
   it("shows the fixed banner photo with the place as a link and the full credit", async () => {

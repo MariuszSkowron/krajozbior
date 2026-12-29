@@ -14,28 +14,24 @@
   gap: var(--space-xs);
 }
 
-/* Strona główna (R3): pole i przycisk „Szukaj” w jednym wierszu także na telefonie, etykieta nad
-   nimi w całej szerokości. Dotyczy formularza bez województwa. */
+/* Strona główna: pole frazy, a pod nim województwo i przycisk „Szukaj” w jednym wierszu (telefon,
+   wąska kolumna obok powitania). Gdzie jest miejsce, wszystko stoi w jednym wierszu; gdy brakuje
+   go na listę (320 px, powiększony tekst), przycisk schodzi pod nią. */
 .inline {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--space-xs) var(--space-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
 }
 
 .inline .field {
-  display: contents;
+  flex: 1 1 14rem;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
-.inline .field label {
-  grid-column: 1 / -1;
-}
-
-.inline .field input {
-  grid-column: 1;
-}
-
-.inline button {
-  grid-column: 2;
+.inline .field:first-of-type {
+  flex: 2 1 18rem;
 }
 
 .field label {

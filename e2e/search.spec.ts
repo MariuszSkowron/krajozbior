@@ -371,6 +371,40 @@ test.describe("search", () => {
     await plain.close();
   });
 
+  for (const javaScriptEnabled of [true, false]) {
+    test(`the voivodeship of the home page works alone and with a phrase, JavaScript ${javaScriptEnabled ? "on" : "off"}`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({ javaScriptEnabled });
+      const page = await context.newPage();
+      const search = async (phrase: string, region: string) => {
+        await page.goto("/");
+        if (javaScriptEnabled) {
+          await waitForHydration(page);
+        }
+        await page.getByRole("searchbox", { name: "Szukaj miejsc i kolekcji" }).fill(phrase);
+        await page.getByRole("combobox", { name: "Województwo" }).selectOption(region);
+        await page.getByRole("button", { name: "Szukaj" }).click();
+        await expect(page).toHaveURL(new RegExp(`/search\\?q=${phrase}&region=${region}$`));
+      };
+
+      await search("", "lodzkie");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kolekcje: łódzkie");
+      await expect(page.getByRole("link", { name: /Łódź włókniarzy/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Żuławy/ })).toHaveCount(0);
+
+      await search("lodz", "lodzkie");
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("dla „lodz”");
+      await expect(page.getByRole("link", { name: /Łódź włókniarzy/ })).toBeVisible();
+
+      await search("lodz", "pomorskie");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "Nic nie znaleziono dla „lodz”",
+      );
+      await context.close();
+    });
+  }
+
   test("fits a phone and has no accessibility violations in both themes", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
 
