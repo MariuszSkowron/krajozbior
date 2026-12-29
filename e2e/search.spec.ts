@@ -413,6 +413,30 @@ test.describe("search", () => {
     await expect(field).toHaveValue("qqqzzzqqq");
   });
 
+  test("Back clears the field also after a phrase typed with a space at the end", async ({
+    page,
+  }) => {
+    await page.goto("/search");
+    await waitForHydration(page);
+
+    const field = page.getByRole("main").getByRole("searchbox", {
+      name: "Szukaj miejsc i kolekcji",
+    });
+
+    await field.fill("qqqzzzqqq ");
+    await field.press("Enter");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Nic nie znaleziono dla „qqqzzzqqq”",
+    );
+    // The typed text stays as it was: a second word may be on its way.
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("qqqzzzqqq ");
+
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1, name: "Wszystkie kolekcje" })).toBeVisible();
+    await expect(field).toHaveValue("");
+  });
+
   test("fits a phone and has no accessibility violations in both themes", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
 

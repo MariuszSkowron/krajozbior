@@ -11,7 +11,7 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
-import { waitForEntrance } from "./scroll-support";
+import { waitForEntrance, waitForImages } from "./scroll-support";
 
 // E2-S5, PR8: the "Chcę zobaczyć" list. The button on the place page, the list
 // at /my/want-to-see with the date of saving, and the privacy of the list
@@ -152,6 +152,22 @@ async function confirmVisit(page: Page) {
   await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
   createdVisitIds.push(((await request).postDataJSON() as { clientVisitId: string }).clientVisitId);
   await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
+}
+
+// The scroll position once it has stopped changing (the same in five readings, 100 ms apart).
+async function settledScrollY(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    let previous = window.scrollY;
+    let same = 0;
+
+    for (let reading = 0; reading < 50 && same < 5; reading += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      same = window.scrollY === previous ? same + 1 : 0;
+      previous = window.scrollY;
+    }
+
+    return previous;
+  });
 }
 
 // The number in the title of a part of the list equals the number of its tiles (also hidden ones).
@@ -425,6 +441,41 @@ test.describe("the want-to-see list", () => {
     await page.goBack();
     await expect(title).toBeVisible();
     await expect(main.locator("a", { hasText: "Most Tczewski" })).toHaveCount(0);
+  });
+
+  test("on a phone Back after saving returns to the same spot of the collection", async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    const page = await signedInPage(browser, EXPLORER_A);
+
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.goto(`/collections/${DEMO_SLUG}`);
+    await waitForHydration(page);
+
+    // The last place of the collection: the list is scrolled far down.
+    const link = page.getByRole("main").locator('a[href*="/places/"]').last();
+
+    await link.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await waitForEntrance(page);
+    await waitForImages(page);
+    const before = await settledScrollY(page);
+
+    expect(before).toBeGreaterThan(300);
+    await link.click();
+    await waitForHydration(page);
+    await wantButton(page).click();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/collections/${DEMO_SLUG}$`));
+    await expect(link).toBeAttached();
+    await waitForHydration(page);
+    await waitForEntrance(page);
+    await waitForImages(page);
+    const after = await settledScrollY(page);
+
+    expect(Math.abs(after - before), `before ${before}, after ${after}`).toBeLessThanOrEqual(50);
   });
 
   test("under the message 'out of range' the place can be put on the list (R-02)", async ({

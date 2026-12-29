@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 
-import { SEARCH_MAX_LENGTH } from "@/features/catalog/domain/search";
+import { cleanSearchPhrase, SEARCH_MAX_LENGTH } from "@/features/catalog/domain/search";
 
 // Pole frazy wyszukiwarki. Po przejściu odnośnikiem React zostawia w nim to, co ktoś wcześniej
 // wpisał, więc nową frazę z adresu wpisujemy sami. Bez `key` na polu: po Enterze gubiłoby fokus.
@@ -21,8 +21,12 @@ export function PhraseInput({ id, phrase }: Readonly<{ id: string; phrase: strin
       return;
     }
 
-    // Ktoś właśnie pisze: pole ma fokus i tekst inny niż fraza z poprzedniego adresu.
-    if (field === document.activeElement && field.value !== previous) {
+    // Ktoś właśnie pisze: pole ma fokus i tekst inny niż fraza z poprzedniego adresu. Spacje nie
+    // liczą się jak w adresie: klawiatura telefonu potrafi dopisać jedną po podpowiedzi.
+    if (
+      field === document.activeElement &&
+      cleanSearchPhrase(field.value) !== cleanSearchPhrase(previous)
+    ) {
       return;
     }
 

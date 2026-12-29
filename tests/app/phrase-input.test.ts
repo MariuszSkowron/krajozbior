@@ -74,6 +74,24 @@ describe("PhraseInput", () => {
     expect(field.value).toBe("");
   });
 
+  it("ignores extra spaces of the typed phrase, as the address does", () => {
+    for (const typed of ["zamek ", " zamek  w Gniewie"]) {
+      store.refs = [];
+      open("");
+      page.activeElement = field;
+      field.value = typed;
+      const phrase = typed.trim().replace("  ", " ");
+
+      // Enter: the field keeps what was typed, a second word may be on its way.
+      show(phrase);
+      expect(field.value).toBe(typed);
+
+      // Back: the field follows the address although it has the focus.
+      show("");
+      expect(field.value).toBe("");
+    }
+  });
+
   it("leaves the field alone while the phrase stays the same", () => {
     open("zamek");
     field.value = "zamek w Gni";

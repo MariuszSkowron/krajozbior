@@ -592,6 +592,20 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     expect(flat(false)).toBe(true);
   });
 
+  it("keeps the button when the list cannot be read again after a change", () => {
+    const flat = (wanted: boolean | null) => {
+      store.cursor = 0;
+      store.refCursor = 0;
+
+      return flatten(VisitConfirmation({ placeId: "p1", initialWanted: wanted })).some(
+        (node) => (node.type as { name?: string })?.name === "WantToSeeButton",
+      );
+    };
+
+    expect(flat(false)).toBe(true);
+    expect(flat(null)).toBe(true);
+  });
+
   it("drops an old refusal of the location when a visit from the past appears", () => {
     store.values = [{ kind: "problem", problem: "denied" }, null];
 
