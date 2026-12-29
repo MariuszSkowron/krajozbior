@@ -498,13 +498,22 @@ kz_write_healthchecks_env() {
 KZ_MEDIA_DIR="/var/lib/krajozbior/media"
 KZ_MEDIA_STATE_DIR="/var/lib/krajozbior/backup-state"
 KZ_MEDIA_SNAR="$KZ_MEDIA_STATE_DIR/media.snar"
-# Smallest encrypted archive accepted: an age header alone is about 200 bytes, an empty tar
-# archive of a directory is already several hundred bytes more.
+# Smallest encrypted archive accepted: it only catches an empty stream (an age header alone is about
+# 200 bytes). The archive of an empty volume has 10 KB; kz_media_archive counts the files instead.
 : "${KZ_MIN_MEDIA_BYTES:=300}"
+# Every one-off container: no network, no log, no privileges, only its volumes can be written, and
+# never an image from a public registry.
+KZ_MEDIA_LIMITS=(--rm --network none --log-driver none -u node --read-only --cap-drop ALL
+  --security-opt no-new-privileges --memory 512m --pull never)
+
+kz_media_image() { printf '%s:%s' "${KZ_IMAGE_REPOS%% *}" "$(kz_state_get current-tag)"; }
 
 kz_media_volume_exists() {
   docker volume inspect "$KZ_MEDIA_VOLUME" >/dev/null 2>&1 </dev/null
 }
+
+# The volume was seen here before (kz_media_mark), so its absence is a loss, not a fresh server.
+kz_media_volume_known() { [ -f "$KZ_STATE/media-volume-since" ]; }
 
 # First deployment or backup that sees the volume writes the marker; the health report raises
 # the "no archive" alarm only a day later. Never overwritten, never fails.
@@ -529,17 +538,18 @@ kz_media_mark() {
 # killed; without it a stuck one would keep the timer busy and stop the next database backups.
 # tar ends with 1 only when a file changed, shrank or disappeared while it was read (an upload at
 # night). That archive is good: the file has a newer time than the saved state, so the next archive
-# has it again. Everything above 1 is an error. No file names in the journal for these cases.
+# has it again. Everything above 1 is an error (kz_media_archive tries once more after 2). No file
+# names in the journal for the cases with 1.
+# The folder tmp/ (files of an upload in progress, not processed yet) is left out everywhere: in the
+# archives, in the size and in the count.
 kz_media_sh() {
-  local image
-  image="${KZ_IMAGE_REPOS%% *}:$(kz_state_get current-tag)"
-  MSYS2_ARG_CONV_EXCL='*' docker run --rm --network none --log-driver none -u node \
+  MSYS2_ARG_CONV_EXCL='*' docker run "${KZ_MEDIA_LIMITS[@]}" \
     -v "$KZ_MEDIA_VOLUME:$KZ_MEDIA_DIR:ro" -v "$KZ_MEDIA_STATE_VOLUME:$KZ_MEDIA_STATE_DIR" \
-    --entrypoint timeout "$image" -k 10 "$KZ_MEDIA_TIMEOUT" sh -c '
+    --entrypoint timeout "$(kz_media_image)" -k 10 "$KZ_MEDIA_TIMEOUT" sh -c '
       pack() {
         status=0
-        tar --warning=no-file-changed --warning=no-file-removed --warning=no-file-shrank "$@" \
-          -cf - . || status=$?
+        tar --warning=no-file-changed --warning=no-file-removed --warning=no-file-shrank \
+          --anchored --exclude=./tmp "$@" -cf - . || status=$?
         [ "$status" = 1 ] || return "$status"
         echo "[krajozbior] plik zdjecia zmienil sie w trakcie odczytu (to nie blad)" >&2
       }
@@ -549,8 +559,8 @@ kz_media_sh() {
         full) rm -f "$2"; pack --no-check-device --listed-incremental="$2" -C "$3" ;;
         incr) pack --no-check-device --listed-incremental="$2" -C "$3" ;;
         stream) pack -C "$3" ;;
-        count) find "$3" -type f | wc -l ;;
-        size) du -sb "$3" | cut -f1 ;;
+        count) find "$3" -path "$3/tmp" -prune -o -type f -print | wc -l ;;
+        size) cd "$3" && du -sb --exclude=./tmp . | cut -f1 ;;
         *) exit 2 ;;
       esac' sh "$1" "$KZ_MEDIA_SNAR" "$KZ_MEDIA_DIR" </dev/null
 }
@@ -582,15 +592,17 @@ kz_media_latest_chain() {
 }
 
 # Rotation removes whole chains: at most KZ_MEDIA_KEEP_CHAINS chains, and a chain whose full
-# archive is older than KZ_MEDIA_MAX_DAYS days disappears completely (privacy policy pt 9).
-# Incremental archives without a full archive before them are useless and removed.
+# archive is older than KZ_MEDIA_MAX_DAYS days disappears completely (privacy policy pt 9; it runs
+# once a day, so a file lives about a day longer). Incremental archives without a full archive
+# before them are useless and removed. A file that cannot be deleted does not stop the others, but
+# the result is 1.
 kz_media_rotate() {
-  local file cutoff chain_file chain_count index current=""
+  local file cutoff chain_file chain_count index current="" status=0
   local -a chains=() fulls=()
   cutoff="$(date -u -d "-$KZ_MEDIA_MAX_DAYS days" +%Y%m%d-%H%M%S)" || return 1
-  # An unfinished file of an interrupted archive; a day is much longer than KZ_MEDIA_TIMEOUT.
+  # An unfinished file of an interrupted archive; a day is much longer than one archive can take.
   [ ! -d "$KZ_BACKUPS" ] ||
-    find "$KZ_BACKUPS" -maxdepth 1 -type f -name 'krajozbior-media-*.tar.age.part' -mmin +1440 -delete || return 1
+    find "$KZ_BACKUPS" -maxdepth 1 -type f -name 'krajozbior-media-*.tar.age.part' -mmin +1440 -delete || status=1
   while IFS= read -r file; do
     case "$file" in
       *-full.tar.age)
@@ -599,7 +611,7 @@ kz_media_rotate() {
         fulls+=("$(kz_media_stamp "$file")")
         ;;
       *)
-        if [ -n "$current" ]; then current+=$'\n'"$file"; else rm -f "$file"; fi
+        if [ -n "$current" ]; then current+=$'\n'"$file"; else rm -f "$file" || status=1; fi
         ;;
     esac
   done < <(kz_list_media_archives)
@@ -607,10 +619,11 @@ kz_media_rotate() {
   chain_count="${#chains[@]}"
   for index in "${!chains[@]}"; do
     if [ "$index" -lt "$((chain_count - KZ_MEDIA_KEEP_CHAINS))" ] || [[ "${fulls[$index]}" < "$cutoff" ]]; then
-      while IFS= read -r chain_file; do rm -f "$chain_file"; done <<<"${chains[$index]}"
+      while IFS= read -r chain_file; do rm -f "$chain_file" || status=1; done <<<"${chains[$index]}"
     fi
   done
-  return 0
+  [ "$status" = 0 ] || kz_step "nie udalo sie usunac starego archiwum zdjec"
+  return "$status"
 }
 
 # Any archive failure: the incremental state and the chain marker go, so the next night starts a
@@ -625,17 +638,49 @@ kz_free_bytes() {
   df -B1 --output=avail "$1" 2>/dev/null | tail -n 1 | tr -dc '0-9'
 }
 
+# The same for the size of the whole file system.
+kz_disk_bytes() {
+  df -B1 --output=size "$1" 2>/dev/null | tail -n 1 | tr -dc '0-9'
+}
+
+# Room for `size` more bytes (and a fifth more) with 15% of the disk left: the database lives on the
+# same disk and stops without space. kz_media_space_ok <directory> <size>.
+kz_media_space_ok() {
+  local free total need
+  free="$(kz_free_bytes "$1")"
+  total="$(kz_disk_bytes "$1")"
+  need=$(($2 + $2 / 5 + ${total:-0} / 100 * 15))
+  if [ -z "$free" ] || [ -z "$total" ] || [ "$free" -lt "$need" ]; then
+    kz_step "ALARM: za malo miejsca na pliki zdjec (wolne=${free:-?} B, potrzeba=$need B razem z rezerwa dla bazy)"
+    return 1
+  fi
+}
+
 # Archive of the media volume after a good database dump. kind = daily | weekly: weekly asks for
 # a full archive (Sunday); a full one is also made when there is no state file, no full archive
-# on disk or no matching media-chain-head marker; before a full one the free space is checked. No
-# volume = skipped (status 0). Any failure removes the state file, so the next night starts a new
-# chain (no gap in a chain), and returns 1 (backup.sh signals it; the dump stays).
+# on disk or no matching media-chain-head marker. Before every archive the free space is checked: an
+# incremental one can be as big as a full one, and the limit is the same, so the alarm comes back
+# every night until there is space. A volume that never was = skipped (status 0), one that is gone =
+# an error. A failed archive removes the state file, so the next night starts a new chain (no gap in
+# a chain). Returns 1 when something needs a look (backup.sh signals it with KZ_MEDIA_PROBLEM; the
+# dump stays), also when the archive was saved but old ones were not deleted or files are missing.
+KZ_MEDIA_PROBLEM=""
 kz_media_archive() {
-  local kind="${1:-daily}" mode=incr file stamp head first size free need
+  local kind="${1:-daily}" mode=incr file head first size files before attempt code old_left=0
+  KZ_MEDIA_PROBLEM="nieudana"
   # Rotation first, also when the archive below fails or is skipped night after night: nothing
-  # may outlive 30 days (privacy policy pt 9).
-  kz_media_rotate || true
-  kz_media_volume_exists || { kz_step "brak wolumenu zdjec; archiwum zdjec pominiete"; return 0; }
+  # may outlive the limit of days (privacy policy pt 9). After a good archive it runs again.
+  kz_media_rotate || old_left=1
+  if ! kz_media_volume_exists; then
+    if kz_media_volume_known; then
+      KZ_MEDIA_PROBLEM="nieudana, wolumen zdjec zniknal"
+      kz_step "ALARM: wolumen zdjec zniknal; archiwum zdjec nieudane"
+      return 1
+    fi
+    kz_step "brak wolumenu zdjec; archiwum zdjec pominiete"
+    KZ_MEDIA_PROBLEM="nie udalo sie usunac starych archiwow"
+    return "$old_left"
+  fi
   kz_media_mark
   if [ ! -s "$KZ_ROOT/backup.pub" ]; then
     kz_step "brak klucza publicznego kopii; archiwum zdjec nieudane"
@@ -654,26 +699,36 @@ kz_media_archive() {
   [ -n "$first" ] || mode=full
   [ -n "$head" ] && [ "$head" = "$(basename "${first:-none}")" ] || mode=full
   kz_media_sh state || mode=full
-  if [ "$mode" = "full" ]; then
-    size="$(kz_media_sh size | tr -dc '0-9')"
-    if [ -z "$size" ]; then
-      kz_step "archiwum zdjec nieudane (nie da sie odczytac rozmiaru wolumenu)"
-      return 1
-    fi
-    free="$(kz_free_bytes "$KZ_BACKUPS")"
-    need=$((size + size / 5))
-    if [ -z "$free" ] || [ "$free" -lt "$need" ]; then
-      kz_step "ALARM: za malo miejsca na pelne archiwum zdjec (wolne=${free:-?} B, potrzeba=$need B); archiwum pominiete, kopia bazy bez zmian"
-      return 1
-    fi
+  size="$(kz_media_sh size | tr -dc '0-9')"
+  if [ -z "$size" ]; then
+    kz_step "archiwum zdjec nieudane (nie da sie odczytac rozmiaru wolumenu)"
+    return 1
   fi
-  stamp="$(date -u +%Y%m%d-%H%M%S)"
-  file="$KZ_BACKUPS/krajozbior-media-$stamp-$mode.tar.age"
-  rm -f "$file.part"
+  if ! kz_media_space_ok "$KZ_BACKUPS" "$size"; then
+    KZ_MEDIA_PROBLEM="pominieta, za malo miejsca na dysku"
+    kz_step "archiwum zdjec pominiete, kopia bazy bez zmian"
+    # A full archive that was due stays due: the next night does not go back to the old chain.
+    [ "$mode" != "full" ] || rm -f "$KZ_STATE/media-chain-head"
+    return 1
+  fi
+  files="$(kz_media_sh count | tr -dc '0-9')"
+  before="$(kz_state_get media-file-count)"
   # No marker while the archive is being made: tar moves the state file on before the archive has
   # its final name, so an interrupted run (a restart of the server) must be followed by a full one.
   rm -f "$KZ_STATE/media-chain-head" || return 1
-  if ! (set -o pipefail && umask 077 && kz_media_sh "$mode" | age -R "$KZ_ROOT/backup.pub" -o "$file.part"); then
+  for attempt in 1 2; do
+    file="$KZ_BACKUPS/krajozbior-media-$(date -u +%Y%m%d-%H%M%S)-$mode.tar.age"
+    rm -f "$file.part"
+    code=0
+    (set -o pipefail && umask 077 && kz_media_sh "$mode" | age -R "$KZ_ROOT/backup.pub" -o "$file.part") || code=$?
+    [ "$code" = 2 ] && [ "$attempt" = 1 ] || break
+    # tar ends with 2 also when a whole directory (a deleted photo) disappears at the start, so one
+    # more attempt; a full one, because the first may have moved the state file on.
+    rm -f "$file.part"
+    mode=full
+    kz_step "odczyt zdjec przerwany; jedna ponowna proba (pelne archiwum)"
+  done
+  if [ "$code" != 0 ]; then
     rm -f "$file.part"
     kz_media_fail
     kz_step "archiwum zdjec nieudane (nastepne bedzie pelne)"
@@ -692,8 +747,24 @@ kz_media_archive() {
   fi
   [ "$mode" != "full" ] || head="$(basename "$file")"
   kz_state_set media-chain-head "$head" || { kz_media_fail; return 1; }
-  kz_media_rotate || return 1
   kz_step "archiwum zdjec zapisane: $(basename "$file") ($(du -h "$file" | cut -f1))"
+  # Fewer photos than expected do not stop the archive, they only raise the alarm: after about a
+  # month the rotation deletes the last chain that still has them. No numbers in the message.
+  KZ_MEDIA_PROBLEM=""
+  if [ -z "$files" ]; then
+    KZ_MEDIA_PROBLEM="zapisana, ale nie udalo sie policzyc plikow"
+  elif [ "$files" = 0 ]; then
+    KZ_MEDIA_PROBLEM="zapisana, ale nie ma w niej zadnego pliku"
+  elif [ "$((files * 2))" -le "${before:-0}" ]; then
+    KZ_MEDIA_PROBLEM="zapisana, ale ubyla co najmniej polowa plikow"
+  fi
+  [ -z "$files" ] || kz_state_set media-file-count "$files" || true
+  if ! kz_media_rotate; then
+    KZ_MEDIA_PROBLEM="${KZ_MEDIA_PROBLEM:-zapisana}; nie udalo sie usunac starych archiwow"
+  fi
+  [ -n "$KZ_MEDIA_PROBLEM" ] || return 0
+  kz_step "ALARM: kopia zdjec $KZ_MEDIA_PROBLEM"
+  return 1
 }
 
 # Number of regular files in a tar stream on standard input (directories end with a slash).
@@ -704,10 +775,15 @@ kz_tar_file_count() {
 
 # Weekly test (restore-test.sh): a fresh stream of the volume through age with the test key and
 # back, files counted in the volume and in the archive. Prints only the numbers; returns 1 on a
-# difference or any error. No volume = skipped. No file on disk.
+# difference or any error. A volume that never was = skipped, one that is gone = an error. No file on
+# disk.
 kz_media_restore_check() {
   local recipient="$1" identity="$2" expected after found low high
-  kz_media_volume_exists || { kz_step "brak wolumenu zdjec; test archiwum zdjec pominiety"; return 0; }
+  if ! kz_media_volume_exists; then
+    ! kz_media_volume_known || { kz_step "ALARM: wolumen zdjec zniknal; test archiwum zdjec nieudany"; return 1; }
+    kz_step "brak wolumenu zdjec; test archiwum zdjec pominiety"
+    return 0
+  fi
   [ -n "$(kz_state_get current-tag)" ] || { kz_step "brak zapisanej wersji obrazu; test archiwum zdjec nieudany"; return 1; }
   # The volume is counted before and after the stream: a write in between (an upload) moves the
   # count, so the archive may hold any number between the two, not only an exact match.

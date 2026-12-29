@@ -12,11 +12,20 @@ kind=daily
 [ "$(date -u +%u)" = "7" ] && kind=weekly
 
 # The media archive comes after a good dump, so it has every photo that the dump names, except
-# those deleted in between. Its failure signals `fail`; the dump stays.
-if kz_backup "$kind" && kz_media_archive "$kind"; then
+# those deleted in between. Its failure signals `fail`; the dump stays. Both use one signal, so its
+# text says which of the two failed.
+problem=""
+if ! kz_backup "$kind"; then
+  problem="kopia bazy: nieudana; kopia zdjec: pominieta"
+  # A failed dump must not stop the rotation of photo archives.
+  kz_media_rotate || problem+=", nie udalo sie usunac starych archiwow"
+elif ! kz_media_archive "$kind"; then
+  problem="kopia zdjec: $KZ_MEDIA_PROBLEM; kopia bazy: udana"
+fi
+
+if [ -z "$problem" ]; then
   kz_ping HC_BACKUP_URL
 else
-  kz_media_rotate || true # a failed dump must not stop the 30-day rotation of photo archives
-  kz_ping HC_BACKUP_URL fail
+  kz_ping HC_BACKUP_URL fail "$problem"
   exit 1
 fi
