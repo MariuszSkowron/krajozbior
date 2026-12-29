@@ -53,7 +53,9 @@
 #                     its --dry-run), before anything is asked of the database.
 #   -Mode potwierdz-ubytek  after an alarm about missing photos: the owner confirms that they were
 #                     deleted on purpose, so the next nightly copy of the photos is compared with their
-#                     present number. Deletes no copy. No vault, like zamknij.
+#                     present number. Deletes no copy. No vault, like zamknij. Two connections:
+#                     preview (how many files there were, are and are gone), the owner answers tak/nie,
+#                     then the confirmation of exactly the number shown.
 #
 # -Target showcase (default: server) is the agent's rehearsal on the local showcase: modes
 # initial, commit and aktualnosci only, without -SecretsDir and -RepoUrl. It hands over to
@@ -414,8 +416,7 @@ switch ($Mode) {
   'potwierdz-ubytek' {
     Write-Say 'Potwierdzenie ubytku zdjec: nastepna nocna kopia uzna obecna liczbe zdjec za prawidlowa.' 'Yellow'
     Write-Say '  To polecenie nie usuwa zadnej kopii. Po nastepnej dobrej kopii starsze, ze skasowanymi zdjeciami, znikna w zwyklym terminie.'
-    Write-Say '  Nie wiesz, dlaczego ubylo zdjec? Odpowiedz nie i napisz agentowi: ubytek zdjec.' 'Yellow'
-    if (-not (Read-YesNo 'Zdjecia usunieto celowo, a pozostale sa na miejscu')) { throw 'Ubytek nie jest potwierdzony. Nic nie zrobiono.' }
+    Write-Say '  Najpierw zobaczysz, ile plikow brakuje, a potem odpowiesz tak albo nie. Haslo wdrozeniowe wpiszesz drugi raz dopiero po odpowiedzi tak.'
   }
   'zdjecia' {
     # The command's own limits stay in force (default --limit, space check); nothing from the
@@ -479,8 +480,13 @@ function Invoke-RemoteConnection {
     if ($Mode -eq 'zamknij' -and $line -match 'bramka hasla Caddy wlaczona') { $script:gateWritten = $true }
     # KZ_BUSY in lib.sh: another command or a timer holds the lock.
     if ($line -match 'inne polecenie jeszcze trwa') { $script:serverBusy = $true }
+    if ($line -match 'inne polecenie jeszcze trwa: nocna kopia') { $script:backupBusy = $true }
     if ($Mode -eq 'klucz-brevo' -and $line -match 'to ten sam klucz') { $script:sameKey = $true }
     if ($Mode -eq 'potwierdz-ubytek' -and $line -match 'GOTOWE: ubytek zdjec potwierdzony') { $script:lossConfirmed = $true }
+    if ($Mode -eq 'potwierdz-ubytek') {
+      $preview = Get-LossPreview $safe
+      if ($preview) { $script:lossPreview = $preview }
+    }
     # KZ_WRONG_ACCEPTED in remote.sh.
     if ($Mode -eq 'wymien-hasla' -and $line -match 'baza przyjmuje zle haslo') { $script:wrongAccepted = $true }
     if ($Mode -eq 'aktualnosci') {
@@ -535,15 +541,29 @@ $gateWritten = $false
 $serverBusy = $false
 $sameKey = $false
 $wrongAccepted = $false
+$backupBusy = $false
 $lossConfirmed = $false
-if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty') {
+$lossPreview = $null
+if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty' -or $Mode -eq 'potwierdz-ubytek') {
   $flow = Invoke-ImportFlow {
     param($phase)
     $plain.KZ_IMPORT_PHASE = $phase
     Invoke-RemoteConnection
   } {
     Write-Say ''
-    if ($Mode -eq 'cofnij-karty') {
+    if ($Mode -eq 'potwierdz-ubytek') {
+      if (-not $script:lossPreview) {
+        # The server had nothing to confirm and said why.
+        $false
+      } else {
+        foreach ($text in $script:lossPreview.Lines) { Write-Say $text 'Yellow' }
+        Write-Say 'Na serwerze nic sie jeszcze nie zmienilo. Porownaj te liczby z tym, co usunieto celowo, i sprawdz na stronie, czy pozostale zdjecia sa na miejscu.'
+        Write-Say 'Nie masz pewnosci? Odpowiedz nie i napisz agentowi: ubytek zdjec.' 'Yellow'
+        # The server confirms only this number and refuses when it has changed.
+        $plain.KZ_LOSS_FILES = [string]$script:lossPreview.Files
+        Read-YesNo 'Czy na serwerze sa wszystkie zdjecia, ktore powinny byc'
+      }
+    } elseif ($Mode -eq 'cofnij-karty') {
       if ($script:cardsCount -lt 0) {
         # The running version printed no number: never delete blind.
         Write-Say 'Podglad nie pokazal liczby kart, wiec nic nie cofamy. Konczymy bez zmian.' 'Yellow'
@@ -582,7 +602,7 @@ if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty')
   }
   $code = $flow.Code
   $importResult = $flow.Result
-  if ($importResult -eq 'declined') {
+  if ($importResult -eq 'declined' -and $Mode -ne 'potwierdz-ubytek') {
     Write-Report 'wgranie: odpowiedz nie - nic nie wgrano, pliku nie ma na serwerze' | Out-Null
   }
 } else {
@@ -605,14 +625,19 @@ if ($Mode -eq 'zamknij' -or $Mode -eq 'klucz-brevo' -or $Mode -eq 'wymien-hasla'
   Write-Report 'wynik: NIC NIE COFNIETO (bez zapisu)' | Out-Null
   Write-Say ''
   Write-Say 'Nic nie cofnieto. Karty zostaly bez zmian, a w dzienniku operacji nie ma wpisu.' 'Green'
-} elseif ($code -eq 0 -and $importResult -eq 'declined') {
-  Write-Report "wynik: NIC NIE WGRANO (odpowiedz nie)" | Out-Null
+} elseif ($code -eq 0 -and $importResult -eq 'declined' -and $Mode -eq 'potwierdz-ubytek' -and $lossPreview) {
+  Write-Report 'wynik: UBYTEK NIEPOTWIERDZONY (odpowiedz nie): nic sie nie zmienilo' | Out-Null
   Write-Say ''
-  Write-Say 'Nic nie wgrano. Pliku nie ma na serwerze.' 'Green'
+  Write-Say 'Ubytek nie jest potwierdzony. Nic sie nie zmienilo: alarm trwa, a ostatnia dobra kopia zdjec zostaje.' 'Green'
+  Write-Say 'Nie wiesz, dlaczego brakuje zdjec? Napisz agentowi: ubytek zdjec.'
 } elseif ($code -eq 0 -and $Mode -eq 'potwierdz-ubytek' -and -not $lossConfirmed) {
   Write-Report 'wynik: NIC DO POTWIERDZENIA (kod 0): nic sie nie zmienilo' | Out-Null
   Write-Say ''
   Write-Say 'Nie bylo czego potwierdzac (powod wyzej). Nic sie nie zmienilo.' 'Green'
+} elseif ($code -eq 0 -and $importResult -eq 'declined') {
+  Write-Report "wynik: NIC NIE WGRANO (odpowiedz nie)" | Out-Null
+  Write-Say ''
+  Write-Say 'Nic nie wgrano. Pliku nie ma na serwerze.' 'Green'
 } elseif ($code -eq 0) {
   Write-Report "wynik: GOTOWE (kod 0)" | Out-Null
   Write-Say ''
@@ -655,7 +680,7 @@ if ($Mode -eq 'zamknij' -or $Mode -eq 'klucz-brevo' -or $Mode -eq 'wymien-hasla'
   $newsRefusal = ($Mode -eq 'aktualnosci') -and (Test-NewsRefusalResult $code $script:newsOutcome)
   if ($serverBusy -and $code -eq 5) {
     Write-Report 'wynik: ZAJETE (kod 5): inne polecenie jeszcze trwa, nic sie nie zmienilo' | Out-Null
-    foreach ($text in $BusyLines) { Write-Say $text 'Yellow' }
+    foreach ($text in $(if ($backupBusy) { $BackupBusyLines } else { $BusyLines })) { Write-Say $text 'Yellow' }
   } elseif ($newsRefusal -and $code -eq 2) {
     Write-Report 'wynik: PLIK ODRZUCONY (kod 2): nic sie nie zmienilo' | Out-Null
     Write-Say 'PLIK ODRZUCONY (kod 2): w pliku sa bledy (numery linii sa wyzej). Na serwerze nic sie nie zmienilo.' 'Yellow'
@@ -684,6 +709,10 @@ if ($Mode -eq 'zamknij' -or $Mode -eq 'klucz-brevo' -or $Mode -eq 'wymien-hasla'
     Write-Report 'wynik: ODMOWA (kod 3): nic sie nie zmienilo' | Out-Null
     Write-Say 'ODMOWA (kod 3): na serwerze nie ma zadnego zdjecia, a pustego miejsca na zdjecia nie da sie potwierdzic. Nic sie nie zmienilo.' 'Yellow'
     Write-Say 'Ostatnia dobra kopia zdjec zostaje. Napisz agentowi: brak zdjec.' 'Yellow'
+  } elseif ($Mode -eq 'potwierdz-ubytek' -and $code -eq 4) {
+    Write-Report 'wynik: LICZBA PLIKOW ZMIENILA SIE (kod 4): nic sie nie zmienilo' | Out-Null
+    Write-Say 'NIEPOTWIERDZONE (kod 4): od podgladu zmienila sie liczba plikow zdjec (liczby wyzej), a potwierdzasz tylko te, ktora widzisz. Nic sie nie zmienilo.' 'Yellow'
+    Write-Say 'Uruchom to samo polecenie jeszcze raz i sprawdz nowe liczby. Zdjec ubywa, a nikt ich nie usuwa? Napisz agentowi: ubytek zdjec.' 'Yellow'
   } elseif ($Mode -eq 'zdjecia' -and $code -eq 3) {
     Write-Report 'wynik: ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa' | Out-Null
     Write-Say 'ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa. Poczekaj 10 minut i uruchom ponownie; to nie awaria.' 'Yellow'

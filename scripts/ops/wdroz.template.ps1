@@ -29,7 +29,8 @@
 #       the script asks for the event id, the window and the reason (none of them is an argument
 #       of this command), shows the number of cards and takes them back only after "tak"
 #   ... wdroz.ps1 -PotwierdzUbytekZdjec   after an alarm about missing photos that were deleted on
-#       purpose: the next nightly copy counts as a good one again (deletes no copy)
+#       purpose: shows how many files are gone and only after "tak" the next nightly copy counts as
+#       a good one again (deletes no copy)
 # Without -Commit the newest origin/main is used.
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
 # [CmdletBinding()]: an unknown switch is an error, never silently ignored (without it the

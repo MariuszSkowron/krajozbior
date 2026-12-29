@@ -555,10 +555,12 @@ KZ_MEDIA_SNAR="$KZ_MEDIA_STATE_DIR/media.snar"
 # How many photo files may be gone since the last good copy (the owner's decision, D-86 pt 5). A copy is
 # not a good one when at least KZ_MEDIA_LOSS_PERCENT percent AND at least KZ_MEDIA_LOSS_FILES files are
 # gone (a few of a small collection are no alarm), or at least KZ_MEDIA_LOSS_BIG_PERCENT percent,
-# however few files that is. The only place with these numbers: the message takes them from here, and
-# the documentation gives only the names.
+# however few files that is. The owner's limit is 20 photos, but the script counts files: a photo of an
+# explorer has 2 of them, a photo from Commons 3 (main, w400, og). So 20 photos are at least 40 files,
+# and photos from Commons raise the alarm a little earlier, from 14 of them. The code has these numbers
+# only here, and the message takes them from here.
 : "${KZ_MEDIA_LOSS_PERCENT:=20}"
-: "${KZ_MEDIA_LOSS_FILES:=20}"
+: "${KZ_MEDIA_LOSS_FILES:=40}"
 : "${KZ_MEDIA_LOSS_BIG_PERCENT:=50}"
 # Every one-off container: no network, no log, no privileges, only its volumes can be written, and
 # never an image from a public registry.
@@ -825,7 +827,7 @@ kz_media_space_ok() {
 # old ones were not deleted or files are missing.
 KZ_MEDIA_PROBLEM=""
 kz_media_archive() {
-  local kind="${1:-daily}" mode=incr file head first size files before attempt code old_left=0
+  local kind="${1:-daily}" mode=incr file head first size files after before attempt code old_left=0
   local locked=0 marked=1 loss
   KZ_MEDIA_PROBLEM="nieudana"
   # Longer than the confirmation of a loss can take. Without any lock the backup goes on.
@@ -927,6 +929,12 @@ kz_media_archive() {
     kz_step "archiwum zdjec podejrzanie male; nie zapisano (nastepne bedzie pelne)"
     return 1
   fi
+  # Counted again: files that disappeared while the archive was being made may be missing from it, so
+  # the smaller number counts. A photo added in the meantime changes nothing. Without the second number
+  # the archive is not a good one. Before the final name, so an interruption here is followed by a full
+  # archive too.
+  after="$(kz_media_sh count | tr -dc '0-9')"
+  if [ -z "$after" ] || { [ -n "$files" ] && [ "$after" -lt "$files" ]; }; then files="$after"; fi
   if ! mv "$file.part" "$file"; then
     rm -f "$file.part"
     kz_media_fail

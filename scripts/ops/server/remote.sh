@@ -29,7 +29,8 @@
 #   zdjecia   photos from Wikimedia Commons (spec 5.11.5, E4-2z): `photos:fetch` in the `ops`
 #             container (only the ops role password in the payload), repeatable
 #   potwierdz-ubytek  the owner says that photos were deleted on purpose: the next nightly archive is
-#             a full one and is compared with the present number of files; deletes no copy, no secrets
+#             a full one and is compared with the present number of files; deletes no copy, no secrets.
+#             KZ_IMPORT_PHASE=preview shows the numbers, apply confirms the one shown (KZ_LOSS_FILES)
 #   jury      demo access to the curator panel: KZ_JURY_ACTION grant|revoke|suspend|approve (per
 #             address, own organisation pokaz-jury-<hash> computed here), report (read-only list of
 #             the demo organisations) or suspend-all; only the ops role password in the payload
@@ -1168,8 +1169,17 @@ kz_loss_refused() {
 # next archive a full one, so that one becomes the last good copy and the older copies go by the usual
 # rules. No copy is deleted here. The same way out when the number was lost. Never at the same time as
 # the nightly backup.
+# Two connections: KZ_IMPORT_PHASE=preview prints the numbers and changes nothing, apply confirms only
+# the number that the owner saw (KZ_LOSS_FILES). Exit 4: it is another one now, nothing changed.
 kz_mode_potwierdz_ubytek() {
   kz_require_initialized
+  case "${KZ_IMPORT_PHASE:-}" in
+    preview) ;;
+    apply)
+      [[ "${KZ_LOSS_FILES:-}" =~ ^[1-9][0-9]{0,8}$ ]] ||
+        kz_fail "brak liczby plikow z podgladu; nic sie nie zmienilo" ;;
+    *) kz_fail "nieznana faza potwierdzania ubytku; nic sie nie zmienilo" ;;
+  esac
   # The nightly backup waits for the lock longer than this one container can work.
   local KZ_MEDIA_TIMEOUT=300 files before locked=0
   kz_media_lock 0 || locked=$?
@@ -1193,6 +1203,20 @@ kz_mode_potwierdz_ubytek() {
   elif [ -z "$(kz_media_latest_chain)" ]; then
     kz_step "nie ma jeszcze zadnej kopii zdjec, wiec nie ma czego potwierdzac; nic sie nie zmienilo"
     return 0
+  fi
+  if [ "$KZ_IMPORT_PHASE" = "preview" ]; then
+    # deploy.ps1 reads this line (Get-LossPreview).
+    if [ -n "$before" ]; then
+      kz_step "plikow zdjec w ostatniej dobrej kopii: $before, teraz: $files, brakuje: $((before - files))"
+    else
+      kz_step "plikow zdjec w ostatniej dobrej kopii: nie wiadomo ile, teraz: $files"
+    fi
+    kz_step "GOTOWE: podglad (nic nie zapisano)"
+    return 0
+  fi
+  if [ "$files" != "$KZ_LOSS_FILES" ]; then
+    kz_step "liczba plikow zdjec zmienila sie od podgladu (w podgladzie: $KZ_LOSS_FILES, teraz: $files); nic sie nie zmienilo (kod 4)"
+    exit 4
   fi
   # First the marker: when the second step fails, the next archive is only a full one with an alarm.
   rm -f "$KZ_STATE/media-chain-head" || kz_fail "nie udalo sie zapisac zmiany; ubytek nie jest potwierdzony"
