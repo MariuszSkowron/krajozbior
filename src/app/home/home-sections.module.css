@@ -217,7 +217,7 @@
 
 .linkedRow:has(.visitName:focus-visible) {
   outline: var(--focus-ring-width) solid var(--color-border-focus);
-  outline-offset: 2px;
+  outline-offset: var(--focus-ring-offset);
 }
 
 .linkedRow .visitName:focus-visible {

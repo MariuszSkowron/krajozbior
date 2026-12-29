@@ -13,7 +13,7 @@ import { Migration } from "@mikro-orm/migrations";
 // The places described before get the time of their last change, once. Row security binds the
 // owner of the tables too, and the owner has no UPDATE policy on `places`, so a plain update would
 // change 0 rows without an error. The owner of the product agreed to two policies for this one
-// update, dropped right after it (docs#129): FOR UPDATE, and FOR SELECT, because PostgreSQL also
+// update, dropped right after it (D-86): FOR UPDATE, and FOR SELECT, because PostgreSQL also
 // applies the SELECT policies to an update that reads a column, and the owner's lasting one shows
 // just public places, so drafts would be left out. Both cover only places with sources. The
 // lasting trigger comes last; it would put the empty date back. The migrator runs all of it in one
