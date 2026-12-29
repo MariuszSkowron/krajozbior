@@ -10,8 +10,9 @@ Dokument roboczy. Rośnie razem z fazami E4; specyfikacja leży w repozytorium d
 ## Archiwum plików (E4-0b2)
 
 - Nocne archiwum wolumenu na dysku serwera: pełne co niedzielę, przyrostowe w pozostałe noce, szyfrowane `age`. Opis, rotacja, alarm i odtwarzanie: `docs/deployment.md`, sekcja „Archiwum plików zdjęć na dysku serwera”.
-- Funkcje: `kz_media_archive`, `kz_media_rotate`, `kz_media_restore_check`, `kz_media_chain_report` w `scripts/ops/server/lib.sh`; testy w `tests/scripts/ops-server-lib.test.ts`.
+- Funkcje: `kz_media_archive`, `kz_media_rotate`, `kz_media_restore_check`, `kz_media_chain_report`, `kz_media_restore` w `scripts/ops/server/lib.sh`; przywracanie brakujących plików: `scripts/ops/server/restore-media.sh`; testy w `tests/scripts/ops-server-lib.test.ts`.
 - Kopia leży na tym samym dysku co zdjęcia, więc nie chroni przed utratą dysku (kopia poza serwer: F-P1).
+- Warunek przed włączeniem wgrywania: polecenie, które usuwa pliki bez wiersza w bazie, z trybem ręcznym po odtworzeniu kopii (`docs/deployment.md`, „Prawdziwe odtworzenie plików”, krok 5).
 
 ## Do uzupełnienia w kolejnych fazach
 
