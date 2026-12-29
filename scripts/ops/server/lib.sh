@@ -362,14 +362,18 @@ kz_dump_encrypted() {
 }
 
 # Age limit of both kinds of backups, in hours (28 days and 18 hours). No copy may be older than 30
-# days (privacy policy pt 9), but the rotation runs once a day, after the dump. So it deletes what
-# would pass 30 days before the next one: 720 hours - 24 (a day) - 6 (a late or long next backup).
-# Nightly copies go at the age of 29 days; 4 weekly dumps or chains still fit.
+# days (privacy policy pt 9), but the next cleaning may be a whole day away: it runs before and after
+# every dump and every archive of photos, and only the nightly ones are certain. So it deletes what
+# would pass 30 days before the next night: 720 hours - 24 (a day) - 6 (a late or long next backup).
+# Nightly copies go at the age of 29 days; 4 weekly dumps or chains still fit. The only exception is
+# the last good copy of each kind (the newest dump, the newest chain of photo archives): it stays
+# until the next good one.
 : "${KZ_BACKUP_MAX_HOURS:=690}"
 
 # Runs before every dump, so the age limit holds also when the dump then fails. Deletes unfinished
 # dumps of killed scripts (a day is much longer than a dump of a backup that is still running) and
-# dumps older than KZ_BACKUP_MAX_HOURS, but never the newest dump: it may be the last good one.
+# dumps older than KZ_BACKUP_MAX_HOURS, but never the newest dump: it may be the last good one. Only a
+# name given by kz_backup counts as the newest; files named by hand just get old.
 # Archives of photos have other names and their own rotation (kz_media_rotate). An error gives only a
 # message, because it must not stop the new backup.
 kz_clean_old_dumps() {
@@ -380,18 +384,21 @@ kz_clean_old_dumps() {
   # Without the name of the newest dump nothing is deleted.
   if [ -n "$newest" ]; then
     find "$KZ_BACKUPS" -maxdepth 1 -type f -name "krajozbior-*.$KZ_DUMP_SUFFIX" \
-      ! -name "$(basename "$newest")" -mmin +"$((KZ_BACKUP_MAX_HOURS * 60))" -delete || status=1
+      ! -samefile "$newest" -mmin +"$((KZ_BACKUP_MAX_HOURS * 60))" -delete || status=1
   fi
   [ "$status" = 0 ] || kz_step "UWAGA: nie udalo sie usunac starych kopii bazy"
 }
 
 # Real backup: kind = daily | weekly | predeploy. Rotation: 7 daily, 4 weekly, 5 predeploy,
 # nothing older than KZ_BACKUP_MAX_HOURS (`-mmin`, because `-mtime` drops the part of a day). Returns
-# 1 on failure (no exit: backup.sh must still send the failure signal). The numbers of copies are
+# 1 on failure (no exit: backup.sh must still send the failure signal), also when the dump was saved
+# but old ones were not deleted; KZ_BACKUP_PROBLEM says which of the two. The numbers of copies are
 # counted only after a good dump. The age is checked again then, because the dump that was the newest
 # one before may go now.
+KZ_BACKUP_PROBLEM=""
 kz_backup() {
-  local kind="$1" file
+  local kind="$1" file old_left=0
+  KZ_BACKUP_PROBLEM="nieudana"
   kz_clean_old_dumps
   if [ ! -s "$KZ_ROOT/backup.pub" ]; then
     kz_step "brak klucza publicznego kopii"
@@ -400,20 +407,29 @@ kz_backup() {
   mkdir -p "$KZ_BACKUPS" || return 1
   file="$KZ_BACKUPS/krajozbior-$(date -u +%Y%m%d-%H%M%S)-$kind.$KZ_DUMP_SUFFIX"
   kz_dump_encrypted "$KZ_ROOT/backup.pub" "$file" || return 1
-  kz_rotate daily 7 || return 1
-  kz_rotate weekly 4 || return 1
-  kz_rotate predeploy 5 || return 1
-  find "$KZ_BACKUPS" -maxdepth 1 -name "krajozbior-*.$KZ_DUMP_SUFFIX" \
-    -mmin +"$((KZ_BACKUP_MAX_HOURS * 60))" -delete || return 1
   kz_step "kopia zapisana: $(basename "$file") ($(du -h "$file" | cut -f1))"
+  kz_rotate daily 7 || old_left=1
+  kz_rotate weekly 4 || old_left=1
+  kz_rotate predeploy 5 || old_left=1
+  find "$KZ_BACKUPS" -maxdepth 1 -name "krajozbior-*.$KZ_DUMP_SUFFIX" \
+    -mmin +"$((KZ_BACKUP_MAX_HOURS * 60))" -delete || old_left=1
+  if [ "$old_left" = 1 ]; then
+    KZ_BACKUP_PROBLEM="zapisana, ale nie udalo sie usunac starych kopii"
+    kz_step "ALARM: kopia bazy $KZ_BACKUP_PROBLEM"
+    return 1
+  fi
+  KZ_BACKUP_PROBLEM=""
 }
 
-# Backups of one kind, newest first. The name carries the UTC time (YYYYMMDD-HHMMSS), so the
-# name order is the time order. No files = no output and status 0 (review F-K4, B3: `ls` on a
-# missing glob ended the deployment under pipefail).
+# Backups of one kind (or of all kinds), newest first. The name carries the UTC time
+# (YYYYMMDD-HHMMSS), so the name order is the time order; that is true only for names given by
+# kz_backup, so a file named by hand is not on the list. No files = no output and status 0 (review
+# F-K4, B3: `ls` on a missing glob ended the deployment under pipefail).
 kz_list_backups() {
   [ -d "$KZ_BACKUPS" ] || return 0
-  find "$KZ_BACKUPS" -maxdepth 1 -type f -name "krajozbior-*-${1:-*}.$KZ_DUMP_SUFFIX" 2>/dev/null | sort -r
+  find "$KZ_BACKUPS" -maxdepth 1 -regextype posix-extended -type f \
+    -regex ".*/krajozbior-[0-9]{8}-[0-9]{6}-(${1:-daily|weekly|predeploy})\.${KZ_DUMP_SUFFIX//./\\.}" \
+    2>/dev/null | sort -r
 }
 
 kz_rotate() {
@@ -599,10 +615,12 @@ kz_media_sh() {
       esac' sh "$1" "$KZ_MEDIA_SNAR" "$KZ_MEDIA_DIR" </dev/null
 }
 
-# Media archives, oldest first (the name carries the UTC time).
+# Media archives, oldest first (the name carries the UTC time). Only names given by kz_media_archive:
+# a file named by hand must not look like the newest chain or a part of it.
+KZ_MEDIA_NAMES='.*/krajozbior-media-[0-9]{8}-[0-9]{6}-(full|incr)\.tar\.age'
 kz_list_media_archives() {
   [ -d "$KZ_BACKUPS" ] || return 0
-  find "$KZ_BACKUPS" -maxdepth 1 -type f -name 'krajozbior-media-*.tar.age' 2>/dev/null | sort
+  find "$KZ_BACKUPS" -maxdepth 1 -regextype posix-extended -type f -regex "$KZ_MEDIA_NAMES" 2>/dev/null | sort
 }
 
 # Timestamp (YYYYMMDD-HHMMSS) of an archive file name.
@@ -627,33 +645,52 @@ kz_media_latest_chain() {
   [ -z "$chain" ] || printf '%s\n' "$chain"
 }
 
-# Rotation removes whole chains: at most KZ_MEDIA_KEEP_CHAINS chains, and a chain whose full
-# archive is older than KZ_BACKUP_MAX_HOURS disappears completely (privacy policy pt 9). Incremental
-# archives without a full archive before them are useless and removed. A file that cannot be deleted
-# does not stop the others, but the result is 1.
-kz_media_rotate() {
-  local file cutoff chain_file chain_count index current="" status=0
-  local -a chains=() fulls=()
+# Is the archive (by the time in its name) older than KZ_BACKUP_MAX_HOURS?
+kz_media_too_old() {
+  local cutoff
   cutoff="$(date -u -d "-$KZ_BACKUP_MAX_HOURS hours" +%Y%m%d-%H%M%S)" || return 1
-  # An unfinished file of an interrupted archive; a day is much longer than one archive can take.
-  [ ! -d "$KZ_BACKUPS" ] ||
+  [[ "$(kz_media_stamp "$1")" < "$cutoff" ]]
+}
+
+# Rotation removes whole chains: at most KZ_MEDIA_KEEP_CHAINS chains, and a chain whose full
+# archive is older than KZ_BACKUP_MAX_HOURS disappears completely (privacy policy pt 9). The newest
+# chain always stays, however old: it may be the last good copy of the photos. A new chain exists only
+# when its full archive is complete (until then it is a .part file), so the old one goes after that.
+# Incremental archives without a full archive before them are useless and removed. A file that cannot
+# be deleted does not stop the others, but the result is 1.
+kz_media_rotate() {
+  local file archives chain_file chain_count index current="" status=0
+  local -a chains=() fulls=()
+  # Unfinished files of interrupted archives (a day is much longer than one archive can take) and
+  # files named by hand, which are not on the list below, so their age is the time of the last write.
+  if [ -d "$KZ_BACKUPS" ]; then
     find "$KZ_BACKUPS" -maxdepth 1 -type f -name 'krajozbior-media-*.tar.age.part' -mmin +1440 -delete || status=1
+    find "$KZ_BACKUPS" -maxdepth 1 -regextype posix-extended -type f -name 'krajozbior-media-*.tar.age' \
+      ! -regex "$KZ_MEDIA_NAMES" -mmin +"$((KZ_BACKUP_MAX_HOURS * 60))" -delete || status=1
+  fi
+  # From a list that is not complete a good chain could look like one without its full archive.
+  if ! archives="$(kz_list_media_archives)"; then
+    kz_step "nie udalo sie odczytac listy archiwow zdjec; zadnego nie usunieto"
+    return 1
+  fi
   while IFS= read -r file; do
     case "$file" in
+      "") ;;
       *-full.tar.age)
         if [ -n "$current" ]; then chains+=("$current"); fi
         current="$file"
-        fulls+=("$(kz_media_stamp "$file")")
+        fulls+=("$file")
         ;;
       *)
         if [ -n "$current" ]; then current+=$'\n'"$file"; else rm -f "$file" || status=1; fi
         ;;
     esac
-  done < <(kz_list_media_archives)
+  done <<<"$archives"
   if [ -n "$current" ]; then chains+=("$current"); fi
   chain_count="${#chains[@]}"
   for index in "${!chains[@]}"; do
-    if [ "$index" -lt "$((chain_count - KZ_MEDIA_KEEP_CHAINS))" ] || [[ "${fulls[$index]}" < "$cutoff" ]]; then
+    [ "$index" -lt "$((chain_count - 1))" ] || break
+    if [ "$index" -lt "$((chain_count - KZ_MEDIA_KEEP_CHAINS))" ] || kz_media_too_old "${fulls[$index]}"; then
       while IFS= read -r chain_file; do rm -f "$chain_file" || status=1; done <<<"${chains[$index]}"
     fi
   done
@@ -693,18 +730,19 @@ kz_media_space_ok() {
 
 # Archive of the media volume after a good database dump. kind = daily | weekly: weekly asks for
 # a full archive (Sunday); a full one is also made when there is no state file, no full archive
-# on disk or no matching media-chain-head marker. Before every archive the free space is checked: an
-# incremental one can be as big as a full one, and the limit is the same, so the alarm comes back
-# every night until there is space. A volume that never was = skipped (status 0), one that is gone =
-# an error. A failed archive removes the state file, so the next night starts a new chain (no gap in
-# a chain). Returns 1 when something needs a look (backup.sh signals it with KZ_MEDIA_PROBLEM; the
-# dump stays), also when the archive was saved but old ones were not deleted or files are missing.
+# on disk, no matching media-chain-head marker or when the newest chain is over the age limit.
+# Before every archive the free space is checked: an incremental one can be as big as a full one, and
+# the limit is the same, so the alarm comes back every night until there is space. A volume that never
+# was = skipped (status 0), one that is gone = an error. A failed archive removes the state file, so
+# the next night starts a new chain (no gap in a chain). Returns 1 when something needs a look
+# (backup.sh signals it with KZ_MEDIA_PROBLEM; the dump stays), also when the archive was saved but
+# old ones were not deleted or files are missing.
 KZ_MEDIA_PROBLEM=""
 kz_media_archive() {
   local kind="${1:-daily}" mode=incr file head first size files before attempt code old_left=0
   KZ_MEDIA_PROBLEM="nieudana"
-  # Rotation first, also when the archive below fails or is skipped night after night: nothing
-  # may outlive the age limit (privacy policy pt 9). After a good archive it runs again.
+  # Rotation first, also when the archive below fails or is skipped night after night: only the
+  # newest chain may outlive the age limit (privacy policy pt 9). After a good archive it runs again.
   kz_media_rotate || old_left=1
   if ! kz_media_volume_exists; then
     if kz_media_volume_known; then
@@ -733,6 +771,9 @@ kz_media_archive() {
   head="$(kz_state_get media-chain-head)"
   [ -n "$first" ] || mode=full
   [ -n "$head" ] && [ "$head" = "$(basename "${first:-none}")" ] || mode=full
+  # The rotation leaves the newest chain also when it is too old. It must not grow then: only a new
+  # full archive lets it go.
+  if [ -n "$first" ] && kz_media_too_old "$first"; then mode=full; fi
   kz_media_sh state || mode=full
   size="$(kz_media_sh size | tr -dc '0-9')"
   # In both cases below a full archive that was due stays due: the next night does not go back to the

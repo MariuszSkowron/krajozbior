@@ -2433,6 +2433,64 @@ describe("backups with a real lib.sh and stubbed docker/age (B3, B4)", () => {
     expect(backups(month.root)).toEqual([newest]);
   });
 
+  // By name such a file would be "the newest dump", and the real last good one would go.
+  bashIt("a dump named by hand never takes the place of the newest dump", () => {
+    const box = backupBox(DOCKER_DOWN);
+
+    aged(box.root, "krajozbior-20261101-031500-weekly.dump.age", 45 * 24);
+    const newest = aged(box.root, "krajozbior-20261102-031500-daily.dump.age", 44 * 24);
+    const byHand = aged(box.root, "krajozbior-reczna-kopia.dump.age", 24);
+
+    aged(box.root, "krajozbior-stara-reczna-daily.dump.age", 43 * 24);
+
+    expect(runLib(`${WITH_STUBS} kz_backup daily`, box.env).status).toBe(1);
+    expect(backups(box.root).sort()).toEqual([newest, byHand]);
+  });
+
+  bashIt("deletes no dump when the list of dumps cannot be read", () => {
+    const box = backupBox(DOCKER_DOWN);
+    // Every reading of the list fails; the searches that delete by age work.
+    const find = 'case "$*" in *-mmin*) exec /usr/bin/find "$@" ;; esac\nexit 1\n';
+    const all = [
+      aged(box.root, "krajozbior-20261101-031500-weekly.dump.age", 45 * 24),
+      aged(box.root, "krajozbior-20261102-031500-daily.dump.age", 44 * 24),
+    ];
+    const result = runLib(`${WITH_STUBS} kz_backup daily`, {
+      ...box.env,
+      STUB_BIN: stubBin({ docker: DOCKER_DOWN, age: AGE, find }),
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("UWAGA: nie udalo sie usunac starych kopii bazy");
+    expect(backups(box.root)).toEqual(all);
+  });
+
+  bashIt("an old dump that cannot be deleted is an alarm, but not about a failed backup", () => {
+    const box = backupBox(DOCKER_OK);
+    const find =
+      'case "$*" in *.part*) ;; *.dump.age*-delete*) echo "find: cannot delete" >&2; exit 1 ;; esac\n' +
+      'exec /usr/bin/find "$@"\n';
+    const env = {
+      ...box.env,
+      STUB_BIN: stubBin({ docker: DOCKER_OK, age: AGE, curl: CURL, find }),
+    };
+    const old = aged(box.root, "krajozbior-20261101-031500-weekly.dump.age", 45 * 24);
+    const backupScript = join(SERVER_DIR, "backup.sh").replaceAll("\\", "/");
+    const result = runLib(`${WITH_STUBS} bash "${backupScript}"`, env);
+    const signal = readFileSync(join(box.root, "curl.log"), "utf8");
+
+    expect(result.status).toBe(1);
+    expect(signal).toContain("https://hc.example/abc/fail");
+    expect(signal).toContain("kopia bazy: zapisana, ale nie udalo sie usunac starych kopii");
+    expect(signal).not.toContain("nieudana");
+    expect(result.stdout).toContain("kopia zapisana: ");
+    expect(backups(box.root)).toHaveLength(2);
+    expect(backups(box.root)).toContain(old);
+
+    // A deployment still stops here.
+    expect(runLib(`${WITH_STUBS} kz_backup predeploy`, env).status).toBe(1);
+  });
+
   // The rest of a dump whose script was killed. A younger one can belong to a backup that is still
   // running; archives of photos have their own rotation (kz_media_rotate).
   bashIt("deletes an unfinished dump after a day, also when the new dump fails", () => {
@@ -3410,6 +3468,84 @@ describe("media archive of the photo volume (E4-0b2)", () => {
     expect(list(box.backups)).toEqual([younger]);
   });
 
+  // The owner's decision: the last good copy of the photos stays, like the last dump (D-86 pt 5).
+  bashIt("the newest chain stays whole, however old, until a new full archive is there", () => {
+    const box = mediaBox();
+    // Two incremental archives after the newest full one belong to its chain.
+    const last = [archiveName(40, "full"), archiveName(39, "incr"), archiveName(33, "incr")];
+
+    for (const name of [archiveName(47, "full"), archiveName(46, "incr"), ...last]) {
+      writeFileSync(join(box.backups, name), "x");
+    }
+    const rotated = runLib(`${WITH_STUBS} kz_media_rotate`, box.env);
+
+    expect(rotated.status, rotated.stdout).toBe(0);
+    expect(list(box.backups).sort()).toEqual(last);
+
+    // The first new full archive fails, or is still being made (a .part file).
+    const making = `${archiveName(0, "full")}.part`;
+
+    writeFileSync(join(box.backups, making), "x");
+    const failed = runLib(`${WITH_STUBS} kz_media_archive weekly`, { ...box.env, TAR_FAIL: "1" });
+
+    expect(failed.status).toBe(1);
+    expect(readdirSync(box.backups).sort()).toEqual([...last, making]);
+
+    const good = runLib(`${WITH_STUBS} kz_media_archive daily`, box.env);
+
+    expect(good.status, good.stdout).toBe(0);
+    expect(list(box.backups)).toEqual([expect.stringMatching(/-full\.tar\.age$/)]);
+    expect(last).not.toContain(list(box.backups)[0]);
+  });
+
+  bashIt("a chain over the age limit does not grow: the next daily archive is a full one", () => {
+    const box = mediaBox();
+    const old = archiveName(40, "full");
+
+    // Everything else says "incremental": the state file and the marker belong to this chain.
+    writeFileSync(join(box.backups, old), "x");
+    writeFileSync(join(box.state, "media-chain-head"), `${old}\n`);
+    writeFileSync(join(box.env.STUB_STATE, "snar"), "");
+    const result = runLib(`${WITH_STUBS} kz_media_archive daily`, box.env);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(list(box.backups)).toEqual([expect.stringMatching(/-full\.tar\.age$/)]);
+    expect(list(box.backups)).not.toContain(old);
+  });
+
+  bashIt("an archive named by hand never takes the place of the newest chain", () => {
+    const box = mediaBox();
+    const chain = [archiveName(40, "full"), archiveName(39, "incr")];
+    const byHand = "krajozbior-media-reczna-kopia-full.tar.age";
+    const oldByHand = "krajozbior-media-stara-kopia-full.tar.age";
+    const monthAgo = new Date(Date.now() - 40 * 86_400_000);
+
+    for (const name of [...chain, byHand, oldByHand]) writeFileSync(join(box.backups, name), "x");
+    utimesSync(join(box.backups, oldByHand), monthAgo, monthAgo);
+    const result = runLib(`${WITH_STUBS} kz_media_rotate; kz_media_latest_chain`, box.env);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(list(box.backups).sort()).toEqual([...chain, byHand]);
+    expect(result.stdout).not.toContain(byHand);
+  });
+
+  // Without its full archive on the list a good chain looks like useless incremental archives.
+  bashIt("rotation deletes nothing when the list of archives cannot be read", () => {
+    const box = mediaBox();
+    const chain = [archiveName(4, "full"), archiveName(3, "incr")];
+    const find =
+      'case "$*" in *-delete*) exec /usr/bin/find "$@" ;; esac\n/usr/bin/find "$@" | grep -v -e -full\nexit 1\n';
+
+    for (const name of chain) writeFileSync(join(box.backups, name), "x");
+    const result = runLib(`${WITH_STUBS} kz_media_rotate`, {
+      ...box.env,
+      STUB_BIN: stubBin({ find }),
+    });
+
+    expect(list(box.backups).sort()).toEqual(chain);
+    expect(result.status).toBe(1);
+  });
+
   bashIt("rotation never touches database dumps", () => {
     const box = mediaBox();
     const dump = "krajozbior-20200101-031500-daily.dump.age";
@@ -3516,15 +3652,16 @@ describe("media archive of the photo volume (E4-0b2)", () => {
 
   bashIt("backup.sh rotates media archives even when the database dump fails (N4)", () => {
     const box = mediaBox();
-    const old = archiveName(45, "full");
+    const last = archiveName(40, "full");
 
-    writeFileSync(join(box.backups, old), "x");
+    for (const name of [archiveName(45, "full"), last]) writeFileSync(join(box.backups, name), "x");
     const result = nightly(box, { DUMP_FAIL: "1" });
 
     expect(result.status).toBe(1);
     expect(result.signal).toContain("/abc/fail");
     expect(result.signal).toContain("kopia bazy: nieudana; kopia zdjec: pominieta");
-    expect(list(box.backups)).not.toContain(old);
+    // The newest chain may be the last good copy, so it stays.
+    expect(list(box.backups)).toEqual([last]);
   });
 
   bashIt("backup.sh signals success without a text when both backups are good", () => {
@@ -3701,7 +3838,9 @@ describe("media archive of the photo volume (E4-0b2)", () => {
     // Also when there is nothing to archive, and when the dump fails.
     const noVolume = mediaBox();
 
-    writeFileSync(join(noVolume.backups, old), "x");
+    for (const name of [old, archiveName(4, "full")]) {
+      writeFileSync(join(noVolume.backups, name), "x");
+    }
     const skipped = nightly(noVolume, { HAS_VOLUME: "0" }, { rm: STUBBORN_RM });
 
     expect(skipped.status).toBe(1);
@@ -3889,24 +4028,30 @@ describe("media archive of the photo volume (E4-0b2)", () => {
     "rotation runs first, so a chain older than 30 days goes even when the archive fails (S2)",
     () => {
       const box = mediaBox();
+      const younger = archiveName(20, "full");
 
-      writeFileSync(join(box.backups, archiveName(40, "full")), "x");
-      writeFileSync(join(box.backups, archiveName(39, "incr")), "x");
+      for (const name of [archiveName(40, "full"), archiveName(39, "incr"), younger]) {
+        writeFileSync(join(box.backups, name), "x");
+      }
       const result = runLib(`${WITH_STUBS} kz_media_archive daily`, { ...box.env, TAR_FAIL: "1" });
 
       expect(result.status).toBe(1);
-      expect(list(box.backups)).toEqual([]);
+      expect(list(box.backups)).toEqual([younger]);
     },
   );
 
   bashIt("rotation also runs when the volume is missing (S2)", () => {
     const box = mediaBox();
 
-    writeFileSync(join(box.backups, archiveName(40, "full")), "x");
+    const younger = archiveName(20, "full");
+
+    for (const name of [archiveName(40, "full"), younger]) {
+      writeFileSync(join(box.backups, name), "x");
+    }
     const result = runLib(`${WITH_STUBS} kz_media_archive daily`, { ...box.env, HAS_VOLUME: "0" });
 
     expect(result.status).toBe(0);
-    expect(list(box.backups)).toEqual([]);
+    expect(list(box.backups)).toEqual([younger]);
   });
 
   // The volume and a fifth more (1200) and 15% of the disk for the database (1500).
