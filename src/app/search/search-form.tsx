@@ -45,7 +45,9 @@ export function SearchForm({
       {withRegion ? (
         <div className={styles.field}>
           <label htmlFor={`${id}-region`}>Województwo</label>
-          <select id={`${id}-region`} name="region" defaultValue={region ?? ""}>
+          {/* The key: after a link without the region („Szukaj w całej Polsce”) React would keep the
+              old choice, and the next search would be limited to it again. */}
+          <select key={region ?? ""} id={`${id}-region`} name="region" defaultValue={region ?? ""}>
             <option value="">Wszystkie województwa</option>
             {REGIONS.map((code) => (
               <option key={code} value={code}>

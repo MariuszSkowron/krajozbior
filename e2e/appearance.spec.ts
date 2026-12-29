@@ -1001,6 +1001,8 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
 
       await page.goto("/my/want-to-see");
       await waitForHydration(page);
+      // The visited place sits in the collapsed part; open it, so axe checks its tiles too.
+      await page.locator("summary", { hasText: "Już odwiedzone (" }).click();
       await expect(page.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
       expect(await axeViolations(page)).toEqual([]);
       await context.close();
