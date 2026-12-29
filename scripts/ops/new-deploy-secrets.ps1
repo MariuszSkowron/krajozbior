@@ -15,9 +15,9 @@
 #   wdroz.ps1    copy of scripts\ops\wdroz.template.ps1 from the clean clone (only when missing)
 #   repo\        the clean clone itself, used by wdroz.ps1
 # Existing files are kept. Optional -HealthcheckBackupUrl / -HealthcheckRestoreUrl /
-# -HealthcheckHealthUrl / -HealthcheckErrorsUrl / -ImportDir append missing keys to an existing
-# serwer.conf (nothing is replaced). -OdswiezWdroz replaces wdroz.ps1 with the template of this
-# clean clone (which must be on merged main, checked below); the old copy stays as
+# -HealthcheckHealthUrl / -HealthcheckErrorsUrl / -HealthcheckPhotosUrl / -ImportDir append missing
+# keys to an existing serwer.conf (nothing is replaced). -OdswiezWdroz replaces wdroz.ps1 with the
+# template of this clean clone (which must be on merged main, checked below); the old copy stays as
 # wdroz.ps1.poprzedni.
 # Every git call has the safe options of Get-SafeGitArgs. Nothing is printed except file names
 # and next steps.
@@ -31,6 +31,7 @@ param(
   [string]$HealthcheckRestoreUrl = '',
   [string]$HealthcheckHealthUrl = '',
   [string]$HealthcheckErrorsUrl = '',
+  [string]$HealthcheckPhotosUrl = '',
   [string]$ImportDir = '',
   [switch]$OdswiezWdroz
 )
@@ -95,6 +96,7 @@ $healthcheckUrls = @{
   HealthcheckRestoreUrl = $HealthcheckRestoreUrl
   HealthcheckHealthUrl = $HealthcheckHealthUrl
   HealthcheckErrorsUrl = $HealthcheckErrorsUrl
+  HealthcheckPhotosUrl = $HealthcheckPhotosUrl
   ImportDir = $ImportDir
 }
 if (Test-Path -LiteralPath $configFile) {

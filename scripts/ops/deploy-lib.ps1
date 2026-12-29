@@ -7,7 +7,8 @@
 Set-StrictMode -Version Latest
 
 $DeployConfigKeys = @('Address', 'Port', 'SiteHost', 'EmailFrom', 'BackupPublicKey', 'ReportDir',
-  'HealthcheckBackupUrl', 'HealthcheckRestoreUrl', 'HealthcheckHealthUrl', 'HealthcheckErrorsUrl', 'ImportDir')
+  'HealthcheckBackupUrl', 'HealthcheckRestoreUrl', 'HealthcheckHealthUrl', 'HealthcheckErrorsUrl',
+  'HealthcheckPhotosUrl', 'ImportDir')
 
 # serwer.conf in the owner's secrets folder: KEY=VALUE lines, '#' comments. The server address
 # lives only there (never in the public repository).
@@ -38,7 +39,8 @@ function Read-DeployConfig([string]$text) {
   if ($config.ContainsKey('BackupPublicKey') -and -not (Test-AgePublicKey $config.BackupPublicKey)) {
     throw 'serwer.conf: BackupPublicKey must be an age public key (age1...)'
   }
-  foreach ($key in @('HealthcheckBackupUrl', 'HealthcheckRestoreUrl', 'HealthcheckHealthUrl', 'HealthcheckErrorsUrl')) {
+  foreach ($key in @('HealthcheckBackupUrl', 'HealthcheckRestoreUrl', 'HealthcheckHealthUrl', 'HealthcheckErrorsUrl',
+      'HealthcheckPhotosUrl')) {
     if ($config.ContainsKey($key) -and $config[$key] -notmatch '^https://[A-Za-z0-9./_-]+$') {
       throw "serwer.conf: $key must be an https:// address"
     }

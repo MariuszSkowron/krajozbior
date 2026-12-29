@@ -488,6 +488,12 @@ kz_mode_diagnoza() {
   # Two files a night: the database and the photos.
   # shellcheck disable=SC2012
   ls -1t "$KZ_BACKUPS" 2>/dev/null | head -n 10 || true
+  # Only whether it is there, never the address.
+  if kz_has_ping HC_PHOTOS_URL; then
+    echo 'osobny adres alarmu kopii zdjec: ustawiony'
+  else
+    echo 'BRAK osobnego adresu alarmu kopii zdjec (HealthcheckPhotosUrl): awaria kopii zdjec moze zaslonic awarie kopii bazy'
+  fi
   local service
   # How the timers ended: a file in the folder does not say that the backup can be restored.
   for service in backup restore-test; do

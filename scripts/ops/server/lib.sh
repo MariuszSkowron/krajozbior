@@ -329,6 +329,11 @@ kz_ping() {
   curl -fsS -m 10 --retry 3 -o /dev/null ${3:+--data-raw "$3"} "$url" || true
 }
 
+# Is there an address for this signal? The photo backup has its own (HC_PHOTOS_URL): healthchecks.io
+# sends an e-mail only when the state changes, so in a common check a lasting failure of the photos
+# would hide a failure of the database. Without the address the photos use the common checks.
+kz_has_ping() { [ -n "$(kz_env_get "$KZ_ROOT/healthchecks.env" "$1")" ]; }
+
 # Smallest encrypted dump accepted as a real backup. The schema alone (tables, policies,
 # functions) gives a custom-format dump of tens of kilobytes; an age header of a failed dump
 # is about 200 bytes.
@@ -484,6 +489,7 @@ kz_write_healthchecks_env() {
   [ -n "${KZ_HC_RESTORE:-}" ] && content+="HC_RESTORE_URL=$KZ_HC_RESTORE"$'\n'
   [ -n "${KZ_HC_HEALTH:-}" ] && content+="HC_HEALTH_URL=$KZ_HC_HEALTH"$'\n'
   [ -n "${KZ_HC_ERRORS:-}" ] && content+="HC_ERRORS_URL=$KZ_HC_ERRORS"$'\n'
+  [ -n "${KZ_HC_PHOTOS:-}" ] && content+="HC_PHOTOS_URL=$KZ_HC_PHOTOS"$'\n'
   [ -n "$content" ] || return 0
   (umask 077 && printf '%s' "$content" >"$KZ_ROOT/healthchecks.env")
 }

@@ -426,7 +426,7 @@ switch ($Mode) {
     Add-Secret 'KZ_RESTORE_KEY' $key
   }
 }
-foreach ($pair in @(@('HealthcheckBackupUrl', 'KZ_HC_BACKUP'), @('HealthcheckRestoreUrl', 'KZ_HC_RESTORE'), @('HealthcheckHealthUrl', 'KZ_HC_HEALTH'), @('HealthcheckErrorsUrl', 'KZ_HC_ERRORS'))) {
+foreach ($pair in @(@('HealthcheckBackupUrl', 'KZ_HC_BACKUP'), @('HealthcheckRestoreUrl', 'KZ_HC_RESTORE'), @('HealthcheckHealthUrl', 'KZ_HC_HEALTH'), @('HealthcheckErrorsUrl', 'KZ_HC_ERRORS'), @('HealthcheckPhotosUrl', 'KZ_HC_PHOTOS'))) {
   if ($config.ContainsKey($pair[0])) { $plain[$pair[1]] = $config[$pair[0]] }
 }
 

@@ -2876,6 +2876,21 @@ describe("hourly count of application errors (health-report.sh)", () => {
       `HC_HEALTH_URL=${HEALTH_URL}\nHC_ERRORS_URL=${ERRORS_URL}\n`,
     );
   });
+
+  bashIt("kz_write_healthchecks_env writes the address of the photo backup", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const result = runLib("kz_write_healthchecks_env", {
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      KZ_HC_BACKUP: "https://hc.example/abc",
+      KZ_HC_PHOTOS: "https://hc.example/photos",
+    });
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(readFileSync(join(box.root, "healthchecks.env"), "utf8")).toBe(
+      "HC_BACKUP_URL=https://hc.example/abc\nHC_PHOTOS_URL=https://hc.example/photos\n",
+    );
+  });
 });
 
 describe("daily e-mail about new reports (report-digest.sh and its timer)", () => {
@@ -3386,6 +3401,7 @@ describe("media archive of the photo volume (E4-0b2)", () => {
     box: ReturnType<typeof mediaBox>,
     env: Record<string, string> = {},
     programs: Record<string, string> = {},
+    healthchecks = "HC_BACKUP_URL=https://hc.example/abc\n",
   ) {
     const dockerAll = DOCKER_STUB.replace(
       'case "$*" in "volume inspect "*)',
@@ -3393,7 +3409,7 @@ describe("media archive of the photo volume (E4-0b2)", () => {
     );
     const curlLog = join(box.root, "curl.log");
 
-    writeFileSync(join(box.root, "healthchecks.env"), "HC_BACKUP_URL=https://hc.example/abc\n");
+    writeFileSync(join(box.root, "healthchecks.env"), healthchecks);
     writeFileSync(curlLog, "");
     const script = join(SERVER_DIR, "backup.sh").replaceAll("\\", "/");
     const result = runLib(`${WITH_STUBS} bash "${script}"`, {
@@ -3448,6 +3464,124 @@ describe("media archive of the photo volume (E4-0b2)", () => {
     expect(result.status, result.stdout).toBe(0);
     expect(result.signal).toContain("https://hc.example/abc");
     expect(result.signal).not.toMatch(/fail|kopia/);
+  });
+
+  // healthchecks.io sends an e-mail only when the state changes, so in one common check a lasting
+  // failure of the photos would hide a failure of the database (D-86 pt 5).
+  describe("own address of the photo backup (HC_PHOTOS_URL)", () => {
+    const TWO_ADDRESSES =
+      "HC_BACKUP_URL=https://hc.example/abc\nHC_PHOTOS_URL=https://hc.example/photos\n";
+    const signals = (env: Record<string, string>) => {
+      const result = nightly(mediaBox(), env, {}, TWO_ADDRESSES);
+      const lines = result.signal.split("\n").filter(Boolean);
+
+      expect(result.stdout).not.toContain("hc.example");
+
+      return {
+        status: result.status,
+        database: lines.filter((line) => /\/abc(\/fail)?$/.test(line)),
+        photos: lines.filter((line) => /\/photos(\/fail)?$/.test(line)),
+      };
+    };
+
+    bashIt("a failed photo archive leaves the signal of the database green", () => {
+      const { status, database, photos } = signals({ TAR_FAIL: "1" });
+
+      expect(status).toBe(1);
+      expect(database).toHaveLength(1);
+      expect(database[0]).not.toContain("fail");
+      expect(photos).toHaveLength(1);
+      expect(photos[0]).toContain("/photos/fail");
+      expect(photos[0]).toContain("kopia zdjec: nieudana");
+    });
+
+    bashIt(
+      "a failed dump goes to the address of the database, the skipped photos to theirs",
+      () => {
+        const { status, database, photos } = signals({ DUMP_FAIL: "1" });
+
+        expect(status).toBe(1);
+        expect(database).toHaveLength(1);
+        expect(database[0]).toContain("/abc/fail");
+        expect(database[0]).toContain("kopia bazy: nieudana");
+        expect(database[0]).not.toContain("zdjec");
+        expect(photos).toHaveLength(1);
+        expect(photos[0]).toContain("/photos/fail");
+        expect(photos[0]).toContain("kopia zdjec: pominieta");
+      },
+    );
+
+    bashIt("two good backups send a success to both addresses", () => {
+      const { status, database, photos } = signals({});
+
+      expect(status).toBe(0);
+      expect(database).toHaveLength(1);
+      expect(photos).toHaveLength(1);
+      expect([...database, ...photos].join()).not.toMatch(/fail|kopia/);
+    });
+
+    // The weekly test: age-keygen and the check of the dump are not the subject here.
+    const weekly = (healthchecks: string, env: Record<string, string>) => {
+      const box = mediaBox();
+      const curlLog = join(box.root, "curl.log");
+      const script = readFileSync(join(SERVER_DIR, "restore-test.sh"), "utf8").replace(
+        /^\. .*lib\.sh"$/m,
+        '. "$KZ_LIB"\nkz_dump_encrypted() { :; }\nkz_restore_check() { [ "${DB_FAIL:-0}" = 0 ]; }\n' +
+          'kz_media_restore_check() { [ "${PHOTOS_FAIL:-0}" = 0 ]; }',
+      );
+
+      writeFileSync(join(box.root, "healthchecks.env"), healthchecks);
+      writeFileSync(join(box.root, "restore-test-under-test.sh"), script);
+      writeFileSync(curlLog, "");
+      const result = runLib(`${WITH_STUBS} bash "$KZ_ROOT/restore-test-under-test.sh"`, {
+        ...box.env,
+        STUB_BIN: stubBin({
+          "age-keygen": "echo age1test\n",
+          curl: 'echo "${@: -1}" >>"$CURL_LOG"\n',
+        }),
+        CURL_LOG: curlLog,
+        ...env,
+      });
+
+      return {
+        status: result.status,
+        output: result.stdout,
+        addresses: readFileSync(curlLog, "utf8").split("\n").filter(Boolean),
+      };
+    };
+    const RESTORE = "HC_RESTORE_URL=https://hc.example/restore\n";
+    const PHOTOS = "HC_PHOTOS_URL=https://hc.example/photos\n";
+
+    bashIt("the weekly test of the photos fails on their address, not on the database one", () => {
+      const photos = weekly(RESTORE + PHOTOS, { PHOTOS_FAIL: "1" });
+
+      expect(photos.status).toBe(1);
+      expect(photos.addresses).toEqual([
+        "https://hc.example/restore",
+        "https://hc.example/photos/fail",
+      ]);
+      expect(photos.output).not.toContain("hc.example");
+
+      const database = weekly(RESTORE + PHOTOS, { DB_FAIL: "1" });
+
+      expect(database.status).toBe(1);
+      expect(database.addresses).toEqual(["https://hc.example/restore/fail"]);
+    });
+
+    // A success here would turn off the alarm of the nightly backup made 45 minutes earlier.
+    bashIt("a good weekly test sends nothing to the address of the photos", () => {
+      const result = weekly(RESTORE + PHOTOS, {});
+
+      expect(result.status, result.output).toBe(0);
+      expect(result.addresses).toEqual(["https://hc.example/restore"]);
+    });
+
+    bashIt("without the address the weekly test uses the common one, as before", () => {
+      const result = weekly(RESTORE, { PHOTOS_FAIL: "1" });
+
+      expect(result.status).toBe(1);
+      expect(result.addresses).toEqual(["https://hc.example/restore/fail"]);
+    });
   });
 
   bashIt("an old archive that cannot be deleted is an error with a signal", () => {
@@ -4129,9 +4263,11 @@ describe("hourly resource check: media archive (health-report.sh)", () => {
     markerAgeHours?: number;
     archiveAgeHours?: number;
     dockerDir?: "same disk" | "other disk";
+    healthchecks?: string;
   }): string {
     const box = sandbox(ENV_PRODUCTION.replace("https://krajozbior.example", ""));
 
+    writeFileSync(join(box.root, "healthchecks.env"), options.healthchecks ?? "");
     mkdirSync(join(box.root, "state"), { recursive: true });
     mkdirSync(join(box.root, "backups"), { recursive: true });
     const setAge = (file: string, hours: number) => {
@@ -4160,7 +4296,13 @@ describe("hourly resource check: media archive (health-report.sh)", () => {
         KZ_DOCKER_DIR: join(box.root, options.dockerDir ? "docker-dir" : "no-docker-dir"),
         OTHER_DISK: options.dockerDir === "other disk" ? "1" : "",
         KZ_REPORT: join(SERVER_DIR, "health-report.sh").replaceAll("\\", "/"),
-        STUB_BIN: stubBin({ df: DF, stat: STAT, docker: DOCKER, journalctl: "exit 0\n" }),
+        STUB_BIN: stubBin({
+          df: DF,
+          stat: STAT,
+          docker: DOCKER,
+          journalctl: "exit 0\n",
+          curl: 'echo "curl: $*"\n',
+        }),
       },
     });
 
@@ -4187,6 +4329,41 @@ describe("hourly resource check: media archive (health-report.sh)", () => {
 
   bashIt("no alarm when a media archive from the last 26 hours exists", () => {
     expect(report({ markerAgeHours: 30, archiveAgeHours: 3 })).not.toContain(ALARM_TEXT);
+  });
+
+  const HEALTH = "HC_HEALTH_URL=https://hc.example/health\n";
+  const PHOTOS = "HC_PHOTOS_URL=https://hc.example/photos\n";
+  // Lines of the stub of curl for one address.
+  const callsTo = (output: string, name: string) =>
+    output.split("\n").filter((line) => line.startsWith("curl: ") && line.includes(`/${name}`));
+
+  bashIt("a missing archive goes to the address of the photos, not to the resource check", () => {
+    const output = report({ markerAgeHours: 30, healthchecks: HEALTH + PHOTOS });
+
+    expect(callsTo(output, "photos")).toHaveLength(1);
+    expect(callsTo(output, "photos")[0]).toContain(ALARM_TEXT);
+    expect(callsTo(output, "photos")[0]).toContain("/photos/fail");
+    expect(output).toMatch(/ALARM KOPII ZDJEC: brak archiwum zdjec/);
+    expect(output).not.toMatch(/ALARM: .*archiwum zdjec/);
+  });
+
+  // Only the nightly backup says that the photos are safe: it may have saved a bad archive.
+  bashIt("a fresh archive sends nothing to the address of the photos", () => {
+    const output = report({
+      markerAgeHours: 30,
+      archiveAgeHours: 3,
+      healthchecks: HEALTH + PHOTOS,
+    });
+
+    expect(callsTo(output, "health")).toHaveLength(1);
+    expect(callsTo(output, "photos")).toEqual([]);
+  });
+
+  bashIt("without the address a missing archive stays in the resource check", () => {
+    const output = report({ markerAgeHours: 30, healthchecks: HEALTH });
+
+    expect(output).toMatch(/ALARM: .*brak archiwum zdjec/);
+    expect(callsTo(output, "health")[0]).toContain("/health/fail");
   });
 });
 
@@ -4732,6 +4909,37 @@ kz_diag_query "t" "k" "select 1" 4; kz_diag_query "u" "k" "select 1" 6`);
     expect(result.stdout).toMatch(/--- ostatni przebieg: backup\nkopia zapisana/);
     expect(result.stdout).toMatch(/--- ostatni przebieg: restore-test\ntest odtworzenia: nieudany/);
     expect(result.stdout).not.toContain("jan@example.com");
+  });
+
+  bashIt("the report says whether the photo backup has its own alarm, without the address", () => {
+    const diagnose = (healthchecks: string) => {
+      const box = sandbox(ENV_PRODUCTION);
+
+      writeFileSync(join(box.root, "healthchecks.env"), healthchecks);
+
+      return runLib(
+        `${WITH_STUBS} . "${remote}"\nkz_compose() { :; }; kz_http_code() { echo 200; }; kz_diag_events() { :; }\nkz_mode_diagnoza`,
+        {
+          KZ_ROOT: box.root,
+          KZ_RUN: box.run,
+          KZ_SITE_HOST: "krajozbior.example",
+          STUB_BIN: stubBin({
+            journalctl: "exit 0\n",
+            systemctl: "exit 0\n",
+            free: "exit 0\n",
+          }),
+        },
+      );
+    };
+    const missing = diagnose("HC_BACKUP_URL=https://hc.example/abc\n");
+
+    expect(missing.status, missing.stdout).toBe(0);
+    expect(missing.stdout).toContain("BRAK osobnego adresu alarmu kopii zdjec");
+    const set = diagnose("HC_PHOTOS_URL=https://hc.example/photos\n");
+
+    expect(set.status, set.stdout).toBe(0);
+    expect(set.stdout).toContain("osobny adres alarmu kopii zdjec: ustawiony");
+    expect(missing.stdout + set.stdout).not.toContain("hc.example");
   });
 
   bashIt("a failed query is only noted and the diagnosis goes on (exit code 0)", () => {
