@@ -16,6 +16,8 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
+import { requestErrorLine } from "@/lib/request-error-log";
+
 // Starting Git Bash processes is slow on Windows under load (review F-K4, N3).
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -32,6 +34,8 @@ const SCRIPTS = [
   "backup.sh",
   "restore-test.sh",
   "health-report.sh",
+  "cleanup-abandoned.sh",
+  "report-digest.sh",
   "showcase.sh",
 ];
 
@@ -118,6 +122,7 @@ const ENV_PRODUCTION = [
   "AUTH_CLIENT_IP_HEADER=x-real-ip",
   "EMAIL_TRANSPORT=brevo",
   "BREVO_API_KEY=brevo-key-never-in-ops",
+  "EMAIL_FROM=noreply@krajozbior.example",
   "",
 ].join("\n");
 
@@ -138,6 +143,7 @@ const OPS_ENV: Record<string, string[]> = {
   ],
   "db:migrate": ["DATABASE_MIGRATION_URL"],
   "ops:curator": ["DATABASE_OPS_URL"],
+  "ops:revoke-cards": ["DATABASE_OPS_URL"],
   "auth:create-admin": [
     "DATABASE_OPS_URL",
     "DATABASE_AUTH_URL",
@@ -151,7 +157,23 @@ const OPS_ENV: Record<string, string[]> = {
     "BETTER_AUTH_URL",
     "AUTH_CLIENT_IP_HEADER",
   ],
+  "auth:cleanup-abandoned": [
+    "DATABASE_AUTH_URL",
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "AUTH_CLIENT_IP_HEADER",
+  ],
+  "news:import": ["DATABASE_OPS_URL", "BETTER_AUTH_URL"],
   "catalog:import": ["DATABASE_URL", "DATABASE_OPS_URL", "BETTER_AUTH_URL"],
+  "photos:fetch": ["DATABASE_OPS_URL", "BETTER_AUTH_URL"],
+  // The only command with the mail key; no session secret (tests/lib/config/operator-env.test.ts).
+  "reports:digest": [
+    "DATABASE_AUTH_URL",
+    "BETTER_AUTH_URL",
+    "EMAIL_TRANSPORT",
+    "BREVO_API_KEY",
+    "EMAIL_FROM",
+  ],
   "legal:final": [],
 };
 
@@ -207,7 +229,14 @@ describe("operator file /run/krajozbior/ops.env (kz_ops_env_write)", () => {
       const lines = readFileSync(file, "utf8").split("\n").filter(Boolean);
 
       expect(lines.map((line) => line.split("=")[0])).toEqual(names);
-      expect(lines.join("\n")).not.toContain("brevo-key-never-in-ops");
+      // The mail key reaches only the file of the command that sends mail.
+      if (command === "reports:digest") {
+        expect(lines).toContain("BREVO_API_KEY=brevo-key-never-in-ops");
+        expect(lines.join("\n")).not.toContain("BETTER_AUTH_SECRET");
+      } else {
+        expect(lines.join("\n")).not.toContain("brevo-key-never-in-ops");
+        expect(lines.map((line) => line.split("=")[0])).not.toContain("BREVO_API_KEY");
+      }
 
       if (process.platform !== "win32") {
         expect(statSync(file).mode & 0o777).toBe(0o600);
@@ -264,17 +293,112 @@ describe("operator file /run/krajozbior/ops.env (kz_ops_env_write)", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("nieznane polecenie operatora: db:seed:demo");
   });
+});
 
-  bashIt("removes the file with kz_ops_env_clear", () => {
+describe("operator commands at the same time (kz_ops)", () => {
+  // The daily e-mail timer and a deployment can overlap: each call needs its own variable file,
+  // so no command reads the variables (or the mail key) of another one, and no file stays behind.
+  const DOCKER_READS_FILE = `case "$*" in
+  *reports:digest*) name=digest ;;
+  *db:migrate*) name=migrate ;;
+  *) exit 0 ;;
+esac
+sleep 1
+cut -d= -f1 "$KRAJOZBIOR_OPS_ENV_FILE" | tr '\\n' ' ' >"$OUT/$name" || echo "no file" >"$OUT/$name"
+`;
+
+  bashIt("gives two simultaneous commands their own variables", () => {
     const box = sandbox(ENV_PRODUCTION);
+    const out = join(box.root, "out").replaceAll("\\", "/");
 
-    runLib("kz_ops_env_write db:migrate && kz_ops_env_clear", {
+    execFileSync(bash ?? "bash", ["-c", 'mkdir -p "$0"', out]);
+    const result = runLib(`${WITH_STUBS} kz_ops db:migrate & kz_ops reports:digest & wait`, {
       KZ_ROOT: box.root,
       KZ_RUN: box.run,
+      OUT: out,
+      STUB_BIN: stubBin({ docker: DOCKER_READS_FILE }),
       ...PAYLOAD_SECRETS,
     });
 
-    expect(existsSync(join(box.run, "ops.env"))).toBe(false);
+    expect(result.status, result.stdout).toBe(0);
+    expect(readFileSync(join(out, "migrate"), "utf8")).toBe("DATABASE_MIGRATION_URL ");
+    expect(readFileSync(join(out, "digest"), "utf8")).toBe(
+      "DATABASE_AUTH_URL BETTER_AUTH_URL EMAIL_TRANSPORT BREVO_API_KEY EMAIL_FROM ",
+    );
+    expect(readdirSync(box.run)).toEqual([]);
+  });
+
+  bashIt("removes its file when the command is stopped by a signal", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    // The first stubbed step sends TERM to the process that owns the file, like systemd stopping
+    // the unit during a long send.
+    const result = runLib(
+      [
+        'kz_ops_env_write() { echo "$BASHPID" >"$KZ_RUN/pid"; echo "BREVO_API_KEY=secret" >"$KZ_OPS_ENV"; }',
+        'kz_compose() { kill -TERM "$(cat "$KZ_RUN/pid")"; sleep 5; }',
+        'kz_ops reports:digest || echo "status=$?"',
+      ].join("\n"),
+      { KZ_ROOT: box.root, KZ_RUN: box.run, ...PAYLOAD_SECRETS },
+    );
+
+    expect(result.stdout).toContain("status=143");
+    expect(readdirSync(box.run)).toEqual(["pid"]);
+  });
+
+  bashIt("a signal stops the child of the command too, not only the subshell", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    // The stubbed compose starts a child (like docker); TERM goes to the process that owns the
+    // file. Without `pkill -TERM -P` the child would stay alive after the subshell is gone.
+    // Git Bash on Windows has no pkill; there a small stand-in (`pkill -TERM -P <parent>`) is used.
+    const pkillStub = [
+      'case "$1$2" in -TERM-P) ;; *) exit 2 ;; esac',
+      `ps -l | while read -r pid ppid _; do [ "$ppid" = "$3" ] && kill -TERM "$pid" 2>/dev/null; done`,
+      "exit 0",
+    ].join("\n");
+    const result = runLib(
+      [
+        'command -v pkill >/dev/null || { PATH="$(cygpath -u "$STUB_BIN"):$PATH"; export PATH; }',
+        'kz_ops_env_write() { echo "$BASHPID" >"$KZ_RUN/pid"; echo x >"$KZ_OPS_ENV"; }',
+        'kz_compose() { sleep 30 & echo "$!" >"$KZ_RUN/child"; wait; }',
+        "kz_ops reports:digest & ops=$!",
+        'for _ in $(seq 100); do [ -s "$KZ_RUN/child" ] && break; sleep 0.1; done',
+        'kill -TERM "$(cat "$KZ_RUN/pid")"',
+        'wait "$ops" || true',
+        "sleep 0.5",
+        'child="$(cat "$KZ_RUN/child")"',
+        'if kill -0 "$child" 2>/dev/null; then echo "child=alive"; kill "$child" 2>/dev/null || true; else echo "child=stopped"; fi',
+      ].join("\n"),
+      {
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        STUB_BIN: stubBin({ pkill: pkillStub }),
+        ...PAYLOAD_SECRETS,
+      },
+    );
+
+    expect(result.stdout).toContain("child=stopped");
+  });
+});
+
+describe("leftover operator files (kz_cleanup in remote.sh)", () => {
+  bashIt("removes ops.XXXXXX files older than 60 minutes and keeps every other file", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+    const result = runLib(
+      [
+        `. "${remote}"`,
+        'cd "$KZ_RUN"',
+        "touch ops.OLD123 ops.FRESH1 ops.LONGNAME restore.key.keep other.OLD123",
+        "touch -d '2 hours ago' ops.OLD123 ops.LONGNAME other.OLD123",
+        "kz_cleanup",
+      ].join("\n"),
+      { KZ_ROOT: box.root, KZ_RUN: box.run },
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(readdirSync(box.run).sort()).toEqual(
+      ["ops.FRESH1", "ops.LONGNAME", "other.OLD123", "restore.key.keep"].sort(),
+    );
   });
 });
 
@@ -368,7 +492,10 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
 
     expect(result.status).toBe(1);
     // N1: the Caddyfile is a single-file bind mount; only a recreated proxy sees the new file.
-    expect(steps(result.stdout).slice(-5)).toEqual([
+    // Between them the closed service (no mark of the opening here) is checked for the password.
+    const calls = steps(result.stdout);
+    expect(calls).toContain("http / 401");
+    expect(calls.filter((line) => !line.startsWith("http ")).slice(-5)).toEqual([
       "site-check",
       `checkout ${PREVIOUS}`,
       "compose up -d --wait app tag=aaaaaaaaaaaa",
@@ -493,6 +620,491 @@ describe("deployment modes with stubbed docker, git and network (remote.sh)", ()
     expect(result.stdout).toContain("compose exec -T proxy caddy reload");
   });
 
+  bashIt("otworz: starts Caddy again when it does not run (after a failed -Zamknij)", () => {
+    const result = runMode("otworz", {}, `${initialized}; ${PROXY_DOWN}`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(
+      "compose up -d --no-deps --force-recreate proxy tag=aaaaaaaaaaaa",
+    );
+    expect(existsSync(join(result.root, "state/opened"))).toBe(true);
+  });
+
+  // `-Zamknij` (emergency closing): the gate file, no mark of the opening, reload, the check of 401.
+  const GATE_PW = "gate-pw-0123456789abcdef";
+  const PROXY_DOWN =
+    'kz_compose() { echo "compose $* tag=${IMAGE_TAG:-}"; case "$*" in *"caddy reload"*) return 1 ;; esac; }';
+  const openedSite = `${initialized}; rm -f "$KZ_GATE_DIR/gate.caddy"; kz_state_set opened x; kz_gate_write() { echo "gate-write"; kz_gate_content hash >"$KZ_GATE_DIR/gate.caddy"; }`;
+
+  bashIt("zamknij: puts the gate back, takes off the mark of the opening, checks 401", () => {
+    const result = runMode("zamknij", { KZ_GATE_PW: GATE_PW }, openedSite);
+
+    expect(result.status, result.stdout).toBe(0);
+    // The second address: another spelling of the health check must ask for the password too.
+    expect(steps(result.stdout)).toEqual(["gate-write", "http / 401", "http /API/health 401"]);
+    expect(result.stdout).toContain(
+      "compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile tag=aaaaaaaaaaaa",
+    );
+    expect(result.stdout).toContain("bramka hasla Caddy wlaczona");
+    expect(result.stdout).toContain("GOTOWE: serwis zamkniety haslem");
+    expect(result.stdout).not.toContain(GATE_PW);
+    expect(existsSync(join(result.root, "caddy-gate/gate.caddy"))).toBe(true);
+    expect(existsSync(join(result.root, "state/opened"))).toBe(false);
+  });
+
+  bashIt("zamknij: works on a site that is already closed (new password)", () => {
+    const result = runMode(
+      "zamknij",
+      { KZ_GATE_PW: GATE_PW },
+      `${openedSite}; rm -f "$KZ_STATE/opened"; echo old >"$KZ_GATE_DIR/gate.caddy"`,
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(readFileSync(join(result.root, "caddy-gate/gate.caddy"), "utf8")).toContain("hash");
+  });
+
+  bashIt("zamknij: recreates Caddy when it does not take the reload", () => {
+    const result = runMode("zamknij", { KZ_GATE_PW: GATE_PW }, `${openedSite}; ${PROXY_DOWN}`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(
+      "compose up -d --no-deps --force-recreate proxy tag=aaaaaaaaaaaa",
+    );
+    expect(result.stdout).not.toContain("stop proxy");
+  });
+
+  bashIt("zamknij: stops Caddy when the site still does not ask for the password", () => {
+    const result = runMode(
+      "zamknij",
+      { KZ_GATE_PW: GATE_PW },
+      `${openedSite}; kz_wait_http() { echo "http $1 $2"; return 1; }`,
+    );
+
+    expect(result.status).toBe(4);
+    expect(result.stdout).toContain("compose stop proxy tag=aaaaaaaaaaaa");
+    expect(result.stdout).toContain("strona jest calkiem wylaczona");
+    expect(result.stdout).not.toContain("GOTOWE");
+  });
+
+  bashIt("zamknij: says that the site may be open when Caddy cannot be stopped either", () => {
+    const result = runMode(
+      "zamknij",
+      { KZ_GATE_PW: GATE_PW },
+      `${openedSite}; kz_wait_http() { return 1; }; kz_compose() { return 1; }`,
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("strona moze byc nadal otwarta");
+    expect(result.stdout).toContain("wylacz serwer w panelu dostawcy");
+  });
+
+  bashIt("zamknij: changes nothing without a password and says the site is still open", () => {
+    const result = runMode("zamknij", {}, openedSite);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("serwis nadal otwarty");
+    expect(result.stdout).not.toContain("bramka hasla Caddy wlaczona");
+    expect(result.stdout).not.toContain("compose");
+    expect(existsSync(join(result.root, "state/opened"))).toBe(true);
+  });
+
+  // The whole way of an emergency on a simulated server: the real modes one after another, and a
+  // Caddy that sees the gate folder only after a reload or a start, as the real one does.
+  const SIMULATED = [
+    `. "${join(SERVER_DIR, "remote.sh").replaceAll("\\", "/")}"`,
+    "sleep() { :; }",
+    'kz_checkout() { echo "checkout"; }; kz_backup() { :; }; kz_assert_no_demo_flags() { :; }',
+    "kz_write_healthchecks_env() { :; }; kz_prune_images() { :; }; kz_ops() { :; }",
+    'caddy_reads() { rm -f "$KZ_RUN/seen"; if [ "$GATE_SEEN" = 1 ] && [ -s "$KZ_GATE_DIR/gate.caddy" ]; then : >"$KZ_RUN/seen"; fi; }',
+    'kz_compose() { case "$*" in',
+    '  *"caddy reload"*) [ -f "$KZ_RUN/caddy" ] || return 1; caddy_reads ;;',
+    '  *"up -d"*proxy) : >"$KZ_RUN/caddy"; caddy_reads ;;',
+    '  "stop proxy" | "kill proxy") [ "$STOP_OK" = 1 ] || return 1; rm -f "$KZ_RUN/caddy" ;;',
+    "esac; }",
+    'kz_http_code() { if [ ! -f "$KZ_RUN/caddy" ]; then echo 000; elif [ -f "$KZ_RUN/seen" ]; then case "$1" in /api/health) echo "$APP" ;; *) echo 401 ;; esac; else echo "$APP"; fi; }',
+    // A disk in the read-only mode: the mark of the opening cannot be removed.
+    'rm() { if [ "$RM_OK" != 1 ]; then case "$*" in *state/opened*) return 1 ;; esac; fi; command rm "$@"; }',
+    // No `|| s=$?` after the subshell: bash would switch `set -e` off inside it, and the server
+    // runs with `set -e`.
+    'mode() { local s; ( set -e; "kz_mode_$1" ); s=$?; echo "== $1: code $s, home $(kz_http_code /)"; }',
+    "GATE_SEEN=1 STOP_OK=1 RM_OK=1 APP=200; export HASH_OK=1",
+    initialized,
+    'rm -f "$KZ_GATE_DIR/gate.caddy"; kz_state_set opened x; : >"$KZ_RUN/caddy"',
+    `printf '    image: caddy:2\\n    image: \${KRAJOZBIOR_OPS_ENV_FILE}\\n' >"$KZ_SRC/deploy/compose.yaml"`,
+    'echo "== start: home $(kz_http_code /)"',
+  ].join("\n");
+
+  function emergency(script: string) {
+    const box = sandbox(ENV_PRODUCTION);
+    // A program, not a function: `timeout` in kz_gate_write starts only programs.
+    const stub = stubBin({
+      docker: `cat >/dev/null; [ "$HASH_OK" = 1 ] || exit 1; echo '$2a$14$abc'\n`,
+    });
+    const result = runLib(`${WITH_STUBS}\n${SIMULATED}\nset +e\n${script}`, {
+      STUB_BIN: stub,
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      KZ_COMMIT: SHA,
+      KZ_SITE_HOST: "krajozbior.example",
+      KZ_GATE_PW: GATE_PW,
+    });
+
+    return {
+      stdout: result.stdout,
+      states: result.stdout
+        .split("\n")
+        .filter((line) => line.startsWith("== "))
+        .map((line) => line.slice(3)),
+      gate: existsSync(join(box.root, "caddy-gate/gate.caddy")),
+      opened: existsSync(join(box.root, "state/opened")),
+    };
+  }
+
+  bashIt("emergency: close, deploy the fix behind the password, open", () => {
+    const result = emergency("mode zamknij; mode commit; mode otworz; mode commit");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 0, home 401",
+      "commit: code 0, home 401",
+      "otworz: code 0, home 200",
+      "commit: code 0, home 200",
+    ]);
+    expect(result.stdout).not.toContain(GATE_PW);
+  });
+
+  bashIt("emergency: a failed opening puts the password back, so a fix can be deployed", () => {
+    const result = emergency("mode zamknij; APP=500; mode otworz; APP=200; mode commit");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 0, home 401",
+      "otworz: code 1, home 401",
+      "commit: code 0, home 401",
+    ]);
+    expect(result.stdout).toContain("serwis zostaje zamkniety");
+    expect(result.gate).toBe(true);
+    expect(result.opened).toBe(false);
+  });
+
+  bashIt("emergency: a failed repeat of the opening does not close an open service", () => {
+    const result = emergency("APP=500; mode otworz");
+
+    expect(result.states.at(-1), result.stdout).toBe("otworz: code 1, home 500");
+    expect(result.stdout).toContain("serwis byl juz otwarty");
+    expect(result.opened).toBe(true);
+  });
+
+  bashIt("emergency: when the password cannot be prepared, the whole site goes off", () => {
+    const result = emergency("HASH_OK=0; mode zamknij; mode commit; HASH_OK=1; mode zamknij");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 4, home 000",
+      "commit: code 1, home 000",
+      "zamknij: code 0, home 401",
+    ]);
+    expect(result.stdout).toContain("hasla nie zalozono");
+    expect(result.stdout).toContain("Zaloz haslo: -Zamknij");
+  });
+
+  bashIt("emergency: a gate that Caddy does not see never leaves the site open", () => {
+    const result = emergency("GATE_SEEN=0; mode zamknij; mode commit; mode otworz");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 4, home 000",
+      "commit: code 1, home 000",
+      "otworz: code 0, home 200",
+    ]);
+    expect(result.stdout).toContain("strona jest wylaczona, bo nie pytala o haslo");
+  });
+
+  bashIt("emergency: says so when the site may still be open", () => {
+    const result = emergency("GATE_SEEN=0; STOP_OK=0; mode zamknij; mode commit; kz_diag_gate");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 1, home 200",
+      "commit: code 1, home 200",
+    ]);
+    expect(result.stdout.match(/strona moze byc nadal otwarta/g)).toHaveLength(2);
+    // The diagnosis shows what the site answers, not only the file.
+    expect(result.stdout).toContain(
+      "bramka hasla: wlaczona (serwis otwarty: nie, strona glowna odpowiada kodem 200)",
+    );
+    expect(result.stdout).toContain("UWAGA: serwis ma byc zamkniety");
+  });
+
+  bashIt("emergency: the closing ends also when nobody reads its output any more", () => {
+    const result = emergency(
+      '(mode zamknij) | true; sleep() { command sleep 0.1; }; for _ in $(seq 50); do [ "$(kz_http_code /)" = 401 ] && break; sleep; done; echo "== after: home $(kz_http_code /)"',
+    );
+
+    expect(result.states.at(-1), result.stdout).toBe("after: home 401");
+    expect(result.opened).toBe(false);
+  });
+
+  bashIt("emergency: a failed opening puts the password back also when nobody reads it", () => {
+    // `head` reads the first message (before the gate is put aside) and closes the pipe.
+    const result = emergency(
+      'mode zamknij; APP=500; (mode otworz) | head -n 1; echo "== after: home $(kz_http_code /)"',
+    );
+
+    expect(result.states.at(-1), result.stdout).toBe("after: home 401");
+    expect(result.gate).toBe(true);
+  });
+
+  bashIt("emergency: the closing goes on when the mark of the opening cannot be removed", () => {
+    const closed = emergency("RM_OK=0; mode zamknij");
+
+    expect(closed.states.at(-1), closed.stdout).toBe("zamknij: code 0, home 401");
+    expect(closed.stdout).toContain("nie udalo sie usunac znacznika otwarcia");
+
+    const off = emergency("RM_OK=0; HASH_OK=0; mode zamknij");
+
+    expect(off.states.at(-1), off.stdout).toBe("zamknij: code 4, home 000");
+  });
+
+  bashIt("emergency: a mark that stayed next to the gate does not count as an open service", () => {
+    const result = emergency(
+      "RM_OK=0; mode zamknij; kz_diag_gate; mode commit; APP=500; mode otworz; APP=200; mode commit; RM_OK=1; mode otworz",
+    );
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 0, home 401",
+      "commit: code 0, home 401",
+      "otworz: code 1, home 401",
+      "commit: code 0, home 401",
+      "otworz: code 0, home 200",
+    ]);
+    expect(result.stdout).toContain("bramka hasla: wlaczona (serwis otwarty: nie");
+    expect(result.gate).toBe(false);
+  });
+
+  bashIt(
+    "emergency: without the gate and with the mark left, nothing opens the site by itself",
+    () => {
+      const result = emergency(
+        "RM_OK=0; HASH_OK=0; mode zamknij; RM_OK=1; HASH_OK=1; mode commit; mode zamknij; mode otworz; mode commit",
+      );
+
+      expect(result.states, result.stdout).toEqual([
+        "start: home 200",
+        "zamknij: code 4, home 000",
+        "commit: code 1, home 000",
+        "zamknij: code 0, home 401",
+        "otworz: code 0, home 200",
+        "commit: code 0, home 200",
+      ]);
+      expect(result.stdout).toContain("Zaloz haslo: -Zamknij");
+    },
+  );
+
+  // A signal in the middle of the opening, at the first pause of the check of the site (docs#124).
+  const interrupt = (signal: string) =>
+    `sleep() { [ -n "$STOP" ] || return 0; STOP=""; kill -${signal} "$BASHPID"; }`;
+  const INTERRUPT = interrupt("TERM");
+
+  bashIt("emergency: an interrupted opening puts the password back", () => {
+    for (const signal of ["TERM", "INT"]) {
+      const result = emergency(`${interrupt(signal)}; mode zamknij; APP=500; STOP=1; mode otworz`);
+
+      expect(result.states, result.stdout).toEqual([
+        "start: home 200",
+        "zamknij: code 0, home 401",
+        "otworz: code 143, home 401",
+      ]);
+      expect(result.stdout).toContain("otwieranie przerwane");
+      expect(result.gate).toBe(true);
+      expect(result.opened).toBe(false);
+    }
+  });
+
+  bashIt(
+    "emergency: a signal right after the mark of the opening does not leave the site open",
+    () => {
+      const result = emergency(
+        'mode zamknij; mv() { case "$*" in *gate.kept*gate.caddy) return 1 ;; esac; command mv "$@"; }; kz_state_set() { echo x >"$KZ_STATE/$1"; kill -TERM "$BASHPID"; }; mode otworz',
+      );
+
+      expect(result.states.at(-1), result.stdout).toBe("otworz: code 143, home 000");
+      expect(result.opened).toBe(false);
+    },
+  );
+
+  bashIt("emergency: an opening whose mark cannot be written puts the password back", () => {
+    // A full disk: the file is made, its content is not.
+    const result = emergency(
+      'mode zamknij; kz_state_set() { : >"$KZ_STATE/$1"; return 1; }; mode otworz',
+    );
+
+    expect(result.states.at(-1), result.stdout).toBe("otworz: code 1, home 401");
+    expect(result.gate).toBe(true);
+    expect(result.opened).toBe(false);
+  });
+
+  bashIt("emergency: a failed opening keeps the newer password of -Zamknij", () => {
+    const result = emergency(
+      'mode zamknij; echo old >"$KZ_GATE_DIR/gate.caddy"; APP=500; STOP=1; sleep() { [ -n "$STOP" ] || return 0; STOP=""; echo newer >"$KZ_GATE_DIR/gate.caddy"; }; mode otworz; echo "gate=$(cat "$KZ_GATE_DIR/gate.caddy") files=$(ls "$KZ_GATE_DIR")"',
+    );
+
+    expect(result.states.at(-1), result.stdout).toBe("otworz: code 1, home 401");
+    expect(result.stdout).toContain("gate=newer files=gate.caddy\n");
+  });
+
+  bashIt("emergency: an interrupted opening turns the site off when the password fails", () => {
+    const result = emergency(
+      `${INTERRUPT}; mode zamknij; APP=500; GATE_SEEN=0; STOP=1; mode otworz`,
+    );
+
+    expect(result.states.at(-1), result.stdout).toBe("otworz: code 143, home 000");
+  });
+
+  bashIt("emergency: an interrupted repeat of the opening does not close an open service", () => {
+    const result = emergency(`${INTERRUPT}; APP=500; STOP=1; mode otworz; APP=200; mode commit`);
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "otworz: code 143, home 500",
+      "commit: code 0, home 200",
+    ]);
+    expect(result.opened).toBe(true);
+  });
+
+  bashIt("emergency: after a killed opening no deployment opens the site by an old mark", () => {
+    const result = emergency(
+      'RM_OK=0; mode zamknij; RM_OK=1; mv() { command mv "$@"; case "$*" in *gate.kept) kill -KILL "$BASHPID" ;; esac; }; mode otworz; mode commit',
+    );
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 0, home 401",
+      "otworz: code 137, home 401",
+      "commit: code 1, home 401",
+    ]);
+    expect(result.stdout).toContain("Zaloz haslo: -Zamknij");
+    expect(result.opened).toBe(false);
+  });
+
+  bashIt("emergency: the opening also takes away the note of a closing without a password", () => {
+    const result = emergency("HASH_OK=0; mode zamknij; HASH_OK=1; mode otworz; mode commit");
+
+    expect(result.states, result.stdout).toEqual([
+      "start: home 200",
+      "zamknij: code 4, home 000",
+      "otworz: code 0, home 200",
+      "commit: code 0, home 200",
+    ]);
+  });
+
+  bashIt("emergency: a gate that stopped working next to a left mark turns the site off", () => {
+    const result = emergency("RM_OK=0; mode zamknij; GATE_SEEN=0; mode commit");
+
+    expect(result.states.at(-1), result.stdout).toBe("commit: code 1, home 000");
+  });
+
+  bashIt(
+    "emergency: a gate that cannot come back after a failed opening turns the site off",
+    () => {
+      const result = emergency(
+        'mode zamknij; mv() { case "$*" in *gate.kept*gate.caddy) return 1 ;; esac; command mv "$@"; }; APP=500; mode otworz',
+      );
+
+      expect(result.states.at(-1), result.stdout).toBe("otworz: code 1, home 000");
+      expect(result.stdout).toContain("nie udalo sie przywrocic bramki hasla");
+    },
+  );
+
+  bashIt("emergency: a failed deployment never stops Caddy of an open service", () => {
+    const result = emergency("APP=500; mode commit");
+
+    expect(result.states.at(-1), result.stdout).toBe("commit: code 1, home 500");
+    expect(result.opened).toBe(true);
+  });
+
+  bashIt("commit: an empty gate file is not a gate", () => {
+    const result = runMode("commit", {}, `${initialized}; : >"$KZ_GATE_DIR/gate.caddy"`);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("brak bramki hasla");
+  });
+
+  // -WylogujWszystkich: the query itself runs on a real database in
+  // tests/integration/ops-sign-out-everyone.test.ts.
+  const psqlAnswers = (answer: string) =>
+    `${initialized}; sleep() { echo "sleep $*"; }; timeout() { shift 3; "$@"; }; docker() { ${answer}; }`;
+  // Numbers only for the real query on the real database, as the role of the application and with its
+  // password from the environment file; the second pass finds one more session.
+  const signedOut = [
+    'case "$*" in "exec -e PGPASSWORD "*" $KZ_PROJECT-db-1 psql "*" -c $KZ_SIGN_OUT_SQL host=db user=krajozbior_auth dbname=$KZ_DB_NAME "*) ;; *) return 9 ;; esac',
+    'case "$PGPASSWORD" in auth-pw-*) ;; *) return 9 ;; esac',
+    'case "$KZ_SIGN_OUT_SQL" in *"delete from auth.sessions "*"delete from auth.verifications "*) ;; *) return 9 ;; esac',
+    'if [ -f "$KZ_RUN/pass" ]; then echo "1|0"; else : >"$KZ_RUN/pass"; echo "12|3"; fi',
+  ].join("; ");
+
+  bashIt("wyloguj: runs the query twice and reports only the sums", () => {
+    // Through kz_main, so the mode is reachable by its name.
+    const result = runMode(
+      "diagnoza",
+      { KZ_MODE: "wyloguj" },
+      `${psqlAnswers(signedOut)}; kz_require_deploy() { :; }; kz_main; exit 0`,
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(steps(result.stdout)).toEqual(["sleep 10"]);
+    expect(result.stdout).toContain("zakonczone sesje: 13, uniewaznione kody logowania: 3");
+    expect(result.stdout).toContain("GOTOWE: wszyscy wylogowani");
+  });
+
+  bashIt("wyloguj: never says it is done when the database did not confirm it", () => {
+    for (const answer of [
+      "echo 'user=jan@example.com'; return 1",
+      "echo '12|3'; return 1",
+      "echo ''",
+      "echo '12'",
+      // Only the first pass worked.
+      `[ ! -f "$KZ_RUN/pass" ] || return 1; ${signedOut}`,
+    ]) {
+      const result = runMode("wyloguj", {}, psqlAnswers(answer));
+
+      expect(result.status, answer).toBe(1);
+      expect(result.stdout, answer).toContain("powtorz polecenie");
+      expect(result.stdout, answer).not.toContain("GOTOWE");
+      expect(result.stdout, answer).not.toContain("jan@example.com");
+    }
+  });
+
+  bashIt("a time limit stops a hung docker (KZ_TIMEOUT)", () => {
+    const stub = stubBin({ docker: "sleep 30\n" });
+    const started = Date.now();
+    const result = runLib(
+      `${WITH_STUBS} if KZ_TIMEOUT=1 kz_compose stop proxy; then echo OK; else echo "stopped \${KZ_TIMEOUT:-unset}"; fi`,
+      { STUB_BIN: stub },
+    );
+
+    expect(result.stdout.trim()).toBe("stopped unset");
+    expect(Date.now() - started).toBeLessThan(20_000);
+  });
+
+  bashIt("the gate file is replaced in one step, never left half-written", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const result = runLib(
+      'mkdir -p "$KZ_SRC/deploy" "$KZ_GATE_DIR"; echo "    image: caddy:2" >"$KZ_SRC/deploy/compose.yaml"; echo old >"$KZ_GATE_DIR/gate.caddy"; ' +
+        'docker() { cat >/dev/null; echo "\\$2a\\$14\\$abc"; }; kz_gate_content() { printf half; return 1; }; ' +
+        'if kz_gate_write pw; then echo WRITTEN; else echo REFUSED; fi; cat "$KZ_GATE_DIR/gate.caddy"; ls "$KZ_GATE_DIR"',
+      { KZ_ROOT: box.root },
+    );
+
+    expect(result.stdout.trim().split("\n")).toEqual([
+      "[krajozbior] nie udalo sie zapisac bramki hasla",
+      "REFUSED",
+      "old",
+      "gate.caddy",
+    ]);
+  });
+
   bashIt("admin: refuses without the address, password or reason", () => {
     const result = runMode("admin", { KZ_ADMIN_EMAIL: "a@example.com" }, initialized);
 
@@ -567,6 +1179,81 @@ describe("mode import: collection file to the server (remote.sh, F-K6)", () => {
     expect(result.stdout).not.toContain("--dry-run");
     expect(result.stdout).toContain("GOTOWE: szkice wgrane");
     expect(result.leftovers).toEqual([]);
+  });
+
+  it("remote.sh looks for the marker that the real scripts/catalog-import.ts carries (D-68)", () => {
+    const remote = readFileSync(join(SERVER_DIR, "remote.sh"), "utf8");
+    // remote.sh checks several markers in that file; the one of the publication sits in the
+    // `KZ_IMPORT_PUBLISH` branch.
+    const marker =
+      /KZ_IMPORT_PUBLISH:-\}" = "1" \]; then\s+grep -q -- '([^']+)' "\$KZ_SRC\/scripts\/catalog-import\.ts"/.exec(
+        remote,
+      )?.[1];
+
+    expect(marker).toBe("server-publish");
+    expect(readFileSync(join(root, "scripts/catalog-import.ts"), "utf8")).toContain(marker!);
+  });
+
+  // D-68: the marker of the server publication in the running code (see scripts/catalog-import.ts).
+  const READY_PUBLISH = `${READY}\necho "server-publish" >>"$KZ_SRC/scripts/catalog-import.ts"`;
+
+  bashIt(
+    "publication (D-68): preview and apply both pass --publish, apply with operator and reason",
+    () => {
+      const preview = runImport(
+        { KZ_IMPORT_PHASE: "preview", KZ_IMPORT_PUBLISH: "1" },
+        `${READY_PUBLISH}\n${opsStub(0)}`,
+      );
+
+      expect(preview.status, preview.stdout).toBe(0);
+      expect(preview.stdout).toContain("--curator-email kurator@example.com --dry-run --publish\n");
+      expect(preview.stdout).not.toContain("--operator");
+      expect(preview.stdout).toContain("podglad wgrania i publikacji");
+      expect(preview.leftovers).toEqual([]);
+
+      const apply = runImport(
+        { KZ_IMPORT_PHASE: "apply", KZ_IMPORT_PUBLISH: "1" },
+        `${READY_PUBLISH}\n${opsStub(0)}`,
+      );
+
+      expect(apply.status, apply.stdout).toBe(0);
+      expect(apply.stdout).toContain(
+        `--operator wlasciciel --reason Wgranie kolekcji z pliku ${NAME} --publish\n`,
+      );
+      expect(apply.stdout).not.toContain("--dry-run");
+      expect(apply.stdout).toContain(
+        "GOTOWE: szkice wgrane, kolekcje z publish: true opublikowane",
+      );
+      expect(apply.leftovers).toEqual([]);
+    },
+  );
+
+  bashIt("without KZ_IMPORT_PUBLISH nothing is published (no --publish flag)", () => {
+    const result = runImport({ KZ_IMPORT_PHASE: "apply" }, `${READY_PUBLISH}\n${opsStub(0)}`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).not.toContain("--publish");
+  });
+
+  bashIt("publication refuses an unknown switch value and a running version without it", () => {
+    const bad = runImport(
+      { KZ_IMPORT_PHASE: "apply", KZ_IMPORT_PUBLISH: "yes" },
+      `${READY_PUBLISH}\n${opsStub(0)}`,
+    );
+
+    expect(bad.status).toBe(1);
+    expect(bad.stdout).toContain("nieznana wartosc przelacznika publikacji");
+    expect(bad.stdout).not.toContain("ops catalog:import");
+
+    const old = runImport(
+      { KZ_IMPORT_PHASE: "preview", KZ_IMPORT_PUBLISH: "1" },
+      `${READY}\n${opsStub(0)}`,
+    );
+
+    expect(old.status).toBe(1);
+    expect(old.stdout).toContain("nie umie publikowac");
+    expect(old.stdout).not.toContain("ops catalog:import");
+    expect(old.leftovers).toEqual([]);
   });
 
   for (const [code, message] of [
@@ -683,6 +1370,807 @@ describe("mode import: collection file to the server (remote.sh, F-K6)", () => {
     );
     expect(result.stdout).toContain("ops.env: DATABASE_URL DATABASE_OPS_URL BETTER_AUTH_URL ");
     expect(result.leftovers).toEqual([]);
+  });
+});
+
+describe("mode aktualnosci: news file to the server (remote.sh, E7-R2b)", () => {
+  // Every Polish letter, small and capital: the preview must bring them back unchanged (S29), and
+  // the code of remote.sh itself stays ASCII (S19; the test of all scripts above checks that).
+  const TITLE = "ąćęłńóśźż ĄĆĘŁŃÓŚŹŻ";
+  const CONTENT = `{"id":"1","kind":"guide","title":"${TITLE}","status":"published"}\n{"id":"2","status":"withdrawn"}\n`;
+  const NAME = "aktualnosci-pierwsze.ndjson";
+  const NEWS_ENV = {
+    KZ_IMPORT_NAME: NAME,
+    KZ_IMPORT_SHA256: createHash("sha256").update(CONTENT).digest("hex"),
+    KZ_IMPORT_B64: Buffer.from(CONTENT).toString("base64"),
+    KZ_REASON: `Publikacja aktualnosci z pliku ${NAME}`,
+    KZ_SITE_HOST: "krajozbior.example",
+    ...PAYLOAD_SECRETS,
+  };
+  // A running version with the command on the server, and the EXIT trap of kz_main.
+  const READY = [
+    'kz_state_set initialized x; kz_state_set current-tag "aaaaaaaaaaaa"',
+    'mkdir -p "$KZ_SRC/scripts"; echo \'{"scripts":{"news:import":"tsx x"}}\' >"$KZ_SRC/package.json"',
+    'echo "// --confirm-host" >"$KZ_SRC/scripts/news-import.ts"',
+    "trap kz_cleanup EXIT",
+  ].join("\n");
+  // Stub of the operator command: its arguments, the files it sees in the mounted folder and the
+  // content of the file (so the file really existed, byte for byte, during the command).
+  const opsStub = (status: number) =>
+    `kz_ops() { echo "ops $*"; local dir="\${3%:/imports:ro}"; echo "mounted: $(ls "$dir")"; cat "$dir/$KZ_IMPORT_NAME"; return ${status}; }`;
+
+  function runNews(env: Record<string, string>, prepare: string, call = "kz_mode_aktualnosci") {
+    const box = sandbox(ENV_PRODUCTION);
+    const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+    const result = runLib(`. "${remote}"\n${prepare}\n${call}`, {
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      ...NEWS_ENV,
+      ...env,
+    });
+    const importsDir = join(box.root, "imports");
+    const leftovers = existsSync(importsDir) ? readdirSync(importsDir) : [];
+
+    return { ...result, leftovers };
+  }
+
+  bashIt("preview: dry run with the confirmed host, read-only mount, file removed after", () => {
+    const result = runNews({ KZ_IMPORT_PHASE: "preview" }, `${READY}\n${opsStub(0)}`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toMatch(
+      new RegExp(
+        `ops news:import -v \\S*/imports/run-[0-9-]+:/imports:ro -- --file /imports/${NAME} --target server --confirm-host krajozbior\\.example --dry-run\\n`,
+      ),
+    );
+    expect(result.stdout).not.toContain("--operator");
+    expect(result.stdout).not.toContain("--org-slug");
+    expect(result.stdout).toContain(`mounted: ${NAME}`);
+    expect(result.stdout).toContain("GOTOWE: podglad (nic nie zapisano)");
+    expect(result.leftovers).toEqual([]);
+  });
+
+  bashIt("S29: the preview brings the Polish letters of a title back unchanged", () => {
+    const result = runNews({ KZ_IMPORT_PHASE: "preview" }, `${READY}\n${opsStub(0)}`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(`"title":"${TITLE}"`);
+  });
+
+  bashIt("apply: writes with the operator label and the reason, without --dry-run", () => {
+    const result = runNews({ KZ_IMPORT_PHASE: "apply" }, `${READY}\n${opsStub(0)}`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(
+      `--confirm-host krajozbior.example --operator wlasciciel --reason Publikacja aktualnosci z pliku ${NAME}\n`,
+    );
+    expect(result.stdout).not.toContain("--dry-run");
+    expect(result.stdout).toContain("GOTOWE: aktualnosci wgrane");
+    expect(result.leftovers).toEqual([]);
+  });
+
+  for (const [code, exitCode, message] of [
+    [2, 2, "plik odrzucony (kod 2)"],
+    [3, 3, "odmowa (kod 3)"],
+    [3, 3, "ustawienia serwera (nazwa hosta)"],
+    [1, 1, "wgrywanie aktualnosci nieudane (kod 1)"],
+    [7, 1, "wgrywanie aktualnosci nieudane (kod 7)"],
+  ] as const) {
+    bashIt(
+      `the command's code ${code} ends the mode with ${exitCode}, says what happened and still removes the file`,
+      () => {
+        const result = runNews({ KZ_IMPORT_PHASE: "apply" }, `${READY}\n${opsStub(code)}`);
+
+        expect(result.status).toBe(exitCode);
+        expect(result.stdout).toContain(message);
+        expect(result.stdout).toContain("plik usuniety z serwera");
+        expect(result.leftovers).toEqual([]);
+      },
+    );
+  }
+
+  bashIt(
+    "codes 2 and 3 say that nothing changed (all or nothing), code 1 that the file can be repeated",
+    () => {
+      const two = runNews({ KZ_IMPORT_PHASE: "apply" }, `${READY}\n${opsStub(2)}`);
+      const three = runNews({ KZ_IMPORT_PHASE: "apply" }, `${READY}\n${opsStub(3)}`);
+      const one = runNews({ KZ_IMPORT_PHASE: "apply" }, `${READY}\n${opsStub(1)}`);
+
+      expect(two.stdout).toContain("nic sie nie zmienilo");
+      expect(three.stdout).toContain("nic sie nie zmienilo");
+      expect(one.stdout).toContain("w calosci albo wcale");
+      expect(one.stdout).toContain("mozna powtorzyc");
+      // No "partial" result as in the collection import (spec E7, S23).
+      expect(`${two.stdout}${three.stdout}${one.stdout}`).not.toMatch(/czesciow/);
+    },
+  );
+
+  bashIt("an exit inside the operator command removes the file through the EXIT trap", () => {
+    const result = runNews(
+      { KZ_IMPORT_PHASE: "apply" },
+      `${READY}\nkz_ops() { kz_fail "brak wartosci DATABASE_OPS_URL dla news:import"; }`,
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.leftovers).toEqual([]);
+  });
+
+  bashIt("refuses a file whose SHA-256 differs, before any command, and removes it", () => {
+    const result = runNews(
+      { KZ_IMPORT_PHASE: "apply", KZ_IMPORT_SHA256: "0".repeat(64) },
+      `${READY}\n${opsStub(0)}`,
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("rozni sie od pliku z komputera");
+    expect(result.stdout).not.toContain("ops news:import");
+    expect(result.leftovers).toEqual([]);
+  });
+
+  for (const name of [
+    "../aktualnosci-a.ndjson",
+    "id_ed25519",
+    "aktualnosci.ndjson",
+    "aktualnosci-a.json",
+    "fala-1-public.ndjson",
+    "aktualnosci--a.ndjson",
+  ]) {
+    bashIt(`refuses the file name ${name} before writing anything`, () => {
+      const result = runNews(
+        { KZ_IMPORT_PHASE: "apply", KZ_IMPORT_NAME: name },
+        `${READY}\n${opsStub(0)}`,
+      );
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("zla nazwa pliku");
+      expect(result.stdout).not.toContain("ops news:import");
+      expect(result.leftovers).toEqual([]);
+    });
+  }
+
+  bashIt("refuses an unknown phase, a missing reason and a bad or missing host name", () => {
+    for (const [env, message] of [
+      [{ KZ_IMPORT_PHASE: "publish" }, "nieznana faza wgrywania"],
+      [{ KZ_IMPORT_PHASE: "apply", KZ_REASON: "" }, "brak powodu"],
+      [{ KZ_IMPORT_PHASE: "apply", KZ_SITE_HOST: "" }, "brak nazwy hosta"],
+      [{ KZ_IMPORT_PHASE: "apply", KZ_SITE_HOST: "host; rm -rf x" }, "brak nazwy hosta"],
+      [{ KZ_IMPORT_PHASE: "apply", KZ_IMPORT_B64: "" }, "brak tresci pliku"],
+    ] as const) {
+      const result = runNews(env, `${READY}\n${opsStub(0)}`);
+
+      expect(result.status, message).toBe(1);
+      expect(result.stdout, message).toContain(message);
+      expect(result.stdout, message).not.toContain("ops news:import");
+      expect(result.leftovers, message).toEqual([]);
+    }
+  });
+
+  bashIt(
+    "refuses when the running version has no news:import, so the mode can be merged first",
+    () => {
+      const result = runNews(
+        { KZ_IMPORT_PHASE: "preview" },
+        `${READY}\necho '{"scripts":{"catalog:import":"tsx x"}}' >"$KZ_SRC/package.json"\n${opsStub(0)}`,
+      );
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("nie ma polecenia news:import");
+      expect(result.stdout).not.toContain("ops news:import");
+      expect(result.leftovers).toEqual([]);
+    },
+  );
+
+  bashIt(
+    "refuses when news-import.ts has no server mode (--confirm-host), before anything runs",
+    () => {
+      const result = runNews(
+        { KZ_IMPORT_PHASE: "preview" },
+        `${READY}\necho "// first version" >"$KZ_SRC/scripts/news-import.ts"\n${opsStub(0)}`,
+      );
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("nie obsluguje trybu serwera");
+      expect(result.stdout).not.toContain("ops news:import");
+      expect(result.leftovers).toEqual([]);
+    },
+  );
+
+  bashIt("refuses before the first deployment", () => {
+    const result = runNews({ KZ_IMPORT_PHASE: "preview" }, opsStub(0));
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("pierwsze wdrozenie jeszcze sie nie odbylo");
+  });
+
+  bashIt("kz_main runs the mode for KZ_MODE=aktualnosci and leaves nothing behind", () => {
+    const result = runNews(
+      { KZ_IMPORT_PHASE: "preview", KZ_MODE: "aktualnosci" },
+      `kz_require_deploy() { :; }\nkz_secrets_lock() { :; }\nkz_state_set initialized x; kz_state_set current-tag "aaaaaaaaaaaa"\nmkdir -p "$KZ_SRC/scripts"; echo '"news:import"' >"$KZ_SRC/package.json"\necho "--confirm-host" >"$KZ_SRC/scripts/news-import.ts"\n${opsStub(0)}`,
+      "kz_main",
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("GOTOWE: podglad");
+    expect(result.leftovers).toEqual([]);
+  });
+
+  bashIt(
+    "the real kz_ops writes ops.env with the ops variables only, never the owner password",
+    () => {
+      const result = runNews(
+        // The payload of this mode carries no owner password; one in the environment must not leak in.
+        { KZ_IMPORT_PHASE: "preview", KZ_OWNER_PW: "owner-pw-0123456789abcdef" },
+        `${READY}\nkz_compose() { echo "compose $*"; echo "ops.env: $(cut -d= -f1 "$KZ_OPS_ENV" | tr '\\n' ' ')"; echo "owner in ops.env: $(grep -c owner-pw "$KZ_OPS_ENV" || true)"; }`,
+      );
+
+      expect(result.status, result.stdout).toBe(0);
+      expect(result.stdout).toMatch(
+        /compose --profile ops run --rm -T -v \S*\/imports\/run-[0-9-]+:\/imports:ro ops npm run --silent news:import -- --file \/imports\/aktualnosci-pierwsze\.ndjson --target server /,
+      );
+      expect(result.stdout).toContain("ops.env: DATABASE_OPS_URL BETTER_AUTH_URL \n");
+      expect(result.stdout).toContain("owner in ops.env: 0");
+      expect(result.leftovers).toEqual([]);
+    },
+  );
+
+  bashIt("the messages of remote.sh and the code of the mode are ASCII (S19)", () => {
+    const text = readFileSync(join(SERVER_DIR, "remote.sh"), "utf8");
+    const start = text.indexOf("# --- aktualnosci");
+
+    expect(start).toBeGreaterThan(0);
+    expect(text.slice(start, text.indexOf("kz_main() {", start))).toMatch(/^[\t\n\x20-\x7e]*$/);
+  });
+});
+
+describe("mode zdjecia: photos from Commons (remote.sh, E4-2z)", () => {
+  // Owner password absent on purpose: the mode gets only the ops role password (least privilege).
+  const PHOTOS_ENV = {
+    KZ_REASON: "Pobranie zdjec z Commons",
+    KZ_SITE_HOST: "krajozbior.example",
+    KZ_OPS_PW: PAYLOAD_SECRETS.KZ_OPS_PW,
+  };
+  // A running version with photos:fetch and the media volume, and the EXIT trap of kz_main.
+  const READY = [
+    'kz_state_set initialized x; kz_state_set current-tag "aaaaaaaaaaaa"',
+    'mkdir -p "$KZ_SRC/deploy"; echo \'"photos:fetch": "tsx x"\' >"$KZ_SRC/package.json"; echo "MEDIA_ROOT: /m" >"$KZ_SRC/deploy/compose.yaml"',
+    "trap kz_cleanup EXIT",
+  ].join("\n");
+  const opsStub = (status: number) => `kz_ops() { echo "ops $*"; return ${status}; }`;
+
+  function runPhotos(env: Record<string, string>, prepare: string) {
+    const box = sandbox(ENV_PRODUCTION);
+    const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+
+    return runLib(`. "${remote}"\n${prepare}\nkz_mode_zdjecia`, {
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      ...PHOTOS_ENV,
+      ...env,
+    });
+  }
+
+  bashIt("runs photos:fetch with the audit operator and reason, default limit untouched", () => {
+    const result = runPhotos({}, `${READY}\n${opsStub(0)}`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(
+      "ops photos:fetch -- --operator wlasciciel --reason Pobranie zdjec z Commons\n",
+    );
+    expect(result.stdout).not.toContain("--limit");
+    expect(result.stdout).toContain("GOTOWE: pobieranie zakonczone");
+  });
+
+  bashIt("passes the limit and the two switches on, only when asked", () => {
+    const result = runPhotos(
+      {
+        KZ_PHOTO_LIMIT: "50",
+        KZ_PHOTO_RETRY_FAILED: "1",
+        KZ_PHOTO_REFETCH_MISSING: "1",
+        KZ_PHOTO_REGEN_OG: "1",
+      },
+      `${READY}\n${opsStub(0)}`,
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("--limit 50 --retry-failed --refetch-missing --regen-og");
+  });
+
+  bashIt("refuses a bad limit before running anything", () => {
+    for (const limit of ["0", "5001", "abc", "1;rm", "-3"]) {
+      const result = runPhotos({ KZ_PHOTO_LIMIT: limit }, `${READY}\n${opsStub(0)}`);
+
+      expect(result.status, limit).toBe(1);
+      expect(result.stdout, limit).toContain("nieprawidlowy limit zdjec");
+      expect(result.stdout, limit).not.toContain("ops photos:fetch");
+    }
+  });
+
+  bashIt(
+    "code 3 says the previous download is still running; others say it can be repeated",
+    () => {
+      const busy = runPhotos({}, `${READY}\n${opsStub(3)}`);
+      const failed = runPhotos({}, `${READY}\n${opsStub(1)}`);
+
+      // Code 3 keeps its own exit status (not a failure): wdroz.ps1 shows "ZAJETE", not "BLAD".
+      expect(busy.status).toBe(3);
+      expect(busy.stdout).toContain("poprzednie pobieranie jeszcze trwa");
+      expect(busy.stdout).not.toContain("BLAD");
+      expect(failed.status).toBe(1);
+      expect(failed.stdout).toContain("mozna powtorzyc");
+    },
+  );
+
+  bashIt("refuses without the audit reason before running anything", () => {
+    const result = runPhotos({ KZ_REASON: "" }, `${READY}\n${opsStub(0)}`);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("brak powodu do dziennika operacji");
+    expect(result.stdout).not.toContain("ops photos:fetch");
+  });
+
+  bashIt("a switch with any value other than 1 adds no flag", () => {
+    const result = runPhotos(
+      { KZ_PHOTO_RETRY_FAILED: "true", KZ_PHOTO_REFETCH_MISSING: "0", KZ_PHOTO_REGEN_OG: "0" },
+      `${READY}\n${opsStub(0)}`,
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).not.toContain("--regen-og");
+    expect(result.stdout).not.toContain("--retry-failed");
+    expect(result.stdout).not.toContain("--refetch-missing");
+  });
+
+  bashIt("refuses when the running version lacks photos:fetch or the media volume", () => {
+    const noCommand = runPhotos({}, `${READY}\necho '{}' >"$KZ_SRC/package.json"\n${opsStub(0)}`);
+    const noVolume = runPhotos(
+      {},
+      `${READY}\necho 'services: {}' >"$KZ_SRC/deploy/compose.yaml"\n${opsStub(0)}`,
+    );
+
+    expect(noCommand.status).toBe(1);
+    expect(noCommand.stdout).toContain("Najpierw wdroz commit z E4-2a");
+    expect(noVolume.status).toBe(1);
+    expect(noVolume.stdout).toContain("Najpierw wdroz commit z wolumenem");
+
+    for (const result of [noCommand, noVolume]) {
+      expect(result.stdout).not.toContain("ops photos:fetch");
+    }
+  });
+
+  bashIt("refuses before the first deployment", () => {
+    const result = runPhotos({}, opsStub(0));
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("pierwsze wdrozenie jeszcze sie nie odbylo");
+  });
+
+  bashIt("the real kz_ops writes ops.env with the ops URL and the site URL only (no owner)", () => {
+    // The owner password is in the environment on purpose: only the list in kz_ops_env_vars keeps it
+    // out of ops.env.
+    const result = runPhotos(
+      { KZ_OWNER_PW: PAYLOAD_SECRETS.KZ_OWNER_PW },
+      `${READY}\nkz_compose() { echo "compose $*"; echo "ops.env: $(cut -d= -f1 "$KZ_OPS_ENV" | tr '\\n' ' ')"; echo "ops.env body: $(cat "$KZ_OPS_ENV")"; }`,
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("run --rm -T ops npm run --silent photos:fetch -- --operator");
+    expect(result.stdout).toMatch(/ops\.env: DATABASE_OPS_URL BETTER_AUTH_URL \n/);
+    expect(result.stdout).toContain("ops.env body: DATABASE_OPS_URL=");
+    expect(result.stdout).not.toContain(PAYLOAD_SECRETS.KZ_OWNER_PW);
+  });
+});
+
+describe("mode jury: demo access to the curator panel (remote.sh)", () => {
+  // The programs outside the script are stubbed on PATH (docker), not the functions of the script:
+  // the real kz_ops, kz_compose and the argument lists stay in the path under test. The stub writes
+  // every call as one argument per line, calls separated by "---", and answers `psql` from a file.
+  const DOCKER = [
+    '{ echo "---"; printf "%s\\n" "$@"; } >>"$STUB_LOG"',
+    'case " $* " in',
+    '  *" psql "*) cat "$STUB_PSQL_OUT" 2>/dev/null; exit "${STUB_PSQL_STATUS:-0}" ;;',
+    "esac",
+    'exit "${STUB_OPS_STATUS:-0}"',
+  ].join("\n");
+  const ADDRESS = "juror.one@example.org";
+  const REASON = "Dostep pokazowy dla jury konkursu: nadanie";
+  const SLUG_RE = /^pokaz-jury-[0-9a-f]{12}$/;
+  const READY = [
+    'kz_state_set initialized x; kz_state_set current-tag "aaaaaaaaaaaa"',
+    'mkdir -p "$KZ_SRC/deploy"',
+  ].join("\n");
+
+  function jury(env: Record<string, string>, options: { psql?: string; salt?: string } = {}) {
+    const box = sandbox(ENV_PRODUCTION);
+    const log = `${box.root}/docker.log`;
+    const psqlOut = `${box.root}/psql.out`;
+    const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+
+    writeFileSync(log, "");
+    writeFileSync(psqlOut, options.psql ?? "");
+
+    const run = (extra: Record<string, string>) =>
+      runLib(`${WITH_STUBS} . "${remote}"\n${READY}\nkz_mode_jury`, {
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        STUB_BIN: stubBin({ docker: DOCKER }),
+        STUB_LOG: log,
+        STUB_PSQL_OUT: psqlOut,
+        KZ_OPS_PW: PAYLOAD_SECRETS.KZ_OPS_PW,
+        KZ_REASON: REASON,
+        ...env,
+        ...extra,
+      });
+    const calls = () =>
+      readFileSync(log, "utf8")
+        .split("---\n")
+        .filter(Boolean)
+        .map((call) =>
+          call.split("\n").filter((line, index, all) => line || index < all.length - 1),
+        );
+
+    return { run, calls, box };
+  }
+
+  // The salt an earlier "grant" would have drawn (only grant creates it).
+  const withSalt = (box: { root: string }) => {
+    mkdirSync(join(box.root, "state"), { recursive: true });
+    writeFileSync(join(box.root, "state/jury-salt"), `${"ab".repeat(32)}\n`);
+  };
+
+  // The `ops:curator` part of one stubbed docker call (after the `--` that ends npm's options).
+  const curatorArgs = (call: string[]) => call.slice(call.indexOf("--") + 1);
+
+  bashIt(
+    "grant: the slug is computed on the server, the address is one --email=... argument",
+    () => {
+      const { run, calls } = jury({ KZ_JURY_ACTION: "grant", KZ_CURATOR_EMAIL: ADDRESS });
+      const result = run({});
+
+      expect(result.status, result.stdout).toBe(0);
+      expect(result.stdout).toContain("GOTOWE");
+      expect(calls()).toHaveLength(1);
+
+      const args = curatorArgs(calls()[0]);
+
+      expect(calls()[0]).toContain("ops:curator");
+      expect(args[0]).toBe("grant");
+      expect(args[args.indexOf("--org-slug") + 1]).toMatch(SLUG_RE);
+      expect(args).toContain(`--email=${ADDRESS}`);
+      expect(args).not.toContain("--email");
+      expect(args.slice(args.indexOf("--kind"), args.indexOf("--kind") + 2)).toEqual([
+        "--kind",
+        "other",
+      ]);
+      expect(args[args.indexOf("--operator") + 1]).toBe("wlasciciel");
+      expect(args[args.indexOf("--reason") + 1]).toBe(REASON);
+      expect(args[args.indexOf("--name") + 1]).toMatch(/^Pokaz jury [0-9a-f]{6}$/);
+    },
+  );
+
+  bashIt("the same address gives the same slug, another address another, the salt stays", () => {
+    const { run, calls, box } = jury({ KZ_JURY_ACTION: "grant", KZ_CURATOR_EMAIL: ADDRESS });
+    const slugOf = (call: string[]) => {
+      const args = curatorArgs(call);
+
+      return args[args.indexOf("--org-slug") + 1];
+    };
+
+    expect(run({}).status).toBe(0);
+    expect(run({}).status).toBe(0);
+    expect(run({ KZ_CURATOR_EMAIL: "Juror.One@Example.org" }).status).toBe(0);
+    expect(run({ KZ_CURATOR_EMAIL: "other@example.org" }).status).toBe(0);
+
+    const slugs = calls().map(slugOf);
+
+    expect(slugs[0]).toBe(slugs[1]);
+    // The address is lowercased before the slug is computed.
+    expect(slugs[2]).toBe(slugs[0]);
+    expect(slugs[3]).not.toBe(slugs[0]);
+
+    const salt = readFileSync(join(box.root, "state/jury-salt"), "utf8").trim();
+
+    expect(salt).toMatch(/^[0-9a-f]{64}$/);
+    // The slug does not reveal the address or the salt.
+    expect(slugs[0]).not.toContain("juror");
+    expect(slugs[0]).not.toContain(salt.slice(0, 12));
+  });
+
+  bashIt("revoke, suspend and approve call ops:curator with the expected arguments", () => {
+    for (const [action, command] of [
+      ["revoke", "revoke"],
+      ["suspend", "suspend"],
+      ["approve", "approve"],
+    ]) {
+      const { run, calls, box } = jury({
+        KZ_JURY_ACTION: action,
+        KZ_CURATOR_EMAIL: ADDRESS,
+        KZ_REASON: `Dostep pokazowy dla jury konkursu: ${action}`,
+      });
+
+      withSalt(box);
+
+      const result = run({});
+
+      expect(result.status, `${action}: ${result.stdout}`).toBe(0);
+
+      const args = curatorArgs(calls()[0]);
+
+      expect(args[0], action).toBe(command);
+      expect(args[args.indexOf("--org-slug") + 1], action).toMatch(SLUG_RE);
+      expect(args[args.indexOf("--operator") + 1], action).toBe("wlasciciel");
+      expect(args, action).toContain("--reason");
+      expect(args, action).not.toContain("--name");
+      // Only revoke names the account; suspend and approve work on the organization alone.
+      expect(
+        args.some((arg) => arg.startsWith("--email")),
+        action,
+      ).toBe(action === "revoke");
+    }
+  });
+
+  bashIt("a slug from the connection text is never read", () => {
+    const { run, calls, box } = jury({
+      KZ_JURY_ACTION: "suspend",
+      KZ_CURATOR_EMAIL: ADDRESS,
+      KZ_ORG_SLUG: "krajozbior-redakcja",
+      KZ_ORG_NAME: "Redakcja",
+    });
+
+    withSalt(box);
+
+    expect(run({}).status).toBe(0);
+    expect(calls().flat().join("\n")).not.toContain("krajozbior-redakcja");
+    expect(calls().flat().join("\n")).not.toContain("Redakcja");
+  });
+
+  bashIt("refuses an unknown action before running docker, without echoing the address", () => {
+    for (const action of ["drop", "grant;rm", "", "GRANT", "report;id"]) {
+      const { run, calls } = jury({ KZ_JURY_ACTION: action, KZ_CURATOR_EMAIL: ADDRESS });
+      const result = run({});
+
+      expect(result.status, action).toBe(1);
+      expect(result.stdout, action).toContain("nieznana akcja");
+      expect(result.stdout, action).not.toContain(ADDRESS);
+      expect(calls(), action).toHaveLength(0);
+    }
+  });
+
+  bashIt("refuses a bad address before running docker, without echoing it", () => {
+    const bad = [
+      "-x@a.pl",
+      "a@b.pl;id",
+      "a b@c.pl",
+      "a@b",
+      "x@y.z",
+      "",
+      "a@b.pl\nb@c.pl",
+      "$(id)@a.pl",
+    ];
+
+    // One sandbox for all runs (starting Git Bash is slow); every action needing an address is
+    // checked with one bad address, grant with the whole list.
+    const { run, calls } = jury({ KZ_JURY_ACTION: "grant" });
+    const cases: [string, string][] = [
+      ...bad.map((address): [string, string] => ["grant", address]),
+      ...["revoke", "suspend", "approve"].map((action): [string, string] => [action, "a@b.pl;id"]),
+    ];
+
+    for (const [action, address] of cases) {
+      const result = run({ KZ_JURY_ACTION: action, KZ_CURATOR_EMAIL: address });
+
+      expect(result.status, `${action} ${JSON.stringify(address)}`).toBe(1);
+      expect(result.stdout, address).toContain("adres");
+      expect(result.stdout, address).not.toContain(address.trim() || "\u0000");
+    }
+    expect(calls()).toHaveLength(0);
+  });
+
+  bashIt("refuses without the reason, and a reason with an address or an @", () => {
+    for (const reason of ["", `Dostep dla ${ADDRESS}`, "Dostep dla a@b"]) {
+      const { run, calls } = jury({
+        KZ_JURY_ACTION: "grant",
+        KZ_CURATOR_EMAIL: ADDRESS,
+        KZ_REASON: reason,
+      });
+      const result = run({});
+
+      expect(result.status, reason).toBe(1);
+      expect(result.stdout, reason).toContain("powod");
+      expect(result.stdout, reason).not.toContain(ADDRESS);
+      expect(calls(), reason).toHaveLength(0);
+    }
+  });
+
+  bashIt("the address reaches only ops:curator: not the output, not a command line of psql", () => {
+    const { run, calls } = jury({ KZ_JURY_ACTION: "grant", KZ_CURATOR_EMAIL: ADDRESS });
+    const result = run({});
+
+    expect(result.stdout).not.toContain(ADDRESS);
+    expect(calls()).toHaveLength(1);
+    // Exactly one argument holds it, and it is the --email=... one.
+    expect(calls()[0].filter((line) => line.includes(ADDRESS))).toEqual([`--email=${ADDRESS}`]);
+  });
+
+  bashIt("exit code 3 of ops:curator is a refusal (exit 3, no BLAD); 1 and 2 are failures", () => {
+    const { run } = jury({ KZ_JURY_ACTION: "grant", KZ_CURATOR_EMAIL: ADDRESS });
+    const refused = run({ STUB_OPS_STATUS: "3" });
+    const bad = run({ STUB_OPS_STATUS: "2" });
+    const broken = run({ STUB_OPS_STATUS: "1" });
+
+    expect(refused.status).toBe(3);
+    expect(refused.stdout).not.toContain("BLAD");
+    expect(refused.stdout).toContain("odmowa");
+    expect(refused.stdout).not.toContain(ADDRESS);
+    expect(bad.status).toBe(1);
+    expect(bad.stdout).toContain("BLAD");
+    expect(broken.status).toBe(1);
+    expect(broken.stdout).toContain("BLAD");
+  });
+
+  bashIt("refuses before the first deployment", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+    const result = runLib(`. "${remote}"\nkz_mode_jury`, {
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      KZ_JURY_ACTION: "report",
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("pierwsze wdrozenie jeszcze sie nie odbylo");
+  });
+
+  bashIt("report: a fixed read-only query as postgres, addresses masked, no input in it", () => {
+    const rows = [
+      "czlonek | pokaz-jury-0123456789ab | organizacja approved | j***@e*** | od 2026-11-30 10:12 UTC",
+      'kolekcja | pokaz-jury-0123456789ab | "Moja trasa, pisz do jan@example.com" | published | pierwsza publikacja 2026-11-30 10:40 UTC | ostatnia 2026-11-30 11:02 UTC | zmiana 2026-11-30 11:02 UTC',
+      `kolekcja | pokaz-jury-0123456789ab | "kontakt ${ADDRESS}" | draft | brak | brak | zmiana 2026-11-30 11:05 UTC`,
+    ].join("\n");
+    const { run, calls } = jury(
+      { KZ_JURY_ACTION: "report", KZ_REASON: "", KZ_CURATOR_EMAIL: ADDRESS },
+      { psql: `${rows}\n` },
+    );
+    const result = run({});
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(
+      "czlonek | pokaz-jury-0123456789ab | organizacja approved | j***@e***",
+    );
+    expect(result.stdout).not.toContain(ADDRESS);
+    expect(result.stdout).not.toContain("jan@example.com");
+    expect(result.stdout).toContain("<e-mail>");
+    expect(result.stdout).toContain("Cofniecie");
+
+    // No ops:curator, no audit entry: only one psql call.
+    expect(calls()).toHaveLength(1);
+
+    const call = calls()[0];
+    const joined = call.join("\n");
+
+    expect(call).toContain("psql");
+    expect(call).toContain("postgres");
+    expect(call).toContain("PGOPTIONS=-c default_transaction_read_only=on");
+    expect(joined).not.toContain(ADDRESS);
+
+    // The query is the last argument and spans several lines of the stub's log.
+    const sql = call.slice(call.lastIndexOf("-c") + 1).join("\n");
+
+    expect(sql).toMatch(/^\s*(with|select)\b/i);
+    expect(sql).toContain("like 'pokaz-jury-%'");
+    expect(sql).not.toMatch(/\b(insert|update|delete|drop|alter|truncate|grant|create|copy)\b/i);
+    expect(sql).not.toContain(";");
+  });
+
+  bashIt("revoke, suspend and approve without a salt refuse and do not create one", () => {
+    for (const action of ["revoke", "suspend", "approve"]) {
+      const { run, calls, box } = jury({ KZ_JURY_ACTION: action, KZ_CURATOR_EMAIL: ADDRESS });
+      const result = run({});
+
+      expect(result.status, action).toBe(1);
+      expect(result.stdout).toContain("brak soli trybu jury");
+      expect(calls()).toHaveLength(0);
+      expect(existsSync(join(box.root, "state/jury-salt"))).toBe(false);
+    }
+  });
+
+  bashIt("report: the title loses direction and invisible characters and field separators", () => {
+    const { run, calls } = jury({ KZ_JURY_ACTION: "report", KZ_REASON: "" }, { psql: "x\n" });
+
+    expect(run({}).status).toBe(0);
+
+    const call = calls()[0];
+    const sql = call.slice(call.lastIndexOf("-c") + 1).join("\n");
+
+    // Postgres regular expressions: \xhhh takes any number of hex digits (here 4: U+200B ...).
+    for (const escape of ["\\x200b-\\x200f", "\\x202a-\\x202e", "\\x2066-\\x2069", "\\xfeff"]) {
+      expect(sql).toContain(escape);
+    }
+    // `|` and `"` are replaced, so a title cannot pass for a field separator.
+    expect(sql).toMatch(/translate\(/);
+  });
+
+  bashIt("report: the total is not cut off; a truncated list says how many rows exist", () => {
+    const rows = Array.from(
+      { length: 305 },
+      (_, index) => `kolekcja | pokaz-jury-0123456789ab | "k${index}" | draft | brak | brak`,
+    );
+    const total = "razem | organizacji 1 | czlonkow 1 | kolekcji 305 | opublikowanych 0";
+    const { run } = jury(
+      { KZ_JURY_ACTION: "report", KZ_REASON: "" },
+      { psql: `${rows.join("\n")}\n${total}\n` },
+    );
+    const result = run({});
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(total);
+    expect(result.stdout).toContain('"k299"');
+    expect(result.stdout).not.toContain('"k300"');
+    expect(result.stdout).toContain("pokazano 300 z 305");
+  });
+
+  bashIt("report fails when psql fails, without printing a half report as success", () => {
+    const { run } = jury({ KZ_JURY_ACTION: "report", KZ_REASON: "" }, { psql: "czlonek | x\n" });
+    const result = run({ STUB_PSQL_STATUS: "2" });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("BLAD");
+    expect(result.stdout).not.toContain("GOTOWE");
+  });
+
+  bashIt("suspend-all: suspends each valid slug, skips a bad one, no address needed", () => {
+    const good = ["pokaz-jury-aaaaaaaaaaaa", "pokaz-jury-bbbbbbbbbbbb"];
+    const { run, calls } = jury(
+      {
+        KZ_JURY_ACTION: "suspend-all",
+        KZ_REASON: "Dostep pokazowy dla jury konkursu: zawieszenie wszystkich",
+      },
+      { psql: `${good[0]}\nx; rm\npokaz-jury-ZZZ\n${good[1]}\nkrajozbior-redakcja\n` },
+    );
+    const result = run({});
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("pominieto");
+    expect(result.stdout).not.toContain("rm\n");
+
+    const all = calls();
+    const psql = all.filter((call) => call.includes("psql"));
+    const ops = all.filter((call) => call.includes("ops:curator"));
+
+    expect(psql).toHaveLength(1);
+    expect(psql[0]).toContain("PGOPTIONS=-c default_transaction_read_only=on");
+    expect(ops).toHaveLength(2);
+    expect(ops.map((call) => curatorArgs(call))).toEqual(
+      good.map((slug) => [
+        "suspend",
+        "--org-slug",
+        slug,
+        "--reason",
+        "Dostep pokazowy dla jury konkursu: zawieszenie wszystkich",
+        "--operator",
+        "wlasciciel",
+      ]),
+    );
+  });
+
+  bashIt("suspend-all fails when one suspension fails, after trying the rest", () => {
+    const { run, calls } = jury(
+      { KZ_JURY_ACTION: "suspend-all", KZ_REASON: "Dostep pokazowy dla jury konkursu: x" },
+      { psql: "pokaz-jury-aaaaaaaaaaaa\npokaz-jury-bbbbbbbbbbbb\n" },
+    );
+    const result = run({ STUB_OPS_STATUS: "1" });
+
+    expect(result.status).toBe(1);
+    expect(calls().filter((call) => call.includes("ops:curator"))).toHaveLength(2);
+  });
+
+  bashIt("only organizations named pokaz-jury-<12 hex> can be touched", () => {
+    const text = readFileSync(join(SERVER_DIR, "remote.sh"), "utf8");
+    const part = text.slice(text.indexOf("# --- jury"), text.indexOf("kz_main()"));
+
+    expect(part).toContain("^pokaz-jury-[0-9a-f]{12}$");
+    expect(part).not.toContain("KZ_ORG_SLUG");
+    expect(part).not.toMatch(/\beval\b/);
+    expect(/^[\x00-\x7f]*$/.test(text)).toBe(true);
   });
 });
 
@@ -1095,6 +2583,330 @@ describe("hourly resource check: daily pool of sign-in codes (health-report.sh)"
     const output = runReport(`{"event":"account.deleted"}\n`);
 
     expect(output).not.toContain(ALARM_TEXT);
+  });
+
+  bashIt("raises a separate alarm for the pool of accounts", () => {
+    const output = runReport(`{"event":"auth.otp_accounts_limit_80","limit":150}\n`);
+
+    expect(output).toContain("pula kodow dla kont wyczerpana");
+    expect(output).toContain("alarm 1 razy");
+    expect(output).not.toContain(ALARM_TEXT);
+  });
+
+  bashIt("raises a separate alarm for the pool of new addresses", () => {
+    const output = runReport(
+      `{"event":"auth.otp_new_account_limit_80","limit":100}\n{"event":"auth.otp_new_account_limit_100","limit":100}\n`,
+    );
+
+    expect(output).toContain("pula kodow dla nowych adresow wyczerpana");
+    expect(output).toContain("alarm 2 razy");
+    expect(output).not.toContain("pula kodow dla kont");
+  });
+
+  bashIt("counts the codes skipped because a pool or the new-address IP limit was full", () => {
+    const output = runReport(
+      [
+        `{"event":"auth.otp_send_skipped","pool":"new"}`,
+        `{"event":"auth.otp_send_skipped","pool":"new_ip"}`,
+        `{"event":"auth.otp_send_skipped","pool":"accounts"}`,
+        // The per-mailbox limit is ordinary use and does not raise the alarm.
+        `{"event":"auth.otp_send_skipped","pool":"sent"}`,
+      ].join("\n"),
+    );
+
+    expect(output).toContain("pominieto wysylke kodu logowania 3 razy");
+  });
+
+  bashIt("does not alarm for codes skipped only by the per-mailbox limit", () => {
+    const output = runReport(`{"event":"auth.otp_send_skipped","pool":"sent"}\n`);
+
+    expect(output).not.toContain("pominieto wysylke");
+  });
+});
+
+// Errors of the application have their own check at healthchecks.io: it sends an e-mail only when
+// the state changes, so in one common check a full disk would hide them and they would hide it.
+describe("hourly count of application errors (health-report.sh)", () => {
+  // Every argument in its own brackets, so a text split into words would show.
+  const CURL = 'printf \'[%s]\' "$@" >>"$CURL_LOG"\nprintf \'\\n\' >>"$CURL_LOG"\n';
+  const HEALTH_URL = "https://hc.example/health";
+  const ERRORS_URL = "https://hc.example/errors";
+  // The real line of the application: the script depends on its field names and their order.
+  const requestError = (routePath: string) =>
+    requestErrorLine(new TypeError("boom"), {
+      routerKind: "App Router",
+      routePath,
+      routeType: "render",
+      revalidateReason: undefined,
+    });
+
+  function runErrors(
+    journal: string[],
+    urls = [HEALTH_URL, ERRORS_URL],
+    journalctl = 'cat "$JOURNAL_SAMPLE"\n',
+  ) {
+    const box = sandbox(ENV_PRODUCTION.replace("https://krajozbior.example", ""));
+    const sample = join(box.root, "journal.log");
+    const curlLog = join(box.root, "curl.log");
+    const [health, errors] = urls;
+
+    writeFileSync(sample, `${journal.join("\n")}\n`);
+    writeFileSync(
+      join(box.root, "healthchecks.env"),
+      `HC_HEALTH_URL=${health}\n${errors ? `HC_ERRORS_URL=${errors}\n` : ""}`,
+    );
+    const result = spawnSync(bash ?? "bash", ["-c", `${WITH_STUBS} bash "$KZ_REPORT"`], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        KZ_REPORT: join(SERVER_DIR, "health-report.sh").replaceAll("\\", "/"),
+        JOURNAL_SAMPLE: sample,
+        CURL_LOG: curlLog.replaceAll("\\", "/"),
+        STUB_BIN: stubBin({
+          df: "printf 'Use%%\\n 10%%\\n'\n",
+          docker: "printf true\n",
+          journalctl,
+          curl: CURL,
+        }),
+      },
+    });
+    const calls = existsSync(curlLog) ? readFileSync(curlLog, "utf8") : "";
+    // The address is the last argument of curl.
+    const callsTo = (url: string) =>
+      calls.split("\n").filter((line) => {
+        const address = line.slice(1, -1).split("][").at(-1);
+
+        return address === url || address === `${url}/fail`;
+      });
+
+    return {
+      output: `${result.stdout}${result.stderr}`,
+      healthCalls: callsTo(HEALTH_URL),
+      errorCalls: callsTo(ERRORS_URL),
+    };
+  }
+
+  bashIt("sends a failure with the count and the places at 5 errors in the window", () => {
+    const { errorCalls, output } = runErrors([
+      requestError("/places/[placeId]"),
+      requestError("/places/[placeId]"),
+      "Visit request failed: TypeError",
+      `{"event":"email.send_failed","reason":"network"}`,
+      "card_grant_failed: the card function reported an error, the visit is saved",
+      `{"event":"account.deleted"}`,
+      "ready in 200ms",
+    ]);
+
+    expect(errorCalls).toHaveLength(1);
+    expect(errorCalls[0]).toContain(`${ERRORS_URL}/fail`);
+    expect(errorCalls[0]).toContain("[--data-raw][bledy aplikacji: 5 w ostatniej godzinie (");
+    expect(errorCalls[0]).toContain("2x /places/[placeId]");
+    expect(errorCalls[0]).toContain("1x Visit request");
+    expect(errorCalls[0]).toContain("1x email.send_failed");
+    expect(errorCalls[0]).toContain("1x card_grant_failed");
+    expect(output).toContain("ALARM BLEDOW");
+  });
+
+  bashIt("sends a success below 5 errors", () => {
+    const { errorCalls } = runErrors(Array(4).fill("Sign-in failed: Error"));
+
+    expect(errorCalls).toHaveLength(1);
+    expect(errorCalls[0]).not.toContain("/fail");
+  });
+
+  bashIt("sends a success when the log is empty", () => {
+    const { errorCalls } = runErrors([]);
+
+    expect(errorCalls).toHaveLength(1);
+    expect(errorCalls[0]).not.toContain("/fail");
+  });
+
+  bashIt("keeps the errors out of the resource check", () => {
+    const { healthCalls, output } = runErrors(Array(9).fill("Sign-in failed: Error"));
+
+    expect(healthCalls).toHaveLength(1);
+    expect(healthCalls[0]).not.toContain("bledy aplikacji");
+    expect(output).not.toMatch(/ALARM: .*bledy/);
+  });
+
+  bashIt("sends only names from our own log lines, never the rest of a line", () => {
+    const { errorCalls } = runErrors([
+      ...Array(5).fill("Sign-in failed: Error"),
+      "anna@example.com failed: secret",
+      `{"event":"app.request_error","name":"Error","route":"/x;$(touch pwned)","type":"render"}`,
+    ]);
+
+    expect(errorCalls[0]).toContain("5x Sign-in");
+    expect(errorCalls[0]).not.toMatch(/anna|secret|pwned/);
+  });
+
+  bashIt("does not take the text of an error printed by Next.js for our own line", () => {
+    const { errorCalls } = runErrors([
+      ...Array(5).fill("Sign-in failed: Error"),
+      "Anna Nowak failed: cannot read the visit",
+      "Anna Nowak failed: Error: cannot read the visit",
+      "nowak_failed: cannot read the visit",
+    ]);
+
+    expect(errorCalls[0]).toContain("[bledy aplikacji: 5 w ostatniej godzinie (5x Sign-in)]");
+  });
+
+  bashIt("counts a thrown value that is not an error", () => {
+    const { errorCalls } = runErrors(Array(5).fill("Sign-out failed: unknown error"));
+
+    expect(errorCalls[0]).toContain("5x Sign-out");
+  });
+
+  bashIt("counts one failed e-mail once, though the application logs two events", () => {
+    const { errorCalls } = runErrors(
+      Array(4)
+        .fill([
+          `{"event":"email.brevo_failed","status":500}`,
+          `{"event":"email.send_failed","reason":"unavailable"}`,
+        ])
+        .flat(),
+    );
+
+    expect(errorCalls[0]).not.toContain("/fail");
+  });
+
+  bashIt("raises both alarms when the log cannot be read, instead of reporting no errors", () => {
+    const { healthCalls, errorCalls, output } = runErrors([], undefined, "exit 1\n");
+
+    expect(errorCalls).toHaveLength(1);
+    expect(errorCalls[0]).toContain("/fail");
+    expect(errorCalls[0]).toContain("nie moge odczytac dziennika aplikacji");
+    expect(healthCalls).toHaveLength(1);
+    expect(healthCalls[0]).toContain("/fail");
+    expect(output).toMatch(/ALARM: .*nie moge odczytac dziennika aplikacji/);
+  });
+
+  // An account without access to the system journal still has its own: journalctl opens that one,
+  // finds nothing and ends with 0. Asked for the system journal only, it ends with an error.
+  bashIt("raises the alarm when the account may read only its own journal", () => {
+    const { healthCalls, errorCalls } = runErrors(
+      [],
+      undefined,
+      'case " $* " in *" --system "*) exit 1 ;; esac\necho "-- No entries --"\n',
+    );
+
+    expect(errorCalls[0]).toContain("nie moge odczytac dziennika aplikacji");
+    expect(healthCalls[0]).toContain("/fail");
+  });
+
+  bashIt("works without the address of the errors check", () => {
+    const { healthCalls, errorCalls, output } = runErrors(Array(5).fill("Sign-in failed: Error"), [
+      HEALTH_URL,
+    ]);
+
+    expect(healthCalls).toHaveLength(1);
+    expect(errorCalls).toEqual([]);
+    expect(output).toContain("ALARM BLEDOW");
+  });
+
+  bashIt("kz_write_healthchecks_env writes the address of the errors check", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const result = runLib("kz_write_healthchecks_env", {
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      KZ_HC_HEALTH: HEALTH_URL,
+      KZ_HC_ERRORS: ERRORS_URL,
+    });
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(readFileSync(join(box.root, "healthchecks.env"), "utf8")).toBe(
+      `HC_HEALTH_URL=${HEALTH_URL}\nHC_ERRORS_URL=${ERRORS_URL}\n`,
+    );
+  });
+});
+
+describe("daily e-mail about new reports (report-digest.sh and its timer)", () => {
+  const DOCKER_LOG =
+    'printf \'%s\\n\' "$*" >>"$DOCKER_LOG"\ncp "$KRAJOZBIOR_OPS_ENV_FILE" "$ENV_COPY"\n';
+
+  bashIt("runs the operator command with no condition on the hour or the date", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const script = join(SERVER_DIR, "report-digest.sh").replaceAll("\\", "/");
+    const result = spawnSync(bash ?? "bash", ["-c", `${WITH_STUBS} bash "$SCRIPT"`], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        SCRIPT: script,
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        // The lock itself: tests/scripts/ops-brevo-key.test.ts.
+        STUB_BIN: stubBin({ docker: DOCKER_LOG, flock: "exit 0\n" }),
+        DOCKER_LOG: `${box.root}/docker.log`,
+        ENV_COPY: `${box.root}/ops-env-copy`,
+      },
+    });
+    const output = `${result.stdout}${result.stderr}`;
+
+    expect(result.status, output).toBe(0);
+    expect(readFileSync(join(box.root, "docker.log"), "utf8")).toContain(
+      "--profile ops run --rm -T ops npm run --silent reports:digest",
+    );
+    // The file of the command held the mail key while it ran and is gone afterwards.
+    const during = readFileSync(join(box.root, "ops-env-copy"), "utf8");
+
+    expect(during).toContain("BREVO_API_KEY=brevo-key-never-in-ops");
+    expect(during).not.toContain("BETTER_AUTH_SECRET");
+    expect(existsSync(join(box.run, "ops.env"))).toBe(false);
+    expect(output).not.toContain("brevo-key-never-in-ops");
+
+    // The database decides the day and the hour: no clock in the script (comments aside).
+    const code = readFileSync(join(SERVER_DIR, "report-digest.sh"), "utf8")
+      .split("\n")
+      .filter((row) => !row.trimStart().startsWith("#"))
+      .join("\n");
+
+    expect(code).not.toMatch(/\bdate\b|\bhour\b|\[\[?\s.*-(ge|le|lt|gt)\b/);
+    // A hung job must not keep the lock for good.
+    expect(code).toContain("KZ_TIMEOUT=1800 kz_ops reports:digest");
+    expect(readFileSync(join(SERVER_DIR, "cleanup-abandoned.sh"), "utf8")).toContain(
+      "KZ_TIMEOUT=1800 kz_ops auth:cleanup-abandoned",
+    );
+  });
+
+  bashIt("kz_bootstrap_timers writes the timer at 07:05 in the Polish zone and enables it", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const units = `${box.run}/units`;
+    const result = runLib(
+      `${WITH_STUBS} . "${join(SERVER_DIR, "bootstrap.sh").replaceAll("\\", "/")}"; mkdir -p "$KZ_SYSTEMD_DIR"; kz_bootstrap_timers`,
+      {
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        KZ_SYSTEMD_DIR: units,
+        STUB_BIN: stubBin({ systemctl: 'printf \'%s\\n\' "$*" >>"$SYSTEMCTL_LOG"\n' }),
+        SYSTEMCTL_LOG: `${box.root}/systemctl.log`,
+      },
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+
+    const timer = readFileSync(join(units, "krajozbior-report-digest.timer"), "utf8");
+    const service = readFileSync(join(units, "krajozbior-report-digest.service"), "utf8");
+
+    expect(timer).toContain("OnCalendar=*-*-* 07:05:00 Europe/Warsaw\n");
+    expect(timer).toContain("Persistent=true\n");
+    expect(service).toContain("User=deploy\n");
+    expect(service).toContain(
+      `ExecStart=/bin/bash ${box.root}/src/scripts/ops/server/report-digest.sh\n`,
+    );
+    // The schedules with spaces of the other timers are kept as they were.
+    expect(readFileSync(join(units, "krajozbior-restore-test.timer"), "utf8")).toContain(
+      "OnCalendar=Sun *-*-* 04:00:00\n",
+    );
+    expect(readFileSync(join(units, "krajozbior-cleanup-abandoned.timer"), "utf8")).toContain(
+      "OnCalendar=*-*-* 04:30:00\n",
+    );
+
+    const calls = readFileSync(join(box.root, "systemctl.log"), "utf8");
+
+    expect(calls).toContain("daemon-reload");
+    expect(calls).toMatch(/enable --now .*krajozbior-report-digest\.timer/);
   });
 });
 
@@ -1605,11 +3417,13 @@ describe("hourly resource check: media archive (health-report.sh)", () => {
 });
 
 describe("small helpers", () => {
-  bashIt("writes the Caddy gate with an exception for /api/health", () => {
+  // Exactly the health check, read-only: the exception compares the address as the client sent it.
+  bashIt("writes the Caddy gate with an exception for reading /api/health only", () => {
     const result = runLib("kz_gate_content '$2a$14$abc'");
 
     expect(result.stdout).toBe(
-      "@krajozbior_gate not path /api/health\nbasic_auth @krajozbior_gate {\n\tkrajozbior $2a$14$abc\n}\n",
+      "@krajozbior_gate not {\n\tmethod GET HEAD\n\tvars {http.request.orig_uri} /api/health\n}\n" +
+        "basic_auth @krajozbior_gate {\n\tkrajozbior $2a$14$abc\n}\n",
     );
   });
 
@@ -1784,11 +3598,434 @@ describe("target showcase: the same remote.sh with showcase.sh (rehearsal, D-E11
     expect(result.log).not.toMatch(/image rm \S+:(aaaaaaaaaaaa|bbbbbbbbbbbb|local)$/m);
   });
 
+  // E7-R2b: mode aktualnosci runs unchanged on the showcase; only the target arguments differ and
+  // the mount reaches Docker untouched by the path conversion of Git Bash.
+  const NEWS_FILE = '{"id":"1","title":"Zamki"}\n';
+  const NEWS_NAME = "aktualnosci-proba.ndjson";
+  const newsEnv = (phase: string) => ({
+    KZ_IMPORT_PHASE: phase,
+    KZ_IMPORT_NAME: NEWS_NAME,
+    KZ_IMPORT_SHA256: createHash("sha256").update(NEWS_FILE).digest("hex"),
+    KZ_IMPORT_B64: Buffer.from(NEWS_FILE).toString("base64"),
+    KZ_REASON: `Publikacja aktualnosci z pliku ${NEWS_NAME}`,
+  });
+  const NEWS_DOCKER = [
+    'printf \'conv=%s\\n\' "${MSYS2_ARG_CONV_EXCL:-}" >>"$DOCKER_LOG"',
+    'printf \'%s\\n\' "$*" >>"$DOCKER_LOG"',
+    'case "$*" in *" run "*) echo "ops-output" ;; esac',
+  ].join("\n");
+  const NEWS_READY = [
+    'kz_state_set initialized x; kz_state_set current-tag "aaaaaaaaaaaa"',
+    'mkdir -p "$KZ_SRC/scripts"; echo \'"news:import"\' >"$KZ_SRC/package.json"',
+    'echo "--confirm-host" >"$KZ_SRC/scripts/news-import.ts"',
+    "trap kz_cleanup EXIT",
+  ].join("\n");
+
+  for (const [phase, flags] of [
+    ["preview", "--dry-run"],
+    ["apply", `--operator wlasciciel --reason Publikacja aktualnosci z pliku ${NEWS_NAME}`],
+  ] as const) {
+    bashIt(`aktualnosci (${phase}): the command gets the file and no server arguments`, () => {
+      const result = runShowcase(`${NEWS_READY}\nkz_mode_aktualnosci`, {
+        ...newsEnv(phase),
+        STUB_BIN: stubBin({ docker: NEWS_DOCKER, age: AGE_MUST_NOT_RUN }),
+      });
+
+      expect(result.status, result.stdout).toBe(0);
+      expect(result.stdout).toContain("ops-output");
+      expect(result.log).toMatch(
+        new RegExp(
+          `run --rm -T -v \\S*/imports/run-[0-9-]+:/imports:ro ops npm run --silent news:import -- --file /imports/${NEWS_NAME} ${flags}$`,
+          "m",
+        ),
+      );
+      expect(result.log).not.toContain("--target");
+      expect(result.log).not.toContain("--confirm-host");
+      // Git Bash must leave `-v C:/folder:/imports:ro` as it is.
+      expect(result.log).toMatch(/^conv=\*$/m);
+      expect(result.stdout).toContain("plik usuniety z serwera");
+    });
+  }
+
+  bashIt(
+    "aktualnosci: the target arguments of the showcase are empty, the server's are not",
+    () => {
+      const showcase = runShowcase('printf "[%s]" "$(kz_news_target_args)"');
+      const server = runLib(`. "${REMOTE}"; kz_news_target_args`, {
+        KZ_SITE_HOST: "krajozbior.example",
+      });
+
+      expect(showcase.stdout).toBe("[]");
+      expect(server.stdout.trim()).toBe("--target server --confirm-host krajozbior.example");
+    },
+  );
+
   bashIt("reuses an existing showcase volume and never removes it", () => {
     const result = runShowcase("kz_initial_database");
 
     expect(result.status, result.stdout).toBe(0);
     expect(result.stdout).toContain("wolumen krajozbior-rehearsal-pgdata istnieje: zostaje");
     expect(result.log).not.toContain("volume rm");
+  });
+});
+
+describe("mode cofnij-karty: legendary cards taken back (remote.sh, W-2)", () => {
+  const EVENT = "0b1f6c1e-3f0e-4a5e-9d56-0c7f3f0d6a11";
+  const FROM = "2026-05-16T17:00:00.000Z";
+  const TO = "2026-05-16T19:00:00+02:00";
+  const REASON = "Zla strefa czasowa wydarzenia";
+  const CARDS_ENV = {
+    KZ_CARDS_EVENT: EVENT,
+    KZ_CARDS_FROM: FROM,
+    KZ_CARDS_TO: TO,
+    KZ_CARDS_REASON: REASON,
+    ...PAYLOAD_SECRETS,
+  };
+  // A running version with the command and its preview (--dry-run) on the server.
+  const READY = [
+    'kz_state_set initialized x; kz_state_set current-tag "aaaaaaaaaaaa"',
+    'mkdir -p "$KZ_SRC/src/features/events/application"',
+    'echo \'{"scripts":{"ops:revoke-cards":"tsx x"}}\' >"$KZ_SRC/package.json"',
+    'echo "// --dry-run" >"$KZ_SRC/src/features/events/application/ops-revoke-cards-command.ts"',
+    "trap kz_cleanup EXIT",
+  ].join("\n");
+  const opsStub = (status: number) => `kz_ops() { echo "ops $*"; return ${status}; }`;
+
+  function runCards(env: Record<string, string>, prepare: string, call = "kz_mode_cofnij_karty") {
+    const box = sandbox(ENV_PRODUCTION);
+    const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+
+    return runLib(`. "${remote}"\n${prepare}\n${call}`, {
+      KZ_ROOT: box.root,
+      KZ_RUN: box.run,
+      ...CARDS_ENV,
+      ...env,
+    });
+  }
+
+  bashIt(
+    "preview: runs the command with --dry-run and the operator label, one word per value",
+    () => {
+      const result = runCards({ KZ_IMPORT_PHASE: "preview" }, `${READY}\n${opsStub(0)}`);
+
+      expect(result.status, result.stdout).toBe(0);
+      expect(result.stdout).toContain(
+        `ops ops:revoke-cards -- --event-id ${EVENT} --from ${FROM} --to ${TO} --reason ${REASON} --operator wlasciciel --dry-run\n`,
+      );
+      expect(result.stdout).toContain("GOTOWE: podglad (nic nie zapisano)");
+    },
+  );
+
+  bashIt("apply: the same arguments without --dry-run", () => {
+    const result = runCards({ KZ_IMPORT_PHASE: "apply" }, `${READY}\n${opsStub(0)}`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain(`--reason ${REASON} --operator wlasciciel\n`);
+    expect(result.stdout).not.toContain("--dry-run");
+    expect(result.stdout).toContain("GOTOWE: cofniecie wykonane");
+  });
+
+  for (const [code, exitCode, message] of [
+    [2, 2, "bledne dane (kod 2)"],
+    [3, 3, "odmowa (kod 3)"],
+    [1, 1, "cofanie kart nieudane (kod 1)"],
+    [7, 1, "cofanie kart nieudane (kod 7)"],
+  ] as const) {
+    bashIt(
+      `the command's code ${code} ends the mode with ${exitCode} and says what happened`,
+      () => {
+        const result = runCards({ KZ_IMPORT_PHASE: "apply" }, `${READY}\n${opsStub(code)}`);
+
+        expect(result.status).toBe(exitCode);
+        expect(result.stdout).toContain(message);
+        expect(result.stdout).not.toContain("GOTOWE");
+      },
+    );
+  }
+
+  bashIt("refuses on a running version without ops:revoke-cards, before the command", () => {
+    const result = runCards(
+      { KZ_IMPORT_PHASE: "preview" },
+      `${READY}\necho '{"scripts":{"news:import":"tsx x"}}' >"$KZ_SRC/package.json"\n${opsStub(0)}`,
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("nie ma polecenia ops:revoke-cards");
+    expect(result.stdout).not.toContain("ops ops:revoke-cards");
+  });
+
+  bashIt("refuses on a version whose command has no preview (--dry-run)", () => {
+    const result = runCards(
+      { KZ_IMPORT_PHASE: "apply" },
+      `${READY}\necho "// first version" >"$KZ_SRC/src/features/events/application/ops-revoke-cards-command.ts"\n${opsStub(0)}`,
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("nie ma podgladu (--dry-run)");
+    expect(result.stdout).not.toContain("ops ops:revoke-cards");
+  });
+
+  bashIt("refuses before the first deployment", () => {
+    const result = runCards({ KZ_IMPORT_PHASE: "preview" }, opsStub(0));
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("pierwsze wdrozenie jeszcze sie nie odbylo");
+  });
+
+  for (const [name, env, message] of [
+    ["no phase", { KZ_IMPORT_PHASE: "" }, "nieznana faza"],
+    ["a bad phase", { KZ_IMPORT_PHASE: "x" }, "nieznana faza"],
+    ["no event", { KZ_CARDS_EVENT: "" }, "zly identyfikator wydarzenia"],
+    ["a bad event", { KZ_CARDS_EVENT: `${EVENT}; rm -rf x` }, "zly identyfikator wydarzenia"],
+    ["a bad start", { KZ_CARDS_FROM: "wczoraj" }, "zly poczatek"],
+    ["a start without a zone", { KZ_CARDS_FROM: "2026-05-16T17:00:00" }, "zly poczatek"],
+    ["a bad end", { KZ_CARDS_TO: "2026-05-16" }, "zly koniec"],
+    ["no reason", { KZ_CARDS_REASON: "" }, "brak powodu"],
+    ["an address in the reason", { KZ_CARDS_REASON: "Skarga od jan@example.com" }, "znaku @"],
+    ["a reason with two lines", { KZ_CARDS_REASON: "raz\ndwa" }, "kilku linii"],
+  ] as const) {
+    bashIt(`refuses ${name} before the command runs`, () => {
+      const phase: Record<string, string> = { KZ_IMPORT_PHASE: "preview" };
+      const result = runCards({ ...phase, ...env }, `${READY}\n${opsStub(0)}`);
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain(message);
+      expect(result.stdout).toContain("nic nie cofnieto");
+      expect(result.stdout).not.toContain("ops ops:revoke-cards");
+    });
+  }
+
+  bashIt("kz_main runs the mode for KZ_MODE=cofnij-karty", () => {
+    const result = runCards(
+      { KZ_IMPORT_PHASE: "preview", KZ_MODE: "cofnij-karty" },
+      `kz_require_deploy() { :; }\nkz_secrets_lock() { :; }\n${READY}\n${opsStub(0)}`,
+      "kz_main",
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("GOTOWE: podglad");
+  });
+
+  bashIt(
+    "the real kz_ops writes ops.env with DATABASE_OPS_URL only: no owner password, no value of the command",
+    () => {
+      const result = runCards(
+        { KZ_IMPORT_PHASE: "preview" },
+        `${READY}\nkz_compose() { echo "compose $*"; echo "ops.env: $(cut -d= -f1 "$KZ_OPS_ENV" | tr '\\n' ' ')"; echo "leaks: $(grep -c -e owner-pw -e ${EVENT} -e wczoraj "$KZ_OPS_ENV" || true)"; }`,
+      );
+
+      expect(result.status, result.stdout).toBe(0);
+      expect(result.stdout).toContain("ops.env: DATABASE_OPS_URL \n");
+      expect(result.stdout).toContain("leaks: 0");
+      expect(result.stdout).toMatch(/ops npm run --silent ops:revoke-cards -- --event-id /);
+    },
+  );
+
+  bashIt("the messages of remote.sh and the code of the mode are ASCII", () => {
+    const text = readFileSync(join(SERVER_DIR, "remote.sh"), "utf8");
+    const start = text.indexOf("# --- cofnij-karty");
+
+    expect(start).toBeGreaterThan(0);
+    expect(text.slice(start, text.indexOf("kz_main() {", start))).toMatch(/^[\t\n\x20-\x7e]*$/);
+  });
+});
+
+// K3: the diagnosis (`-Diagnoza`) counts the announcements of large events and runs the survey of
+// sensitive places (queries A-D of the K4 analysis). Everything is read-only and has no personal data.
+describe("diagnosis: events with a special card (remote.sh, K3)", () => {
+  const remote = join(SERVER_DIR, "remote.sh").replaceAll("\\", "/");
+  const QUERIES = ["KZ_DIAG_SQL_A", "KZ_DIAG_SQL_B", "KZ_DIAG_SQL_C", "KZ_DIAG_SQL_D"];
+
+  function readQuery(name: string): string {
+    const result = runLib(`. "${remote}"\nprintf '%s' "$${name}"`);
+
+    expect(result.status, result.stdout).toBe(0);
+
+    return result.stdout;
+  }
+
+  bashIt("every query is one plain select (or with-select), ASCII, with no write keyword", () => {
+    for (const name of QUERIES) {
+      const sql = readQuery(name);
+
+      expect(sql, name).toMatch(/^\s*(select|with)\s/i);
+      expect(sql, name).toMatch(/^[\t\n\x20-\x7e]*$/);
+      expect(sql, name).not.toMatch(
+        /;|\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|call|do|set)\b/i,
+      );
+    }
+  });
+
+  bashIt("no query reads accounts or columns with personal data", () => {
+    for (const name of QUERIES) {
+      expect(readQuery(name), name).not.toMatch(
+        /auth\.users|\bemail\b|\bu\.name\b|user_id|created_by/i,
+      );
+    }
+    // The survey of applications reads only the status and a count.
+    expect(readQuery("KZ_DIAG_SQL_B")).toBe(
+      "select status, count(*) from public.curator_applications group by status order by status",
+    );
+  });
+
+  bashIt("the slug of an organisation of the kind person is masked (it comes from a name)", () => {
+    for (const name of ["KZ_DIAG_SQL_A", "KZ_DIAG_SQL_C"]) {
+      expect(readQuery(name), name).toContain(
+        "case when o.kind = 'person' then 'osoba-' || left(md5(o.id::text), 8) else o.slug end",
+      );
+    }
+  });
+
+  bashIt("the widened word list is in the query C (V2 of the verification)", () => {
+    const sql = readQuery("KZ_DIAG_SQL_C");
+
+    for (const word of [
+      "kirkut",
+      "mizar",
+      "dzwonnic",
+      "kurhan",
+      "egzekucj",
+      "synagog",
+      "twierdz",
+      ".wi.tyni",
+      "parafi",
+      "upami.tn",
+      "obelisk",
+      "garnizon",
+      "strzelnic",
+    ]) {
+      expect(sql).toContain(word);
+    }
+    // A Polish letter is written as a dot (the file stays ASCII).
+    expect(sql).toContain("ko.ci|");
+    expect(sql).toContain("pami.ci|");
+  });
+
+  bashIt("the queries run through the read-only superuser session of the db container", () => {
+    const result = runLib(`. "${remote}"
+kz_compose() { echo "compose $*"; }
+kz_diag_query "t" "k" "select 1"`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("--- t");
+    expect(result.stdout).toContain("kolumny: k");
+    expect(result.stdout).toContain(
+      "compose exec -T -u postgres -e PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=30s db psql -X -At -v ON_ERROR_STOP=1",
+    );
+  });
+
+  bashIt("the list is cut at the limit and the report says there may be more", () => {
+    const result = runLib(`. "${remote}"
+kz_compose() { seq 1 6; }
+kz_diag_query "t" "k" "select 1" 4; kz_diag_query "u" "k" "select 1" 6`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("(pokazano 4, moze byc wiecej)");
+    expect(result.stdout.split("--- u")[0]).not.toMatch(/^5$/m);
+    // Exactly at the limit: nothing is cut, no remark.
+    expect(result.stdout.match(/moze byc wiecej/g)).toHaveLength(1);
+  });
+
+  bashIt("an unreadable journal is not the same as zero announcements", () => {
+    const result = runLib(`${WITH_STUBS} . "${remote}"\nkz_compose() { echo x; }\nkz_diag_events`, {
+      KZ_PROJECT: "krajozbior",
+      STUB_BIN: stubBin({ journalctl: "exit 1\n" }),
+    });
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("odczyt dziennika nieudany");
+    expect(result.stdout).not.toContain("razem: 0");
+  });
+
+  bashIt("the report shows how the last backup and the last restore test ended", () => {
+    const box = sandbox(ENV_PRODUCTION);
+    const result = runLib(
+      `${WITH_STUBS} . "${remote}"\nkz_compose() { :; }; kz_http_code() { echo 200; }; kz_diag_events() { :; }\nkz_mode_diagnoza`,
+      {
+        KZ_ROOT: box.root,
+        KZ_RUN: box.run,
+        KZ_SITE_HOST: "krajozbior.example",
+        STUB_BIN: stubBin({
+          journalctl:
+            'case "$*" in *krajozbior-restore-test.service*) echo "test odtworzenia: nieudany (jan@example.com)" ;; *krajozbior-backup.service*) echo "kopia zapisana" ;; esac\n',
+          systemctl: "exit 0\n",
+          free: "exit 0\n",
+        }),
+      },
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toMatch(/--- ostatni przebieg: backup\nkopia zapisana/);
+    expect(result.stdout).toMatch(/--- ostatni przebieg: restore-test\ntest odtworzenia: nieudany/);
+    expect(result.stdout).not.toContain("jan@example.com");
+  });
+
+  bashIt("a failed query is only noted and the diagnosis goes on (exit code 0)", () => {
+    const result = runLib(`. "${remote}"
+kz_compose() { return 1; }
+kz_diag_query "t" "k" "select 1"; echo "after"`);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("(odczyt nieudany)");
+    expect(result.stdout).toContain("after");
+  });
+
+  function runEvents(journal: string): Run {
+    const sample = join(mkdtempSync(join(tmpdir(), "krajozbior-diag-")), "journal.log").replaceAll(
+      "\\",
+      "/",
+    );
+
+    writeFileSync(sample, journal);
+
+    return runLib(
+      `${WITH_STUBS} . "${remote}"\nkz_compose() { echo "compose-called"; }\nkz_diag_events`,
+      {
+        KZ_PROJECT: "krajozbior",
+        JOURNAL_SAMPLE: sample,
+        STUB_BIN: stubBin({
+          journalctl: 'echo "$@" >"$JOURNAL_SAMPLE.args"\ncat "$JOURNAL_SAMPLE"\n',
+        }),
+      },
+    );
+  }
+
+  bashIt("counts the announcements of large events per day, nothing else of the line", () => {
+    const line = (day: string, count: number) =>
+      `${day}T10:00:00+0000 host app[1]: {"event":"events.announced_large","eventId":"SECRET-ID","count":${count}}`;
+    const result = runEvents(
+      [
+        line("2026-12-05", 300),
+        line("2026-12-05", 500),
+        line("2026-12-06", 800),
+        '2026-12-06T10:00:00+0000 host app[1]: {"event":"account.deleted"}',
+      ].join("\n") + "\n",
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("dzien 2026-12-05: 2");
+    expect(result.stdout).toContain("dzien 2026-12-06: 1");
+    expect(result.stdout).toContain("razem: 3");
+    expect(result.stdout).not.toContain("SECRET-ID");
+    expect(result.stdout).not.toContain("account.deleted");
+  });
+
+  bashIt("says razem: 0 when the log has no such event", () => {
+    const result = runEvents('2026-12-06T10:00:00+0000 host app[1]: {"event":"other"}\n');
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("razem: 0");
+    expect(result.stdout).not.toContain("dzien ");
+  });
+
+  bashIt("the diagnosis calls the section and the section runs all four surveys", () => {
+    const text = readFileSync(join(SERVER_DIR, "remote.sh"), "utf8");
+    const start = text.indexOf("kz_mode_diagnoza() {");
+    const body = text.slice(start, text.indexOf("\n}\n", start));
+
+    expect(body).toContain("kz_diag_events");
+    for (const query of QUERIES) {
+      expect(text).toContain(`"$${query}"`);
+    }
   });
 });

@@ -35,6 +35,13 @@ const authEnvSchema = z.object({
     .regex(/^[1-9]\d{0,6}$/)
     .transform(Number)
     .optional(),
+  // The share of that limit for addresses without an account (default 100);
+  // accounts get the rest. A value not below the total makes one shared pool.
+  OTP_NEW_ACCOUNT_DAILY_LIMIT: z
+    .string()
+    .regex(/^[1-9]\d{0,6}$/)
+    .transform(Number)
+    .optional(),
 });
 
 export type AuthEnv = z.infer<typeof authEnvSchema>;
@@ -65,6 +72,74 @@ const mediaEnvSchema = z.object({
 });
 
 export type MediaEnv = z.infer<typeof mediaEnvSchema>;
+
+// The switch of reports of a problem with a place (P4b, spec Q3): off unless it says "true". It
+// closes the whole road of collecting the data (the form, the route, "Moje zgłoszenia"), so it
+// is read on its own and a missing or wrong value never breaks the rest of the configuration.
+const placeReportsEnvSchema = z.object({
+  FEATURE_PLACE_REPORTS: z.enum(["true", "false"]).optional(),
+});
+
+export type PlaceReportsEnv = z.infer<typeof placeReportsEnvSchema>;
+
+export function parsePlaceReportsEnv(source: Record<string, string | undefined>): PlaceReportsEnv {
+  return parseEnv(placeReportsEnvSchema, {
+    FEATURE_PLACE_REPORTS: source.FEATURE_PLACE_REPORTS?.trim() || undefined,
+  });
+}
+
+// True only for the exact value "true". A wrong value counts as off (it is a switch of personal
+// data collection: when in doubt, nothing is collected).
+export function isPlaceReportsEnabled(
+  source: Record<string, string | undefined> = process.env,
+): boolean {
+  try {
+    return parsePlaceReportsEnv(source).FEATURE_PLACE_REPORTS === "true";
+  } catch (error) {
+    if (error instanceof ServerConfigError) {
+      return false;
+    }
+
+    throw error;
+  }
+}
+
+// The switch of the daily e-mail about new reports (command `reports:digest`): off unless it says
+// "true" (set in deploy/compose.yaml for the `ops` service). Read on its own, so a missing or wrong
+// value only means "off" and never breaks the rest of the configuration.
+export function isReportDigestEnabled(
+  source: Record<string, string | undefined> = process.env,
+): boolean {
+  return source.FEATURE_REPORT_DIGEST?.trim() === "true";
+}
+
+// The switch of announcing events with a special card (spec E6, D-E6-8, E6-Q15): off unless it says
+// "true". While it is off a curator may write drafts, but announcing one is refused
+// (`events_disabled`) and the page of a collection says nothing of a card. Read on its own, so a
+// missing or wrong value only means "off".
+export function isEventsAnnounceEnabled(
+  source: Record<string, string | undefined> = process.env,
+): boolean {
+  return source.EVENTS_ANNOUNCE_ENABLED?.trim() === "true";
+}
+
+// The settings of `reports:digest`: the connection of the sign-in role (it reads the addresses of
+// the members) and the public address of the site for the link in the message. The mail settings
+// are read by parseEmailEnv. Deliberately NOT the session secret: this command sends e-mail and
+// must not be able to forge a session, so it does not read the sign-in settings at all.
+const reportDigestEnvSchema = z.object({
+  DATABASE_AUTH_URL: postgresUrl,
+  BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
+});
+
+export type ReportDigestEnv = z.infer<typeof reportDigestEnvSchema>;
+
+export function parseReportDigestEnv(source: Record<string, string | undefined>): ReportDigestEnv {
+  return parseEnv(reportDigestEnvSchema, {
+    DATABASE_AUTH_URL: source.DATABASE_AUTH_URL,
+    BETTER_AUTH_URL: source.BETTER_AUTH_URL,
+  });
+}
 
 export class ServerConfigError extends Error {
   constructor(readonly invalidNames: string[]) {

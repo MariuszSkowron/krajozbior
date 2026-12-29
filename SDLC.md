@@ -2,7 +2,7 @@
 
 ## W skrócie
 
-Praca przechodzi od zadania w prywatnym repozytorium dokumentacji, przez specyfikację, implementację, dwa przeglądy (kod i bezpieczeństwo) i poprawki, do automatycznego scalenia w GitHub. Zmiany wrażliwe czekają na zatwierdzenie właściciela. Role, poziomy przeglądu, statusy i polecenia opisuje `docs/agent-workflow.md`; ten plik podaje kolejność i warunki przejścia.
+Praca przechodzi od zadania w prywatnym repozytorium dokumentacji, przez specyfikację, implementację, dwa przeglądy (kod i bezpieczeństwo) i poprawki, do automatycznego scalenia w GitHub. Od 21.11.2026 każdy PR czeka na zatwierdzenie właściciela (wcześniej tylko zmiany wrażliwe). Role, poziomy przeglądu, statusy i polecenia opisuje [docs/agent-workflow.md](docs/agent-workflow.md); ten plik podaje kolejność i warunki przejścia. Streszczenie dla osób spoza projektu, z wynikami przeglądów: [Proces, przeglądy i bezpieczeństwo](docs/dla-oceniajacych/proces-i-przeglady.md).
 
 <!-- discovery:start -->
 
@@ -31,7 +31,7 @@ Zadanie jest gotowe do implementacji, gdy zawiera albo odsyła do specyfikacji z
 - wpływ na dane, prywatność i uprawnienia;
 - zależności oraz, dla interfejsu, odnośnik do prototypu lub mockupu.
 
-Defekt musi dodatkowo dać się odtworzyć. Braki specyfikacji można uzupełnić przed implementacją, ale brak elementu poziomu zadania zatrzymuje intake.
+Defekt musi dodatkowo dać się odtworzyć. Braki specyfikacji można uzupełnić przed implementacją, ale brak elementu poziomu zadania zatrzymuje przyjęcie zadania do pracy.
 
 ### Decyzje produktu jako chroniony kontrakt
 
@@ -51,7 +51,7 @@ Po odświeżeniu briefu jego non-goals, reguły biznesowe i decyzje otrzymują s
 | 6   | **Scalenie**                             | GitHub                                                          | przebieg CI po ostatnim pushu zakończony i zielony → `gh pr ready` → `gh pr merge <n> --auto --squash`; GitHub scala przy zielonych `gitleaks`, `check`, `integration`, `e2e`, `guard`, `agent-review`, `security-review`, rozwiązanych wątkach i aktualnej gałęzi |
 | 7   | **Po scaleniu**                          | repozytorium dokumentacji, pozostałe PR-y                       | zadanie zamknięte, specyfikacja w `implemented/`, pozostałe PR-y zaktualizowane o `main` (merge, nie rebase)                                                                                                                                                       |
 
-Od 2026-11-21 (decyzja D-39) każdy PR czeka na zatwierdzenie właściciela, bo `.github/CODEOWNERS` wskazuje go domyślnie dla całego repozytorium; jawna lista ścieżek wrażliwych (logowanie i trasy API, uprawnienia i reguły dostępu do danych, wszystkie migracje, konfiguracja bezpieczeństwa, zależności i PR-y Dependabota, skrypty, CI, ustawienia i skille agentów) wyznacza przegląd poziomu A. Wymusza to `.github/CODEOWNERS` razem z rulesetem. To jest granica bezpieczeństwa; statusy `agent-review` i `security-review` są tylko bramką wygody (`docs/agent-workflow.md`).
+Od 2026-11-21 (decyzja D-39) każdy PR czeka na zatwierdzenie właściciela, bo `.github/CODEOWNERS` wskazuje go domyślnie dla całego repozytorium. Wymusza to `.github/CODEOWNERS` razem z rulesetem i to jest granica bezpieczeństwa; statusy `agent-review` i `security-review` są tylko bramką wygody (`docs/agent-workflow.md`). Osobno skrypt liczy z plików PR najniższy poziom przeglądu: A dostają m.in. logowanie, trasy API, dane prywatne, baza, zapisy kuratora, zależności, wdrożenie, CI, ustawienia agentów i testy dostępu (`docs/agent-workflow.md`, etap 3).
 
 ## Zasady stałe
 

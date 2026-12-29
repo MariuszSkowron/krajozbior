@@ -1,42 +1,79 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PastVisitDateFields } from "@/app/past-visit-date-fields";
 import { PastVisitMessage } from "@/app/past-visit-message";
 import styles from "@/app/past-visit.module.css";
-import { StatusBadge } from "@/design-system/components/status-badge";
+import { useHydrated } from "@/app/use-hydrated";
+import { VisitMark } from "@/design-system/components/visit-mark";
+
+import { revealResult } from "./reveal-result";
 import {
   EMPTY_PAST_VISIT_DATE,
   INCOMPLETE_DATE_MESSAGE,
   pastVisitFailureMessage,
   pastVisitRemovalFailureMessage,
-  pastVisitSavedMessage,
+  pastVisitPlaceSavedMessage,
   toPastVisitDateBody,
   type PastVisitDateForm,
 } from "@/features/visits/domain/past-visit-form";
 
 // `existing` is the text of the explorer's visit from the past ("Z przeszłości ·
 // marzec 2019"), or null when there is none.
-type Props = { placeId: string; existing: string | null };
+// `showMark` is false when the mark stands above the photo (one mark per place).
+// `onSaved` tells the page that a visit from the past was saved (it then shows "Co dalej").
+type Props = {
+  placeId: string;
+  existing: string | null;
+  showMark?: boolean;
+  onSaved?: () => void;
+  /** Tells the page the form is open (then "Potwierdzam wizytę" is not a second main button). */
+  onOpenChange?: (open: boolean) => void;
+};
 
-// "Byłem tu wcześniej" (E2-S6): the secondary action of the place page, in the
+// "Zaznaczam wcześniejszą wizytę" (E2-S6): the secondary action of the place page, in the
 // content, never in the pinned bar (spec decision P5). One visit from the past
 // per place: while there is one, the box shows it with the button that takes it
 // back (only a visit from the past; a visit confirmed on site is never touched).
 // The page is rendered again after a change (`router.refresh()`); the message
 // stays in this component and gets the focus, because the button that had it
 // disappears.
-export function PastVisit({ placeId, existing }: Props) {
+export function PastVisit({ placeId, existing, showMark = true, onSaved, onOpenChange }: Props) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const hydrated = useHydrated();
+  const [open, setOpenState] = useState(false);
+
+  function setOpen(next: boolean) {
+    setOpenState(next);
+    onOpenChange?.(next);
+  }
+
   const [form, setForm] = useState<PastVisitDateForm>(EMPTY_PAST_VISIT_DATE);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const openerRef = useRef<HTMLButtonElement>(null);
+
+  // The opened form comes into view whole (its "Zapisz wizytę…" button above the pinned bar); the
+  // first choice already has the focus (`focusFirst`).
+  useEffect(() => {
+    if (open) {
+      revealResult(formRef.current, formRef.current);
+    }
+  }, [open]);
+
+  // The answer of a save or a removal comes into view once its text is in the page (above the
+  // pinned bar), not only gets the focus.
+  useEffect(() => {
+    if (message !== "") {
+      revealResult((failed ? alertRef : statusRef).current);
+    }
+  }, [message, failed]);
 
   function finish(text: string, isFailure: boolean) {
     setMessage(text);
@@ -44,7 +81,9 @@ export function PastVisit({ placeId, existing }: Props) {
     setPending(false);
     // Both regions are in the page all the time, so the focus does not have to wait
     // for the render that puts the text in (it comes after this microtask).
-    queueMicrotask(() => (isFailure ? alertRef : statusRef).current?.focus());
+    queueMicrotask(() =>
+      (isFailure ? alertRef : statusRef).current?.focus({ preventScroll: true }),
+    );
   }
 
   async function save() {
@@ -70,7 +109,8 @@ export function PastVisit({ placeId, existing }: Props) {
         const answer = (await response.json()) as { recorded: number; alreadyVisited: number };
 
         setOpen(false);
-        finish(pastVisitSavedMessage(answer.recorded, answer.alreadyVisited), false);
+        finish(pastVisitPlaceSavedMessage(answer.recorded, answer.alreadyVisited), false);
+        onSaved?.();
         router.refresh();
       } else {
         finish(pastVisitFailureMessage(response.status, false), true);
@@ -103,17 +143,19 @@ export function PastVisit({ placeId, existing }: Props) {
       {existing === null ? (
         <>
           <button
+            ref={openerRef}
             type="button"
             className="button button--outline"
             aria-expanded={open}
             aria-controls={open ? "wizyta-z-przeszlosci" : undefined}
-            disabled={pending}
+            disabled={pending || !hydrated}
             onClick={() => setOpen(!open)}
           >
-            Byłem tu wcześniej
+            Zaznaczam wcześniejszą wizytę
           </button>
           {open ? (
             <form
+              ref={formRef}
               id="wizyta-z-przeszlosci"
               className={styles.form}
               // The form checks the chosen field itself; native checks (`min`, `max`) would
@@ -125,7 +167,7 @@ export function PastVisit({ placeId, existing }: Props) {
               }}
             >
               <PastVisitDateFields
-                legend="Kiedy tu byłeś?"
+                legend="Kiedy to było?"
                 value={form}
                 onChange={setForm}
                 focusFirst
@@ -139,19 +181,34 @@ export function PastVisit({ placeId, existing }: Props) {
                 >
                   Zapisz wizytę z przeszłości
                 </button>
+                <button
+                  type="button"
+                  className="button button--outline"
+                  disabled={pending}
+                  onClick={() => {
+                    setForm(EMPTY_PAST_VISIT_DATE);
+                    setOpen(false);
+                    // The form disappears, so the focus goes back to the button that opened it.
+                    openerRef.current?.focus();
+                  }}
+                >
+                  Anuluj
+                </button>
               </div>
             </form>
           ) : null}
         </>
       ) : (
         <>
-          <p className={styles.badgeRow}>
-            <StatusBadge tone="info">{existing}</StatusBadge>
-          </p>
+          {showMark ? (
+            <p className={styles.visitMark}>
+              <VisitMark>{existing}</VisitMark>
+            </p>
+          ) : null}
           <button
             type="button"
             className="button button--outline"
-            disabled={pending}
+            disabled={pending || !hydrated}
             aria-busy={pending}
             onClick={() => void remove()}
           >

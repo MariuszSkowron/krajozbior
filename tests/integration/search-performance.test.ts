@@ -97,7 +97,14 @@ describe("search on synthetic data (guest, RLS on)", () => {
 
   it("answers a search over 200 collections and 5 000 places well inside the time limit", async () => {
     const times: number[] = [];
-    const phrases = ["wieza", "lodz", "przykladowa 4", "zzzz nie ma"];
+    // One word, two words, five words (the most the search matches separately) and no match.
+    const phrases = [
+      "wieza",
+      "lodz",
+      "przykladowa 4",
+      "ul przykladowa miasto wieza 12",
+      "zzzz nie ma",
+    ];
 
     // Warm-up outside the measurement: two passes over every phrase warm the connection, the
     // plan cache and the page cache. Their outcome and time are ignored (a cold first search on a
@@ -123,10 +130,14 @@ describe("search on synthetic data (guest, RLS on)", () => {
     const sorted = [...times].sort((a, b) => a - b);
 
     // The hard per-search limit of 2 s (D-E12-10) is enforced by the product itself (statement
-    // timeout). The test judges the typical search: the median of 12 warm runs must stay under
-    // 2 s. The maximum or p90 of 12 samples is decided by one or two runs, so a short burst of
+    // timeout). The test judges the typical search: the median of 15 warm runs must stay under
+    // 2 s. The maximum or p90 of 15 samples is decided by one or two runs, so a short burst of
     // machine load (other processes, the first cold run) would fail it without telling anything.
-    expect(sorted[6]!).toBeLessThan(2000);
+    // The run notes keep the median before the relevance counting (about 0.6-0.7 s on the same
+    // data), so a change that makes the search several times slower is read from there.
+    const median = sorted[Math.floor(sorted.length / 2)]!;
+
+    expect(median).toBeLessThan(2000);
 
     const explain = await runInGuestContext(app.em, async (tx) => {
       const rows = await tx.em.execute<Record<string, string>[]>(
@@ -154,7 +165,7 @@ describe("search on synthetic data (guest, RLS on)", () => {
 
     const report = [
       `Synthetic data: ${COLLECTIONS} collections, ${PLACES} places, role krajozbior_app (RLS on), guest context.`,
-      `Search use case, 12 measured runs after 2 warm-up passes (ms): min ${sorted[0]!.toFixed(1)}, median ${sorted[6]!.toFixed(1)}, p90 ${sorted[10]!.toFixed(1)}, max ${sorted.at(-1)!.toFixed(1)}.`,
+      `Search use case, ${sorted.length} measured runs after 2 warm-up passes (ms): min ${sorted[0]!.toFixed(1)}, median ${median.toFixed(1)}, p90 ${sorted[Math.floor(sorted.length * 0.9)]!.toFixed(1)}, max ${sorted.at(-1)!.toFixed(1)}.`,
       "",
       "EXPLAIN (ANALYZE, BUFFERS) of the places query, phrase 'wieza':",
       explain,

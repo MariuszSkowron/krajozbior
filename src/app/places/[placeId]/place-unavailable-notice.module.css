@@ -1,0 +1,20 @@
+/*
+ * Informacja o tymczasowym zamknięciu miejsca (D-81): pogrubiony nagłówek z datą i powód zaraz po
+ * nim, w jednym akapicie, bez etykiety i bez koloru ostrzeżenia. Tylko tokeny z tokens.css.
+ */
+.notice {
+  max-width: 40rem;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.notice h2,
+.notice p {
+  display: inline;
+  margin: 0;
+  font: inherit;
+}
+
+.notice h2 {
+  font-weight: var(--font-weight-strong);
+}

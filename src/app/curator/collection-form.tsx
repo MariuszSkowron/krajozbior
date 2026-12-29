@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import {
   COLLECTION_SUMMARY_MAX_LENGTH,
@@ -11,10 +11,18 @@ import {
   type Region,
 } from "@/features/catalog/domain/collection";
 
+import { useCollectionVersion } from "./collection-version";
 import { callApi } from "./curator-api";
 import { failed, Field, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
-import { fieldHints } from "./failure-message";
+import { fieldHint, withHints } from "./failure-message";
+import {
+  confirmDiscard,
+  differsFromSaved,
+  SAVE_BUTTON_ID,
+  UNSAVED_BADGE,
+  useUnsavedChanges,
+} from "./unsaved-changes";
 
 type CollectionValues = Readonly<{ title: string; summary: string; region: Region }>;
 
@@ -22,7 +30,12 @@ type CollectionFormProps = Readonly<
   | { mode: "create"; organizationId: string }
   | {
       mode: "edit";
-      collection: CollectionValues & { id: string; version: number };
+      collection: CollectionValues & {
+        id: string;
+        version: number;
+        /** Kolekcja ma dodatkowe województwa (lista „Także w”): pole województwa dostaje podpowiedź. */
+        hasExtraRegions?: boolean;
+      };
     }
 >;
 
@@ -38,6 +51,7 @@ const FIELDS = {
 export function CollectionForm(props: CollectionFormProps) {
   const router = useRouter();
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const { dirty } = useUnsavedChanges();
   const key = props.mode === "edit" ? props.collection.version : "new";
 
   return (
@@ -46,6 +60,10 @@ export function CollectionForm(props: CollectionFormProps) {
         feedback={feedback}
         fields={FIELDS}
         onReload={() => {
+          if (!confirmDiscard(dirty)) {
+            return;
+          }
+
           setFeedback({ kind: "info", message: "Wczytano aktualną wersję kolekcji." });
           router.refresh();
         }}
@@ -62,13 +80,37 @@ function CollectionFields({
 }: CollectionFormProps &
   Readonly<{ feedback: Feedback | null; onFeedback: (f: Feedback) => void }>) {
   const router = useRouter();
+  const known = useCollectionVersion(props.mode === "edit" ? props.collection.version : 0);
   const initial: CollectionValues =
     props.mode === "edit" ? props.collection : { title: "", summary: "", region: "pomorskie" };
   const [summaryLength, setSummaryLength] = useState(initial.summary.length);
   const [pending, setPending] = useState(false);
+  const { dirty, setDirty } = useUnsavedChanges();
+
+  // The fields are remounted on a new version (after a save or a reload): then
+  // nothing typed is left, so nothing is unsaved.
+  useEffect(() => () => setDirty(false), [setDirty]);
+
+  function track(form: HTMLFormElement) {
+    const data = new FormData(form);
+
+    setDirty(
+      differsFromSaved(
+        {
+          title: String(data.get("title") ?? ""),
+          summary: String(data.get("summary") ?? ""),
+          region: String(data.get("region") ?? ""),
+        },
+        initial,
+      ),
+    );
+  }
+
   const refused = feedback?.kind === "error" ? feedback.fields : [];
+  // What was sent last: the sentence about hidden characters only when they are the cause.
+  const [sent, setSent] = useState<Readonly<Record<string, string>> | null>(null);
   const hint = (name: keyof typeof FIELDS) =>
-    refused.includes(name) ? fieldHints[name] : undefined;
+    refused.includes(name) ? fieldHint(name, sent) : undefined;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,6 +127,7 @@ function CollectionFields({
     };
 
     setPending(true);
+    setSent(values);
 
     if (props.mode === "create") {
       const result = await callApi<{ id: string }>(
@@ -100,7 +143,7 @@ function CollectionFields({
         return;
       }
 
-      onFeedback(failed(result.failure));
+      onFeedback(failed(withHints(result.failure, values)));
       setPending(false);
 
       return;
@@ -110,21 +153,29 @@ function CollectionFields({
       "PATCH",
       `/api/curator/collections/${props.collection.id}`,
       "collection",
-      { version: props.collection.version, ...values },
+      { version: known.current, ...values },
     );
 
     setPending(false);
 
     if (result.ok) {
+      known.report(result.value);
+      // Saved: nothing is unsaved while the page loads the new version (the fields then restart).
+      setDirty(false);
       onFeedback({ kind: "success", message: "Zapisano zmiany." });
       router.refresh();
     } else {
-      onFeedback(failed(result.failure));
+      onFeedback(failed(withHints(result.failure, values)));
     }
   }
 
   return (
-    <form className={styles.form} onSubmit={submit} noValidate>
+    <form
+      className={styles.form}
+      onSubmit={submit}
+      onChange={(event) => track(event.currentTarget)}
+      noValidate
+    >
       <Field
         id={FIELDS.title[0]}
         label="Nazwa"
@@ -146,7 +197,7 @@ function CollectionFields({
       <Field
         id={FIELDS.summary[0]}
         label="Krótki opis"
-        help={`${summaryLength} / ${COLLECTION_SUMMARY_MAX_LENGTH} znaków`}
+        help={`${summaryLength} / ${COLLECTION_SUMMARY_MAX_LENGTH} znaków. Nie wpisuj liczby miejsc: strona pokaże ją sama.`}
         invalidHint={hint("summary")}
       >
         {(aria) => (
@@ -161,7 +212,16 @@ function CollectionFields({
           />
         )}
       </Field>
-      <Field id={FIELDS.region[0]} label="Województwo" invalidHint={hint("region")}>
+      <Field
+        id={FIELDS.region[0]}
+        label="Województwo"
+        help={
+          props.mode === "edit" && props.collection.hasExtraRegions
+            ? "Po zapisaniu województwo wybrane tutaj zniknie z listy „Także w”. Dotychczasowe główne województwo nie trafi na tę listę."
+            : undefined
+        }
+        invalidHint={hint("region")}
+      >
         {(aria) => (
           <select {...aria} name="region" defaultValue={initial.region} required>
             {REGIONS.map((region) => (
@@ -174,6 +234,7 @@ function CollectionFields({
       </Field>
       <div className={styles.actions}>
         <button
+          id={props.mode === "edit" ? SAVE_BUTTON_ID : undefined}
           type="submit"
           className={`button button--primary ${styles.pending}`}
           aria-disabled={pending}
@@ -191,6 +252,11 @@ function CollectionFields({
               ? "Zapisywanie…"
               : "Zapisz zmiany"}
         </button>
+        {props.mode === "edit" && dirty ? (
+          <p role="status" className={styles.notice}>
+            {UNSAVED_BADGE}
+          </p>
+        ) : null}
       </div>
     </form>
   );

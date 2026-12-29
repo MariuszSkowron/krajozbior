@@ -4,12 +4,13 @@ import {
   SEARCH_MAX_CONCURRENT,
   SEARCH_QUEUE_WAIT_MS,
   SEARCH_RESULT_LIMIT,
+  firstSearchSection,
   parseSearchPhrase,
   parseSearchRegion,
-  rankSearchHits,
-  regionsNamedLike,
   sortByTitle,
+  type SearchSection,
 } from "../domain/search";
+import { splitByKind } from "../domain/split-by-kind";
 import type { CatalogDeps, RecentCollection, SearchPlaceHit } from "./catalog-types";
 import { createSearchGate } from "./search-gate";
 
@@ -21,14 +22,17 @@ const searchGate = createSearchGate(SEARCH_MAX_CONCURRENT, SEARCH_QUEUE_WAIT_MS)
 // withdrawn collection, collection of a suspended organization or place that lies
 // only in such a collection can appear.
 
-/** "Wszystkie kolekcje": alphabetical, at most MAX_COLLECTIONS_PER_LIST (D-25), optionally of one region. */
+/** "Wszystkie kolekcje": lands and theme collections apart, each alphabetical, at most MAX_COLLECTIONS_PER_LIST (D-25), optionally of one region. */
 export async function listAllPublishedCollections(
   rawRegion: string | undefined,
   deps: CatalogDeps,
 ): Promise<
   Readonly<{
     region: Region | null;
-    collections: readonly RecentCollection[];
+    /** Lands, alphabetical. */
+    lands: readonly RecentCollection[];
+    /** Theme collections, alphabetical. */
+    themes: readonly RecentCollection[];
     /** There are more than MAX_COLLECTIONS_PER_LIST; only the first ones are returned. */
     truncated: boolean;
   }>
@@ -38,13 +42,12 @@ export async function listAllPublishedCollections(
   const rows = await deps.withGuestContext((tx) =>
     deps.repository.listAllPublishedCollections(tx, region, MAX_COLLECTIONS_PER_LIST + 1),
   );
+  const { lands, themes } = splitByKind(rows.slice(0, MAX_COLLECTIONS_PER_LIST));
 
   return {
     region,
-    collections: sortByTitle(
-      rows.slice(0, MAX_COLLECTIONS_PER_LIST),
-      (collection) => collection.title,
-    ),
+    lands: sortByTitle(lands, (collection) => collection.title),
+    themes: sortByTitle(themes, (collection) => collection.title),
     truncated: rows.length > MAX_COLLECTIONS_PER_LIST,
   };
 }
@@ -65,6 +68,8 @@ export type SearchOutcome =
       /** The query found more than SEARCH_RESULT_LIMIT of this kind. */
       moreCollections: boolean;
       morePlaces: boolean;
+      /** The part whose best result is the more relevant; shown first (ties: collections). */
+      firstSection: SearchSection;
     }>;
 
 /**
@@ -93,12 +98,7 @@ export async function searchPublicCatalog(
       deps.withGuestContext((tx) =>
         deps.repository.searchPublicCatalog(
           tx,
-          {
-            contains: phrase.contains,
-            prefix: phrase.prefix,
-            namedRegions: regionsNamedLike(phrase.folded),
-            region,
-          },
+          { words: phrase.words, normalized: phrase.normalized, region },
           SEARCH_RESULT_LIMIT,
         ),
       ),
@@ -115,20 +115,12 @@ export async function searchPublicCatalog(
       status: "ok",
       phrase: phrase.display,
       region,
-      collections: rankSearchHits(
-        rows.collections,
-        (collection) => collection.title,
-        phrase.folded,
-        SEARCH_RESULT_LIMIT,
-      ),
-      places: rankSearchHits(
-        rows.places,
-        (place) => place.name,
-        phrase.folded,
-        SEARCH_RESULT_LIMIT,
-      ),
+      // The database already ordered them by relevance; the extra row is cut off.
+      collections: rows.collections.slice(0, SEARCH_RESULT_LIMIT),
+      places: rows.places.slice(0, SEARCH_RESULT_LIMIT),
       moreCollections,
       morePlaces,
+      firstSection: firstSearchSection(rows.collectionsTopScore, rows.placesTopScore),
     };
   } catch (error) {
     if (deps.repository.isSearchTimeout(error)) {

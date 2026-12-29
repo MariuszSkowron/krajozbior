@@ -70,11 +70,36 @@ if (!composeInstalled && !requireCompose) {
 
 const dockerComposeIt = it.skipIf(!composeInstalled && !requireCompose);
 
+// Każde `docker compose config` to osobny proces (kilka sekund przy obciążonym komputerze), a te
+// same wywołania powtarzają się w wielu testach. Wynik zależy tylko od argumentów, więc liczymy
+// go raz na unikalny zestaw i oddajemy kopię.
+const composeCache = new Map<string, ComposeConfig>();
+
 function composeConfig(
   files: string[],
   extra: string[] = [],
   envFile?: string,
   variables: Record<string, string> = {},
+): ComposeConfig {
+  const key = JSON.stringify([files, extra, envFile, variables]);
+  const cached = composeCache.get(key);
+
+  if (cached !== undefined) {
+    return structuredClone(cached);
+  }
+
+  const config = runComposeConfig(files, extra, envFile, variables);
+
+  composeCache.set(key, config);
+
+  return structuredClone(config);
+}
+
+function runComposeConfig(
+  files: string[],
+  extra: string[],
+  envFile: string | undefined,
+  variables: Record<string, string>,
 ): ComposeConfig {
   const args = ["compose", ...files.flatMap((file) => ["-f", file]), ...extra];
 
@@ -91,7 +116,16 @@ function composeConfig(
   return JSON.parse(output) as ComposeConfig;
 }
 
+let dummySecrets: string | undefined;
+
+// Ten sam plik na cały przebieg, żeby wywołania `composeConfig` z tym plikiem trafiały w pamięć podręczną.
 function dummySecretsFile(): string {
+  dummySecrets ??= createDummySecretsFile();
+
+  return dummySecrets;
+}
+
+function createDummySecretsFile(): string {
   const directory = mkdtempSync(join(tmpdir(), "krajozbior-showcase-test-"));
   const file = join(directory, "secrets");
   const lines = [
@@ -138,6 +172,20 @@ function expectMediaVolumes(config: ComposeConfig, source: string, backupState: 
 }
 
 describe("server configuration (deploy/compose.yaml)", () => {
+  dockerComposeIt("switches place reports on for the app (D-66)", () => {
+    const config = composeConfig(SERVER, ["--profile", "ops"]);
+
+    expect(config.services.app?.environment?.FEATURE_PLACE_REPORTS).toBe("true");
+  });
+
+  dockerComposeIt("switches event announcements on for the app only (E6, W-5)", () => {
+    const config = composeConfig(SERVER, ["--profile", "ops"]);
+
+    expect(config.services.app?.environment?.EVENTS_ANNOUNCE_ENABLED).toBe("true");
+    // The operator container never announces events, so it does not get the switch.
+    expect(config.services.ops?.environment?.EVENTS_ANNOUNCE_ENABLED).toBeUndefined();
+  });
+
   dockerComposeIt("publishes ports only for the proxy", () => {
     const config = composeConfig(SERVER, ["--profile", "ops"]);
 
@@ -287,6 +335,13 @@ describe("server configuration (deploy/compose.yaml)", () => {
     expect(read("deploy/compose.yaml")).toMatch(
       /POSTGRES_INITDB_ARGS: "--auth-local=peer --auth-host=scram-sha-256"/,
     );
+  });
+
+  it("checks the database as the postgres user, so peer authentication logs no false FATAL", () => {
+    const compose = read("deploy/compose.yaml");
+
+    expect(compose).toContain('test: ["CMD-SHELL", "gosu postgres pg_isready -d krajozbior"]');
+    expect(compose).not.toMatch(/pg_isready -U postgres/);
   });
 
   it("never shares the network of the database with another service (M1)", () => {

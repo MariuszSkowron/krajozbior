@@ -1,0 +1,32 @@
+/* Logo: wysokość wyznacza rozmiar (`block-size` z klasy użytkownika), szerokość wynika z proporcji. */
+/* `:where` zeruje swoistość: reguły użytkownika (rozmiar, ukrycie wariantu) wygrywają bez względu
+   na kolejność plików CSS. */
+:where(.logo) {
+  display: block;
+  flex: none;
+  block-size: 2.25rem;
+  inline-size: auto;
+}
+
+.ink {
+  fill: var(--color-logo-ink);
+}
+
+/* Boczne baszty: ta sama barwa co `text.meta` w obu motywach. */
+.muted {
+  fill: var(--color-text-meta);
+}
+
+/* Drogi: akcent marki. */
+.road {
+  fill: var(--color-brand-accent);
+}
+
+/* Wymuszone kolory: cały znak i napis jednobarwnie, kolorem tekstu systemu. */
+@media (forced-colors: active) {
+  .ink,
+  .muted,
+  .road {
+    fill: CanvasText;
+  }
+}

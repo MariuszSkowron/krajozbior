@@ -1,0 +1,62 @@
+/*
+ * Rząd kart na stronie kolekcji i w „Moich kolekcjach” (E6-5). Telefon: karty jedna pod drugą,
+ * wyśrodkowane; szersze ekrany: tyle kolumn, ile mieści się po 18 rem (szerokość karty). Zakryta
+ * karta to kafel z emblematem (miniatura na własnym nocnym tle, jak w skrytce), nazwą wydarzenia
+ * i przyciskiem do skrytki. Tylko tokeny.
+ */
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  justify-content: center;
+  min-inline-size: 0;
+}
+
+.sealed {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: var(--space-md);
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 18rem;
+  padding: var(--space-md);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-card);
+  color: var(--color-text-primary);
+}
+
+/* Emblemat kategorii (D-56 pkt 1): barwy dobrano pod ciemną kartę, więc kafel jest nocny. */
+.emblem {
+  box-sizing: border-box;
+  inline-size: 4.5rem;
+  block-size: 4.5rem;
+  padding: var(--space-xs);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-card);
+}
+
+.sealedText {
+  display: grid;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+}
+
+.sealedName {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sealedLink {
+  justify-self: stretch;
+}

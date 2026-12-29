@@ -1,0 +1,383 @@
+/*
+ * Aktualności (E7-R3): lista i strona jednej aktualności. Tylko tokeny. Karta jest `<article>`
+ * z jednym linkiem (tytuł); pierwsza karta jest wyróżniona większym tytułem. Zdjęcie pochodzi z
+ * powiązanego miejsca albo kolekcji.
+ */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+  padding-block: var(--space-lg) var(--space-xl);
+}
+
+.header {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.header h1,
+.header p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.subtitle {
+  max-width: 40rem;
+  color: var(--color-text-secondary);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Filtr to odnośnik w kształcie pigułki; aktualny ma tło `tint` i mocniejszy napis (aria-current). */
+.filter {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  padding-inline: var(--space-md);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-pill);
+}
+
+.filter[aria-current="true"] {
+  background: var(--color-surface-tint);
+  color: var(--color-text-strong);
+  font-weight: var(--font-weight-strong);
+  border-color: var(--color-border-strong);
+}
+
+.count {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * Na komputerze karta pozioma: zdjęcie po lewej, tekst po prawej; na telefonie zdjęcie 3:2 nad
+ * tekstem, na całą szerokość karty. Cała karta jest klikalna przez rozciągnięty link tytułu (`::after`), więc w
+ * karcie jest jeden element interaktywny; fokus rysuje obrys wokół całej karty.
+ */
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.card:has(.cardLink:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+/* Jeden obrys: karty, nie samego tytułu (bez domyślnego obrysu linku przeglądarki). */
+.cardLink:focus-visible {
+  outline: none;
+}
+
+.card:has(.cardLink:focus-visible) .cardLink {
+  text-decoration: underline;
+}
+
+.featured {
+  border-color: var(--color-border-strong);
+}
+
+/*
+ * Pole zdjęcia: zdjęcie wypełnia pole bez wpływu na jego wymiary (na telefonie proporcje 3:2, na
+ * komputerze kolumna o wysokości karty). Wpis bez zdjęcia nie ma tego pola (S-1, karta `.plain`).
+ */
+.image {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    160deg,
+    var(--color-image-placeholder),
+    var(--color-image-placeholder-alt)
+  );
+}
+
+.image img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+}
+
+/* Zdjęcie pionowe albo bardzo szeroka panorama w całości (`showsNewsPhotoWhole`); wolne pasy
+   wypełnia rozmyta, przyciemniona kopia tego samego zdjęcia (`.imageBackdrop`). Zdjęcie główne leży
+   nad nią i nie ma własnego tła. */
+.image img.imageWhole {
+  object-fit: contain;
+}
+
+.image img.imageBackdrop {
+  object-fit: cover;
+  object-position: center;
+  filter: blur(var(--space-lg)) brightness(0.6);
+  transform: scale(1.15);
+}
+
+.cardBody {
+  display: grid;
+  gap: var(--space-xs);
+  align-content: center;
+  min-width: 0;
+  padding: var(--space-md);
+}
+
+/* Telefon: zajawka do dwóch linii, żeby karta była niska; pełny tekst jest na stronie wpisu. */
+.card .lead {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+@media (max-width: 47.99rem) {
+  .card .image {
+    aspect-ratio: 3 / 2;
+  }
+
+  .cardTitle,
+  .featured .cardTitle {
+    font-size: var(--font-size-lg);
+  }
+}
+
+@media (min-width: 48rem) {
+  /* Kolumna zdjęcia ma najwyżej 25 rem (400 px): przy gęstości 1 wystarcza miniatura `w400` (M-1). */
+  .card {
+    grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
+    min-block-size: 14rem;
+  }
+
+  /* Karta bez zdjęcia: jedna kolumna na całą szerokość, bez pustej kolumny zdjęcia (S-1). */
+  .card.plain {
+    grid-template-columns: minmax(0, 1fr);
+    min-block-size: 0;
+  }
+
+  .card .lead {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+  }
+
+  .cardBody {
+    gap: var(--space-sm);
+    padding: var(--space-lg) var(--space-xl);
+  }
+}
+
+.card h2,
+.card p {
+  margin: 0;
+}
+
+/* Rozciągnięty link: cała karta jest celem kliknięcia. */
+.cardLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+/* Jeden krój tytułów kart: wyróżniona karta różni się tylko rozmiarem. */
+.cardTitle {
+  overflow-wrap: anywhere;
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: var(--font-tracking-display);
+}
+
+.featured .cardTitle {
+  font-size: var(--font-size-3xl);
+}
+
+/* Tytuł jest jedynym linkiem karty; rozpoznaje się go po kształcie i rozmiarze, więc bez podkreślenia. */
+.cardLink {
+  color: var(--color-text-strong);
+  text-decoration: none;
+}
+
+.cardLink:hover {
+  text-decoration: underline;
+}
+
+.lead {
+  max-width: 40rem;
+  color: var(--color-text-primary);
+}
+
+.kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  color: var(--color-text-label);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--font-tracking-label);
+  text-transform: uppercase;
+}
+
+.published {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.eventDays {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.organization {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.initial {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-icon-badge);
+  height: var(--size-icon-badge);
+  background: var(--color-surface-tint);
+  color: var(--color-text-strong);
+  font-weight: var(--font-weight-strong);
+  border-radius: var(--radius-pill);
+}
+
+.organizationName {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+.empty {
+  display: grid;
+  gap: var(--space-sm);
+  justify-items: start;
+  padding: var(--space-md);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.empty p {
+  margin: 0;
+}
+
+/* Strona aktualności. Okładka w ramie `content-width-wide`, jak na stronie kolekcji. */
+.coverFrame {
+  display: grid;
+  gap: var(--space-xs);
+  padding-top: var(--space-md);
+}
+
+/* Link powrotu stoi nad okładką, tak samo jak nad nadtytułem wpisu bez zdjęcia (N-1). */
+.coverFrame .back {
+  justify-self: start;
+}
+
+.article {
+  display: grid;
+  gap: var(--space-md);
+  padding-block: var(--space-lg) var(--space-xl);
+}
+
+.article h1 {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: var(--font-tracking-display);
+}
+
+.articleLead {
+  margin: 0;
+  max-width: 40rem;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-lg);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-md);
+  max-width: 40rem;
+}
+
+.body p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Adres w treści: akcent z podkreśleniem (link w tekście musi się odróżniać nie tylko kolorem). */
+.body a {
+  color: var(--color-text-accent);
+  text-decoration: underline;
+}
+
+.related {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.related h2,
+.related p {
+  margin: 0;
+}
+
+.related a {
+  color: var(--color-text-accent);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
+}

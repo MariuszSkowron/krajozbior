@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import axe from "axe-core";
 import { Client } from "pg";
 
@@ -39,6 +39,8 @@ async function expectNoAccessibilityViolations(page: Page) {
   expect(violations).toEqual([]);
 }
 
+const openContexts: BrowserContext[] = [];
+
 async function signedInPage(
   browser: Browser,
   email: string,
@@ -49,16 +51,22 @@ async function signedInPage(
       ? {}
       : { permissions: ["geolocation"], geolocation: { ...position, accuracy: 20 } },
   );
+  // Closed after the test (also when it fails), not inside it: a close at the end of a long test
+  // fell outside the time limit.
+  openContexts.push(context);
+
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
+
+  await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
 
   await form.getByLabel("E-mail").fill(email);
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
-  await expect(page).toHaveURL(/\/my$/);
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
 
   return page;
 }
@@ -118,7 +126,10 @@ test.describe("the want-to-see list", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
 
   test.beforeEach(cleanUp);
-  test.afterEach(cleanUp);
+  test.afterEach(async () => {
+    await Promise.all(openContexts.splice(0).map((context) => context.close().catch(() => {})));
+    await cleanUp();
+  });
 
   test("a guest is sent to sign in and comes back to the place; the list needs a session", async ({
     page,
@@ -127,17 +138,16 @@ test.describe("the want-to-see list", () => {
     await page.goto(
       (await page.getByRole("link", { name: /Most Tczewski/ }).getAttribute("href")) ?? "",
     );
-    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(new RegExp(`/places/[0-9a-f-]{36}\\?kolekcja=${DEMO_SLUG}$`));
 
-    const placePath = new URL(page.url()).pathname;
-    const placeId = placePath.split("/").pop() ?? "";
+    const { pathname, search } = new URL(page.url());
+    const placePath = `${pathname}${search}`;
+    const placeId = pathname.split("/").pop() ?? "";
 
-    await expect(page.getByRole("link", { name: /Zaloguj się, aby/ })).toHaveCount(1);
-    await page
-      .getByRole("link", {
-        name: "Zaloguj się, aby potwierdzić wizytę lub zapisać na Chcę zobaczyć",
-      })
-      .click();
+    const signIn = page.getByRole("main").getByRole("link", { name: "Zaloguj się", exact: true });
+
+    await expect(signIn).toHaveCount(1);
+    await signIn.click();
     await expect(page).toHaveURL(new RegExp(`/login\\?returnTo=${encodeURIComponent(placePath)}$`));
 
     // The route refuses a guest, and a foreign origin.
@@ -161,8 +171,13 @@ test.describe("the want-to-see list", () => {
   test("an explorer adds and removes a place; the list shows the date; B sees nothing", async ({
     browser,
   }) => {
-    const a = await signedInPage(browser, EXPLORER_A);
-    const b = await signedInPage(browser, EXPLORER_B);
+    // Two sign-ins, five accessibility checks and the list round trip: about 25-30 s on a loaded
+    // machine, so the default 30 s ended it at random. The sign-ins run side by side.
+    test.setTimeout(90_000);
+    const [a, b] = await Promise.all([
+      signedInPage(browser, EXPLORER_A),
+      signedInPage(browser, EXPLORER_B),
+    ]);
 
     // The list opens without the demo place (other specs may keep entries of
     // their own places for the same accounts, so it is not asserted empty).
@@ -174,8 +189,8 @@ test.describe("the want-to-see list", () => {
     await openBridge(a);
     await expectNoAccessibilityViolations(a);
     await wantButton(a).click();
-    await expect(a.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”.")).toBeVisible();
-    await expect(a.getByRole("button", { name: "Usuń z Chcę zobaczyć" })).toBeVisible();
+    await expect(a.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
+    await expect(a.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" })).toBeVisible();
 
     await a.goto("/my/want-to-see");
     await expect(a.getByRole("heading", { level: 1, name: "Chcę zobaczyć" })).toBeVisible();
@@ -183,6 +198,26 @@ test.describe("the want-to-see list", () => {
     const item = a.getByRole("link", { name: /Most Tczewski/ });
 
     await expect(item).toContainText("Zapisano:");
+    // The list has no order: no position number, no "Do odkrycia", no dimming of the photo.
+    await expect(item).not.toContainText("Do odkrycia");
+    // The number would sit in a state row of its own; the only row here is the "Zapisano: DD.MM"
+    // note, whose date also looks like "0X", so the check skips the note and reads the other texts.
+    const otherTexts = await item.evaluate((link) =>
+      [...link.querySelectorAll("span")]
+        .filter((span) => span.children.length === 0)
+        .map((span) => span.textContent ?? "")
+        .filter((text) => !text.startsWith("Zapisano:")),
+    );
+
+    expect(otherTexts.length).toBeGreaterThan(0);
+    expect(otherTexts.filter((text) => /^\s*0\d\b/.test(text))).toEqual([]);
+    expect(
+      await item.locator("xpath=..").evaluate((tile) => {
+        const photo = tile.querySelector("span");
+
+        return photo === null ? "missing" : getComputedStyle(photo, "::after").content;
+      }),
+    ).toBe("none");
     await expectNoAccessibilityViolations(a);
 
     // B has nothing, and B's own page of the same place offers the button.
@@ -193,40 +228,39 @@ test.describe("the want-to-see list", () => {
     // Removing from the place page empties the list again.
     await item.click();
     await waitForHydration(a);
-    await a.getByRole("button", { name: "Usuń z Chcę zobaczyć" }).click();
+    await a.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" }).click();
     await expect(a.getByText("Usunięto z listy „Chcę zobaczyć”.")).toBeVisible();
     await a.goto("/my/want-to-see");
     await expect(a.getByRole("heading", { level: 1, name: "Chcę zobaczyć" })).toBeVisible();
     await expect(a.getByRole("link", { name: /Most Tczewski/ })).toHaveCount(0);
-
-    await a.context().close();
-    await b.context().close();
   });
 
   test("after a visit the place can still be removed from the list, and the list marks it (W1)", async ({
     browser,
   }) => {
+    // Sign-in, a visit, a reload and an accessibility check: it ran 30.5 s on a loaded machine.
+    test.setTimeout(90_000);
     const page = await signedInPage(browser, EXPLORER_A, BRIDGE);
 
     await openBridge(page);
     await wantButton(page).click();
-    await expect(page.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”.")).toBeVisible();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
 
     const request = page.waitForRequest(
       (candidate) => candidate.method() === "POST" && candidate.url().includes("/visits"),
     );
 
-    await page.getByRole("button", { name: "Potwierdź wizytę" }).click();
+    await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
     createdVisitIds.push(
       ((await request).postDataJSON() as { clientVisitId: string }).clientVisitId,
     );
-    await expect(page.getByText("Wizyta potwierdzona.")).toBeVisible();
+    await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
 
     // The page of the visited place still offers the removal.
     await page.reload();
     await waitForHydration(page);
-    await expect(page.getByText("Masz już zapisaną wizytę w tym miejscu.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Potwierdź wizytę" })).toHaveCount(0);
+    await expect(page.getByText(/^Odwiedzone · /)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Potwierdzam wizytę" })).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
 
     // The list marks the visited place.
@@ -235,11 +269,10 @@ test.describe("the want-to-see list", () => {
 
     await page.getByRole("link", { name: /Most Tczewski/ }).click();
     await waitForHydration(page);
-    await page.getByRole("button", { name: "Usuń z Chcę zobaczyć" }).click();
+    await page.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" }).click();
     await expect(page.getByText("Usunięto z listy „Chcę zobaczyć”.")).toBeVisible();
     await page.goto("/my/want-to-see");
     await expect(page.getByRole("link", { name: /Most Tczewski/ })).toHaveCount(0);
-    await page.context().close();
   });
 
   test("under the message 'out of range' the place can be put on the list (R-02)", async ({
@@ -248,15 +281,14 @@ test.describe("the want-to-see list", () => {
     const page = await signedInPage(browser, EXPLORER_A, FAR);
 
     await openBridge(page);
-    await page.getByRole("button", { name: "Potwierdź wizytę" }).click();
+    await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
 
-    const message = page.getByRole("status").filter({ hasText: /Jesteś .* km od miejsca\./ });
+    const message = page.getByRole("status").filter({ hasText: /Jesteś .*\skm od miejsca\./ });
 
     await expect(message).toBeVisible();
     await wantButton(page).click();
-    await expect(page.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”.")).toBeVisible();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
     await expectNoAccessibilityViolations(page);
-    await page.context().close();
   });
 
   test("the list fits a phone screen", async ({ browser }) => {
@@ -265,7 +297,7 @@ test.describe("the want-to-see list", () => {
     await page.setViewportSize({ width: 320, height: 640 });
     await openBridge(page);
     await wantButton(page).click();
-    await expect(page.getByRole("button", { name: "Usuń z Chcę zobaczyć" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" })).toBeVisible();
     await page.goto("/my/want-to-see");
     await expect(page.getByRole("link", { name: /Most Tczewski/ })).toBeVisible();
 
@@ -274,6 +306,5 @@ test.describe("the want-to-see list", () => {
     );
 
     expect(overflow).toBeLessThanOrEqual(0);
-    await page.context().close();
   });
 });

@@ -7,8 +7,9 @@
 #
 # Od 2026-11-21 (decyzja D-39) właściciel jest domyślnym właścicielem całego
 # repozytorium (wzorzec `*` niżej), więc żaden PR nie scali się bez jego
-# zatwierdzenia. Jawna lista ścieżek zostaje: pokazuje, które zmiany są wrażliwe
-# (przegląd poziomu A), i chroni je, gdyby domyślny wpis kiedyś zniknął. Nowa
+# zatwierdzenia. Jawna lista ścieżek zostaje: pokazuje, które zmiany są wrażliwe,
+# i chroni je, gdyby domyślny wpis kiedyś zniknął. Poziom przeglądu wyznacza
+# osobna, krótsza lista (/scripts/lib/review-level.mjs). Nowa
 # funkcja z danymi prywatnymi albo nowa trasa API nadal dopisuje swoje ścieżki do
 # tego pliku w tym samym PR. Ten plik też ma właściciela, więc właściciel widzi
 # każdą zmianę listy.
@@ -28,6 +29,7 @@
 /src/app/api/                      @MariuszSkowron
 /src/app/login/                    @MariuszSkowron
 /src/app/my/                       @MariuszSkowron
+/src/app/witaj/                    @MariuszSkowron
 /src/app/request-actor.ts          @MariuszSkowron
 /src/app/layout.tsx                @MariuszSkowron
 /src/app/shell/                    @MariuszSkowron
@@ -39,6 +41,7 @@
 /src/lib/config/                   @MariuszSkowron
 /src/lib/email/                    @MariuszSkowron
 /src/lib/log-failure.ts            @MariuszSkowron
+/src/lib/request-error-log.ts      @MariuszSkowron
 # Kontrola konfiguracji przy starcie serwera (bez klucza Brevo serwer nie wstaje)
 /src/instrumentation.ts            @MariuszSkowron
 /src/instrumentation-node.ts       @MariuszSkowron
@@ -72,6 +75,11 @@
 /src/app/global-error.tsx          @MariuszSkowron
 /tests/app/error-pages.test.ts     @MariuszSkowron
 
+# Testy logowania (granice logowania kodem i hasłem, ciasteczko z adresem między krokami)
+/tests/app/api/                    @MariuszSkowron
+/tests/app/login/                  @MariuszSkowron
+/e2e/login.spec.ts                 @MariuszSkowron
+
 # Organizacje i członkostwa kuratorów (dane CUR, polecenie operatora)
 /src/features/organizations/       @MariuszSkowron
 /tests/features/organizations/     @MariuszSkowron
@@ -80,6 +88,105 @@
 /src/features/catalog/             @MariuszSkowron
 /tests/features/catalog/           @MariuszSkowron
 
+# Wydarzenia z kartą specjalną (E6; dane Publiczne po ogłoszeniu, inaczej CUR) i karty legendarne
+# (dane PRIV, tabela `legendary_cards` od E6-3a): moduł, testy domeny, test charakteryzujący
+# wyzwalacze poziomu polecenia, testy odmowy dostępu do wydarzeń i kart oraz test kontraktu
+# funkcji wizyty (kształt wyniku i próg D-64). Migracje (/src/lib/db/) i trasy (/src/app/api/)
+# mają już właściciela, a testy dostępu przez /tests/integration/; jawnie, żeby wpis nie zniknął.
+# Skrytka i odsłanianie kart (E6-4): moduł kart, ekran `/my/stash` i jego testy.
+/src/features/cards/               @MariuszSkowron
+/tests/features/cards/             @MariuszSkowron
+/src/app/my/stash/                 @MariuszSkowron
+/e2e/stash.spec.ts                 @MariuszSkowron
+# Karty w „Moich kolekcjach”, na stronie kolekcji i liczba w profilu (E6-5; dane PRIV na stronie
+# publicznej): moduł (/src/features/cards/ui/), ekrany (/src/app/collections/, /src/app/my/) i test
+# strony kolekcji mają już właściciela; jawnie dochodzą testy i spec dwóch kont.
+/tests/app/collection-cards.test.ts @MariuszSkowron
+/e2e/collection-cards.spec.ts      @MariuszSkowron
+/src/features/events/              @MariuszSkowron
+/tests/features/events/            @MariuszSkowron
+/tests/integration/events-*.test.ts @MariuszSkowron
+/tests/integration/legendary-cards-*.test.ts @MariuszSkowron
+/tests/integration/visit-function-contract.test.ts @MariuszSkowron
+/tests/support/card-fixtures.ts    @MariuszSkowron
+# E6-3c: cofanie kart legendarnych przez operatora (polecenie `ops:revoke-cards`, funkcje bazy
+# w migracji pod /src/lib/db/, instrukcja w /docs/deployment.md; jawnie, żeby wpisy nie zniknęły).
+/scripts/ops-revoke-cards.ts       @MariuszSkowron
+/src/features/events/application/ops-revoke-cards-command.ts @MariuszSkowron
+/src/features/events/infrastructure/postgres-ops-revoke-cards.ts @MariuszSkowron
+/src/features/events/domain/revoke-window.ts @MariuszSkowron
+# E6-2: pasek wydarzenia na stronie kolekcji i miejsca (odczyt publiczny), zapowiedź na stronie
+# głównej (odczyt zapisanych kolekcji konta, dane PRIV), ich testy i spec E2E.
+/src/app/event-notice/             @MariuszSkowron
+/src/app/home/upcoming-events.tsx  @MariuszSkowron
+/tests/app/event-bar.test.ts       @MariuszSkowron
+/tests/app/held-line.test.ts       @MariuszSkowron
+/e2e/events-*.spec.ts              @MariuszSkowron
+# E6-1b: trasy kuratora (tworzenie, zmiana, ogłoszenie, odwołanie, usunięcie wydarzenia i zapis
+# zbiorczy miejsc), sekcja w edytorze kolekcji i testy przeglądarki (/src/app/api/ i
+# /src/app/curator/ mają już właściciela; jawnie, żeby wpis nie zniknął).
+/src/app/api/curator/collections/*/events/ @MariuszSkowron
+/src/app/curator/events-*.tsx      @MariuszSkowron
+/src/app/curator/events-*.ts       @MariuszSkowron
+/src/app/curator/events.module.css @MariuszSkowron
+/e2e/curator-events.spec.ts        @MariuszSkowron
+/tests/app/curator/events-*.test.ts @MariuszSkowron
+/tests/integration/curator-events-*.test.ts @MariuszSkowron
+
+# Aktualności zespołu (E7-R: dane publiczne po publikacji, zapis tylko funkcją operatora
+# z wpisem w dzienniku; migracja i trasy API mają już właściciela przez /src/lib/db/migrations/
+# i /src/app/api/)
+/src/features/news/               @MariuszSkowron
+/tests/features/news/             @MariuszSkowron
+/src/app/news/                    @MariuszSkowron
+/e2e/news*.spec.ts                @MariuszSkowron
+/scripts/news-import.ts           @MariuszSkowron
+/tests/integration/news-*.test.ts @MariuszSkowron
+/docs/news-import.md              @MariuszSkowron
+
+# Zgłoszenia problemów z miejscami (P4b, wycinek E5; dane CUR: autor + kurator organizacji
+# miejsca, kurator czyta tylko przez funkcje bazy). Migracja (/src/lib/db/), trasy (/src/app/api/),
+# panel (/src/app/curator/), Profil (/src/app/my/), strony miejsc (/src/app/places/) i testy
+# odmowy dostępu (/tests/integration/) mają już właściciela.
+/src/features/reports/             @MariuszSkowron
+/tests/features/reports/           @MariuszSkowron
+/e2e/place-reports*.spec.ts        @MariuszSkowron
+
+# Dzienny e-mail o nowych zgłoszeniach (D-77; dziennik wysyłek SYS i wyłączenia członków CUR; wysyła
+# polecenie operatora jako rola logowania z kluczem poczty). Moduł i test odmowy dostępu mają już
+# właściciela przez ścieżki wyżej i /tests/integration/; jawnie: polecenie, skrypt serwera
+# (timer), przypadki użycia, szablon wiadomości i test przełącznika w panelu.
+/scripts/report-digest.ts          @MariuszSkowron
+/scripts/ops/server/report-digest.sh @MariuszSkowron
+/src/features/reports/application/report-digest.ts @MariuszSkowron
+/src/features/reports/application/report-digest-optout.ts @MariuszSkowron
+/src/features/reports/infrastructure/postgres-report-digest-repository.ts @MariuszSkowron
+/src/features/reports/infrastructure/postgres-digest-optout-repository.ts @MariuszSkowron
+/src/lib/email/report-digest-email.ts @MariuszSkowron
+/src/app/curator/reports/actions.ts @MariuszSkowron
+/tests/integration/report-digest-access.test.ts @MariuszSkowron
+/e2e/report-digest-optout.spec.ts  @MariuszSkowron
+
+# Zdjęcia miejsc (E4-2a, tabela `place_photos`: klasa Publiczna po publikacji, inaczej CUR):
+# pobieranie z Wikimedia Commons jako rola operatora (`photos:fetch`); migracja i testy dostępu
+# mają właściciela przez /src/lib/db/ i /tests/integration/
+/src/features/photos/              @MariuszSkowron
+/tests/features/photos/            @MariuszSkowron
+
+# Trasa /media (E4-2b): publiczna trasa plików zdjęć; o nagłówku `public` i o odmowie dla szkicu
+# i obcej organizacji decyduje odczyt w kontekście gościa albo użytkownika. Obróbka i dysk (E4-0a)
+# oraz test przeglądarki ze zdjęciem i podpisem.
+/src/app/media/                    @MariuszSkowron
+/src/features/media/               @MariuszSkowron
+/tests/features/media/             @MariuszSkowron
+/e2e/commons-photos.spec.ts        @MariuszSkowron
+
+# Okładka kolekcji (E4-3): wybór ze zdjęć miejsc w edytorze kuratora (/src/app/curator/ i trasa w
+# /src/app/api/ mają już właściciela), wyzwalacze i RLS w migracji (/src/lib/db/), przypadek użycia
+# w /src/features/catalog/, test dostępu w /tests/integration/. Test przeglądarki i test widoku:
+/e2e/collection-cover.spec.ts      @MariuszSkowron
+/tests/app/collection-cover.test.ts @MariuszSkowron
+
 # Album odkrywcy: zapisane kolekcje, wizyty (dane PRIV; wizytę na miejscu tworzy funkcja bazy)
 /src/features/album/               @MariuszSkowron
 /tests/features/album/             @MariuszSkowron
@@ -87,6 +194,26 @@
 /tests/features/visits/            @MariuszSkowron
 /tests/support/album-fixtures.ts   @MariuszSkowron
 /e2e/album-access.spec.ts          @MariuszSkowron
+
+# Własne kolekcje odkrywców (E8-1a, dane PRIV: kolekcje i wpisy widoczne tylko dla autora): moduł,
+# ekrany w /src/app/my/collections/own/, test dwóch kont w przeglądarce i test odmowy dostępu.
+# Trasy /src/app/api/me/own-collections/ i migracja mają już właściciela przez /src/app/api/
+# i /src/lib/db/.
+/src/features/own-collections/     @MariuszSkowron
+/tests/features/own-collections/   @MariuszSkowron
+/src/app/my/collections/own/       @MariuszSkowron
+/src/app/api/me/own-collections/   @MariuszSkowron
+/tests/integration/own-collections-access.test.ts @MariuszSkowron
+/e2e/own-collections.spec.ts       @MariuszSkowron
+
+# Wnioski o rolę kuratora i panel wniosków administratora (dane CUR: kontakt wnioskodawcy;
+# decyzje administratora funkcjami bazy z wpisem w dzienniku). Trasy w /src/app/api/, migracja
+# i kontekst bazy w /src/lib/db/, przełącznik w /src/lib/config/, testy dostępu
+# w /tests/integration/ i ekrany w /src/app/my/ mają już właściciela.
+/src/features/curator-applications/   @MariuszSkowron
+/tests/features/curator-applications/ @MariuszSkowron
+/src/app/admin/                       @MariuszSkowron
+/e2e/curator-application.spec.ts      @MariuszSkowron
 
 # Lista „Chcę zobaczyć” odkrywcy (dane PRIV) i jej testy dostępu
 /src/features/want-to-see/         @MariuszSkowron
@@ -120,6 +247,13 @@
 # Panel kuratora (ekrany zapisujące dane CUR przez trasy API), lista organizacji
 # konta w żądaniu i test dwóch kuratorów (kurator B nie widzi szkiców A)
 /src/app/curator/                  @MariuszSkowron
+# Wyszukiwanie adresu w edytorze miejsca (zewnętrzna usługa geokodowania; trasa tylko dla
+# kuratora) i podgląd liczby zapisów kolekcji (zbiorcza liczba z danych PRIV)
+/src/app/api/curator/geocode/      @MariuszSkowron
+/e2e/curator-editor-guard.spec.ts  @MariuszSkowron
+/e2e/curator-address-search.spec.ts @MariuszSkowron
+/tests/integration/curator-geocode-access.test.ts @MariuszSkowron
+/tests/integration/curator-collection-saves.test.ts @MariuszSkowron
 /src/app/request-organizations.ts  @MariuszSkowron
 /e2e/catalog-access.spec.ts        @MariuszSkowron
 /e2e/competition-path.spec.ts      @MariuszSkowron
@@ -132,7 +266,6 @@
 /src/app/past-visit-message.tsx    @MariuszSkowron
 /src/app/past-visit.module.css     @MariuszSkowron
 /tests/app/past-visit-date-fields.test.ts @MariuszSkowron
-/tests/app/place-card-link.test.ts @MariuszSkowron
 # Test wyglądu i dostępności: czyści wizyty i listę „Chcę zobaczyć” konta demo
 /e2e/appearance.spec.ts            @MariuszSkowron
 
@@ -156,10 +289,13 @@
 /src/app/page.tsx                  @MariuszSkowron
 /src/app/home/                     @MariuszSkowron
 /e2e/home.spec.ts                  @MariuszSkowron
+# Powody do powrotu na Starcie: własne wizyty i zapisy odkrywcy (PRIV); test odmowy i spec E2E
+/tests/integration/home-return-access.test.ts @MariuszSkowron
+/e2e/home-return.spec.ts           @MariuszSkowron
 # „W okolicy” (E12-3): lokalizacja urządzenia jest czytana tylko po kliknięciu i nie opuszcza
-# przeglądarki; ten test pilnuje tej granicy (sam komponent leży w /src/app/home/)
+# przeglądarki; te testy pilnują tej granicy (sam komponent leży w /src/app/home/)
 /e2e/nearby.spec.ts                @MariuszSkowron
-/tests/app/nearby-collections.test.ts @MariuszSkowron
+/tests/app/collections-to-discover.test.ts @MariuszSkowron
 
 # Wyszukiwarka publiczna (E12-2): granica „tylko opublikowane” (kolekcje i miejsca z publicznych
 # kolekcji zatwierdzonych organizacji); test dostępu jest w /tests/integration/
@@ -187,6 +323,7 @@
 # więc każda zmiana tych plików musi przejść przez zatwierdzenie właściciela. Pokryte już przez
 # /scripts/; wpisy jawne, żeby nie zniknęły przy zmianie tamtej reguły.
 /scripts/ops/                      @MariuszSkowron
+/tests/scripts/ops-brevo-key.test.ts @MariuszSkowron
 /tests/scripts/ops-deploy-lib.test.ts @MariuszSkowron
 /tests/scripts/ops-server-lib.test.ts @MariuszSkowron
 

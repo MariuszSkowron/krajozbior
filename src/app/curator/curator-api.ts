@@ -12,6 +12,9 @@ export async function callApi<T = null>(
   url: string,
   subject: Subject,
   body?: Readonly<Record<string, unknown>>,
+  /** Another way to read a refusal (the events have their own reasons); the default is the catalog's. */
+  describe: (status: number, body: Record<string, unknown>) => Failure = (status, record) =>
+    describeFailure(status, record, subject),
 ): Promise<ApiResult<T>> {
   let response: Response;
 
@@ -23,7 +26,7 @@ export async function callApi<T = null>(
       cache: "no-store",
     });
   } catch {
-    return { ok: false, failure: describeFailure(0, {}, subject) };
+    return { ok: false, failure: describe(0, {}) };
   }
 
   let payload: unknown = null;
@@ -43,5 +46,5 @@ export async function callApi<T = null>(
   const record =
     typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : {};
 
-  return { ok: false, failure: describeFailure(response.status, record, subject) };
+  return { ok: false, failure: describe(response.status, record) };
 }

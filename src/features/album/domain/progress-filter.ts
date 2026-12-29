@@ -16,6 +16,20 @@ export const PROGRESS_FILTER_LABELS: Readonly<Record<ProgressFilter, string>> = 
   ukonczone: "Ukończone",
 };
 
+/** A plain sentence per state that matches nothing (T-21): no system wording like "ze stanem". */
+export function noMatchingCollectionsMessage(filter: ProgressFilter): string {
+  switch (filter) {
+    case "ukonczone":
+      return "Pierwszy komplet jeszcze przed Tobą.";
+    case "w-trakcie":
+      return "Nie masz kolekcji w trakcie.";
+    case "nierozpoczete":
+      return "Każdą zapisaną kolekcję masz już zaczętą.";
+    case "wszystkie":
+      return "Nie masz jeszcze zapisanych kolekcji.";
+  }
+}
+
 /** The value of `?stan=`; anything unknown (or repeated) means "Wszystkie". */
 export function parseProgressFilter(value: string | readonly string[] | undefined): ProgressFilter {
   return PROGRESS_FILTERS.find((filter) => filter === value) ?? "wszystkie";

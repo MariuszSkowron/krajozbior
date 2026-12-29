@@ -53,8 +53,11 @@ services:
       - log_disconnections=off
     volumes:
       - pgdata:/var/lib/postgresql/data
+    # Sprawdzenie idzie przez gniazdo, a pg_hba dopuszcza tam tylko `peer`: jako root z `-U postgres`
+    # baza odrzucałaby je co interwał wpisem FATAL w dzienniku. Dlatego `gosu postgres` (bez hasła,
+    # bez `-U`); niedziałająca baza nadal daje kod wyjścia różny od 0.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d krajozbior"]
+      test: ["CMD-SHELL", "gosu postgres pg_isready -d krajozbior"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -76,8 +79,15 @@ services:
     mem_limit: 1g
     # Zdjęcia (E4, spec 5.11.1): wolumen tylko do odczytu, dopóki aplikacja zdjęć nie przyjmuje
     # (E4-1 zmieni to na odczyt i zapis). Zły stan katalogu tylko ostrzega w logu przy starcie.
+    # Zgłaszanie problemów z miejscem (D-66): na serwerze włączone, więc przełącznik nie zależy od
+    # pliku `.env.production`; wyłączenie to zmiana tej linii i wdrożenie.
+    # Ogłaszanie wydarzeń z kartą specjalną (E6, W-5): tak samo włączone tutaj; wyłączenie to zmiana
+    # tej linii na "false" i wdrożenie. Wyłączenie nie zatrzymuje kart w już ogłoszonych wydarzeniach
+    # (procedura awaryjna: docs/deployment.md).
     environment:
       MEDIA_ROOT: /var/lib/krajozbior/media
+      FEATURE_PLACE_REPORTS: "true"
+      EVENTS_ANNOUNCE_ENABLED: "true"
     volumes:
       - media:/var/lib/krajozbior/media:ro
     depends_on:
@@ -98,8 +108,8 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      # Bramka hasła przed otwarciem serwisu (spec 5.4a): plik `gate.caddy` kładzie i zdejmuje
-      # skrypt wdrożenia (scripts/ops/); pusty katalog = serwis otwarty.
+      # Bramka hasła przed otwarciem serwisu (spec 5.4a) i po zamknięciu awaryjnym: plik `gate.caddy`
+      # kładzie i zdejmuje skrypt wdrożenia (scripts/ops/); pusty katalog = serwis otwarty.
       - ${KRAJOZBIOR_CADDY_GATE_DIR:-/srv/krajozbior/caddy-gate}:/etc/caddy/gate:ro
       - caddy-data:/data
       - caddy-config:/config
@@ -123,7 +133,9 @@ services:
     # wystawionego do internetu. Poleceniom `auth:create-admin` i `auth:throttle` plik musi też
     # dać DATABASE_AUTH_URL, BETTER_AUTH_SECRET (identyczny jak w aplikacji), BETTER_AUTH_URL
     # i AUTH_CLIENT_IP_HEADER (przy NODE_ENV=production ustawienia logowania wymagają obu, jak w aplikacji);
-    # klucza poczty nie potrzebuje żadne polecenie operatora (lista: docs/deployment.md).
+    # klucza poczty potrzebuje wyłącznie `reports:digest` (dzienny e-mail do zespołów o nowych
+    # zgłoszeniach, bez sekretu sesji): plik z kluczem istnieje tylko na czas tego polecenia
+    # (lista poleceń: docs/deployment.md).
     # Domyślnie w /run (pamięć RAM, znika po restarcie): skrypt wdrożenia kładzie go na czas poleceń.
     env_file:
       - path: ${KRAJOZBIOR_OPS_ENV_FILE:-/run/krajozbior/ops.env}
@@ -131,11 +143,15 @@ services:
     # Na serwerze `db:seed:demo` odmawia w produkcji niezależnie od adresu bazy, a `catalog:import`
     # też, chyba że dostanie jawny tryb `--target server` z potwierdzeniem hosta (F-K6; uruchamia go
     # tylko tryb `-Import` skryptu wdrożenia, katalog z plikiem montowany tylko do odczytu).
+    # `news:import` (tryb `-Aktualnosci`, E7-R2) dostaje plik tak samo, w katalogu tylko do odczytu.
     # Kontener nie dzieli sieci z bazą (pilnuje tego test); tylko nakładka pokazu nadpisuje NODE_ENV.
     # MEDIA_ROOT przychodzi stąd, nie z pliku operatora; wolumen zdjęć z zapisem (`photos:fetch`, `photos:sweep`).
+    # FEATURE_REPORT_DIGEST (D-77): przełącznik dziennego e-maila o zgłoszeniach; wyłączenie to zmiana
+    # tej linii i wdrożenie (bez niego polecenie kończy się od razu, bez połączenia z bazą).
     environment:
       NODE_ENV: production
       MEDIA_ROOT: /var/lib/krajozbior/media
+      FEATURE_REPORT_DIGEST: "true"
     volumes:
       - media:/var/lib/krajozbior/media
     depends_on:

@@ -15,9 +15,11 @@ const CollectionMap = dynamic(() => import("./collection-map"), {
 export function CollectionMapLoader({
   places,
   bounds,
+  collectionSlug,
 }: {
   places: readonly MapPlace[];
   bounds: readonly MapPoint[];
+  collectionSlug: string;
 }) {
-  return <CollectionMap places={places} bounds={bounds} />;
+  return <CollectionMap places={places} bounds={bounds} collectionSlug={collectionSlug} />;
 }

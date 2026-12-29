@@ -229,9 +229,27 @@ describe("database roles", () => {
 
     await expect(failure).rejects.toBeInstanceOf(UnsafeDatabaseRoleError);
     await expect(failure).rejects.toThrow(
-      /^Database role must not be privileged, own objects, belong to roles or switch roles$/,
+      /^Database role must not be privileged, own objects, belong to roles or switch roles, and must be the role the caller expects/,
     );
     await expectRefused(db.adminUrl);
+  });
+
+  it("refuses a login as another krajozbior role, even one that has no privileged trait", async () => {
+    // The operator's role is unprivileged, yet the application and the auth pool must not run as it.
+    await expectRefused(db.urls.krajozbior_ops);
+    await expect(
+      initApplicationOrm(createOrmConfig(db.urls.krajozbior_auth)),
+    ).rejects.toBeInstanceOf(UnsafeDatabaseRoleError);
+
+    const pool = new Pool({ connectionString: db.urls.krajozbior_app, max: 1 });
+
+    try {
+      await expect(verifiedPool(pool)()).rejects.toBeInstanceOf(UnsafeDatabaseRoleError);
+    } finally {
+      await pool.end();
+    }
+
+    await (await initApplicationOrm(createOrmConfig(db.urls.krajozbior_app))).close(true);
   });
 
   it("refuses a role with BYPASSRLS that is not a superuser", async () => {

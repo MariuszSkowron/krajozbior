@@ -5,23 +5,39 @@ import type { ReactNode } from "react";
 import "@/design-system/tokens/tokens.css";
 import "@/design-system/theme/theme.css";
 
+import { Logo } from "@/design-system/components/logo";
+import { pageOpenGraph, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo/page-metadata";
+import { siteUrl } from "@/lib/site-url";
+
 import styles from "./app-shell.module.css";
 import { geist, geistMono, instrumentSerif } from "./fonts";
 import { AccountArea } from "./shell/account-area";
+import { LeavingGuard } from "./shell/leaving-guard";
 import { MainNav } from "./shell/main-nav";
 import { SiteFooter } from "./shell/site-footer";
-import { shellTermsAccepted } from "./shell/terms-state";
+import { loadAuthPhoto } from "./auth-photo-loader";
+import { shellTermsAccepted, shellTermsEverAccepted } from "./shell/terms-state";
 import { TermsGuard } from "./shell/terms-guard";
-import { TestVersionBanner } from "./shell/test-version-banner";
 import { requestTheme, themeColor } from "./shell/theme";
 import { ThemeSwitch } from "./shell/theme-switch";
-import { shellCuratorLink } from "./shell/shell-curator";
-import { shellRole } from "./shell/shell-role";
+import { shellAccount } from "./shell/shell-account";
 
-export const metadata: Metadata = {
-  title: "Krajozbiór",
-  description: "Szkielet aplikacji: Next.js, PostgreSQL z regułami dostępu i logowanie.",
-};
+// `metadataBase` turns the relative addresses of the pages (`alternates.canonical`) into absolute
+// ones. It is read at run time (the image is built without the setting), hence a function.
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: new URL(siteUrl()),
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    // Reservation of text and data mining in a machine-readable form (TDMRep, W3C): the same as
+    // chapter 11 clause 3 of the terms and `/.well-known/tdmrep.json`. A page that sets `other`
+    // itself would replace it (shallow merge): none does, a test keeps it so.
+    other: { "tdm-reservation": "1" },
+    // The preview of a link for the pages that set none of their own (legal texts, login); the
+    // pages with a preview of their own replace it (shallow merge), through the same function.
+    ...pageOpenGraph({ title: SITE_NAME, description: SITE_DESCRIPTION }),
+  };
+}
 
 // The bar colour of the browser follows the theme cookie, so the viewport is dynamic.
 export async function generateViewport(): Promise<Viewport> {
@@ -45,8 +61,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: ReactNode;
 }>) {
-  const role = await shellRole();
-  const curatorLink = await shellCuratorLink(role);
+  const { role, curatorOrganizations, staff } = await shellAccount();
   const theme = await requestTheme();
   // Until the current terms are accepted a signed-in account sees only the "Zanim zaczniesz"
   // screen and the logout button; the legal pages stay readable (F-K3, E11-Q4 A). The layout
@@ -54,6 +69,11 @@ export default async function RootLayout({
   // by the client TermsGuard, which renders on every navigation.
   const termsAccepted = role === null ? true : await shellTermsAccepted();
   const showNav = role !== null && termsAccepted;
+  // The photo beside the "Zanim zaczniesz" screen (the pool of the home banner); drawn only
+  // when the screen is shown.
+  const gatePhoto = termsAccepted ? null : await loadAuthPhoto();
+  // Declining deletes only an account that never accepted anything; the screen words it so.
+  const acceptedBefore = termsAccepted ? true : await shellTermsEverAccepted();
 
   return (
     <html
@@ -65,22 +85,33 @@ export default async function RootLayout({
           Przejdź do treści
         </a>
         <div className={styles.top}>
-          <TestVersionBanner />
           <header className={styles.header}>
-            <Link className={styles.brand} href="/">
-              Krajozbiór
+            <Link className={styles.brand} href="/" aria-label="Krajozbiór">
+              <Logo variant="horizontal" className={styles.logoWide} />
+              <Logo variant="mark" className={styles.logoMark} />
             </Link>
             <div className={styles.headerEnd}>
               <ThemeSwitch theme={theme} />
-              <AccountArea role={role} curatorLink={showNav && curatorLink} />
+              <AccountArea
+                role={role}
+                curatorOrganization={showNav ? (curatorOrganizations[0] ?? null) : null}
+                showLogout={!showNav}
+              />
             </div>
           </header>
         </div>
         {showNav ? <MainNav /> : null}
         <main id="tresc" tabIndex={-1} className={styles.main}>
-          {termsAccepted ? children : <TermsGuard>{children}</TermsGuard>}
+          {termsAccepted ? (
+            children
+          ) : (
+            <TermsGuard photo={gatePhoto} acceptedBefore={acceptedBefore} staff={staff}>
+              {children}
+            </TermsGuard>
+          )}
         </main>
         <SiteFooter />
+        <LeavingGuard />
       </body>
     </html>
   );

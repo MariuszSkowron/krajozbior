@@ -19,12 +19,26 @@ const body = {
   clientVisitId: "55555555-5555-4555-8555-555555555555",
 };
 
+const NO_CARD_LIST = { granted: [], already_held: [] };
+
+// The cards of the row default to an empty list for a recorded visit and to null otherwise (E6-3a).
+type RowInput = Pick<VisitFunctionRow, "result" | "distance_m"> &
+  Partial<Pick<VisitFunctionRow, "cards" | "cards_withheld">>;
+
 function makeDeps(
-  row: VisitFunctionRow | Error,
+  input: RowInput | Error,
   allowed = true,
   visited = false,
   ownVisitPlaceId: string | null = null,
 ) {
+  const row: VisitFunctionRow | Error =
+    input instanceof Error
+      ? input
+      : {
+          cards: input.result === "recorded" ? NO_CARD_LIST : null,
+          cards_withheld: null,
+          ...input,
+        };
   const withUserContext = vi.fn(async (_actor: unknown, work: (tx: never) => Promise<unknown>) =>
     work({} as never),
   );
@@ -79,6 +93,9 @@ describe("confirmOnSiteVisit", () => {
         collections: [
           { slug: "a", title: "A", progress: { kind: "progress", visited: 1, total: 2 } },
         ],
+        cards: [],
+        cardsAlreadyHeld: [],
+        cardsWithheld: null,
       },
     });
     expect(withUserContext).toHaveBeenCalledWith(actor, expect.any(Function));
@@ -90,6 +107,56 @@ describe("confirmOnSiteVisit", () => {
     });
     // No distance and no position in the answer of a recorded visit.
     expect(JSON.stringify(outcome)).not.toContain("distanceM");
+  });
+
+  it("translates the cards of the function into the fields of the answer (D2, W4)", async () => {
+    const { deps } = makeDeps({
+      result: "recorded",
+      distance_m: 31,
+      cards: {
+        granted: [{ card_id: "c1", event_name: "Noc Muzeów" }],
+        already_held: [{ event_name: "Dni Wieżyc" }],
+      },
+    });
+
+    expect(await confirmOnSiteVisit(actor, PLACE, body, deps)).toMatchObject({
+      status: "ok",
+      value: {
+        result: "recorded",
+        cards: [{ id: "c1", eventName: "Noc Muzeów" }],
+        cardsAlreadyHeld: [{ eventName: "Dni Wieżyc" }],
+        cardsWithheld: null,
+      },
+    });
+  });
+
+  it("passes the reason a card was withheld, with empty lists, and the visit stays recorded", async () => {
+    for (const reason of ["daily_limit", "implausible_travel", "error"] as const) {
+      const { deps } = makeDeps({
+        result: "recorded",
+        distance_m: 31,
+        cards: NO_CARD_LIST,
+        cards_withheld: reason,
+      });
+
+      expect(await confirmOnSiteVisit(actor, PLACE, body, deps)).toMatchObject({
+        status: "ok",
+        value: { result: "recorded", cards: [], cardsAlreadyHeld: [], cardsWithheld: reason },
+      });
+    }
+  });
+
+  it("gives no card fields for an answer that is not recorded", async () => {
+    const { deps } = makeDeps({ result: "out_of_range", distance_m: 6200 });
+    const outcome = await confirmOnSiteVisit(actor, PLACE, body, deps);
+
+    expect(JSON.stringify(outcome)).not.toContain("cards");
+  });
+
+  it("fails (and the visit rolls back) when the function returns a malformed card list", async () => {
+    const { deps } = makeDeps({ result: "recorded", distance_m: 31, cards: "nope" });
+
+    await expect(confirmOnSiteVisit(actor, PLACE, body, deps)).rejects.toThrow(/card/);
   });
 
   it("tells the distance when the person is too far, and nothing else", async () => {
@@ -132,6 +199,7 @@ describe("confirmOnSiteVisit", () => {
       PLACE,
     );
 
+    // A retry never reports a card as new again (E6-3b): the lists are empty.
     expect(await confirmOnSiteVisit(actor, PLACE, body, deps)).toEqual({
       status: "ok",
       value: {
@@ -139,6 +207,9 @@ describe("confirmOnSiteVisit", () => {
         collections: [
           { slug: "a", title: "A", progress: { kind: "progress", visited: 1, total: 2 } },
         ],
+        cards: [],
+        cardsAlreadyHeld: [],
+        cardsWithheld: null,
       },
     });
     expect(findOwnVisitPlaceId).toHaveBeenCalledWith(expect.anything(), body.clientVisitId);

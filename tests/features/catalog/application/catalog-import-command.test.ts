@@ -175,6 +175,24 @@ describe("catalog:import with the database", () => {
     expect(result.stderr).toHaveLength(1);
   });
 
+  it("prints the keys of places kept with another description or other sources", async () => {
+    const { deps } = setup({
+      kind: "preview",
+      preview: {
+        collections: {},
+        places: { kept_manual_edit: 1 },
+        orphanedKeys: { collection: 0, place: 0 },
+        collectionLimitExceeded: false,
+        keptManualEditKeys: ["ext:TEST-0001"],
+      },
+    });
+    const result = await runCatalogImport(["--dry-run", "--file", "x", ...withOrg], deps);
+
+    expect(JSON.parse(result.stdout[0]!)).toMatchObject({
+      keptManualEditKeys: ["ext:TEST-0001"],
+    });
+  });
+
   it("maps a load to exit 0 with a report", async () => {
     const { run, deps } = setup({
       kind: "done",

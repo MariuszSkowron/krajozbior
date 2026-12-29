@@ -21,13 +21,19 @@ import {
   getPublishedCollection,
   getPublishedPlace,
 } from "@/features/catalog/application/public-catalog";
-import { COLLECTION_STATUSES, REGIONS } from "@/features/catalog/domain/collection";
+import {
+  COLLECTION_KINDS,
+  COLLECTION_STATUSES,
+  REGIONS,
+} from "@/features/catalog/domain/collection";
+import { maxUnavailableUntil } from "@/features/catalog/domain/place-availability";
 import { postgresCatalogRepository } from "@/features/catalog/infrastructure/postgres-catalog-repository";
 import {
   DEMO_COLLECTION_TITLE,
   seedDemoCatalog,
 } from "@/features/catalog/infrastructure/seed-demo-catalog";
 import { createOrmConfig } from "@/lib/db/config";
+import { warsawToday } from "@/lib/time/warsaw-today";
 import { runInGuestContext, runInUserContext } from "@/lib/db/user-context";
 import {
   createScratchDatabase,
@@ -692,13 +698,234 @@ describe("collections, places and their links", () => {
              from pg_constraint c
             where c.conrelid = 'public.collections'::regclass and c.contype = 'c'`,
         );
-        const found = rows.find(({ def }) => def.includes(`(${column} = ANY`));
+        const found = rows.find(
+          ({ def }) =>
+            def.includes(`(${column} = ANY (ARRAY[`) || def.includes(`${column} <@ ARRAY[`),
+        );
 
         return [...(found?.def.matchAll(/'([a-z_]+)'::text/g) ?? [])].map((match) => match[1]);
       };
 
       expect(await listOf("region")).toEqual([...REGIONS]);
+      expect(await listOf("extra_regions")).toEqual([...REGIONS]);
+      expect(await listOf("kind")).toEqual([...COLLECTION_KINDS]);
       expect(await listOf("status")).toEqual([...COLLECTION_STATUSES]);
+    });
+
+    it("refuses extra regions that are unknown, too many, equal to the main one or null (23514)", async () => {
+      const id = await newCollection(curA, orgA);
+      const codeOf = async (value: string) => {
+        try {
+          await as(curA, `update public.collections set extra_regions = ${value} where id = ?`, [
+            id,
+          ]);
+
+          return "accepted";
+        } catch (error) {
+          return (
+            (error as { cause?: { code?: string }; code?: string }).cause?.code ??
+            (error as { code?: string }).code
+          );
+        }
+      };
+
+      // The collection is a draft of region 'pomorskie' (see newCollection).
+      expect(await codeOf(`array['atlantyda']::text[]`)).toBe("23514");
+      expect(await codeOf(`array['opolskie','slaskie','lubuskie','lodzkie']::text[]`)).toBe(
+        "23514",
+      );
+      expect(await codeOf(`array['pomorskie']::text[]`)).toBe("23514");
+      expect(await codeOf(`array['opolskie', null]::text[]`)).toBe("23514");
+      expect(await codeOf(`array['opolskie','slaskie','lubuskie']::text[]`)).toBe("accepted");
+      expect(await codeOf(`'{}'::text[]`)).toBe("accepted");
+    });
+  });
+
+  describe("extra regions (a region-border collection)", () => {
+    const setExtra = (actor: { id: string }, id: string) =>
+      as(
+        actor,
+        `update public.collections set extra_regions = array['opolskie']::text[]
+          where id = ? returning id`,
+        [id],
+      );
+
+    it("defaults to an empty list and does not bump the version or updated_at", async () => {
+      const id = await newCollection(curA, orgA);
+      const before = await rowOf(id);
+
+      expect(before.extra_regions).toEqual([]);
+      expect(await setExtra(curA, id)).toHaveLength(1);
+
+      const after = await rowOf(id);
+
+      expect(after.extra_regions).toEqual(["opolskie"]);
+      expect(after.version).toBe(before.version);
+      expect(after.updated_at).toEqual(before.updated_at);
+    });
+
+    it("lets a member of the organization insert and update, and nobody else", async () => {
+      const id = await newCollection(curA, orgA);
+
+      // Another organization's curator and an explorer touch 0 rows.
+      expect(await setExtra(curB, id)).toHaveLength(0);
+      expect(await setExtra(explorer, id)).toHaveLength(0);
+      // A guest context is a read-only transaction, so the write is refused outright.
+      await expect(
+        asGuest(
+          `update public.collections set extra_regions = '{opolskie}' where id = ? returning id`,
+          [id],
+        ),
+      ).rejects.toThrow(/read-only|permission denied/);
+      expect((await rowOf(id)).extra_regions).toEqual([]);
+
+      // INSERT of a guest or an outsider is refused; a member may name the column.
+      await expect(
+        asGuest(
+          `insert into public.collections (slug, organization_id, title, region, extra_regions)
+           values (?, ?, 't', 'dolnoslaskie', '{opolskie}')`,
+          [slug(), orgA],
+        ),
+      ).rejects.toThrow(/read-only|permission denied|row-level security/);
+      await expect(
+        as(
+          outsider,
+          `insert into public.collections (slug, organization_id, title, region, extra_regions)
+           values (?, ?, 't', 'dolnoslaskie', '{opolskie}')`,
+          [slug(), orgA],
+        ),
+      ).rejects.toThrow(rejectedByPolicy);
+      expect(
+        await as(
+          curA,
+          `insert into public.collections (slug, organization_id, title, region, extra_regions)
+           values (?, ?, 't', 'dolnoslaskie', '{opolskie}') returning extra_regions`,
+          [slug(), orgA],
+        ),
+      ).toEqual([{ extra_regions: ["opolskie"] }]);
+    });
+
+    it("does not let a member of a suspended organization change it", async () => {
+      const [{ id }] = await admin$<{ id: string }>(
+        `insert into public.collections (slug, organization_id, title, region)
+         values ($1, $2, 't', 'dolnoslaskie') returning id`,
+        [slug(), orgS],
+      );
+
+      await admin$(`update public.organizations set status = 'suspended' where id = $1`, [orgS]);
+      try {
+        expect(await setExtra(curB, id)).toHaveLength(0);
+      } finally {
+        await admin$(`update public.organizations set status = 'approved' where id = $1`, [orgS]);
+      }
+
+      expect((await rowOf(id)).extra_regions).toEqual([]);
+    });
+
+    it("does not show the extra regions of a draft to a guest", async () => {
+      const id = await newCollection(curA, orgA);
+
+      await setExtra(curA, id);
+
+      expect(
+        await asGuest(`select extra_regions from public.collections where id = ?`, [id]),
+      ).toEqual([]);
+      expect(
+        await as(curA, `select extra_regions from public.collections where id = ?`, [id]),
+      ).toEqual([{ extra_regions: ["opolskie"] }]);
+    });
+
+    it("has exactly the new column grants for the application role", async () => {
+      const grants = await admin$<{ insert: boolean; update: boolean; select: boolean }>(
+        `select has_column_privilege('krajozbior_app', 'public.collections', 'extra_regions', 'insert') as insert,
+                has_column_privilege('krajozbior_app', 'public.collections', 'extra_regions', 'update') as update,
+                has_column_privilege('krajozbior_app', 'public.collections', 'extra_regions', 'select') as select`,
+      );
+
+      expect(grants).toEqual([{ insert: true, update: true, select: true }]);
+    });
+  });
+
+  describe("kind of a collection (land or theme)", () => {
+    const setKind = (actor: { id: string }, id: string) =>
+      as(actor, `update public.collections set kind = 'land' where id = ? returning id`, [id]);
+
+    it("defaults to theme, refuses other values (23514) and does not bump the version", async () => {
+      const id = await newCollection(curA, orgA);
+      const before = await rowOf(id);
+
+      expect(before.kind).toBe("theme");
+      expect(await setKind(curA, id)).toHaveLength(1);
+
+      const after = await rowOf(id);
+
+      expect(after.kind).toBe("land");
+      expect(after.version).toBe(before.version);
+      expect(after.updated_at).toEqual(before.updated_at);
+
+      const code = await as(curA, `update public.collections set kind = 'x' where id = ?`, [
+        id,
+      ]).then(
+        () => "accepted",
+        (error: { cause?: { code?: string }; code?: string }) => error.cause?.code ?? error.code,
+      );
+
+      expect(code).toBe("23514");
+    });
+
+    it("lets a member of the organization insert and update, and nobody else", async () => {
+      const id = await newCollection(curA, orgA);
+
+      expect(await setKind(curB, id)).toHaveLength(0);
+      expect(await setKind(explorer, id)).toHaveLength(0);
+      await expect(
+        asGuest(`update public.collections set kind = 'land' where id = ? returning id`, [id]),
+      ).rejects.toThrow(/read-only|permission denied/);
+      expect((await rowOf(id)).kind).toBe("theme");
+
+      await expect(
+        as(
+          outsider,
+          `insert into public.collections (slug, organization_id, title, region, kind)
+           values (?, ?, 't', 'dolnoslaskie', 'land')`,
+          [slug(), orgA],
+        ),
+      ).rejects.toThrow(rejectedByPolicy);
+      expect(
+        await as(
+          curA,
+          `insert into public.collections (slug, organization_id, title, region, kind)
+           values (?, ?, 't', 'dolnoslaskie', 'land') returning kind`,
+          [slug(), orgA],
+        ),
+      ).toEqual([{ kind: "land" }]);
+    });
+
+    it("does not let a member of a suspended organization change it", async () => {
+      const [{ id }] = await admin$<{ id: string }>(
+        `insert into public.collections (slug, organization_id, title, region)
+         values ($1, $2, 't', 'dolnoslaskie') returning id`,
+        [slug(), orgS],
+      );
+
+      await admin$(`update public.organizations set status = 'suspended' where id = $1`, [orgS]);
+      try {
+        expect(await setKind(curB, id)).toHaveLength(0);
+      } finally {
+        await admin$(`update public.organizations set status = 'approved' where id = $1`, [orgS]);
+      }
+
+      expect((await rowOf(id)).kind).toBe("theme");
+    });
+
+    it("has exactly the new column grants for the application role", async () => {
+      const grants = await admin$<{ insert: boolean; update: boolean; select: boolean }>(
+        `select has_column_privilege('krajozbior_app', 'public.collections', 'kind', 'insert') as insert,
+                has_column_privilege('krajozbior_app', 'public.collections', 'kind', 'update') as update,
+                has_column_privilege('krajozbior_app', 'public.collections', 'kind', 'select') as select`,
+      );
+
+      expect(grants).toEqual([{ insert: true, update: true, select: true }]);
     });
   });
 
@@ -1055,6 +1282,41 @@ describe("collections, places and their links", () => {
       expect(
         await updatePlace(asActor(curA), one.value.placeId, { name: "Stare", version: 1 }, deps),
       ).toEqual({ status: "conflict", reason: "stale_version" });
+
+      // E6-1a: the form of a place does not send `eventExclusion`; saving it (the whole body of
+      // the form, version included) leaves a stored `memorial` as it is.
+      await admin$(`update public.places set event_exclusion = 'memorial' where id = $1`, [
+        one.value.placeId,
+      ]);
+      expect(
+        await updatePlace(
+          asActor(curA),
+          one.value.placeId,
+          {
+            name: "Pierwsze!",
+            description: "",
+            address: "",
+            accessInfo: "",
+            accessRestriction: "none",
+            latitude: 50.1,
+            longitude: 19.1,
+            visitRadiusM: 200,
+            version: 2,
+          },
+          deps,
+        ),
+      ).toMatchObject({ status: "ok", value: { version: 3, eventExclusion: "memorial" } });
+      expect(
+        (
+          await admin$<{ event_exclusion: string }>(
+            `select event_exclusion from public.places where id = $1`,
+            [one.value.placeId],
+          )
+        )[0]!.event_exclusion,
+      ).toBe("memorial");
+      await admin$(`update public.places set event_exclusion = 'none', version = 2 where id = $1`, [
+        one.value.placeId,
+      ]);
       expect(
         await updatePlace(asActor(curA), one.value.placeId, { latitude: 123, version: 2 }, deps),
       ).toEqual({ status: "invalid", errors: ["latitude"] });
@@ -1196,6 +1458,80 @@ describe("collections, places and their links", () => {
       expect(
         await addPlace(asActor(curA), id, { name: "a\u0000b", latitude: 1, longitude: 1 }, deps),
       ).toEqual({ status: "invalid", errors: ["name"] });
+    });
+
+    it("refuses invisible and direction characters in names, titles and the closure message, and stores nothing", async () => {
+      const created = await createCollection(
+        asActor(curA),
+        { title: "Znaki niewidoczne", region: "slaskie" },
+        deps,
+      );
+
+      if (created.status !== "ok") throw new Error("setup");
+      const { id } = created.value;
+      const added = await addPlace(
+        asActor(curA),
+        id,
+        { name: "Zwykła nazwa", latitude: 50, longitude: 19 },
+        deps,
+      );
+
+      if (added.status !== "ok") throw new Error("setup");
+      const titles = () => admin$(`select title from public.collections where id = $1`, [id]);
+      const names = () =>
+        admin$(
+          `select p.name from public.places p join public.collection_places cp on cp.place_id = p.id where cp.collection_id = $1`,
+          [id],
+        );
+      const count = async () =>
+        (await admin$<{ n: number }>(`select count(*)::int as n from public.collections`))[0];
+      const rowsBefore = await count();
+
+      for (const bad of ["a​b", "‮abc", "⠀", "ㅤㅤ"]) {
+        expect(
+          await createCollection(asActor(curA), { title: bad, region: "slaskie" }, deps),
+        ).toEqual({ status: "invalid", errors: ["title"] });
+        expect(
+          await addPlace(asActor(curA), id, { name: bad, latitude: 1, longitude: 1 }, deps),
+        ).toEqual({ status: "invalid", errors: ["name"] });
+        expect(await updateCollection(asActor(curA), id, { title: bad, version: 1 }, deps)).toEqual(
+          { status: "invalid", errors: ["title"] },
+        );
+        expect(
+          await updatePlace(asActor(curA), added.value.placeId, { name: bad, version: 1 }, deps),
+        ).toEqual({ status: "invalid", errors: ["name"] });
+      }
+
+      // The closure message: a valid day (the last allowed one), so only the message can be the
+      // reason; a lone filler among letters is not refused, so only forbidden characters here.
+      const closure = () =>
+        admin$(
+          `select unavailable_until, unavailable_reason, unavailable_message from public.places where id = $1`,
+          [added.value.placeId],
+        );
+      const closureBefore = await closure();
+
+      for (const bad of ["a​b", "‮abc", "a\ud800b"]) {
+        expect(
+          await updatePlace(
+            asActor(curA),
+            added.value.placeId,
+            {
+              unavailableUntil: maxUnavailableUntil(warsawToday(new Date())),
+              unavailableReason: "works",
+              unavailableMessage: `Remont ${bad} potrwa dłużej.`,
+              version: 1,
+            },
+            deps,
+          ),
+        ).toEqual({ status: "invalid", errors: ["unavailableMessage"] });
+      }
+
+      expect(await closure()).toEqual(closureBefore);
+
+      expect(await titles()).toEqual([{ title: "Znaki niewidoczne" }]);
+      expect(await names()).toEqual([{ name: "Zwykła nazwa" }]);
+      expect(await count()).toEqual(rowsBefore);
     });
 
     it("shows a guest the same answer for a draft and for a collection that does not exist", async () => {
@@ -1420,6 +1756,10 @@ const routeState = vi.hoisted(() => ({
   app: null as unknown as import("@mikro-orm/postgresql").MikroORM,
 }));
 
+vi.mock(
+  "@/features/terms/infrastructure/terms-deps",
+  () => import("../support/accepted-terms-deps"),
+);
 vi.mock("@/features/identity/infrastructure", () => ({
   getIdentityProvider: () => ({ getActor: async () => routeState.session }),
   getActionRateLimiter: () => ({ reserve: async () => ({ allowed: true }) }),

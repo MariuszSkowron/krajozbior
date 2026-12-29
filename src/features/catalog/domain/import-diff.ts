@@ -1,4 +1,5 @@
-import type { CollectionInput, CollectionStatus } from "./collection";
+import type { CollectionInput, CollectionKind, CollectionStatus, Region } from "./collection";
+import { sameReferences, type DescriptionReference } from "./description-reference";
 import type { PlaceInput } from "./place";
 
 // Pure decisions of loading an approved collection file: what to do with one
@@ -14,7 +15,41 @@ export type ImportKeyState = Readonly<{
   importedPlaces: readonly string[] | null;
 }>;
 
-export type StoredPlace = Readonly<{ version: number; content: PlaceInput }>;
+export type StoredPlace = Readonly<{
+  version: number;
+  content: PlaceInput;
+  /** Sources of the description as stored; `[]` when none. */
+  references: readonly DescriptionReference[];
+}>;
+
+/**
+ * The list to write when the loader updates a place (D-79): the one of the file; without it the
+ * stored list stays, except after a change of the description (it belonged to the old text).
+ * `undefined`: leave the stored list alone.
+ */
+export function referencesAfterUpdate(
+  stored: StoredPlace,
+  wanted: PlaceInput,
+  wantedReferences: readonly DescriptionReference[] | undefined,
+): readonly DescriptionReference[] | undefined {
+  if (wantedReferences !== undefined) {
+    return wantedReferences;
+  }
+
+  return stored.content.description === wanted.description ? undefined : [];
+}
+
+/** True when a place edited by hand keeps a description or sources other than those of the file. */
+export function descriptionDiffers(
+  stored: StoredPlace,
+  wanted: PlaceInput,
+  wantedReferences: readonly DescriptionReference[] | undefined,
+): boolean {
+  return (
+    stored.content.description !== wanted.description ||
+    (wantedReferences !== undefined && !sameReferences(stored.references, wantedReferences))
+  );
+}
 
 export type PlaceDecision =
   "create" | "noop" | "update" | "kept_manual_edit" | "kept_manual_delete";
@@ -25,6 +60,10 @@ function samePlaceContent(a: PlaceInput, b: PlaceInput): boolean {
     a.description === b.description &&
     a.address === b.address &&
     a.accessInfo === b.accessInfo &&
+    a.accessRestriction === b.accessRestriction &&
+    // A file that does not name the mark never changes it (D-E6-11 pkt 6); `none` named
+    // explicitly is a change like any other field.
+    (b.eventExclusion === undefined || a.eventExclusion === b.eventExclusion) &&
     Number(a.latitude) === Number(b.latitude) &&
     Number(a.longitude) === Number(b.longitude) &&
     Number(a.visitRadiusM) === Number(b.visitRadiusM)
@@ -40,6 +79,7 @@ export function decidePlace(
   key: ImportKeyState | undefined,
   stored: StoredPlace | null,
   wanted: PlaceInput,
+  wantedReferences?: readonly DescriptionReference[],
 ): PlaceDecision {
   if (key === undefined) {
     return "create";
@@ -51,7 +91,12 @@ export function decidePlace(
     return "kept_manual_edit";
   }
 
-  return samePlaceContent(stored.content, wanted) ? "noop" : "update";
+  // A file without sources leaves them alone for the same description (a change of the
+  // description is already an update).
+  const sameList =
+    wantedReferences === undefined || sameReferences(stored.references, wantedReferences);
+
+  return samePlaceContent(stored.content, wanted) && sameList ? "noop" : "update";
 }
 
 export type StoredCollection = Readonly<{
@@ -61,6 +106,10 @@ export type StoredCollection = Readonly<{
   firstPublishedAt: Date | string | null;
   content: CollectionInput;
   placeIds: readonly string[];
+  /** Extra voivodeships as stored; absent counts as none. Not part of `content` (see `decideExtraRegions`). */
+  extraRegions?: readonly Region[];
+  /** Kind as stored; absent counts as `theme`. Not part of `content` (see `decideKind`). */
+  kind?: CollectionKind;
 }>;
 
 export type CollectionContentDecision =
@@ -73,6 +122,52 @@ export type CollectionContentDecision =
 
 export type CompositionDecision =
   "sync" | "kept_manual_edit" | "kept_manual_delete" | "skipped_already_published";
+
+export type ExtraRegionsDecision = "set" | "noop" | "not_in_file" | "kept_manual_delete";
+
+/**
+ * Extra voivodeships follow the file whenever it names them (`wanted` not null), also for a
+ * published collection or one edited in the panel: they are a place in the filter, not content,
+ * and do not touch the version. `stored` null: the collection is gone (the owner's deletion
+ * wins). The lists are compared as sets (the database does not promise an order).
+ */
+export function decideExtraRegions(
+  stored: readonly Region[] | null,
+  wanted: readonly Region[] | null,
+): ExtraRegionsDecision {
+  if (stored === null) {
+    return "kept_manual_delete";
+  }
+  if (wanted === null) {
+    return "not_in_file";
+  }
+
+  const same = stored.length === wanted.length && wanted.every((region) => stored.includes(region));
+
+  return same ? "noop" : "set";
+}
+
+export type KindDecision = "set" | "noop" | "not_in_file" | "kept_manual_delete";
+
+/**
+ * The kind (land or theme) follows the file whenever it names it (`wanted` not null), also for
+ * a published collection or one edited in the panel: it is an order of the catalog, not content,
+ * and does not touch the version. `stored` null: the collection is gone (the owner's deletion
+ * wins).
+ */
+export function decideKind(
+  stored: CollectionKind | null,
+  wanted: CollectionKind | null,
+): KindDecision {
+  if (stored === null) {
+    return "kept_manual_delete";
+  }
+  if (wanted === null) {
+    return "not_in_file";
+  }
+
+  return stored === wanted ? "noop" : "set";
+}
 
 export type CollectionDecision = Readonly<{
   content: CollectionContentDecision;

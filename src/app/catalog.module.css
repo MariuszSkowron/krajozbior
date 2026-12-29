@@ -19,19 +19,10 @@
   margin: 0;
 }
 
-/* Tytuł kolekcji: szeryf, na komputerze większy (5xl) z lekkim ściśnięciem liter. */
-.collectionTitle {
-  letter-spacing: var(--font-tracking-display);
-}
-
 @media (min-width: 48rem) {
   .page {
     gap: var(--space-xl);
     padding-block: var(--space-xl);
-  }
-
-  .collectionTitle {
-    font-size: var(--font-size-5xl);
   }
 }
 
@@ -59,6 +50,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Od 48 rem lista kart to siatka wypełniająca ramę (D-53), nie jedna długa kolumna. */
+@media (min-width: 48rem) {
+  .list {
+    grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+    gap: var(--space-md);
+  }
 }
 
 .item {

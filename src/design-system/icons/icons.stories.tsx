@@ -1,7 +1,23 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import styles from "../foundation/foundation.module.css";
-import { BookmarkIcon, CardsIcon, HomeIcon, PinIcon, ProfileIcon } from "./icons";
+import {
+  BookmarkIcon,
+  CardFanIcon,
+  ColumnCapitalIcon,
+  CompassRoseIcon,
+  FlagIcon,
+  HomeIcon,
+  LeafIcon,
+  MailIcon,
+  MoonStarIcon,
+  NewsIcon,
+  PinIcon,
+  ProfileIcon,
+  RosetteIcon,
+  SidebarCollapseIcon,
+  SlidersIcon,
+} from "./icons";
 
 const meta = { title: "Foundation/Ikony" } satisfies Meta;
 export default meta;
@@ -10,10 +26,20 @@ type Story = StoryObj<typeof meta>;
 
 const icons = [
   ["Start", HomeIcon],
-  ["Moje kolekcje", CardsIcon],
+  ["Moje kolekcje", CardFanIcon],
   ["Chcę zobaczyć", BookmarkIcon],
   ["Profil", ProfileIcon],
+  ["Aktualności", NewsIcon],
+  ["Zwiń menu", SidebarCollapseIcon],
   ["Miejsce", PinIcon],
+  ["Noc kultury", MoonStarIcon],
+  ["Dziedzictwo", ColumnCapitalIcon],
+  ["Święto narodowe", RosetteIcon],
+  ["Przyroda i niebo", LeafIcon],
+  ["Szlak i wspólnota", CompassRoseIcon],
+  ["Moje zgłoszenia", FlagIcon],
+  ["Ustawienia", SlidersIcon],
+  ["Napisz do nas", MailIcon],
 ] as const;
 
 export const Set: Story = {

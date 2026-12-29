@@ -14,9 +14,25 @@
 #   ... wdroz.ps1 -Bootstrap [-Commit <sha>]     first preparation of the server
 #   ... wdroz.ps1 -Initial [-Commit <sha>]       first deployment
 #   ... wdroz.ps1 -Admin | -Diagnoza | -Otworz | -OdtworzKopie
-#   ... wdroz.ps1 -Import <full path of a *-public.ndjson file> [-OrgSlug <slug>]
+#   ... wdroz.ps1 -Zamknij     emergency: the whole site asks for a password again (-Otworz opens it)
+#   ... wdroz.ps1 -WylogujWszystkich   emergency: ends all sessions, everybody signs in again
+#   ... wdroz.ps1 -KluczBrevo   new key for sending e-mails (the script asks for it)
+#   ... wdroz.ps1 -WymienHasla   new passwords of the database, everybody signs in again
+#   ... wdroz.ps1 -Import <full path of a *-public.ndjson file> [-OrgSlug <slug>] [-Publikuj]
+#       -Publikuj (D-68): the preview lists the collections with "publish": true, and after
+#       "tak" they are published together with the load (without it: drafts only)
+#   ... wdroz.ps1 -Aktualnosci <full path of an aktualnosci-<name>.ndjson file>   news of the team
+#   ... wdroz.ps1 -Zdjecia [-Limit <n>] [-PonowBledy] [-OdtworzBrakujace] [-PrzeliczOg]   photos from Commons
+#   ... wdroz.ps1 -Jury      demo access to the curator panel for the jury (menu: grant, suspend,
+#       resume, revoke, report, suspend all)
+#   ... wdroz.ps1 -CofnijKarty   legendary cards of one event taken back after a reported mistake:
+#       the script asks for the event id, the window and the reason (none of them is an argument
+#       of this command), shows the number of cards and takes them back only after "tak"
 # Without -Commit the newest origin/main is used.
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
+# [CmdletBinding()]: an unknown switch is an error, never silently ignored (without it the
+# switch lands in $args and an old copy of this script would run a different operation).
+[CmdletBinding()]
 param(
   [string]$Commit = '',
   [switch]$Bootstrap,
@@ -24,9 +40,22 @@ param(
   [switch]$Admin,
   [switch]$Diagnoza,
   [switch]$Otworz,
+  [switch]$Zamknij,
+  [switch]$WylogujWszystkich,
+  [switch]$KluczBrevo,
+  [switch]$WymienHasla,
   [switch]$OdtworzKopie,
+  [string]$Aktualnosci = '',
   [string]$Import = '',
-  [string]$OrgSlug = ''
+  [string]$OrgSlug = '',
+  [switch]$Publikuj,
+  [switch]$Zdjecia,
+  [switch]$Jury,
+  [switch]$CofnijKarty,
+  [int]$Limit = 0,
+  [switch]$PonowBledy,
+  [switch]$OdtworzBrakujace,
+  [switch]$PrzeliczOg
 )
 
 Set-StrictMode -Version Latest
@@ -38,12 +67,25 @@ if ($Initial) { $modes += 'initial' }
 if ($Admin) { $modes += 'admin' }
 if ($Diagnoza) { $modes += 'diagnoza' }
 if ($Otworz) { $modes += 'otworz' }
+if ($Zamknij) { $modes += 'zamknij' }
+if ($WylogujWszystkich) { $modes += 'wyloguj' }
+if ($KluczBrevo) { $modes += 'klucz-brevo' }
+if ($WymienHasla) { $modes += 'wymien-hasla' }
 if ($OdtworzKopie) { $modes += 'odtworz' }
+if ($Aktualnosci -ne '') { $modes += 'aktualnosci' }
 if ($Import -ne '') { $modes += 'import' }
+if ($Zdjecia) { $modes += 'zdjecia' }
+if ($Jury) { $modes += 'jury' }
+if ($CofnijKarty) { $modes += 'cofnij-karty' }
 if ($modes.Count -gt 1) { throw 'Podaj jeden tryb naraz.' }
 if ($OrgSlug -ne '' -and $Import -eq '') { throw '-OrgSlug dziala tylko z -Import <plik>.' }
+if ($Publikuj -and $Import -eq '') { throw '-Publikuj dziala tylko z -Import <plik>.' }
+if (($Limit -ne 0 -or $PonowBledy -or $OdtworzBrakujace -or $PrzeliczOg) -and -not $Zdjecia) {
+  throw '-Limit, -PonowBledy, -OdtworzBrakujace i -PrzeliczOg dzialaja tylko z -Zdjecia.'
+}
+if ($Limit -ne 0 -and ($Limit -lt 1 -or $Limit -gt 5000)) { throw '-Limit musi byc liczba od 1 do 5000.' }
 if ($modes.Count -eq 0) {
-  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -OdtworzKopie, -Import <plik>).' }
+  if ($Commit -eq '') { throw 'Podaj -Commit <sha> albo tryb (-Bootstrap, -Initial, -Admin, -Diagnoza, -Otworz, -Zamknij, -WylogujWszystkich, -KluczBrevo, -WymienHasla, -OdtworzKopie, -Aktualnosci <plik>, -Import <plik>, -Zdjecia, -Jury, -CofnijKarty).' }
   $modes = @('commit')
 }
 $mode = $modes[0]
@@ -63,7 +105,32 @@ function Invoke-Git([string[]]$argv) {
   return $out.Trim()
 }
 
-Invoke-Git @('fetch', '--quiet', 'origin', 'main') | Out-Null
+# The emergency modes must not depend on GitHub: without it the newest main fetched before is used
+# (still only code that was on origin/main). Every other mode stops here. The whole fetch has a time
+# limit: git has none, and its own settings do not cover a server that takes the connection and
+# stays silent before the encryption is set up (then git waits 5 minutes).
+$emergency = @('zamknij', 'wyloguj', 'klucz-brevo', 'wymien-hasla') -contains $mode
+function Invoke-GitFetch([int]$seconds) {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  # The full path: a bare name would first be looked up in the current folder, which may be the
+  # code folder the agent works in. PowerShell itself never looks there.
+  $psi.FileName = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+  $psi.Arguments = (@($safeGit) + @('-C', "`"$repo`"", 'fetch', '--quiet', 'origin', 'main')) -join ' '
+  $psi.UseShellExecute = $false
+  $process = [System.Diagnostics.Process]::Start($psi)
+  if (-not $process.WaitForExit($seconds * 1000)) {
+    # With its children: the connection belongs to a helper program of git.
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null } finally { $ErrorActionPreference = $old }
+    throw "GitHub nie odpowiedzial w $seconds s"
+  }
+  if ($process.ExitCode -ne 0) { throw 'git fetch nie powiodl sie (powod wyzej)' }
+}
+try { Invoke-GitFetch $(if ($emergency) { 20 } else { 300 }) }
+catch {
+  if (-not $emergency) { throw }
+  Write-Host 'Uwaga: GitHub nie odpowiada. Uzywam skryptu z ostatnio pobranej wersji.' -ForegroundColor Yellow
+}
 if ($Commit -eq '') { $Commit = Invoke-Git @('rev-parse', 'origin/main') }
 if ($Commit -notmatch '^[0-9a-f]{7,40}$') { throw 'Nieprawidlowy commit.' }
 $sha = Invoke-Git @('rev-parse', '--verify', "$Commit^{commit}")
@@ -92,9 +159,19 @@ if (($sha -eq $newestMain) -and (Test-Path -LiteralPath $template) -and
 
 $deployArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $repo 'scripts\ops\deploy.ps1'),
   '-SecretsDir', $secretsDir, '-Mode', $mode, '-Sha', $sha, '-RepoUrl', $repoUrl)
+if ($mode -eq 'aktualnosci') {
+  $deployArgs += @('-NewsFile', $Aktualnosci)
+}
 if ($mode -eq 'import') {
   $deployArgs += @('-ImportFile', $Import)
   if ($OrgSlug -ne '') { $deployArgs += @('-OrgSlug', $OrgSlug) }
+  if ($Publikuj) { $deployArgs += '-ImportPublish' }
+}
+if ($mode -eq 'zdjecia') {
+  if ($Limit -ne 0) { $deployArgs += @('-PhotoLimit', [string]$Limit) }
+  if ($PonowBledy) { $deployArgs += '-PhotoRetryFailed' }
+  if ($OdtworzBrakujace) { $deployArgs += '-PhotoRefetchMissing' }
+  if ($PrzeliczOg) { $deployArgs += '-PhotoRegenOg' }
 }
 & powershell @deployArgs
 exit $LASTEXITCODE

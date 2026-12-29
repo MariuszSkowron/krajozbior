@@ -4,9 +4,10 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
+import { expectScrollKept, waitForEntrance } from "./scroll-support";
 
 // E12-4: the collection page as an album: header, state filter (works without JavaScript),
-// grid of cards and the panel of the chosen place (desktop only, no new document). Needs a
+// grid of cards (a card is a plain link to the place; the selected-place card is gone, D-49). Needs a
 // migrated, seeded database like the other specs that sign in; without it the spec is skipped.
 // The cleanup deletes rows of the demo explorers straight in the database, so it runs only
 // against the disposable E2E database (parseE2eAdminDatabaseUrl).
@@ -14,6 +15,8 @@ const password = process.env.DEMO_ACCOUNT_PASSWORD;
 
 const DEMO_SLUG = "demo-mosty-i-zamki-nad-wisla";
 const COLLECTION = `/collections/${DEMO_SLUG}`;
+// A place opened from the collection keeps it in the address (`?kolekcja=`).
+const PLACE_FROM_COLLECTION = new RegExp(`/places/[0-9a-f-]{36}\\?kolekcja=${DEMO_SLUG}$`);
 const EXPLORER = "user@demo.krajozbior.local";
 const THEME_COOKIE = "krajozbior-theme";
 
@@ -52,14 +55,16 @@ async function signedInPage(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
+
+  await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
 
   await form.getByLabel("E-mail").fill(email);
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
-  await expect(page).toHaveURL(/\/my$/);
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
 
   return page;
 }
@@ -105,8 +110,6 @@ async function visitPast(placeName: string) {
 const card = (page: Page, name: RegExp) =>
   page.getByRole("main").getByRole("list").getByRole("link", { name });
 
-const panelHeading = (page: Page) => page.locator("#panel-miejsca");
-
 test.describe("the collection as an album", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
 
@@ -118,124 +121,40 @@ test.describe("the collection as an album", () => {
 
     await expect(page.getByText(/kolekcja · pomorskie/i)).toBeVisible();
     await expect(page.getByText("Kurator: Gmina A (demo)")).toBeVisible();
-    await expect(page.getByText(/^3 miejsca · aktualizacja \d{2}\.\d{2}\.\d{4}$/)).toBeVisible();
+    // The date has no leading zeros ("4.12.2026"), so a day or month may have one digit.
+    await expect(
+      page.getByText(/^3 miejsca · aktualizacja \d{1,2}\.\d{1,2}\.\d{4}$/),
+    ).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Filtr miejsc" })).toHaveCount(0);
     await expect(card(page, /./)).toHaveCount(3);
   });
 
-  test("desktop: a click on a card opens the panel without a new document; time to the panel is measured", async ({
+  test("a card is a link to the page of the place, on a desktop and on a phone, and there is no card of the chosen place", async ({
     page,
   }) => {
     await page.goto(COLLECTION);
     await waitForHydration(page);
-    await expect(panelHeading(page)).toHaveText("Wybrane miejsce");
-
-    // The marker lives in the document: a full reload would remove it. The click time and the
-    // moment the panel heading shows the name come from the page itself (no protocol delay).
-    await page.evaluate(() => {
-      const w = window as unknown as {
-        __document: boolean;
-        __t: { click?: number; panel?: number };
-      };
-
-      w.__document = true;
-      w.__t = {};
-      document.addEventListener("click", () => (w.__t.click = performance.now()), {
-        capture: true,
-      });
-      new MutationObserver(() => {
-        if (document.getElementById("panel-miejsca")?.textContent === "Most Tczewski") {
-          w.__t.panel ??= performance.now();
-        }
-      }).observe(document.body, { childList: true, subtree: true, characterData: true });
-    });
-
-    const bridge = card(page, /Most Tczewski/);
-
-    await bridge.click();
-    await expect(panelHeading(page)).toHaveText("Most Tczewski");
-    await expect(page).toHaveURL(/\?miejsce=[0-9a-f-]{36}$/);
-    await expect(bridge).toHaveAttribute("aria-current", "true");
-    // Same document, the focus stays on the card, the page is not scrolled to the top.
-    expect(
-      await page.evaluate(() => (window as unknown as { __document?: boolean }).__document),
-    ).toBe(true);
-    await expect(bridge).toBeFocused();
-
-    const times = await page.evaluate(
-      () => (window as unknown as { __t: { click: number; panel: number } }).__t,
-    );
-    const elapsed = Math.round(times.panel - times.click);
-
-    console.log(`[e12-4] czas od kliknięcia do panelu: ${elapsed} ms (próg 300 ms)`);
-    test.info().annotations.push({ type: "czas do panelu", description: `${elapsed} ms` });
-    expect(elapsed).toBeLessThan(1500);
-
-    const aside = page.getByRole("complementary");
-
-    await expect(aside.getByText("Tczew", { exact: true })).toBeVisible();
-    await expect(aside.getByRole("link", { name: "Otwórz stronę miejsca" })).toHaveAttribute(
-      "href",
-      /\/places\/[0-9a-f-]{36}$/,
-    );
-    // A guest has no visits and no list.
-    await expect(aside.getByRole("button")).toHaveCount(0);
-
-    // Another card changes the panel in the same document.
-    await card(page, /Zamek w Gniewie/).click();
-    await expect(panelHeading(page)).toHaveText("Zamek w Gniewie");
-    expect(
-      await page.evaluate(() => (window as unknown as { __document?: boolean }).__document),
-    ).toBe(true);
-  });
-
-  test("a click with Ctrl and the link of the panel still lead to the page of the place", async ({
-    page,
-    context,
-  }) => {
-    await page.goto(COLLECTION);
-    await waitForHydration(page);
-
-    const opened = context.waitForEvent("page");
-
-    await card(page, /Most Tczewski/).click({ modifiers: ["Control"] });
-    await expect((await opened).url()).toMatch(/\/places\/[0-9a-f-]{36}$/);
-    await expect(panelHeading(page)).toHaveText("Wybrane miejsce");
+    await expect(page.getByRole("complementary")).toHaveCount(0);
+    await expect(page.getByText("Wybrane miejsce")).toHaveCount(0);
 
     await card(page, /Most Tczewski/).click();
-    await page.getByRole("link", { name: "Otwórz stronę miejsca" }).click();
-    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(PLACE_FROM_COLLECTION);
     await expect(page.getByRole("heading", { level: 1, name: "Most Tczewski" })).toBeVisible();
-  });
 
-  test("phone: a card leads to the page of the place and the panel is not shown", async ({
-    page,
-  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(COLLECTION);
     await waitForHydration(page);
-    await expect(page.getByRole("complementary")).toBeHidden();
-
-    await card(page, /Most Tczewski/).click();
-    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Most Tczewski" })).toBeVisible();
-
-    // A shared link with a chosen place gives no panel on a phone either.
-    const placeId = page.url().split("/").pop();
-
-    await page.goto(`${COLLECTION}?miejsce=${placeId}`);
-    await expect(page.getByRole("complementary")).toBeHidden();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
 
     expect(overflow).toBeLessThanOrEqual(0);
+    await card(page, /Most Tczewski/).click();
+    await expect(page).toHaveURL(PLACE_FROM_COLLECTION);
   });
 
-  test("without JavaScript a card is a link to the page of the place, and the address can still choose the place", async ({
-    browser,
-  }) => {
+  test("without JavaScript a card is a link to the page of the place", async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
 
@@ -243,26 +162,23 @@ test.describe("the collection as an album", () => {
 
     const href = (await card(page, /Most Tczewski/).getAttribute("href")) ?? "";
 
-    expect(href).toMatch(/^\/places\/[0-9a-f-]{36}$/);
-
-    await page.goto(`${COLLECTION}?miejsce=${href.split("/").pop()}`);
-    await expect(panelHeading(page)).toHaveText("Most Tczewski");
-    await expect(card(page, /Most Tczewski/)).toHaveAttribute("aria-current", "true");
+    expect(href).toMatch(PLACE_FROM_COLLECTION);
+    expect(href.startsWith("/places/")).toBe(true);
 
     await card(page, /Most Tczewski/).click();
-    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page).toHaveURL(href);
     await context.close();
   });
 
-  test("a place that is not in the collection, and a bad value, give no panel and no error", async ({
+  test("an old address with a chosen place gives the plain collection, without an error", async ({
     page,
   }) => {
     for (const value of ["11111111-1111-4111-8111-111111111111", "nie-uuid"]) {
       const response = await page.goto(`${COLLECTION}?miejsce=${value}`);
 
       expect(response?.status()).toBe(200);
-      await expect(panelHeading(page)).toHaveText("Wybrane miejsce");
-      await expect(page.getByRole("link", { name: "Otwórz stronę miejsca" })).toHaveCount(0);
+      await expect(page.getByText("Wybrane miejsce")).toHaveCount(0);
+      await expect(card(page, /./)).toHaveCount(3);
     }
   });
 
@@ -285,7 +201,7 @@ test.describe("the collection as an album", () => {
       "page",
     );
     await expect(nav.getByRole("link", { name: "Odwiedzone (1)" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Do odwiedzenia (2)" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Do odkrycia (2)" })).toBeVisible();
     await expect(card(page, /./)).toHaveCount(3);
 
     await nav.getByRole("link", { name: "Odwiedzone (1)" }).click();
@@ -297,12 +213,12 @@ test.describe("the collection as an album", () => {
     await expect(card(page, /./)).toHaveCount(1);
     await expect(card(page, /Most Tczewski/)).toContainText("Z przeszłości");
 
-    await nav.getByRole("link", { name: "Do odwiedzenia (2)" }).click();
+    await nav.getByRole("link", { name: "Do odkrycia (2)" }).click();
     await expect(page).toHaveURL(/\?stan=do-odwiedzenia$/);
     await expect(card(page, /./)).toHaveCount(2);
     await expect(card(page, /Most Tczewski/)).toHaveCount(0);
     // The numbers of the places stay the numbers in the collection.
-    await expect(card(page, /Zamek w Gniewie/)).toContainText("2.");
+    await expect(card(page, /Zamek w Gniewie/)).toContainText("02");
 
     await page.goto(`${COLLECTION}?stan=cokolwiek`);
     await expect(nav.getByRole("link", { name: "Wszystkie (3)" })).toHaveAttribute(
@@ -327,40 +243,107 @@ test.describe("the collection as an album", () => {
     await expect(page.getByRole("status").filter({ hasText: "Zapisano 1 wizytę" })).toBeVisible();
     await expect(page).toHaveURL(/\?stan=do-odwiedzenia$/);
     await expect(page.getByRole("link", { name: "Odwiedzone (1)" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Do odwiedzenia (2)" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Do odkrycia (2)" })).toBeVisible();
     await page.context().close();
   });
 
-  test("an explorer: the panel shows the state of the visit and the list button", async ({
+  test("an explorer: a click on a state filter does not scroll the page (scrollY is the same before and after)", async ({
     browser,
   }) => {
     const page = await signedInPage(browser, EXPLORER);
 
     await visitPast("Most Tczewski");
+    // A low window, so that the page is longer than the screen and the filter can be scrolled to.
+    await page.setViewportSize({ width: 1280, height: 400 });
     await page.goto(COLLECTION);
     await waitForHydration(page);
+    await waitForEntrance(page);
 
-    const aside = page.getByRole("complementary");
+    const nav = page.getByRole("navigation", { name: "Filtr miejsc" });
 
-    await card(page, /Most Tczewski/).click();
-    await expect(panelHeading(page)).toHaveText("Most Tczewski");
-    await expect(aside.getByText("Z przeszłości", { exact: true })).toBeVisible();
-    await expect(aside.getByRole("button", { name: "Chcę zobaczyć", exact: true })).toBeVisible();
+    await nav.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, 120));
 
-    await card(page, /Zamek w Gniewie/).click();
-    await expect(panelHeading(page)).toHaveText("Zamek w Gniewie");
-    await expect(aside.getByText("Do odwiedzenia", { exact: true })).toBeVisible();
+    const before = await page.evaluate(() => window.scrollY);
+
+    expect(before).toBeGreaterThan(0);
+    await nav.getByRole("link", { name: "Odwiedzone (1)" }).click();
+    await expect(page).toHaveURL(/\?stan=odwiedzone$/);
+    await expect(card(page, /./)).toHaveCount(1);
+    // Let a possible scroll to the top happen before the check.
+    await page.waitForTimeout(300);
+    await expectScrollKept(page, nav, before);
+
+    await nav.getByRole("link", { name: "Do odkrycia (2)" }).click();
+    await expect(page).toHaveURL(/\?stan=do-odwiedzenia$/);
+    await expect(card(page, /./)).toHaveCount(2);
+    await page.waitForTimeout(300);
+    await expectScrollKept(page, nav, before);
     await page.context().close();
   });
 
-  test("accessibility: the album with the panel, as a guest and as an explorer, in both themes", async ({
+  for (const width of [1280, 390]) {
+    test(`an explorer: Tab from the filters to a tile never hides the tile under the filter bar (${width} px)`, async ({
+      browser,
+    }) => {
+      const page = await signedInPage(browser, EXPLORER);
+
+      // A low window, so that the page scrolls; the bar is sticky, a tile under it would be hidden.
+      // The window is still taller than the tile plus the bar (a 1280 px tile is about 310 px
+      // high): when a tile does not fit under the bar at all, the browser's choice of where to
+      // put it is arbitrary and the check below would not test our scroll padding.
+      await page.setViewportSize({ width, height: width === 1280 ? 420 : 240 });
+      await page.goto(COLLECTION);
+      await waitForHydration(page);
+      await waitForEntrance(page);
+
+      const nav = page.getByRole("navigation", { name: "Filtr miejsc" });
+      const lastFilter = nav.getByRole("link").last();
+      const firstTile = card(page, /./).first();
+
+      // The first tile 30 px under the top edge of the window, so under the sticky bar (visible,
+      // so the browser scrolls only when the scroll padding says the tile is hidden).
+      await page.evaluate(() => {
+        const tile = document.querySelector("main ol a");
+
+        if (tile) {
+          window.scrollTo(0, tile.getBoundingClientRect().top + window.scrollY - 30);
+        }
+      });
+      expect(
+        await firstTile.evaluate((element) => element.getBoundingClientRect().top),
+      ).toBeLessThan(60);
+      await lastFilter.evaluate((element) =>
+        (element as HTMLElement).focus({ preventScroll: true }),
+      );
+      // Between the filters and the first tile there may be a button (picking visited places).
+      for (let step = 0; step < 4; step += 1) {
+        await page.keyboard.press("Tab");
+
+        if (await firstTile.evaluate((element) => element === document.activeElement)) {
+          break;
+        }
+      }
+
+      await expect(firstTile).toBeFocused();
+      await page.waitForTimeout(300);
+
+      const navBox = await nav.boundingBox();
+      const tileBox = await firstTile.boundingBox();
+
+      expect(navBox).not.toBeNull();
+      expect(tileBox).not.toBeNull();
+      expect(tileBox!.y).toBeGreaterThanOrEqual(navBox!.y + navBox!.height - 1);
+      await page.context().close();
+    });
+  }
+
+  test("accessibility: the album, as a guest and as an explorer, in both themes", async ({
     browser,
     page,
   }) => {
     await page.goto(COLLECTION);
     await waitForHydration(page);
-    await card(page, /Most Tczewski/).click();
-    await expect(panelHeading(page)).toHaveText("Most Tczewski");
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
 
     const explorer = await signedInPage(browser, EXPLORER);
@@ -368,8 +351,6 @@ test.describe("the collection as an album", () => {
     await visitPast("Most Tczewski");
     await explorer.goto(`${COLLECTION}?stan=do-odwiedzenia`);
     await waitForHydration(explorer);
-    await card(explorer, /Zamek w Gniewie/).click();
-    await expect(panelHeading(explorer)).toHaveText("Zamek w Gniewie");
     await inBothThemes(explorer, () => expectNoAccessibilityViolations(explorer));
     await explorer.context().close();
   });

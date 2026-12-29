@@ -16,15 +16,15 @@ import styles from "./settings.module.css";
 // A Map, not an object: the key comes from the URL and `?profil=__proto__` must not
 // reach `Object.prototype`.
 const messages = new Map<string, string>([
-  ["blad", "Nie zapisaliśmy profilu. Popraw zaznaczone pola i spróbuj jeszcze raz."],
-  ["limit", "Za dużo zapisów w krótkim czasie. Spróbuj za chwilę."],
-  ["niedostepny", "Nie udało się zapisać profilu. Spróbuj jeszcze raz za chwilę."],
+  ["blad", "Nie zapisaliśmy profilu. Popraw zaznaczone pola."],
+  ["limit", "Za dużo zapisów. Spróbuj za chwilę."],
+  ["niedostepny", "Nie udało się zapisać profilu. Spróbuj ponownie za chwilę."],
 ]);
 
 // The message at the field itself (tied to it with `aria-describedby`).
 const fieldHints: Record<ProfileField, string> = {
   firstName:
-    "Wpisz do 40 liter (może mieć spację, myślnik lub apostrof). Pierwszą literę nazwiska podaj tylko razem z imieniem.",
+    "Imię może mieć do 40 znaków: litery, spacje, łączniki i apostrofy. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
   familyInitial: "Wpisz jedną literę.",
   region: "Wybierz województwo z listy.",
   visibility: "Wybierz jedną z opcji.",
@@ -32,21 +32,10 @@ const fieldHints: Record<ProfileField, string> = {
 
 const fieldMessages: Record<ProfileField, string> = {
   firstName:
-    "Imię: wpisz do 40 liter (może mieć spację, myślnik lub apostrof). Pierwszą literę nazwiska podaj tylko razem z imieniem.",
+    "Imię może mieć do 40 znaków: litery, spacje, łączniki i apostrofy. Pierwszą literę nazwiska podaj tylko razem z imieniem.",
   familyInitial: "Pierwsza litera nazwiska: wpisz jedną literę.",
-  region: "Region: wybierz województwo z listy.",
+  region: "Województwo: wybierz z listy.",
   visibility: "Widoczność: wybierz jedną z opcji.",
-};
-
-const visibilityChoices: Record<Visibility, { label: string; hint: string }> = {
-  private: {
-    label: "Tylko ja",
-    hint: "Nikt poza Tobą nie zobaczy Twojego imienia ani regionu.",
-  },
-  public: {
-    label: "Inni odkrywcy",
-    hint: "Gdy strona profilu dla innych odkrywców będzie gotowa, zobaczą na niej imię, region i liczby, nigdy historię wizyt. Na razie nikt poza Tobą nie widzi profilu.",
-  },
 };
 
 const knownFields: readonly string[] = ["firstName", "familyInitial", "region", "visibility"];
@@ -133,7 +122,7 @@ export function ProfileForm({
             aria-invalid={wrong.includes("firstName") ? "true" : undefined}
           />
           <p id="profile-first-name-hint" className={styles.hint}>
-            Bez imienia pokazujemy „Odkrywca”.
+            Bez imienia podpiszemy Cię jako „Odkrywca”.
           </p>
           <FieldError field="firstName" wrong={wrong} />
         </div>
@@ -152,14 +141,14 @@ export function ProfileForm({
             className={styles.short}
           />
           <p id="profile-family-initial-hint" className={styles.hint}>
-            Nieobowiązkowa. Z imienia i tej litery powstaje podpis, np. „Anna K.”. Całego nazwiska
-            nie zapisujemy.
+            Nieobowiązkowa. Z imienia i tej litery powstaje Twój podpis przy zgłoszeniach. Całego
+            nazwiska nie zapisujemy.
           </p>
           <FieldError field="familyInitial" wrong={wrong} />
         </div>
 
         <div className={styles.field}>
-          <label htmlFor="profile-region">Region</label>
+          <label htmlFor="profile-region">Województwo</label>
           <select
             id="profile-region"
             name="region"
@@ -177,29 +166,9 @@ export function ProfileForm({
           <FieldError field="region" wrong={wrong} />
         </div>
 
-        <fieldset className={styles.fieldset} aria-describedby={describedBy("visibility")}>
-          <legend>Kto zobaczy Twój profil</legend>
-          <FieldError field="visibility" wrong={wrong} />
-          {VISIBILITIES.map((visibility) => (
-            <div key={visibility} className={styles.choice}>
-              <input
-                id={`profile-visibility-${visibility}`}
-                name="visibility"
-                type="radio"
-                value={visibility}
-                defaultChecked={shown === visibility}
-                aria-describedby={`profile-visibility-${visibility}-hint`}
-              />
-              <label htmlFor={`profile-visibility-${visibility}`}>
-                {visibilityChoices[visibility].label}
-              </label>
-              <p id={`profile-visibility-${visibility}-hint`} className={styles.hint}>
-                {visibilityChoices[visibility].hint}
-              </p>
-            </div>
-          ))}
-          <p className={styles.hint}>E-mail i ustawienia konta widzisz tylko Ty.</p>
-        </fieldset>
+        {/* R-024: przełącznik widoczności jest ukryty, bo profile dla innych nie istnieją i nic by
+            nie zmienił. Zapisana wartość wraca bez zmian, więc dane i kolumna zostają. */}
+        <input type="hidden" name="visibility" value={shown} />
 
         <button className="button button--primary" type="submit">
           Zapisz profil

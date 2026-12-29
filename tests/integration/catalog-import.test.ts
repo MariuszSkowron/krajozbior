@@ -111,7 +111,7 @@ const counts = async (orgSlug: string) => {
   const [row] = await admin$<{ collections: number; places: number; keys: number }>(
     `select (select count(*)::int from collections c join organizations o on o.id = c.organization_id where o.slug = $1) as collections,
             (select count(*)::int from places p join organizations o on o.id = p.organization_id where o.slug = $1) as places,
-            (select count(*)::int from catalog_import_keys k join organizations o on o.id = k.organization_id where o.slug = $1) as keys`,
+            (select count(*)::int from catalog_import_keys k join organizations o on o.id = k.organization_id where o.slug = $1 and k.entity_kind <> 'photo') as keys`,
     [orgSlug],
   );
 
@@ -962,6 +962,118 @@ describe("publishing and removing what a file loaded", () => {
     await db?.drop();
   });
 
+  // D-79: the sources of a description, the whole table of cases (the file names them or not; the
+  // place is new, untouched with the same or another description, or edited by hand).
+  it("writes, keeps, clears and leaves alone the sources of a description, and lists the kept places", async () => {
+    const { curator } = await newOrg("zrodla-a");
+    const keys = ["ext:TEST-0001", "ext:TEST-0002", "ext:TEST-0003"];
+    const names = ["pierwsze", "drugie", "trzecie"].map((name) => `Miejsce testowe ${name}`);
+    const a = [{ text: "Strona A", url: "https://example.org/a", lang: "en" }];
+    const b = [{ text: "Kronika B, s. 4" }];
+    const c = [{ text: "Strona C", url: "https://example.org/c" }];
+    // Each place record with the description and sources given for its key.
+    const file = (changes: Record<string, { text?: string; references?: unknown }>) =>
+      fixture
+        .split("\n")
+        .map((line) => {
+          if (!line.includes('"type":"place"')) {
+            return line;
+          }
+
+          const record = JSON.parse(line);
+
+          record.description = { ...record.description, ...changes[record.import_key] };
+
+          return JSON.stringify(record);
+        })
+        .join("\n");
+    const stored = async () => {
+      const rows = await admin$<{ name: string; description_references: unknown }>(
+        `select p.name, p.description_references
+           from places p join organizations o on o.id = p.organization_id
+          where o.slug = 'zrodla-a'`,
+      );
+
+      return names.map(
+        (name) => rows.find((row) => row.name.startsWith(name))!.description_references,
+      );
+    };
+    const placeResults = (reports: readonly CollectionReport[]) => {
+      const found = reports.flatMap((report) => report.places);
+
+      return keys.map((key) => found.find((place) => place.importKey === key)!.result);
+    };
+
+    // New places: a list is written; without one the place has none.
+    done(await load(curator, "zrodla-a", file({ [keys[0]!]: { references: a } })));
+    expect(await stored()).toEqual([a, [], []]);
+
+    // Untouched, same description: no list keeps the stored one, a list is written.
+    const second = file({ [keys[1]!]: { references: b }, [keys[2]!]: { references: c } });
+    const reports = done(await load(curator, "zrodla-a", second));
+
+    expect(placeResults(reports)).toEqual(["noop", "updated", "updated"]);
+    expect(await stored()).toEqual([a, b, c]);
+    // The database orders the keys of jsonb its own way: the same file changes nothing.
+    expect(placeResults(done(await load(curator, "zrodla-a", second)))).toEqual([
+      "noop",
+      "noop",
+      "noop",
+    ]);
+
+    // Untouched, another description: without a list it is cleared, with one it is written.
+    const third = file({
+      [keys[0]!]: { text: "Zupełnie nowy opis pierwszy." },
+      [keys[1]!]: { text: "Zupełnie nowy opis drugi.", references: a },
+    });
+
+    expect(placeResults(done(await load(curator, "zrodla-a", third)))).toEqual([
+      "updated",
+      "updated",
+      "noop",
+    ]);
+    expect(await stored()).toEqual([[], a, c]);
+
+    // Edited by hand: the curator removes a source (first and second place) or renames (third).
+    const places = await admin$<{ id: string; name: string; version: number }>(
+      `select p.id, p.name, p.version from places p join organizations o on o.id = p.organization_id
+        where o.slug = 'zrodla-a' order by p.name`,
+    );
+    const byName = (name: string) => places.find((place) => place.name === name)!;
+    const deps = makeDeps(appOrm).catalog;
+
+    for (const [name, body] of [
+      [names[1]!, { removedDescriptionReferences: [0] }],
+      [names[0]!, { name: `${names[0]} z panelu` }],
+      [names[2]!, { name: `${names[2]} z panelu` }],
+    ] as const) {
+      const place = byName(name);
+
+      expect(
+        (await updatePlace(curator, place.id, { ...body, version: place.version }, deps)).status,
+      ).toBe("ok");
+    }
+
+    // A file with and without a list leaves all of them alone; the removed source stays removed.
+    const fourth = file({
+      [keys[0]!]: { text: "Opis z kolejnego pliku." },
+      [keys[1]!]: { text: "Zupełnie nowy opis drugi.", references: a },
+      [keys[2]!]: { references: c },
+    });
+
+    // Only the places whose description or sources differ are listed; the third has the same.
+    expect(await load(curator, "zrodla-a", fourth, { preview: true })).toMatchObject({
+      kind: "preview",
+      preview: { places: { kept_manual_edit: 3 }, keptManualEditKeys: [keys[0], keys[1]] },
+    });
+    expect(placeResults(done(await load(curator, "zrodla-a", fourth)))).toEqual([
+      "kept_manual_edit",
+      "kept_manual_edit",
+      "kept_manual_edit",
+    ]);
+    expect(await stored()).toEqual([[], [], c]);
+  });
+
   it("--publish publishes only the collection marked publish: true, with an address from the title (D-27), and records the version it left", async () => {
     const { curator } = await newOrg("pub-a");
     const reports = done(await load(curator, "pub-a", fixture, { publish: true }));
@@ -1005,6 +1117,233 @@ describe("publishing and removing what a file loaded", () => {
 
     expect(await collectionsOf("pub-b")).toEqual(before);
     expect(await keyVersions("pub-b")).toEqual(keys);
+  });
+
+  it("extra_regions: absent keeps, a list sets (also when published, version stays), the same list is unchanged, [] clears, a preview writes nothing", async () => {
+    const { curator } = await newOrg("xr-a");
+    const withExtra = (jeden: unknown, dwa: unknown) => {
+      const lines = fileLines();
+
+      for (const [key, value] of [
+        ["col:testowa-jeden", jeden],
+        ["col:testowa-dwa", dwa],
+      ] as const) {
+        if (value !== undefined) {
+          byKey(lines, key).extra_regions = value;
+        }
+      }
+
+      return fileText(lines);
+    };
+    const extraOf = async () =>
+      (
+        await admin$<{ title: string; extra_regions: string[] }>(
+          `select c.title, c.extra_regions from collections c
+             join organizations o on o.id = c.organization_id
+            where o.slug = 'xr-a' order by c.title`,
+        )
+      ).map((row) => row.extra_regions);
+    const extraResults = (reports: readonly CollectionReport[]) =>
+      reports.map((r) => r.extraRegions ?? null);
+    const file = withExtra(["zachodniopomorskie", "kujawsko_pomorskie"], ["lodzkie"]);
+
+    // A file without the field: the report has no `extraRegions`, the lists stay empty.
+    const first = done(await load(curator, "xr-a", fixture, { publish: true }));
+
+    expect(extraResults(first)).toEqual([null, null]);
+    expect(await extraOf()).toEqual([[], []]);
+
+    const before = await collectionsOf("xr-a");
+    const keys = await keyVersions("xr-a");
+    const preview = await load(curator, "xr-a", file, { preview: true, publish: true });
+
+    expect(preview).toMatchObject({ kind: "preview", preview: { extraRegions: { updated: 2 } } });
+    expect(await extraOf()).toEqual([[], []]);
+
+    // Set, also in the published collection; no version moves, so no false manual edit.
+    const second = done(await load(curator, "xr-a", file, { publish: true }));
+
+    expect(second.map((r) => r.result)).toEqual(["skipped_already_published", "noop"]);
+    expect(extraResults(second)).toEqual(["updated", "updated"]);
+    // Rows by title ("dwa" first); the codes stand in the order of REGIONS (`normalizeExtraRegions`).
+    expect(await extraOf()).toEqual([["lodzkie"], ["kujawsko_pomorskie", "zachodniopomorskie"]]);
+    expect(await collectionsOf("xr-a")).toEqual(before);
+    expect(await keyVersions("xr-a")).toEqual(keys);
+
+    // The same file again: unchanged; the draft is not reported as edited by hand.
+    const third = done(await load(curator, "xr-a", file, { publish: true }));
+
+    expect(third.map((r) => r.result)).toEqual(["skipped_already_published", "noop"]);
+    expect(extraResults(third)).toEqual(["unchanged", "unchanged"]);
+
+    // The lists are compared as sets: the same voivodeships in another order are no change.
+    const reordered = await load(
+      curator,
+      "xr-a",
+      withExtra(["kujawsko_pomorskie", "zachodniopomorskie"], ["lodzkie"]),
+      { preview: true },
+    );
+
+    expect(reordered.kind === "preview" && reordered.preview.extraRegions).toBeUndefined();
+
+    // The field absent again: nothing changes.
+    expect(extraResults(done(await load(curator, "xr-a", fixture, { publish: true })))).toEqual([
+      null,
+      null,
+    ]);
+    expect(await extraOf()).toEqual([["lodzkie"], ["kujawsko_pomorskie", "zachodniopomorskie"]]);
+
+    // `[]` clears one, the other stays.
+    const cleared = done(await load(curator, "xr-a", withExtra([], undefined), { publish: true }));
+
+    expect(extraResults(cleared)).toEqual(["updated", null]);
+    expect(await extraOf()).toEqual([["lodzkie"], []]);
+    expect(await collectionsOf("xr-a")).toEqual(before);
+  });
+
+  it("extra_regions: a main voivodeship changed in the panel leaves the extra ones in the same write", async () => {
+    const { curator } = await newOrg("xr-b");
+
+    done(await load(curator, "xr-b", fixture));
+
+    const lines = fileLines();
+
+    byKey(lines, "col:testowa-dwa").extra_regions = ["lodzkie", "opolskie"];
+    done(await load(curator, "xr-b", fileText(lines)));
+
+    // The curator makes one of the extra voivodeships the main one (the CHECK would refuse both).
+    const [{ id, version }] = await admin$<{ id: string; version: number }>(
+      `select c.id, c.version from collections c join organizations o on o.id = c.organization_id
+        where o.slug = 'xr-b' and c.title = 'Kolekcja testowa dwa'`,
+    );
+    const updated = await runInUserContext(appOrm.em, curator, (tx) =>
+      postgresCatalogRepository.updateCollection(tx, id, version, {
+        title: "Kolekcja testowa dwa",
+        summary: "Opis",
+        region: "lodzkie",
+      }),
+    );
+
+    expect(updated).toMatchObject({ region: "lodzkie", extraRegions: ["opolskie"] });
+
+    // The next load: the file asks for lodzkie among the extra ones, which the main one already is.
+    const reload = done(await load(curator, "xr-b", fileText(lines)));
+
+    expect(reload[1]).toMatchObject({ result: "kept_manual_edit" });
+    expect(reload[1]!.extraRegions).toBe("unchanged");
+  });
+
+  it("kind: absent keeps (a new collection is a theme), a code sets (also when published, version stays), the same code is unchanged, a preview writes nothing", async () => {
+    const { curator } = await newOrg("kd-a");
+    const withKind = (jeden: unknown, dwa: unknown) => {
+      const lines = fileLines();
+
+      for (const [key, value] of [
+        ["col:testowa-jeden", jeden],
+        ["col:testowa-dwa", dwa],
+      ] as const) {
+        if (value !== undefined) {
+          byKey(lines, key).kind = value;
+        }
+      }
+
+      return fileText(lines);
+    };
+    const kindOf = async () =>
+      (
+        await admin$<{ title: string; kind: string }>(
+          `select c.title, c.kind from collections c
+             join organizations o on o.id = c.organization_id
+            where o.slug = 'kd-a' order by c.title`,
+        )
+      ).map((row) => row.kind);
+    const kindResults = (reports: readonly CollectionReport[]) =>
+      reports.map((r) => r.kind ?? null);
+    const file = withKind("land", "theme");
+
+    // A file without the field: the report has no `kind`, every collection is a theme.
+    const first = done(await load(curator, "kd-a", fixture, { publish: true }));
+
+    expect(kindResults(first)).toEqual([null, null]);
+    expect(await kindOf()).toEqual(["theme", "theme"]);
+
+    const before = await collectionsOf("kd-a");
+    const keys = await keyVersions("kd-a");
+    const preview = await load(curator, "kd-a", file, { preview: true, publish: true });
+
+    expect(preview).toMatchObject({ kind: "preview", preview: { kind: { updated: 1 } } });
+    expect(await kindOf()).toEqual(["theme", "theme"]);
+
+    // Set, also in the published collection; no version moves, so no false manual edit.
+    const second = done(await load(curator, "kd-a", file, { publish: true }));
+
+    expect(second.map((r) => r.result)).toEqual(["skipped_already_published", "noop"]);
+    // Rows by title ("dwa" first): "dwa" stays a theme, "jeden" becomes a land.
+    expect(kindResults(second)).toEqual(["updated", "unchanged"]);
+    expect(await kindOf()).toEqual(["theme", "land"]);
+    expect(await collectionsOf("kd-a")).toEqual(before);
+    expect(await keyVersions("kd-a")).toEqual(keys);
+
+    // The same file again: unchanged.
+    expect(kindResults(done(await load(curator, "kd-a", file, { publish: true })))).toEqual([
+      "unchanged",
+      "unchanged",
+    ]);
+
+    // The field absent again: nothing changes.
+    expect(kindResults(done(await load(curator, "kd-a", fixture, { publish: true })))).toEqual([
+      null,
+      null,
+    ]);
+    expect(await kindOf()).toEqual(["theme", "land"]);
+  });
+
+  it("kind: a new collection created by the first load of a file gets its kind at once, under RLS, with version 1", async () => {
+    const { curator } = await newOrg("kd-c");
+    const lines = fileLines();
+
+    byKey(lines, "col:testowa-jeden").kind = "land";
+
+    const created = done(await load(curator, "kd-c", fileText(lines)));
+
+    expect(created.map((r) => r.result)).toEqual(["created", "created"]);
+    expect(created.map((r) => r.kind ?? null)).toEqual(["updated", null]);
+
+    const rows = await admin$<{ title: string; kind: string; version: number }>(
+      `select c.title, c.kind, c.version from collections c
+         join organizations o on o.id = c.organization_id
+        where o.slug = 'kd-c' order by c.title`,
+    );
+
+    // "dwa" has no kind in the file (theme by default); "jeden" is a land, version untouched.
+    expect(rows.map((r) => [r.kind, r.version])).toEqual([
+      ["theme", 1],
+      ["land", 1],
+    ]);
+  });
+
+  it("kind: a collection deleted in the panel is not touched by a file that names its kind", async () => {
+    const { curator } = await newOrg("kd-b");
+
+    done(await load(curator, "kd-b", fixture));
+
+    const [{ id }] = await admin$<{ id: string }>(
+      `select c.id from collections c join organizations o on o.id = c.organization_id
+        where o.slug = 'kd-b' and c.title = 'Kolekcja testowa dwa'`,
+    );
+
+    await runInUserContext(appOrm.em, curator, (tx) =>
+      postgresCatalogRepository.deleteCollection(tx, id),
+    );
+
+    const lines = fileLines();
+
+    byKey(lines, "col:testowa-dwa").kind = "land";
+
+    const reload = done(await load(curator, "kd-b", fileText(lines)));
+
+    expect(reload[1]).toMatchObject({ result: "kept_manual_delete" });
+    expect(reload[1]!.kind).toBeUndefined();
   });
 
   it("an edit made in the panel after publication is kept_manual_edit", async () => {
@@ -1417,5 +1756,114 @@ describe("publishing and removing what a file loaded", () => {
     ]);
     expect(await counts("rem-f")).toEqual({ collections: 0, places: 0, keys: 0 });
     expect(removal(await remove(curator, "rem-f")).every((r) => r.endsWith(":noop"))).toBe(true);
+  });
+
+  describe("the mark of a place for events (event_exclusion, D-E6-11 pkt 6)", () => {
+    // The file with the field of one place set (`undefined` takes the field away) and, to have a
+    // change of another field, a new name of the place.
+    const fileWith = (key: string, patch: { exclusion?: string; name?: string }) =>
+      fixture
+        .split("\n")
+        .map((line) => {
+          if (!line.includes(`"import_key":"${key}"`) || !line.includes('"type":"place"')) {
+            return line;
+          }
+
+          const record = JSON.parse(line) as Record<string, unknown>;
+
+          if (patch.exclusion !== undefined) {
+            record.event_exclusion = patch.exclusion;
+          }
+
+          if (patch.name !== undefined) {
+            record.name = patch.name;
+          }
+
+          return JSON.stringify(record);
+        })
+        .join("\n");
+    const markOf = async (slug: string, name: string) =>
+      (
+        await admin$<{ event_exclusion: string }>(
+          `select p.event_exclusion from places p join organizations o on o.id = p.organization_id
+            where o.slug = $1 and p.name = $2`,
+          [slug, name],
+        )
+      )[0]?.event_exclusion;
+
+    it("keeps the mark when the file omits the field, replaces it when named, and gives a new place none", async () => {
+      const { curator } = await newOrg("excl-a");
+      const first = "Miejsce testowe pierwsze";
+      const renamed = "Miejsce testowe pierwsze (zmienione)";
+
+      // A new place with the field: the mark is written; one without the field gets none.
+      done(await load(curator, "excl-a", fileWith("ext:TEST-0001", { exclusion: "memorial" })));
+      expect(await markOf("excl-a", first)).toBe("memorial");
+      expect(await markOf("excl-a", "Miejsce testowe drugie")).toBe("none");
+      expect(await markOf("excl-a", "Miejsce testowe trzecie")).toBe("none");
+
+      // Another field changes in the file, the mark is not named: it stays.
+      done(await load(curator, "excl-a", fileWith("ext:TEST-0001", { name: renamed })));
+      expect(await markOf("excl-a", first)).toBeUndefined();
+      expect(await markOf("excl-a", renamed)).toBe("memorial");
+
+      // An explicit `none` takes the mark off, an explicit new value replaces it.
+      done(
+        await load(
+          curator,
+          "excl-a",
+          fileWith("ext:TEST-0001", { name: renamed, exclusion: "none" }),
+        ),
+      );
+      expect(await markOf("excl-a", renamed)).toBe("none");
+      done(
+        await load(
+          curator,
+          "excl-a",
+          fileWith("ext:TEST-0001", { name: renamed, exclusion: "worship" }),
+        ),
+      );
+      expect(await markOf("excl-a", renamed)).toBe("worship");
+    });
+
+    it("removes a place with its place in the scope of a draft event with --remove", async () => {
+      const { curator, id: orgId } = await newOrg("excl-b");
+
+      done(await load(curator, "excl-b"));
+
+      const [{ id: collectionId }] = await admin$<{ id: string }>(
+        `select id from collections where title = 'Kolekcja testowa dwa' and organization_id = $1`,
+        [orgId],
+      );
+      const third = await placeId("excl-b", "Miejsce testowe trzecie");
+      const [{ id: eventId }] = await admin$<{ id: string }>(
+        `insert into collection_events
+           (collection_id, organization_id, name, starts_at, ends_at, scope)
+         values ($1, $2, 'Noc Muzeów', now() + interval '1 day', now() + interval '26 hours',
+                 'selected_places')
+         returning id`,
+        [collectionId, orgId],
+      );
+
+      await admin$(
+        `insert into collection_event_places (event_id, place_id, organization_id)
+         values ($1, $2, $3)`,
+        [eventId, third, orgId],
+      );
+
+      expect(removal(await remove(curator, "excl-b"))).toEqual([
+        "col:testowa-jeden:removed",
+        "col:testowa-dwa:removed",
+        "ext:TEST-0001:removed",
+        "ext:TEST-0002:removed",
+        "ext:TEST-0003:removed",
+      ]);
+      expect(await placeExists(third)).toBe(false);
+      expect(await admin$(`select 1 from collection_events where id = $1`, [eventId])).toEqual([]);
+      expect(
+        await admin$(`select 1 from collection_event_places where event_id = $1`, [eventId]),
+      ).toEqual([]);
+      expect(await counts("excl-b")).toEqual({ collections: 0, places: 0, keys: 0 });
+    });
   });
 });

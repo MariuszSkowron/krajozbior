@@ -125,10 +125,23 @@ export async function listWantToSee(
     return admitted.refusal;
   }
 
-  return deps.withUserContext(admitted.actor, async (tx) => ({
+  const places = await deps.withUserContext(admitted.actor, (tx) => deps.repository.listPlaces(tx));
+  // Thumbnails are public, so they are read as a guest (as on a card of a collection), in a
+  // context of their own: the actor's rights (a curator's drafts) must not widen them.
+  const thumbs =
+    places.length === 0
+      ? new Map<string, never>()
+      : await deps.withGuestContext((tx) =>
+          deps.repository.findThumbs(
+            tx,
+            places.map((place) => place.id),
+          ),
+        );
+
+  return {
     status: "ok",
-    value: await deps.repository.listPlaces(tx),
-  }));
+    value: places.map((place) => ({ ...place, thumb: thumbs.get(place.id) ?? null })),
+  };
 }
 
 /** Whether the place is on the actor's list (for the place page). */

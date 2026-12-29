@@ -1,17 +1,12 @@
 /*
  * Potwierdzenie wizyty na miejscu (E3-2b). Przyciski to klasy motywu (theme.css). Komunikaty
- * stanu mają kolorową krawędź (ostrzeżenie: za daleko, błąd: awaria) i zawsze tekst; stan
- * „Odwiedzone” dostaje znacznik z krótką animacją (pierścienie i wyskoczenie, 0,8 s),
- * wyłączaną przy `prefers-reduced-motion`.
+ * stanu mają kolorową krawędź (ostrzeżenie: za daleko, błąd: awaria) i zawsze tekst; komunikat
+ * o zapisanej wizycie ma znak z krótką animacją (pierścienie i wyskoczenie, 0,8 s), wyłączaną
+ * przy `prefers-reduced-motion`.
  */
 .box {
   display: grid;
   gap: var(--space-sm);
-  padding: var(--space-md);
-  background: var(--color-surface-card);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
 }
 
 .box p,
@@ -19,23 +14,55 @@
   margin: 0;
 }
 
+/* R3: „Potwierdzam wizytę” na całą szerokość kolumny, pod nim dwa przyciski obok siebie (zawijają
+   się, gdy brakuje miejsca albo gdy otwiera się formularz daty). */
 .action {
-  justify-self: start;
+  justify-self: stretch;
+}
+
+.secondaryActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.secondaryActions > * {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.secondaryActions :global(.button) {
+  width: 100%;
+  padding-inline: var(--space-md);
+  font-size: var(--font-size-sm);
+  text-wrap: balance;
+}
+
+/* Otwarty formularz daty dostaje cały wiersz (nie 12 rem), a jego przyciski własną szerokość. */
+.secondaryActions > :has(form) {
+  flex-basis: 100%;
+}
+
+.secondaryActions form :global(.button) {
+  width: auto;
+  min-height: var(--size-touch-primary);
+  text-wrap: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .secondaryActions form :global(.button) {
+    text-wrap: balance;
+  }
 }
 
 /*
- * Przypięty przycisk główny (telefon, poniżej 48rem): dolny pasek z przyciskiem i komunikatem
- * stanu nad nim (komunikat `role="status"` jest cały czas widoczny, nie ucieka z przewijaną
- * treścią). Tło pełne (`canvas`, bez rozmycia: kontrast i lekkość na słabszych telefonach).
+ * Przypięty przycisk główny (telefon, poniżej 48rem): dolny pasek z samym przyciskiem. Komunikat o lokalizacji stoi w treści sekcji i po pojawieniu się
+ * jest przewijany do widoku. Tło pełne (`canvas`, bez rozmycia: kontrast i lekkość na słabszych telefonach).
  * Od 48rem opakowanie nie istnieje w układzie.
  */
 .dock {
   display: contents;
-}
-
-/* Na komputerze (opakowanie przezroczyste) znacznik stoi na górze karty, jak w stanie po odświeżeniu. */
-.visitedMark {
-  order: -1;
 }
 
 @media (max-width: 47.99rem) {
@@ -46,8 +73,15 @@
    * na dole sekcji, nie okna, i potem przeskoczył. Sama `opacity` takiego bloku nie tworzy.
    * Specyficzność (0,2,0) wygrywa z `:where` w theme.css; opóźnienie i czas zostają z motywu,
    * a przy `prefers-reduced-motion` animacje i tak wyłącza reguła globalna.
+   *
+   * Przezroczystość w trakcie animacji tworzy jednak kontekst nakładania: `z-index` paska działa
+   * wtedy tylko wewnątrz sekcji, a następna sekcja (też w trakcie wejścia) leży nad paskiem
+   * i przejmuje dotknięcie przycisku. Sekcja z paskiem stoi więc sama nad sąsiadkami.
    */
-  :global(.content-width) > :has([data-pinned-action]) {
+  :global(.content-width) > :has([data-pinned-action]),
+  :global(.content-width-wide) > :has([data-pinned-action]) {
+    position: relative;
+    z-index: 1;
     animation-name: pinned-section-enter;
   }
 
@@ -69,21 +103,36 @@
     width: 100%;
   }
 
-  /* Pusty komunikat zostaje w drzewie (region live musi istnieć przed zmianą), ale nie zajmuje miejsca. */
-  .dock > .feedback:not(:empty) {
-    margin-block-end: var(--space-sm);
-  }
-
-  .visitedMark {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: var(--size-touch-primary);
+  /* Zdanie o lokalizacji nad przyciskiem (kolejność odwrócona przez column-reverse). */
+  .dock > .hint {
+    margin: 0 0 var(--space-xs);
+    text-align: center;
   }
 }
 
 .action:disabled {
   cursor: progress;
+}
+
+/* Stan w trakcie zapisu: wskaźnik obok etykiety (napis przycisku się nie zmienia). */
+.action[aria-busy="true"]::after {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-start: var(--space-sm);
+  vertical-align: -0.125em;
+  box-sizing: border-box;
+  border: 2px solid currentcolor;
+  border-inline-end-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: visit-spin 0.8s linear infinite;
+}
+
+@keyframes visit-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .wantToSee {
@@ -96,6 +145,28 @@
 .feedback {
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
+}
+
+/* Zamknięcie miejsca przy przycisku wizyty: jedna krótka linia, tekst (nie sam kolor). */
+.closedNote {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
+}
+
+/* Na komputerze data stoi już w ramce nad wizytą: druga linia tylko tam, gdzie pasek jest przypięty. */
+@media (min-width: 48rem) {
+  .closedNote {
+    display: none;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .dock > .closedNote {
+    margin: 0 0 var(--space-xs);
+    text-align: center;
+  }
 }
 
 /* Komunikat ze stanem: tło karty, krawędź w kolorze stanu; pusty komunikat nie zajmuje miejsca. */
@@ -116,6 +187,12 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  font-weight: var(--font-weight-strong);
+}
+
+/* Karta z tej wizyty albo powód jej braku: zwykły tekst pod potwierdzeniem, jedna linia na kartę. */
+.cardLine {
+  margin: var(--space-xs) 0 0;
   font-weight: var(--font-weight-strong);
 }
 
@@ -160,14 +237,56 @@
   }
 }
 
-.progress {
+/* „Twoje kolekcje z tym miejscem”: sekcja oddzielona kreską od reszty strony. */
+.whatNext {
   display: grid;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
+  padding-block-start: var(--space-md);
+  border-block-start: 1px solid var(--color-border-subtle);
+}
+
+.whatNextTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.progress {
+  scroll-margin-block-end: var(--space-md);
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.progress strong {
-  font-family: var(--font-family-mono);
-  font-variant-numeric: tabular-nums;
+/* Wiersz kolekcji to karta: nazwa, pasek z licznikiem, kolejny cel. */
+.progressItem {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.progressName {
+  color: var(--color-text-strong);
+  font-weight: var(--font-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.nextGoal {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Pod celem stoi przycisk zapisu: odstęp, żeby palec nie trafił w odnośnik do miejsca. */
+.nextGoal:not(:last-child) {
+  margin-block-end: var(--space-sm);
+}
+
+.progress a {
+  text-underline-offset: 0.2em;
 }

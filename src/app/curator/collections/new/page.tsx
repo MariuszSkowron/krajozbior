@@ -36,8 +36,7 @@ export default async function NewCollectionPage({
           <p className="eyebrow">{organization.name}</p>
           <h1>Nowa kolekcja</h1>
           <p className={styles.muted}>
-            Zacznij od nazwy i opisu. Miejsca dodasz po utworzeniu szkicu; kolekcję zobaczą odkrywcy
-            dopiero po publikacji.
+            Miejsca dodasz po utworzeniu szkicu. Odkrywcy zobaczą kolekcję po publikacji.
           </p>
         </div>
       </header>

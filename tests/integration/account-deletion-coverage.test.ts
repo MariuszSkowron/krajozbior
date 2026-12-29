@@ -38,12 +38,40 @@ const foreignKeys: Record<string, { behaviour: Behaviour; why: string }> = {
     behaviour: "cascade",
     why: "which version of the terms the account accepted and when; evidence for the account only (F-K3)",
   },
+  "public.place_photos.created_by": {
+    behaviour: "set null",
+    why: "who of the team filed the rights statement of an official photo; the photo and its signature stay without the person (E4-2a, spec 5.1)",
+  },
+  "public.place_reports.author_id": {
+    behaviour: "set null",
+    why: "who reported a problem with a place; an open report goes with the account (trigger place_reports_purge_orphaned), a decided one stays without the person and loses its text (place_reports_clear_on_author_delete; P4b, spec 5.1 and DT-P4b-5)",
+  },
+  "public.place_reports.decided_by": {
+    behaviour: "set null",
+    why: "which curator decided; never read by the author, and the report stays when the curator leaves (P4b, spec 5.1)",
+  },
   "public.organization_members.user_id": {
     behaviour: "cascade",
     why: "the membership goes; the organization and its content stay (Q8)",
   },
+  "public.user_collections.owner_user_id": {
+    behaviour: "cascade",
+    why: "own collections of the explorer, private; their entries go with them (E8-1a, E8-Q6)",
+  },
+  "public.curator_applications.applicant_user_id": {
+    behaviour: "cascade",
+    why: "the application for the curator role, with the contact of the applicant; an approved one goes with the account",
+  },
+  "public.curator_applications.decided_by": {
+    behaviour: "set null",
+    why: "which administrator decided; the decision, the reason and the audit entry stay without the person (no NOT NULL here)",
+  },
   "public.saved_collections.user_id": { behaviour: "cascade", why: "private list of the explorer" },
   "public.visits.user_id": { behaviour: "cascade", why: "private visits of the explorer" },
+  "public.legendary_cards.user_id": {
+    behaviour: "cascade",
+    why: "private legendary cards of the explorer: a card says the person was at a place at a time (E6-3a)",
+  },
   "public.want_to_see_places.user_id": {
     behaviour: "cascade",
     why: "private list of the explorer",
@@ -53,6 +81,8 @@ const foreignKeys: Record<string, { behaviour: Behaviour; why: string }> = {
 const columnsWithoutForeignKey: Record<string, string> = {
   "public.operations_audit.subject_user_id":
     "the audit is append-only and keeps the bare account id, never an address or a name (Q9, D-20, D-21)",
+  "public.report_digest_optouts.user_id":
+    "the switch of the daily e-mail about reports: the row is tied to the membership (composite foreign key on delete cascade), so it goes with the membership, and the membership goes with the account (D-77)",
 };
 
 const NAME_PATTERN = "(^user_id$|_user_id$|author|actor|owner|member|_by$)";

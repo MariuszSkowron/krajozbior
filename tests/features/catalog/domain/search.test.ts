@@ -14,9 +14,14 @@ import {
   foldSearchText,
   foldSql,
   formatCollectionCount,
+  formatLandCount,
+  formatThemeCollectionCount,
+  stemOf,
   parseSearchPhrase,
+  firstSearchSection,
+  normalizeSearchText,
+  normalizedSql,
   parseSearchRegion,
-  rankSearchHits,
   regionsNamedLike,
   sortByTitle,
 } from "@/features/catalog/domain/search";
@@ -53,8 +58,103 @@ describe("foldSearchText", () => {
 describe("foldSql", () => {
   it("names the same table and wraps the column", () => {
     expect(foldSql("c.title")).toBe(
-      `lower(translate(c.title, '${POLISH_LETTERS}${LATIN_CAPITALS}', '${ASCII_TWINS}${LATIN_SMALLS}'))`,
+      `replace(replace(translate(lower(translate(c.title, '${POLISH_LETTERS}${LATIN_CAPITALS}', '${ASCII_TWINS}${LATIN_SMALLS}')), 'u', 'o'), 'rz', 'z'), 'ch', 'h')`,
     );
+  });
+});
+
+describe("normalizedSql", () => {
+  it("folds the column and joins words with single spaces after a leading space", () => {
+    const sql = normalizedSql("p.name");
+    expect(sql.startsWith("' ' || btrim(regexp_replace(")).toBe(true);
+    expect(sql).toContain(foldSql("p.name"));
+    expect(sql.endsWith(`'[[:space:],.;"-]+', ' ', 'g'))`)).toBe(true);
+  });
+});
+
+describe("stemOf", () => {
+  it("gives the forms of a word the same stem, from the typed word", () => {
+    // A form is found when it starts with the typed word or with its stem.
+    const cases: readonly (readonly [string, readonly string[]])[] = [
+      ["zamek", ["zamek", "zamku", "zamki", "zamkiem", "zamkowy", "zamkow"]],
+      ["zamku", ["zamku", "zamki", "zamkiem"]],
+      ["wieża", ["wieża", "wieży", "wieżę", "wieżą", "wieże"]],
+      ["wieży", ["wieża", "wieży"]],
+      ["pałac", ["pałac", "pałacu", "pałacem", "pałace"]],
+      ["pałacu", ["pałac", "pałacu", "pałacem"]],
+      ["kościół", ["kościół", "kościoła", "kościele", "kościołem"]],
+      ["kościoła", ["kościół", "kościoła", "kościołem"]],
+      ["klasztor", ["klasztor", "klasztoru", "klasztorem"]],
+      ["ruiny", ["ruiny", "ruin", "ruiną"]],
+      ["opactwo", ["opactwo", "opactwa", "opactwem"]],
+      ["synagoga", ["synagoga", "synagogi", "synagogę"]],
+    ];
+
+    for (const [typed, forms] of cases) {
+      const word = foldSearchText(typed);
+      const stem = stemOf(word);
+
+      expect(stem, typed).not.toBeNull();
+
+      for (const form of forms) {
+        const folded = foldSearchText(form);
+
+        expect(folded.startsWith(word) || folded.startsWith(stem!), `${typed} -> ${form}`).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it("gives no stem to a word shorter than 5 letters, and cuts words of 5+ letters to 4 at least", () => {
+    expect(stemOf("dwor")).toBeNull();
+    expect(stemOf("most")).toBeNull();
+    expect(stemOf("rynek")).toBe("rynk");
+    expect(stemOf("ruiny")).toBe("ruin");
+    expect(stemOf("kosciol")).toBe("kosci");
+    expect(stemOf("kosciola")).toBe("kosci");
+  });
+
+  it("gives the forms of an adjective the stem of its feminine name", () => {
+    const name = foldSearchText("Ziemia Kłodzka");
+
+    for (const typed of ["kłodzkiej", "kłodzką", "kłodzkie", "kłodzkiego", "kłodzkim", "kłodzka"]) {
+      const stem = stemOf(foldSearchText(typed));
+
+      expect(stem, typed).not.toBeNull();
+      expect(
+        name.split(" ").some((part) => part.startsWith(stem!)),
+        typed,
+      ).toBe(true);
+    }
+  });
+
+  it("never cuts a short word to fewer than 4 letters", () => {
+    for (const word of [
+      "dobry",
+      "dobrej",
+      "ziemi",
+      "ziemia",
+      "wielki",
+      "ich",
+      "mostem",
+      "gimnazjum",
+    ]) {
+      const stem = stemOf(word);
+
+      expect(stem === null || stem.length >= 4, word).toBe(true);
+    }
+
+    expect(stemOf("dobrej")).toBe("dobr");
+    expect(stemOf("jego")).toBeNull();
+    expect(stemOf("zamkiem")).toBe("zamkiem");
+  });
+
+  it("takes the mobile e only before the last letter and a final vowel only once", () => {
+    expect(stemOf("zamek")).toBe("zamk");
+    expect(stemOf("zamki")).toBe("zamk");
+    expect(stemOf("wieza")).toBe("wiez");
+    expect(stemOf("zamkiem")).toBe("zamkiem");
   });
 });
 
@@ -128,17 +228,18 @@ describe("parseSearchPhrase", () => {
     expect(phrase.status).toBe("ok");
 
     if (phrase.status === "ok") {
-      expect(/\p{Cc}/u.test(phrase.contains + phrase.prefix)).toBe(false);
+      expect(
+        /\p{Cc}/u.test(phrase.normalized + phrase.words.map((word) => word.inside).join("")),
+      ).toBe(false);
     }
   });
 
-  it("gives the folded phrase and the escaped like patterns", () => {
-    expect(parseSearchPhrase("  WIEŻA   50% ")).toEqual({
+  it("gives the folded phrase, its words and the normalised phrase", () => {
+    expect(parseSearchPhrase("  WIEŻA   50% ")).toMatchObject({
       status: "ok",
       display: "WIEŻA 50%",
       folded: "wieza 50%",
-      contains: "%wieza 50\\%%",
-      prefix: "wieza 50\\%%",
+      normalized: " wieza 50%",
     });
   });
 });
@@ -155,31 +256,109 @@ describe("parseSearchRegion", () => {
 describe("regionsNamedLike", () => {
   it("finds the regions whose name starts with the phrase", () => {
     expect(regionsNamedLike("pomor")).toEqual(["pomorskie"]);
-    expect(regionsNamedLike("lodz")).toEqual(["lodzkie"]);
-    expect(regionsNamedLike("lu")).toEqual(["lubelskie", "lubuskie"]);
+    // The phrase is folded first, as are the names of the regions ("Lubuskie" is "lobosk...").
+    expect(regionsNamedLike(foldSearchText("lodz"))).toEqual(["lodzkie"]);
+    expect(regionsNamedLike(foldSearchText("lubus"))).toEqual(["lubuskie"]);
+    expect([...regionsNamedLike(foldSearchText("lu"))].sort()).toEqual([
+      "lodzkie",
+      "lubelskie",
+      "lubuskie",
+    ]);
     expect(regionsNamedLike("wieza")).toEqual([]);
   });
 });
 
-describe("rankSearchHits", () => {
-  const titles = ["Żuk wieży", "Wieża", "Zamek na wieży", "Ćma", "Wieże dwie"];
-  const title = (text: string) => text;
+describe("firstSearchSection", () => {
+  it("takes the part with the higher top score; a tie and an empty part go to the collections", () => {
+    expect(firstSearchSection(12, 24)).toBe("places");
+    expect(firstSearchSection(29, 8)).toBe("collections");
+    expect(firstSearchSection(24, 24)).toBe("collections");
+    expect(firstSearchSection(null, 1)).toBe("places");
+    expect(firstSearchSection(1, null)).toBe("collections");
+    expect(firstSearchSection(null, null)).toBe("collections");
+  });
+});
 
-  it("puts titles that start with the phrase first, then the rest, each in Polish order", () => {
-    expect(rankSearchHits(titles, title, "wiez", 10)).toEqual([
-      "Wieża",
-      "Wieże dwie",
-      "Ćma",
-      "Zamek na wieży",
-      "Żuk wieży",
+describe("normalizeSearchText", () => {
+  it("folds, splits on separators and starts with a space", () => {
+    expect(normalizeSearchText("Ruiny: Zamek w Ojcowie")).toBe(" roiny: zamek w ojcowie");
+    expect(normalizeSearchText("Bunkry. Zamek, na-wzgórzu")).toBe(" bonkry zamek na wzgozo");
+    expect(normalizeSearchText("  Łódź   fabryk ")).toBe(" lodz fabryk");
+  });
+});
+
+describe("search words", () => {
+  const wordsOf = (raw: string) => {
+    const phrase = parseSearchPhrase(raw);
+
+    return phrase.status === "ok" ? phrase.words.map((word) => word.folded) : [];
+  };
+
+  it("splits the phrase into folded words and skips one-letter words", () => {
+    expect(wordsOf("Zamek Królewski")).toEqual(["zamek", "krolewski"]);
+    expect(wordsOf("zamek w Gniewie")).toEqual(["zamek", "gniewie"]);
+    expect(wordsOf("Bunkry, zamek-na wzgórzu")).toEqual(["bonkry", "zamek", "na", "wzgozo"]);
+  });
+
+  it("keeps a phrase of one-letter words as one word", () => {
+    expect(wordsOf("w z")).toEqual(["w z"]);
+    expect(wordsOf("..")).toEqual([".."]);
+  });
+
+  it("matches at most 5 words; the rest joins the fifth", () => {
+    expect(wordsOf("aa bb cc dd ee ff gg")).toEqual(["aa", "bb", "cc", "dd", "ee ff gg"]);
+  });
+
+  it("builds like patterns with the special characters escaped, for every word", () => {
+    const phrase = parseSearchPhrase("50% z_ak");
+
+    expect(phrase.status === "ok" && phrase.words).toEqual([
+      {
+        folded: "50%",
+        stem: null,
+        atStart: " 50\\%%",
+        atWord: "% 50\\%%",
+        stemAtWord: null,
+        inside: "%50\\%%",
+        namedRegions: [],
+      },
+      {
+        folded: "z_ak",
+        stem: null,
+        atStart: " z\\_ak%",
+        atWord: "% z\\_ak%",
+        stemAtWord: null,
+        inside: "%z\\_ak%",
+        namedRegions: [],
+      },
     ]);
   });
 
-  it("cuts the list and does not change the input", () => {
-    const input = ["b", "a", "c"];
+  it("gives a word of 5+ letters its stem pattern, with the special characters escaped", () => {
+    const phrase = parseSearchPhrase("Zamek");
 
-    expect(rankSearchHits(input, title, "zz", 2)).toEqual(["a", "b"]);
-    expect(input).toEqual(["b", "a", "c"]);
+    expect(phrase.status === "ok" && phrase.words[0]).toMatchObject({
+      folded: "zamek",
+      stem: "zamk",
+      atStart: " zamek%",
+      stemAtWord: "% zamk%",
+    });
+  });
+
+  it("folds the spelling of the phrase: wierza is wieza", () => {
+    const phrase = parseSearchPhrase("wierza");
+
+    expect(phrase.status === "ok" && phrase.words.map((word) => word.folded)).toEqual(["wieza"]);
+    expect(phrase.status === "ok" && phrase.words[0]?.stem).toBe("wiez");
+  });
+
+  it("names the regions a word starts, so a voivodeship name meets a word", () => {
+    const phrase = parseSearchPhrase("zamek pomorskie");
+
+    expect(phrase.status === "ok" && phrase.words.map((word) => word.namedRegions)).toEqual([
+      [],
+      ["pomorskie"],
+    ]);
   });
 });
 
@@ -205,6 +384,51 @@ describe("describeFound", () => {
     [0, 0, "Nic nie znaleziono"],
   ])("writes %i collections and %i places as „%s”", (collections, places, text) => {
     expect(describeFound(collections, places)).toBe(text);
+  });
+
+  it("names the part shown first first", () => {
+    expect(describeFound(3, 12, {}, "places")).toBe("Znaleziono 12 miejsc i 3 kolekcje");
+    expect(describeFound(0, 12, {}, "places")).toBe("Znaleziono 12 miejsc");
+    expect(describeFound(20, 20, { collections: true, places: true }, "places")).toBe(
+      "Ponad 20 miejsc i ponad 20 kolekcji",
+    );
+  });
+
+  it("says „ponad” for a list cut at the limit", () => {
+    expect(describeFound(20, 20, { collections: true, places: true })).toBe(
+      "Ponad 20 kolekcji i ponad 20 miejsc",
+    );
+    expect(describeFound(3, 20, { places: true })).toBe("Znaleziono 3 kolekcje i ponad 20 miejsc");
+    expect(describeFound(20, 0, { collections: true })).toBe("Znaleziono ponad 20 kolekcji");
+  });
+});
+
+describe("formatLandCount", () => {
+  it.each([
+    [0, "0 krain"],
+    [1, "1 kraina"],
+    [2, "2 krainy"],
+    [5, "5 krain"],
+    [12, "12 krain"],
+    [22, "22 krainy"],
+    [89, "89 krain"],
+    [112, "112 krain"],
+  ])("writes %i as %s", (count, text) => {
+    expect(formatLandCount(count)).toBe(text);
+  });
+});
+
+describe("formatThemeCollectionCount", () => {
+  it.each([
+    [0, "0 kolekcji tematycznych"],
+    [1, "1 kolekcja tematyczna"],
+    [2, "2 kolekcje tematyczne"],
+    [5, "5 kolekcji tematycznych"],
+    [12, "12 kolekcji tematycznych"],
+    [22, "22 kolekcje tematyczne"],
+    [112, "112 kolekcji tematycznych"],
+  ])("writes %i as %s", (count, text) => {
+    expect(formatThemeCollectionCount(count)).toBe(text);
   });
 });
 

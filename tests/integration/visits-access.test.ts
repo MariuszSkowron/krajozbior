@@ -3,8 +3,14 @@ import { randomUUID } from "node:crypto";
 import { MikroORM } from "@mikro-orm/postgresql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { computeProgress } from "@/features/album/domain/progress";
+import { postgresAlbumRepository } from "@/features/album/infrastructure/postgres-album-repository";
+import { getMyVisitOfPlace } from "@/features/visits/application/mark-past-visits";
+import type { VisitDeps } from "@/features/visits/application/visit-types";
 import { DATE_PRECISIONS, VISIT_KINDS } from "@/features/visits/domain/visit-outcome";
+import { postgresVisitRepository } from "@/features/visits/infrastructure/postgres-visit-repository";
 import { createOrmConfig } from "@/lib/db/config";
+import { runInUserContext } from "@/lib/db/user-context";
 import { albumFixtures, newUser, rejectedByPolicy } from "../support/album-fixtures";
 import {
   createScratchDatabase,
@@ -51,7 +57,9 @@ const record = (
 ) =>
   as(
     actor,
-    `select * from public.record_on_site_visit(?::uuid, ?::float8, ?::float8, ?::float8, ?::uuid)`,
+    // The columns by name, as the application reads them (the result has two more columns since
+    // E6-3a; their tests are in legendary-cards-*.test.ts).
+    `select result, distance_m from public.record_on_site_visit(?::uuid, ?::float8, ?::float8, ?::float8, ?::uuid)`,
     [
       placeId,
       options.lat ?? LAT,
@@ -315,6 +323,26 @@ describe("visits and the visit function", () => {
       ).toHaveLength(1);
     });
 
+    it("lets the owner delete a past visit but not an on-site one, also with raw SQL (audit F-1)", async () => {
+      const [{ id: pastId }] = (await markPast(explorerA, otherPlace)) as { id: string }[];
+      const onSitePlace = (await f.publishedCollection(curA, orgA, 1)).placeIds[0]!;
+
+      expect(await record(explorerA, onSitePlace)).toEqual([{ result: "recorded", distance_m: 0 }]);
+
+      const before = await visitCount(explorerA.id, onSitePlace);
+
+      expect(
+        await as(
+          explorerA,
+          `delete from public.visits where user_id = app_current_user_id() and kind = 'on_site' returning id`,
+        ),
+      ).toEqual([]);
+      expect(await visitCount(explorerA.id, onSitePlace)).toBe(before);
+      expect(
+        await as(explorerA, `delete from public.visits where id = ? returning id`, [pastId]),
+      ).toHaveLength(1);
+    });
+
     it("shows a curator no visit at all, even a member of the organization of the place", async () => {
       await record(explorerA, place);
       await markPast(explorerB, place);
@@ -500,6 +528,63 @@ describe("visits and the visit function", () => {
       expect((await record(explorerA, placeIds[0]!))[0]!.result).toBe("recorded");
     });
 
+    it("gives the date of the first visit on site to its owner alone", async () => {
+      const [first] = (await f.publishedCollection(curA, orgA, 1)).placeIds;
+
+      for (const at of ["2026-11-28T10:00:00Z", "2026-03-02T08:00:00Z"]) {
+        await admin$(
+          `insert into public.visits (user_id, place_id, kind, client_visit_id, visited_at)
+           values ($1, $2, 'on_site', $3, $4)`,
+          [explorerA.id, first, randomUUID(), at],
+        );
+      }
+
+      const deps: Pick<VisitDeps, "withUserContext" | "repository"> = {
+        withUserContext: (who, work) => runInUserContext(app.em, who, work),
+        repository: postgresVisitRepository,
+      };
+      const read = (actor: Parameters<typeof getMyVisitOfPlace>[0]) =>
+        getMyVisitOfPlace(actor, first!, deps as VisitDeps);
+      const actorOf = (user: { id: string }) => ({ id: user.id, role: "user" as const });
+
+      expect(await read(actorOf(explorerA))).toEqual({
+        status: "ok",
+        value: { onSite: true, onSiteAt: new Date("2026-03-02T08:00:00Z"), past: null },
+      });
+      // Another explorer learns neither the date nor that there was a visit; a guest learns nothing.
+      expect(await read(actorOf(explorerB))).toEqual({
+        status: "ok",
+        value: { onSite: false, onSiteAt: null, past: null },
+      });
+      expect(await read(null)).toEqual({ status: "unauthenticated" });
+    });
+
+    it("keeps another explorer's visit out of the progress of a collection", async () => {
+      const { collectionId, placeIds } = await f.publishedCollection(curA, orgA, 2);
+
+      expect(await record(explorerA, placeIds[0]!)).toEqual([
+        { result: "recorded", distance_m: 0 },
+      ]);
+
+      const read = (user: { id: string }) =>
+        runInUserContext(app.em, { id: user.id }, async (tx) => ({
+          progress: computeProgress(
+            await postgresAlbumRepository.listPlaceIdsOfCollection(tx, collectionId),
+            await postgresAlbumRepository.listVisitedPlaceIdsOfCollection(tx, collectionId),
+          ),
+          kinds: await postgresVisitRepository.listMyVisitKindsOfCollection(tx, collectionId),
+        }));
+
+      expect(await read(explorerA)).toEqual({
+        progress: { kind: "progress", visited: 1, total: 2 },
+        kinds: [{ placeId: placeIds[0], kind: "on_site" }],
+      });
+      expect(await read(explorerB)).toEqual({
+        progress: { kind: "progress", visited: 0, total: 2 },
+        kinds: [],
+      });
+    });
+
     it("(8) lets the function read nothing but what it needs: the owner policies are narrow", async () => {
       const [{ n }] = await admin$<{ n: string }>(
         `select count(*) as n from pg_policies
@@ -507,8 +592,9 @@ describe("visits and the visit function", () => {
             and tablename in ('collections', 'collection_places', 'places', 'visits')`,
       );
 
-      // collections, collection_places, places: SELECT; visits: SELECT and INSERT.
-      expect(Number(n)).toBe(5);
+      // collections, collection_places, places: SELECT; visits: SELECT and INSERT; plus the
+      // SELECT policy on collections for the curator's save counts (collection_saves_for_curator).
+      expect(Number(n)).toBe(6);
       const visitPolicies = await admin$<{ cmd: string; with_check: string | null }>(
         `select cmd, with_check from pg_policies
           where tablename = 'visits' and 'krajozbior_owner' = any (roles) order by cmd`,
@@ -607,19 +693,56 @@ describe("visits and the visit function", () => {
       expect(row!.distance_m).toBeLessThanOrEqual(101);
     });
 
-    it("accepts an accuracy up to 150 m and refuses a worse one, without a row (150 / 151 m)", async () => {
-      const before = await visitCount(explorerB.id, otherPlace);
+    const withRadius = async (radius: number) => {
+      const made = await f.publishedCollection(curA, orgA, 1);
 
-      expect(await record(explorerB, otherPlace, { accuracy: 150 })).toEqual([
+      await admin$(`update public.places set visit_radius_m = $2 where id = $1`, [
+        made.placeIds[0],
+        radius,
+      ]);
+
+      return made.placeIds[0]!;
+    };
+
+    it("accepts an accuracy up to the larger of 150 m and the radius, and refuses a worse one, without a row (D-64)", async () => {
+      // A radius of 100 m: the floor of 150 m applies (140 and 150 pass, 151 and 200 do not).
+      const small = await withRadius(100);
+
+      expect(await record(explorerB, small, { accuracy: 140 })).toEqual([
         { result: "recorded", distance_m: 0 },
       ]);
-      expect(await record(explorerB, otherPlace, { accuracy: 151 })).toEqual([
+      expect((await record(explorerB, small, { accuracy: 150 }))[0]!.result).toBe("recorded");
+      expect(await record(explorerB, small, { accuracy: 151 })).toEqual([
         { result: "inaccurate", distance_m: null },
       ]);
-      expect(await record(explorerB, otherPlace, { accuracy: 5000, lat: north(5000) })).toEqual([
+      expect(await record(explorerB, small, { accuracy: 200 })).toEqual([
         { result: "inaccurate", distance_m: null },
       ]);
-      expect(await visitCount(explorerB.id, otherPlace)).toBe(before + 1);
+      expect(await visitCount(explorerB.id, small)).toBe(2);
+
+      // A radius of 500 m: an accuracy of 300 m passes, 500 passes, 501 does not.
+      const large = await withRadius(500);
+
+      expect(await record(explorerB, large, { accuracy: 300 })).toEqual([
+        { result: "recorded", distance_m: 0 },
+      ]);
+      expect((await record(explorerB, large, { accuracy: 500 }))[0]!.result).toBe("recorded");
+      expect(await record(explorerB, large, { accuracy: 501 })).toEqual([
+        { result: "inaccurate", distance_m: null },
+      ]);
+      expect(await record(explorerB, large, { accuracy: 5000, lat: north(5000) })).toEqual([
+        { result: "inaccurate", distance_m: null },
+      ]);
+      expect(await visitCount(explorerB.id, large)).toBe(2);
+    });
+
+    it("keeps the distance check after a wide accuracy is accepted", async () => {
+      const large = await withRadius(500);
+
+      expect(await record(explorerB, large, { accuracy: 400, lat: north(600) })).toEqual([
+        { result: "out_of_range", distance_m: 600 },
+      ]);
+      expect(await visitCount(explorerB.id, large)).toBe(0);
     });
   });
 

@@ -4,6 +4,7 @@ import { createHmac, hkdfSync } from "node:crypto";
 
 import type { Pool, PoolClient } from "pg";
 
+import { ACTION_KEY_PREFIX, MAX_ACTION_WINDOW_SECONDS } from "../domain/action-rate-limit";
 import {
   decide,
   normalizeEmail,
@@ -16,7 +17,9 @@ import {
 } from "../domain/sign-in-throttle";
 
 // Rows with an ended window and no active block that one reservation removes,
-// so the table stays bounded by the attempts of one window.
+// so the table stays bounded by the attempts of one window. Rows of action
+// limits (`action:` prefix) are kept for MAX_ACTION_WINDOW_SECONDS, because
+// their windows can be longer than the sign-in window.
 const CLEANUP_BATCH = 100;
 // The longest wait for a row lock of a bucket (SEC-3), like the code-request counters: a wait
 // that long ends in 503 with nothing counted (the transaction rolls back), instead of holding
@@ -86,6 +89,42 @@ async function inTransaction<T>(pool: Pool, work: (client: PoolClient) => Promis
   }
 }
 
+// The one definition of when a counter row is stale: its window ended (the longer action window
+// for `action:` keys) and no block is active. `keep` lists keys that must stay (the rows being
+// reserved right now). Used by every reservation and by the daily cleanup.
+async function deleteExpiredRows(
+  client: Pick<PoolClient, "query">,
+  limit: number,
+  keep: string[] = [],
+): Promise<number> {
+  const { rowCount } = await client.query(
+    `delete from auth.sign_in_throttle where key in (
+       select key from auth.sign_in_throttle
+        where window_started_at <= now() - make_interval(
+                secs => case when starts_with(key, $4) then $5::double precision else $1::double precision end)
+          and (locked_until is null or locked_until <= now())
+          and key <> all($2::text[])
+        limit $3 for update skip locked)`,
+    [SIGN_IN_WINDOW_SECONDS, keep, limit, ACTION_KEY_PREFIX, MAX_ACTION_WINDOW_SECONDS],
+  );
+
+  return rowCount ?? 0;
+}
+
+/**
+ * Deletes up to `limit` stale counter rows (sign-in, code and action limits) as krajozbior_auth,
+ * by the same rule as the cleanup inside a reservation. Returns how many rows were removed. For
+ * the daily operator cleanup, so counters with addresses do not outlive the privacy policy when
+ * nobody signs in.
+ */
+export async function deleteExpiredThrottleRows(
+  pool: Pool,
+  limit: number = CLEANUP_BATCH,
+): Promise<number> {
+  // With the same short lock wait as a reservation, so a stuck lock cannot hold a connection.
+  return inTransaction(pool, (client) => deleteExpiredRows(client, limit));
+}
+
 // Logged on the server for observability; never the email or the password.
 function logThrottled(keys: ThrottleKey[], decision: ThrottleDecision) {
   if (decision.allowed) {
@@ -146,15 +185,7 @@ export class PostgresSignInThrottle implements SignInThrottle {
         );
       }
 
-      await client.query(
-        `delete from auth.sign_in_throttle where key in (
-           select key from auth.sign_in_throttle
-            where window_started_at <= now() - make_interval(secs => $1)
-              and (locked_until is null or locked_until <= now())
-              and key <> all($2::text[])
-            limit $3 for update skip locked)`,
-        [SIGN_IN_WINDOW_SECONDS, names, CLEANUP_BATCH],
-      );
+      await deleteExpiredRows(client, CLEANUP_BATCH, names);
 
       return result;
     });

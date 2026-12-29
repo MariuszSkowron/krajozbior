@@ -6,7 +6,8 @@
 #   preamble with KZ_* variables (secrets base64-encoded, never in argv)
 #   + this file + bootstrap.sh or remote.sh + a final `kz_main` call.
 # Secrets therefore exist only in the memory of that one bash process and, for the length of
-# one operator command, in /run/krajozbior/ops.env (RAM, mode 600), which kz_ops removes.
+# one operator command, in a file /run/krajozbior/ops.XXXXXX (RAM, mode 600, own file per
+# call), which kz_ops removes on exit and on a signal.
 #
 # Paths can be overridden for tests (tests/scripts/ops-server-lib.test.ts).
 # Keep this file ASCII-only: the payload is also read by Windows PowerShell 5.1.
@@ -16,6 +17,7 @@
 : "${KZ_PROJECT:=krajozbior}"
 KZ_SRC="$KZ_ROOT/src"
 KZ_ENV="$KZ_ROOT/.env.production"
+# Default path of the variable file; kz_ops replaces it with its own file for each call.
 KZ_OPS_ENV="$KZ_RUN/ops.env"
 KZ_STATE="$KZ_ROOT/state"
 KZ_GATE_DIR="$KZ_ROOT/caddy-gate"
@@ -31,7 +33,8 @@ KZ_DB_NAME="krajozbior"
 # Never on the server (security-notes.md, section 2; D-E11-8).
 KZ_DEMO_FLAGS=(ALLOW_DEMO_SEED DEMO_ACCOUNTS_TEST_ONLY EMAIL_OUTBOX_TEST_ONLY)
 
-kz_step() { printf '[krajozbior] %s\n' "$*"; }
+# A message that cannot be written (the owner's window is gone) never stops the work.
+kz_step() { printf '[krajozbior] %s\n' "$*" || true; }
 kz_fail() {
   printf '[krajozbior] BLAD: %s\n' "$*"
   exit 1
@@ -51,6 +54,70 @@ kz_env_get() {
   [ -f "$file" ] || return 0
   sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}${name}=//p" "$file" | tail -n 1
 }
+
+# Writes the complete new .env.production next to the old one ($KZ_ENV.part, mode 600):
+# kz_env_prepare NAME VALUE [NAME VALUE ...]. Every assignment of a NAME gets its new value, all
+# other lines stay byte for byte. Only shell builtins touch the values, so they are never an argument
+# of a process. Returns 1 (and leaves no file) when a NAME is not in the file or the write fails; the
+# old file is not changed here.
+kz_env_prepare() {
+  local part="$KZ_ENV.part" line end i
+  local -a names=() values=() assignments=()
+  while [ "$#" -ge 2 ]; do
+    names+=("$1")
+    values+=("$2")
+    assignments+=("^[[:space:]]*(export[[:space:]]+)?$1=")
+    shift 2
+  done
+  rm -f "$part" || return 1
+  for i in "${!names[@]}"; do
+    grep -qE "${assignments[$i]}" "$KZ_ENV" && continue
+    kz_step "w pliku srodowiska nie ma ${names[$i]}"
+    return 1
+  done
+  if ! (
+    umask 077
+    while end=$'\n'; IFS= read -r line || { end=""; [ -n "$line" ]; }; do
+      for i in "${!names[@]}"; do
+        if [[ "$line" =~ ${assignments[$i]} ]]; then
+          line="${BASH_REMATCH[0]}${values[$i]}"
+          break
+        fi
+      done
+      printf '%s%s' "$line" "$end" || exit 1
+    done <"$KZ_ENV" >"$part"
+    for i in "${!names[@]}"; do
+      [ "$(kz_env_get "$part" "${names[$i]}")" = "${values[$i]}" ] || exit 1
+    done
+  ) 2>/dev/null; then
+    rm -f "$part"
+    kz_step "nie udalo sie zapisac nowego pliku srodowiska (pelny dysk?)"
+    return 1
+  fi
+  # Best effort, as for the gate file: a power cut must not leave an empty file after the swap.
+  sync "$part" 2>/dev/null || true
+}
+
+# One lock for everything that uses or changes the passwords and keys of the server: two of the
+# owner's commands, or a command and a timer, never run at the same time. kz_secrets_lock <seconds
+# to wait>. The kernel releases it when the script and the programs it started have ended: after a
+# killed script a `docker compose` that still works keeps it, and that is what we want.
+# -Zamknij, -Otworz, -WylogujWszystkich, -Diagnoza and the nightly backup do not take it: they use
+# none of these values, and closing the service must not wait for anything.
+KZ_SECRETS_LOCK="$KZ_RUN/secrets.lock"
+KZ_SECRETS_HELD=""
+kz_secrets_lock() {
+  command -v flock >/dev/null || { kz_step "brak programu flock"; return 1; }
+  mkdir -p "$KZ_RUN" || return 1
+  { exec 9>>"$KZ_SECRETS_LOCK"; } 2>/dev/null || { kz_step "nie moge otworzyc blokady $KZ_SECRETS_LOCK"; return 1; }
+  if ! flock -w "$1" 9; then
+    kz_step "$KZ_BUSY"
+    return 1
+  fi
+  KZ_SECRETS_HELD=1
+}
+# deploy.ps1 looks for this text (exit code 5 alone could come from any program).
+KZ_BUSY="inne polecenie jeszcze trwa"
 
 # Prints every demo flag named anywhere in the given files (empty = clean).
 kz_find_demo_flags() {
@@ -72,9 +139,16 @@ kz_ops_env_vars() {
     db:roles) echo "DATABASE_ADMIN_URL KRAJOZBIOR_OWNER_DB_PASSWORD KRAJOZBIOR_APP_DB_PASSWORD KRAJOZBIOR_AUTH_DB_PASSWORD KRAJOZBIOR_OPS_DB_PASSWORD" ;;
     db:migrate) echo "DATABASE_MIGRATION_URL" ;;
     ops:curator) echo "DATABASE_OPS_URL" ;;
+    ops:revoke-cards) echo "DATABASE_OPS_URL" ;;
     auth:create-admin) echo "DATABASE_OPS_URL DATABASE_AUTH_URL BETTER_AUTH_SECRET BETTER_AUTH_URL AUTH_CLIENT_IP_HEADER" ;;
     auth:throttle) echo "DATABASE_AUTH_URL BETTER_AUTH_SECRET BETTER_AUTH_URL AUTH_CLIENT_IP_HEADER" ;;
+    auth:cleanup-abandoned) echo "DATABASE_AUTH_URL BETTER_AUTH_SECRET BETTER_AUTH_URL AUTH_CLIENT_IP_HEADER" ;;
+    # The only command with the mail key: the daily e-mail to the teams (timer krajozbior-report-digest).
+    # No session secret and no sign-in settings: it only sends mail and reads the addresses.
+    reports:digest) echo "DATABASE_AUTH_URL BETTER_AUTH_URL EMAIL_TRANSPORT BREVO_API_KEY EMAIL_FROM" ;;
+    news:import) echo "DATABASE_OPS_URL BETTER_AUTH_URL" ;;
     catalog:import) echo "DATABASE_URL DATABASE_OPS_URL BETTER_AUTH_URL" ;;
+    photos:fetch) echo "DATABASE_OPS_URL BETTER_AUTH_URL" ;;
     legal:final) echo "" ;;
     *) return 1 ;;
   esac
@@ -112,11 +186,10 @@ kz_ops_env_write() {
   chmod 600 "$KZ_OPS_ENV"
 }
 
-kz_ops_env_clear() { rm -f "$KZ_OPS_ENV"; }
-
-# docker compose of the server project, from the checked-out commit.
+# docker compose of the server project, from the checked-out commit. KZ_TIMEOUT=<seconds> before
+# the call limits it (emergency closing: a hung Docker must not stop the script for good).
 kz_compose() {
-  docker compose -p "$KZ_PROJECT" -f "$KZ_SRC/deploy/compose.yaml" "$@" </dev/null
+  ${KZ_TIMEOUT:+timeout -k 10 "$KZ_TIMEOUT"} docker compose -p "$KZ_PROJECT" -f "$KZ_SRC/deploy/compose.yaml" "$@" </dev/null
 }
 
 # One operator command in the `ops` container with its own ops.env, removed right after.
@@ -130,12 +203,25 @@ kz_ops() {
     shift
   done
   [ "${1:-}" = "--" ] && shift
-  kz_ops_env_write "$command"
-  local status=0
-  KRAJOZBIOR_OPS_ENV_FILE="$KZ_OPS_ENV" kz_compose --profile ops run --rm -T "${run_opts[@]}" \
-    ops npm run --silent "$command" -- "$@" || status=$?
-  kz_ops_env_clear
-  return "$status"
+  # Own file per call (-Otworz does not take the lock, so two calls may overlap), removed on exit and
+  # on a signal. The subshell keeps its traps away from the EXIT trap of the calling script.
+  mkdir -p "$KZ_RUN"
+  (
+    umask 077
+    KZ_OPS_ENV="$(mktemp "$KZ_RUN/ops.XXXXXX")"
+    pid=""
+    trap 'rm -f "$KZ_OPS_ENV"' EXIT
+    # `kill` reaches the background subshell running kz_compose; its child (docker) gets TERM
+    # first, so a manual interrupt does not leave `docker compose run` going.
+    trap '[ -z "$pid" ] || { pkill -TERM -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }; exit 143' INT TERM
+    kz_ops_env_write "$command"
+    KRAJOZBIOR_OPS_ENV_FILE="$KZ_OPS_ENV" kz_compose --profile ops run --rm -T "${run_opts[@]}" \
+      ops npm run --silent "$command" -- "$@" &
+    pid=$!
+    status=0
+    wait "$pid" || status=$?
+    exit "$status"
+  )
 }
 
 # Refuses to continue when a demo flag is named in .env.production or in the merged config.
@@ -158,9 +244,10 @@ kz_checkout() {
   local commit="$1"
   [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || kz_fail "nieprawidlowy commit"
   if [ ! -d "$KZ_SRC/.git" ]; then
-    git clone --quiet "$KZ_REPO_URL" "$KZ_SRC"
+    git clone --quiet "$KZ_REPO_URL" "$KZ_SRC" 9>&-
   fi
-  git -C "$KZ_SRC" fetch --quiet origin main
+  # Without the lock (fd 9): git may leave its housekeeping working in the background.
+  git -C "$KZ_SRC" fetch --quiet origin main 9>&-
   git -C "$KZ_SRC" merge-base --is-ancestor "$commit" origin/main ||
     kz_fail "commit nie jest na origin/main"
   git -C "$KZ_SRC" -c advice.detachedHead=false checkout --quiet --force "$commit"
@@ -191,34 +278,55 @@ kz_wait_http() {
   return 1
 }
 
-# Caddy password gate (spec 5.4a): writes gate.caddy with a bcrypt hash of the password.
+# Caddy password gate (spec 5.4a): writes gate.caddy with a bcrypt hash of the password. Returns 1
+# with a message when it cannot, and the gate from before stays. Every step is checked explicitly:
+# -Zamknij calls this in a condition (set -e is off there) and then turns the whole site off.
 kz_gate_write() {
   local password="$1" image hash
   image="$(sed -n 's/^[[:space:]]*image:[[:space:]]*\(caddy:[^[:space:]]*\)$/\1/p' "$KZ_SRC/deploy/compose.yaml" | head -n 1)"
-  [ -n "$image" ] || kz_fail "brak obrazu Caddy w compose.yaml"
+  if [ -z "$image" ]; then
+    kz_step "brak obrazu Caddy w compose.yaml"
+    return 1
+  fi
   # The password goes through standard input, never into argv (`ps`, `docker inspect`; review
   # F-K4, S5). Caddy reads one line from a non-terminal stdin and drops the new line (checked
   # with caddy:2: a hash made this way accepts the password in basic_auth).
-  hash="$(printf '%s\n' "$password" | docker run --rm -i "$image" caddy hash-password)"
-  [[ "$hash" =~ ^\$2[aby]\$ ]] || kz_fail "nie udalo sie przygotowac hasla Caddy"
-  mkdir -p "$KZ_GATE_DIR"
-  kz_gate_content "$hash" >"$KZ_GATE_DIR/gate.caddy"
+  hash="$(printf '%s\n' "$password" |
+    ${KZ_TIMEOUT:+timeout -k 10 "$KZ_TIMEOUT"} docker run --rm -i "$image" caddy hash-password)" || hash=""
+  if ! [[ "$hash" =~ ^\$2[aby]\$ ]]; then
+    kz_step "nie udalo sie przygotowac hasla Caddy"
+    return 1
+  fi
+  # Through a temporary file (Caddy reads only *.caddy), flushed to the disk before the swap: a
+  # write cut short by a full disk or a power cut must not leave an empty or broken gate. The
+  # flush itself is best effort; a failed write is caught before it.
+  if ! { mkdir -p "$KZ_GATE_DIR" && kz_gate_content "$hash" >"$KZ_GATE_DIR/gate.tmp" &&
+    { sync "$KZ_GATE_DIR/gate.tmp" 2>/dev/null || true; } &&
+    mv -f "$KZ_GATE_DIR/gate.tmp" "$KZ_GATE_DIR/gate.caddy"; }; then
+    rm -f "$KZ_GATE_DIR/gate.tmp"
+    kz_step "nie udalo sie zapisac bramki hasla"
+    return 1
+  fi
 }
 
+# The only thing without the password is the health check: reading (GET, HEAD) of exactly this
+# address, as the client wrote it. `path` would compare a simplified address, not the one that
+# Caddy passes on.
 kz_gate_content() {
-  printf '@krajozbior_gate not path /api/health\n'
+  printf '@krajozbior_gate not {\n\tmethod GET HEAD\n\tvars {http.request.orig_uri} /api/health\n}\n'
   printf 'basic_auth @krajozbior_gate {\n'
   printf '\tkrajozbior %s\n' "$1"
   printf '}\n'
 }
 
-# Signal to healthchecks.io (E11-Q6 A): kz_ping <URL variable> [fail]. No URL = no signal.
+# Signal to healthchecks.io (E11-Q6 A): kz_ping <URL variable> [fail [text]]. No URL = no signal.
+# The text (counts and our own names only, never personal data) is shown next to the signal.
 kz_ping() {
   local url
   url="$(kz_env_get "$KZ_ROOT/healthchecks.env" "$1")"
   [ -n "$url" ] || return 0
   [ "${2:-}" = "fail" ] && url="$url/fail"
-  curl -fsS -m 10 --retry 3 -o /dev/null "$url" || true
+  curl -fsS -m 10 --retry 3 -o /dev/null ${3:+--data-raw "$3"} "$url" || true
 }
 
 # Smallest encrypted dump accepted as a real backup. The schema alone (tables, policies,
@@ -285,9 +393,38 @@ kz_postgres_image() {
   sed -n 's/^[[:space:]]*image:[[:space:]]*\(postgres:[^[:space:]]*\)$/\1/p' "$KZ_SRC/deploy/compose.yaml" | head -n 1
 }
 
+# Only the numbers of the check and the first line of an error, never the data: PostgreSQL quotes a
+# row it refuses in DETAIL and CONTEXT (also over several lines) and a wrong value after a colon.
+# Everything unknown is dropped. The output goes to the journal and to the owner's report.
+kz_without_rows() {
+  { grep -E '^((pg_restore|psql|age|docker|Error response from daemon|Error|ERROR|FATAL): |(tabele|migracje|kolekcje|miejsca|konta)=[0-9]+$)' |
+    sed -E 's/: ".*$/: "..."/' | cut -c1-300; } || true
+}
+
+# One step of the check: its output without the data and, when it fails, its name.
+kz_restore_step() {
+  local step="$1" out status=0
+  shift
+  out="$("$@" 2>&1 </dev/null)" || status=$?
+  [ -z "$out" ] || printf '%s\n' "$out" | kz_without_rows
+  [ "$status" = "0" ] || kz_step "sprawdzenie kopii zatrzymalo sie na kroku: $step"
+  return "$status"
+}
+
+# Own pipefail: a key that stops fitting half-way must never look like a success.
+kz_restore_load() (
+  set -o pipefail
+  age -d -i "$2" "$3" | docker exec -i "$1" pg_restore --exit-on-error -U postgres -d "$KZ_DB_NAME"
+)
+
 # Restores an encrypted dump into a throw-away postgres container without network and prints
 # only counts (tables, migrations, rows of the main tables); no personal data.
-# Called in `if` conditions (set -e is off there), so every failure returns explicitly.
+# The decrypted data stays in memory only: the data folder is a tmpfs (in place of the anonymous
+# volume of the image, which `docker rm` would leave on the disk), the log of the container is off,
+# and `timeout` ends the container also when this script is killed. The memory limit protects the
+# working service, and no core file is written.
+# Called in `if` conditions (set -e is off there), so every failure returns explicitly. The whole
+# way runs on a real database in tests/integration/ops-restore-check.test.ts.
 kz_restore_check() {
   local dump="$1" identity="$2" name="krajozbior-restore-check-$$" image status=0 ready=0
   image="$(kz_postgres_image)"
@@ -295,8 +432,11 @@ kz_restore_check() {
     kz_step "brak obrazu postgres w compose.yaml"
     return 1
   fi
-  if ! docker run -d --rm --name "$name" --network none -e POSTGRES_PASSWORD="$(kz_secret)" \
-    "$image" >/dev/null </dev/null; then
+  # The folder is the one PostgreSQL 17 images declare as a volume (18 moved it).
+  if ! docker run -d --rm --name "$name" --network none --log-driver none \
+    --memory 3g --memory-swap 3g --ulimit core=0 \
+    --tmpfs /var/lib/postgresql/data:rw,size=2g -e POSTGRES_PASSWORD="$(kz_secret)" \
+    --entrypoint timeout "$image" -k 10 1800 docker-entrypoint.sh postgres >/dev/null </dev/null; then
     kz_step "nie udalo sie uruchomic kontenera do odtworzenia"
     return 1
   fi
@@ -310,18 +450,23 @@ kz_restore_check() {
     fi
     sleep 2
   done
-  {
-    docker exec "$name" psql -q -v ON_ERROR_STOP=1 -U postgres -c \
-      "create role krajozbior_owner; create role krajozbior_app; create role krajozbior_auth; create role krajozbior_ops; create database $KZ_DB_NAME owner krajozbior_owner;" &&
-      age -d -i "$identity" "$dump" | docker exec -i "$name" pg_restore --exit-on-error -U postgres -d "$KZ_DB_NAME" &&
-      docker exec "$name" psql -At -U postgres -d "$KZ_DB_NAME" -c \
-        "select 'tabele=' || count(*) from information_schema.tables where table_schema in ('public','auth');
-         select 'migracje=' || count(*) from mikro_orm_migrations;
-         select 'kolekcje=' || count(*) from collections;
-         select 'miejsca=' || count(*) from places;
-         select 'konta=' || count(*) from auth.users;"
-  } </dev/null || status=$?
-  docker rm -f "$name" >/dev/null 2>&1 || true
+  # Two `-c`: statements of one `-c` share a transaction, and CREATE DATABASE refuses to run in one.
+  # The last step refuses a backup without accounts: the service always has at least one.
+  kz_restore_step "przygotowanie pustej bazy" \
+    docker exec "$name" psql -q -v ON_ERROR_STOP=1 -U postgres \
+    -c "create role krajozbior_owner; create role krajozbior_app; create role krajozbior_auth; create role krajozbior_ops;" \
+    -c "create database $KZ_DB_NAME owner krajozbior_owner" &&
+    kz_restore_step "odszyfrowanie i wczytanie kopii" kz_restore_load "$name" "$identity" "$dump" &&
+    kz_restore_step "odczyt wczytanych danych" \
+      docker exec "$name" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d "$KZ_DB_NAME" -c \
+      "select 'tabele=' || count(*) from information_schema.tables where table_schema in ('public','auth');
+       select 'migracje=' || count(*) from mikro_orm_migrations;
+       select 'kolekcje=' || count(*) from collections;
+       select 'miejsca=' || count(*) from places;
+       select 'konta=' || count(*) from auth.users;" \
+      -c "do \$check\$ begin if not exists (select from mikro_orm_migrations) or not exists (select from auth.users) then raise exception 'kopia nie ma migracji albo kont'; end if; end \$check\$" ||
+    status=$?
+  docker rm -f -v "$name" >/dev/null 2>&1 || true
   return "$status"
 }
 
@@ -330,6 +475,7 @@ kz_write_healthchecks_env() {
   [ -n "${KZ_HC_BACKUP:-}" ] && content+="HC_BACKUP_URL=$KZ_HC_BACKUP"$'\n'
   [ -n "${KZ_HC_RESTORE:-}" ] && content+="HC_RESTORE_URL=$KZ_HC_RESTORE"$'\n'
   [ -n "${KZ_HC_HEALTH:-}" ] && content+="HC_HEALTH_URL=$KZ_HC_HEALTH"$'\n'
+  [ -n "${KZ_HC_ERRORS:-}" ] && content+="HC_ERRORS_URL=$KZ_HC_ERRORS"$'\n'
   [ -n "$content" ] || return 0
   (umask 077 && printf '%s' "$content" >"$KZ_ROOT/healthchecks.env")
 }

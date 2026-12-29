@@ -7,13 +7,13 @@ import {
 } from "@/features/identity/domain/actor";
 
 import { VISIT_ACTION, visitLimit } from "../domain/limits";
-import { toVisitOutcome } from "../domain/visit-outcome";
+import { NO_CARDS, toVisitOutcome, type VisitCards } from "../domain/visit-outcome";
 import { parseVisitRequest } from "../domain/visit-request";
 import type { VisitDeps, VisitResponse, VisitUseCaseOutcome } from "./visit-types";
 
 // Confirming a visit on site (E2-S2, PR7). The actor is the session, never a
 // parameter; the owner of the visit is app_current_user_id() in the database.
-// The rule (distance against the radius of the place, accuracy up to 150 m) is
+// The rule (distance against the radius of the place, accuracy up to the larger of 150 m and the radius) is
 // in record_on_site_visit() only; this use case adds the session, the abuse
 // limit, the shape check and the progress shown afterwards (spec D-T3, D-T9).
 // The position of the device is used for this one call: it is not stored, not
@@ -66,7 +66,7 @@ export async function confirmOnSiteVisit(
 
   try {
     return await deps.withUserContext(signedIn, async (tx) => {
-      const recordedProgress = async () => {
+      const recordedProgress = async (cards: VisitCards) => {
         const collections = await deps.album.listSavedCollections(tx);
         const links = await deps.album.listSavedCollectionPlaces(tx);
         const visited = await deps.album.listVisitedPlaceIds(tx);
@@ -87,18 +87,22 @@ export async function confirmOnSiteVisit(
                   visited,
                 ),
               })),
+            cards: cards.granted,
+            cardsAlreadyHeld: cards.alreadyHeld,
+            cardsWithheld: cards.withheld,
           },
         } as const;
       };
 
       // A retry after a lost answer: the own visit with this id (the row
       // policies show only the actor's own) is already saved, even when the
-      // place has meanwhile been unpublished. The function is not called then.
+      // place has meanwhile been unpublished. The function is not called then, so no card is
+      // reported again as new (it waits in the stash).
       const existingPlaceId = await deps.repository.findOwnVisitPlaceId(tx, request.clientVisitId);
 
       if (existingPlaceId !== null) {
         return existingPlaceId === placeId
-          ? await recordedProgress()
+          ? await recordedProgress(NO_CARDS)
           : ({ status: "invalid" } as const);
       }
 
@@ -127,7 +131,7 @@ export async function confirmOnSiteVisit(
             value: { result: "inaccurate", accuracyM: outcome.accuracyM },
           } as const;
         case "recorded":
-          return await recordedProgress();
+          return await recordedProgress(outcome.cards);
       }
     });
   } catch (error) {

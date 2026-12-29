@@ -24,6 +24,9 @@ vi.mock("react", async (importOriginal) => ({
   },
 }));
 
+// The hook needs a React render; in these tests the page is already hydrated.
+vi.mock("@/app/use-hydrated", () => ({ useHydrated: () => true }));
+
 const { WantToSeeButton } = await import("@/app/places/[placeId]/want-to-see-button");
 
 type ButtonElement = { props: { onClick: () => void } };
@@ -58,8 +61,8 @@ describe("WantToSeeButton", () => {
   it("offers the removal for a place that is on the list, also one that was visited", () => {
     const html = render(true);
 
-    expect(html).toContain("Usuń z Chcę zobaczyć");
-    expect(html).toContain("To miejsce jest na Twojej liście „Chcę zobaczyć”.");
+    expect(html).toContain("Usuń z „Chcę zobaczyć”");
+    expect(html).toContain("Zapisane w „Chcę zobaczyć”.");
   });
 
   it("removes the place with DELETE and announces it", async () => {
@@ -76,9 +79,28 @@ describe("WantToSeeButton", () => {
 
     const html = render(false);
 
-    expect(html).toContain("Sesja wygasła.");
+    expect(html).toContain("Zaloguj się, żeby zmienić listę.");
     expect(html).toContain(`href="/login?returnTo=${encodeURIComponent(`/places/${PLACE}`)}"`);
     expect(html).toContain("Zaloguj się ponownie");
+  });
+
+  it("returns to the place in its collection when the session has expired", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 401 }));
+
+    await click(false);
+    store.cursor = 0;
+
+    const html = renderToStaticMarkup(
+      createElement(WantToSeeButton, {
+        placeId: PLACE,
+        initialWanted: false,
+        collectionSlug: "muzea",
+      }),
+    );
+
+    expect(html).toContain(
+      `href="/login?returnTo=${encodeURIComponent(`/places/${PLACE}?kolekcja=muzea`)}"`,
+    );
   });
 
   it("shows no sign-in link for other failures", async () => {
@@ -98,7 +120,7 @@ describe("WantToSeeButton", () => {
     await click(false);
 
     expect(render(false)).toContain(
-      "Na liście „Chcę zobaczyć” jest już 200 miejsc, to najwięcej. Usuń któreś, by dodać nowe.",
+      "Na liście „Chcę zobaczyć” masz już 200 miejsc. Usuń któreś, żeby dodać nowe.",
     );
   });
 });

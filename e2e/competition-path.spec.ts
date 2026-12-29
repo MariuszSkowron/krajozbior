@@ -21,14 +21,18 @@ async function signedInPage(browser: Browser, name: string, geolocation = false)
   );
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
+
+  await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
 
   await form.getByLabel("E-mail").fill(emailOf(name));
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
-  await expect(page).toHaveURL(/\/my$/);
+  await expect(page).toHaveURL(
+    name.startsWith("curator") ? /\/curator$/ : /^https?:\/\/[^/]+\/(my)?$/,
+  );
 
   return page;
 }
@@ -119,10 +123,12 @@ test.describe("the competition path", () => {
     await waitForHydration(curatorA);
     await curatorA.getByLabel("Nazwa", { exact: true }).fill("Most ze ścieżki");
     await curatorA.getByLabel("Adres", { exact: true }).fill("Tczew");
+    // Współrzędne są w zwiniętej części formularza (K-39).
+    await curatorA.getByText("Współrzędne i promień potwierdzania wizyty", { exact: true }).click();
     await curatorA.getByLabel("Szerokość geograficzna").fill("54,0928");
     await curatorA.getByLabel("Długość geograficzna").fill("18.7919");
     await curatorA.getByRole("button", { name: "Dodaj miejsce do kolekcji" }).click();
-    await expect(curatorA).toHaveURL(new RegExp(`${editorPath}$`));
+    await expect(curatorA).toHaveURL(new RegExp(`${editorPath}(\\?.*)?$`));
 
     const placeHref = await curatorA
       .getByRole("link", { name: "Most ze ścieżki" })
@@ -162,9 +168,7 @@ test.describe("the competition path", () => {
     );
     await expect(guest.getByRole("heading", { level: 1, name: "Most ze ścieżki" })).toBeVisible();
     await expect(
-      guest.getByRole("link", {
-        name: "Zaloguj się, aby potwierdzić wizytę lub zapisać na Chcę zobaczyć",
-      }),
+      guest.getByRole("main").getByRole("link", { name: "Zaloguj się", exact: true }),
     ).toBeVisible();
 
     // The explorer saves it, sees 0/1, confirms the visit on site and sees 1/1.
@@ -172,7 +176,7 @@ test.describe("the competition path", () => {
 
     await explorer.goto(`/collections/${slug}`);
     await waitForHydration(explorer);
-    await explorer.getByRole("button", { name: "Zapisz kolekcję" }).click();
+    await explorer.getByRole("button", { name: "Zapisuję kolekcję" }).click();
     await expect(explorer.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
     await explorer.goto("/my/collections");
     await expect(explorer.getByRole("link", { name: title })).toContainText("0/1 odwiedzone");
@@ -181,9 +185,7 @@ test.describe("the competition path", () => {
     await explorer.goto(`/places/${placeId}`);
     await waitForHydration(explorer);
     await explorer.getByRole("button", { name: "Chcę zobaczyć", exact: true }).click();
-    await expect(
-      explorer.getByText("To miejsce jest na Twojej liście „Chcę zobaczyć”."),
-    ).toBeVisible();
+    await expect(explorer.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
     await explorer.goto("/my/want-to-see");
     await expect(explorer.getByRole("link", { name: /Most ze ścieżki/ })).toContainText(
       "Zapisano:",
@@ -191,11 +193,17 @@ test.describe("the competition path", () => {
 
     await explorer.goto(`/places/${placeId}`);
     await waitForHydration(explorer);
-    await explorer.getByRole("button", { name: "Potwierdź wizytę" }).click();
-    await expect(explorer.getByText("Wizyta potwierdzona.")).toBeVisible();
-    await expect(explorer.getByRole("list", { name: "Twój postęp po tej wizycie" })).toContainText(
-      "1/1",
-    );
+    await explorer.getByRole("button", { name: "Potwierdzam wizytę" }).click();
+    await expect(explorer.getByText("Most ze ścieżki jest w Twoim albumie.")).toBeVisible();
+    // The count (1 z 1, once on the page: the saved collection is only in "Twoje kolekcje z tym
+    // miejscem", not repeated on a card) and the message of a complete collection with its title;
+    // a collection of 0 places or visited > total fails.
+    const next = explorer.getByRole("list", { name: "Twoje kolekcje z tym miejscem" });
+
+    await expect(next).toContainText(title);
+    await expect(next).toContainText("1 z 1 odkrytych");
+    await expect(next).toContainText("Komplet: cała kolekcja jest w Twoim albumie.");
+    await expect(next).not.toContainText("Kolejny cel");
 
     await explorer.goto("/my/collections");
     await expect(explorer.getByRole("link", { name: title })).toContainText("1/1 odwiedzone");

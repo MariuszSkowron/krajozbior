@@ -2,7 +2,7 @@
 
 ## W skrócie
 
-Tu mieszka dokumentacja design systemu: jak zbudowany jest interfejs, jakie mamy tokeny i jakie wymagania dostępności spełnia każdy komponent. Szkielet ma neutralny wygląd; tożsamość wizualną projektu ustala właściciel (ankieta, pytanie o wygląd), a agent zapisuje ją w tokenach i motywie. Makiety i materiały z tego katalogu są poglądowe — wymagania wynikają z `<docs>/docs/product.md`, a przy konflikcie wygrywa `<docs>/docs/product.md`.
+Tu mieszka dokumentacja design systemu: jak zbudowany jest interfejs, jakie mamy tokeny i jakie wymagania dostępności spełnia każdy komponent. Wygląd projektu to „nocny album” (dwa motywy: nocny i jasny); jego tokeny i zasady opisuje [tokens.md](tokens.md), a tożsamość wizualną ustala właściciel, agent zapisuje ją w tokenach i motywie. Makiety i materiały z tego katalogu są poglądowe — wymagania wynikają z `<docs>/docs/product.md`, a przy konflikcie wygrywa `<docs>/docs/product.md`.
 
 ## Dokumentacja design systemu
 
@@ -12,8 +12,9 @@ Kod warstwy: `src/design-system/` (tokeny jako zmienne CSS, motyw bazowy, strony
 - [ui-foundation.md](ui-foundation.md) — podstawy UI: React 19, natywny HTML, kiedy dodać bibliotekę.
 - [tokens.md](tokens.md) — model, nazewnictwo i zasady używania tokenów.
 - [accessibility.md](accessibility.md) — kontrakt dostępności komponentu i sposób weryfikacji.
+- [voice-and-tone.md](voice-and-tone.md) — głos i ton tekstów dla odkrywcy; wzorzec dla skilli `przeglad-polszczyzny`, `przeglad-tonu` i `przeglad-wypelniaczy`.
 
-Dokumenty, które powstaną razem z produktem (nie twórz ich „na zapas”): kierunek wizualny, zasady projektowe, komponenty, wzorce UX, przewodnik głosu i tonu.
+Dokumenty, które powstaną razem z produktem (nie twórz ich „na zapas”): kierunek wizualny, zasady projektowe, komponenty, wzorce UX.
 
 ## UI Definition of Done
 

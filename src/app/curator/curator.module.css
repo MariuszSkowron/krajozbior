@@ -197,6 +197,76 @@
   font-size: var(--font-size-sm);
 }
 
+/* Źródła opisu w formularzu miejsca (D-79): lista z przyciskiem „Usuń” przy każdej pozycji. */
+.references {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+/*
+ * Komunikat jest zawsze w DOM (czytnik ekranu ogłasza zmianę); pusty nie zajmuje miejsca.
+ * Z tekstem wygląda jak inne komunikaty panelu (`.notice`), z odstępem od nagłówka listy.
+ */
+.referencesCheck:empty {
+  position: absolute;
+}
+
+.references > .notice {
+  margin-block-end: var(--space-sm);
+}
+
+.referencesTitle {
+  margin: 0;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-strong);
+}
+
+.referencesList {
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.referencesList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding-block: var(--space-xs);
+  border-top: 1px solid var(--color-border-subtle);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.referencesList li:last-child {
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.referencesList a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
+}
+
+.referencesList button {
+  flex: none;
+}
+
+.referenceRemoved,
+.referenceRemoved a {
+  color: var(--color-text-meta);
+  text-decoration: line-through;
+}
+
+/* Licznik po przekroczeniu limitu: kolor błędu i pogrubienie, a znaczenie niesie też tekst „Za długo”. */
+.helpOver {
+  color: var(--color-feedback-danger);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
+}
+
 .fieldError {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-strong);
@@ -209,13 +279,112 @@
 .row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: var(--space-lg);
 }
 
 .row3 {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
   gap: var(--space-lg);
+}
+
+/* Wyszukiwanie adresu (K-2): pole z przyciskiem w jednym rzędzie, pod nim wynik i lista. */
+.addressSearch {
+  display: flex;
+  align-items: start;
+  gap: var(--space-md);
+}
+
+.addressSearch .field {
+  flex: 1 1 auto;
+}
+
+.addressSearch > button {
+  margin-block-start: var(--space-xl);
+}
+
+.searchOutcome {
+  margin-block: 0;
+}
+
+.searchOutcome:empty {
+  display: none;
+}
+
+.searchResults {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.searchResults button {
+  inline-size: 100%;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.fieldset .searchResults {
+  margin-block-end: var(--space-md);
+}
+
+.searchCredit {
+  margin-block: 0 var(--space-lg);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Położenie miejsca: linia stanu pinezki i zwinięte ustawienia potwierdzania wizyt. */
+.pinStatus {
+  margin-block: 0 var(--space-md);
+  font-weight: var(--font-weight-strong);
+}
+
+/* Informacja o wpisanym położeniu, które nie przesuwa pinezki. Zajmuje miejsce także pusta: gdy
+   znika przy opuszczeniu pola tuż przed kliknięciem „Dodaj miejsce”, przycisk nie ucieka spod
+   kursora i kliknięcie nie przepada. */
+.pinNote {
+  margin-block: 0;
+  min-block-size: 1lh;
+}
+
+.fieldset > * + * {
+  margin-block-start: var(--space-md);
+}
+
+.settings summary {
+  cursor: pointer;
+  font-weight: var(--font-weight-strong);
+}
+
+.settings[open] summary {
+  margin-block-end: var(--space-md);
+}
+
+/* Komunikat przy miejscu po powrocie z formularza (K-40). */
+.rowNotice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  color: var(--color-feedback-success);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--size-touch-min);
+  font-weight: var(--font-weight-strong);
+}
+
+.toggle input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
 }
 
 .fieldset {
@@ -362,6 +531,10 @@
  * Tabela kolekcji stoi na karcie: odznaki stanu (StatusBadge) są dozwolone tylko na `card`
  * (reguła tła). Wiersze nie zmieniają tła po najechaniu, bo zawierają odznaki i linki akcentem.
  */
+.tableNote {
+  margin-block: var(--space-md) 0;
+}
+
 .tableCard {
   overflow-x: auto;
   background: var(--color-surface-card);

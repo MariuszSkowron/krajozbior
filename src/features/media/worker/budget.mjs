@@ -22,8 +22,10 @@ export const SHRINK_FACTOR = 0.85;
 export const THUMB_WIDTH = 400;
 /** Jakość miniatury WebP. */
 export const THUMB_QUALITY = 70;
-/** Dłuższy bok JPEG do `og:image`. */
+/** Szerokość JPEG do `og:image` (SEO PR-D: 1200×630, proporcja podglądu linku, przycięcie `cover`). */
 export const OG_LONG_SIDE = 1200;
+/** Wysokość JPEG do `og:image`. */
+export const OG_HEIGHT = 630;
 /** Budżet JPEG do `og:image`, w bajtach (200 KB). */
 export const MAX_OG_BYTES = 200 * 1024;
 /** Najmniejszy krótszy bok zdjęcia wgrywanego przez użytkownika. */

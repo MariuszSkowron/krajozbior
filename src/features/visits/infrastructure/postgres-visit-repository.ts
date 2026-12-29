@@ -24,7 +24,7 @@ const publicPlace = (place: string) => `
 export const postgresVisitRepository: VisitRepository = {
   async recordOnSiteVisit(tx, placeId, request) {
     const rows = await tx.em.execute<VisitFunctionRow[]>(
-      `select result, distance_m
+      `select result, distance_m, cards, cards_withheld
          from public.record_on_site_visit(?::uuid, ?::float8, ?::float8, ?::float8, ?::uuid)`,
       [placeId, request.latitude, request.longitude, request.accuracyM, request.clientVisitId],
     );
@@ -61,18 +61,28 @@ export const postgresVisitRepository: VisitRepository = {
 
   async getMyVisitOfPlace(tx, placeId) {
     const rows = await tx.em.execute<
-      { kind: string; visitedOn: string | null; precision: string | null }[]
+      {
+        kind: string;
+        visitedAt: string | Date;
+        visitedOn: string | null;
+        precision: string | null;
+      }[]
     >(
-      `select kind, visited_on::text as "visitedOn", date_precision as precision
+      `select kind, visited_at as "visitedAt", visited_on::text as "visitedOn",
+              date_precision as precision
          from public.visits
         where user_id = app_current_user_id() and place_id = ?::uuid
         order by created_at desc, id`,
       [placeId],
     );
     const past = rows.find((row) => row.kind === "past");
+    const onSiteTimes = rows
+      .filter((row) => row.kind === "on_site")
+      .map((row) => new Date(row.visitedAt).getTime());
 
     return {
-      onSite: rows.some((row) => row.kind === "on_site"),
+      onSite: onSiteTimes.length > 0,
+      onSiteAt: onSiteTimes.length > 0 ? new Date(Math.min(...onSiteTimes)) : null,
       past:
         past === undefined
           ? null
@@ -94,6 +104,20 @@ export const postgresVisitRepository: VisitRepository = {
       placeId: row.placeId,
       kind: row.onSite ? ("on_site" as const) : ("past" as const),
     }));
+  },
+
+  async lastVisitedPlaceOfCollection(tx, collectionId) {
+    const rows = await tx.em.execute<{ placeId: string }[]>(
+      `select v.place_id as "placeId"
+         from public.visits v
+         join public.collection_places cp on cp.place_id = v.place_id
+        where cp.collection_id = ?::uuid and v.user_id = app_current_user_id()
+        order by v.created_at desc, v.id desc
+        limit 1`,
+      [collectionId],
+    );
+
+    return rows[0]?.placeId ?? null;
   },
 
   async markPastVisits(tx, placeIds, { visitedOn, precision }) {

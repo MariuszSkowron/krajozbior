@@ -9,14 +9,37 @@
 
 import { z } from "zod";
 
-import { isRegion, validateCollectionInput } from "@/features/catalog/domain/collection";
-import type { Region } from "@/features/catalog/domain/collection";
-import { PLACE_ACCESS_MAX_LENGTH, validatePlaceInput } from "@/features/catalog/domain/place";
+import {
+  isCollectionKind,
+  isRegion,
+  normalizeExtraRegions,
+  validateCollectionInput,
+} from "@/features/catalog/domain/collection";
+import type { CollectionKind, Region } from "@/features/catalog/domain/collection";
+import {
+  ACCESS_RESTRICTIONS,
+  EVENT_EXCLUSIONS,
+  PLACE_ACCESS_MAX_LENGTH,
+  validatePlaceInput,
+} from "@/features/catalog/domain/place";
 import type { PlaceField, PlaceInput } from "@/features/catalog/domain/place";
+import {
+  normalizeCommonsLicense,
+  type NormalizedLicense,
+} from "@/features/catalog/domain/commons-license";
 import {
   ATTRIBUTION_MAX_LENGTH,
   composeAttribution,
 } from "@/features/catalog/domain/place-sources";
+import {
+  MAX_DESCRIPTION_REFERENCES,
+  REFERENCE_LANGS,
+  hasRepeatedReference,
+  isReferenceText,
+  isReferenceUrl,
+  normalizeReference,
+  type DescriptionReference,
+} from "@/features/catalog/domain/description-reference";
 
 export const IMPORT_SCHEMA_ID = "krajozbior.curation/1";
 
@@ -45,6 +68,8 @@ export const ALLOWED_HOSTS = {
   imageFile: ["upload.wikimedia.org"],
   imagePage: ["commons.wikimedia.org"],
   license: ["creativecommons.org"],
+  // The licence of a data source (`batch.sources`), never of a photo.
+  sourceLicense: ["creativecommons.org", "opendatacommons.org"],
 } as const;
 
 export type ImportProfile = "full" | "public";
@@ -88,6 +113,29 @@ const sourceKey = z.string().regex(SOURCE_KEY_PATTERN);
 const importKey = z.string().regex(IMPORT_KEY_PATTERN);
 const isoDateTime = z.iso.datetime();
 
+// D-79: a source of the description, a text that may have an address.
+const referenceSchema = z.strictObject({
+  text: z.string().refine(isReferenceText, { message: "bad_value" }),
+  url: z.string().refine(isReferenceUrl, { message: "bad_url" }).optional(),
+  lang: z.enum(REFERENCE_LANGS).optional(),
+});
+
+const referencesSchema = z
+  .array(referenceSchema)
+  .max(MAX_DESCRIPTION_REFERENCES)
+  // Entries that are not acceptable are reported above; this one looks only at repetitions.
+  .refine(
+    (list) =>
+      !hasRepeatedReference(
+        list.flatMap((item) => {
+          const reference = normalizeReference(item);
+
+          return reference === null ? [] : [reference];
+        }),
+      ),
+    { message: "duplicate" },
+  );
+
 const batchSchema = z.strictObject({
   type: z.literal("batch"),
   schema: z.literal(IMPORT_SCHEMA_ID),
@@ -99,7 +147,7 @@ const batchSchema = z.strictObject({
         key: sourceKey,
         label: text(200),
         license: text(60),
-        license_url: httpsUrl(ALLOWED_HOSTS.license),
+        license_url: httpsUrl(ALLOWED_HOSTS.sourceLicense),
         url: httpsUrl().nullish(),
         data_date: z.iso.date().nullish(),
       }),
@@ -116,6 +164,11 @@ const collectionSchema = z.strictObject({
   title: z.string(),
   summary: z.string(),
   region: z.string(),
+  // Absent: the collection keeps what it has; `[]` clears; a list sets exactly that list. The
+  // count rule (at most 3) is the domain's `too_many`; the bound here only caps absurd input.
+  extra_regions: z.array(z.string()).max(16).optional(),
+  // Absent: the kind stays; the code itself is checked by `isCollectionKind` (`bad_value`).
+  kind: z.string().optional(),
   places: z.array(importKey).min(1).max(MAX_PLACES_IN_FILE_COLLECTION),
   publish: z.boolean().optional(),
   review: z.strictObject({ status: z.literal("approved") }),
@@ -174,6 +227,8 @@ function placeSchema(profile: ImportProfile) {
       text: z.string(),
       method: z.enum(["template", "curator"]),
       sources: z.array(sourceKey).max(20),
+      // Optional: no field means "not named" (`sources` above are keys of data sources).
+      references: referencesSchema.optional(),
     }),
     // The same condition as the `CHECK` of `place_sources.wikipedia_url`: an article address.
     wikipedia_pl: httpsUrl(ALLOWED_HOSTS.article)
@@ -184,7 +239,12 @@ function placeSchema(profile: ImportProfile) {
     access: z.strictObject({
       note: optionalText(PLACE_ACCESS_MAX_LENGTH),
       warning: optionalText(PLACE_ACCESS_MAX_LENGTH),
+      // E1-S11: optional; no field means `none`.
+      restriction: z.enum(ACCESS_RESTRICTIONS).optional(),
     }),
+    // E6 (D-E6-11 pkt 6): optional. No field: a new place gets `none`, an existing one keeps its
+    // mark; taking the mark off needs an explicit `none`. An unknown value rejects the file.
+    event_exclusion: z.enum(EVENT_EXCLUSIONS).optional(),
     attribution: z.array(sourceKey).max(20),
     retrieved_at: isoDateTime,
     review: full
@@ -193,9 +253,10 @@ function placeSchema(profile: ImportProfile) {
           flags: z.array(z.string().max(200)).max(MAX_FLAGS).optional(),
         })
       : z.strictObject(reviewShape),
+    // Zdjęcie z Commons jest też w profilu `public` (E4-2a, Q13 A).
+    image: imageSchema.nullish(),
     ...(full
       ? {
-          image: imageSchema.nullish(),
           source_refs: z
             .array(
               z.strictObject({
@@ -240,8 +301,25 @@ export type ImportCollection = Readonly<{
   title: string;
   summary: string;
   region: Region;
+  /** `null`: the file does not say (the collection keeps its extra regions); `[]` clears them. */
+  extraRegions: readonly Region[] | null;
+  /** `null`: the file does not say (the collection keeps its kind; a new one is a `theme`). */
+  kind: CollectionKind | null;
   placeKeys: readonly string[];
   publish: boolean;
+}>;
+
+/** Zdjęcie z Commons, jak je loader zapisuje (bez adresu pliku: adres buduje `photos:fetch`). */
+export type ImportImage = Readonly<{
+  commonsFile: string;
+  title: string;
+  pageUrl: string;
+  authorText: string;
+  authorUrl: string | null;
+  /** Szerokość oryginału w pikselach (wybór miniatury przy pobieraniu). */
+  sourceWidth: number;
+  license: NormalizedLicense;
+  retrievedAt: string;
 }>;
 
 export type ImportPlace = Readonly<{
@@ -254,10 +332,19 @@ export type ImportPlace = Readonly<{
   locality: string | null;
   descriptionMethod: "template" | "curator";
   descriptionSources: readonly string[];
+  /**
+   * The sources of the description (D-79). Absent: the file does not name them; an empty
+   * description always comes with an empty list, so the list cannot outlive its text.
+   */
+  references?: readonly DescriptionReference[];
   attribution: readonly string[];
   wikipediaUrl: string | null;
   retrievedAt: string;
   reviewStatus: "approved" | "approved_in_collection";
+  /** Zdjęcie z poprawną licencją; `null`, gdy brak bloku albo licencji nie da się przyjąć. */
+  image: ImportImage | null;
+  /** Blok `image` jest, ale licencja spoza listy (wynik `skipped_unknown_license`). */
+  imageSkipped: boolean;
 }>;
 
 export type ImportFileResult =
@@ -327,9 +414,11 @@ function zodCode(issue: z.core.$ZodIssue, root: unknown): string {
   }
 }
 
-// NUL, "<", DEL, C1 controls (U+0080–U+009F) and text direction characters
-// (U+202A–U+202E, U+2066–U+2069) never belong in a title or a text.
-const FORBIDDEN_CHARACTER = /[\u0000<\u007f-\u009f‪-‮⁦-⁩]/;
+// "<", control characters (Cc, but the tab and the line breaks of a text stay) and format
+// characters (Cf: direction marks, zero-width characters, the byte order mark) never belong in
+// a title or a text. Stricter than the other text fields (src/lib/text/forbidden-characters.ts):
+// a zero width joiner is refused even inside an emoji sequence, and a lone surrogate is not.
+const FORBIDDEN_CHARACTER = /[<\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\p{Cf}]/u;
 
 function hasForbiddenCharacter(value: unknown): boolean {
   if (typeof value === "string") {
@@ -354,6 +443,8 @@ const PLACE_FIELD_PATHS: Readonly<Record<PlaceField, string>> = {
   description: "description.text",
   address: "address",
   accessInfo: "access",
+  accessRestriction: "access.restriction",
+  eventExclusion: "event_exclusion",
   latitude: "location.lat",
   longitude: "location.lon",
   visitRadiusM: "location.visit_radius_m",
@@ -508,12 +599,40 @@ export function parseImportFile(
         return;
       }
 
+      let extraRegions: readonly Region[] | null = null;
+
+      if (parsed.data.extra_regions !== undefined) {
+        const extra = normalizeExtraRegions(checked.value.region, parsed.data.extra_regions);
+
+        if (!extra.ok) {
+          extra.errors.forEach(({ code, index }) =>
+            fail(
+              line,
+              index === null || code !== "bad_value" ? "extra_regions" : `extra_regions[${index}]`,
+              code,
+            ),
+          );
+
+          return;
+        }
+
+        extraRegions = extra.value;
+      }
+
+      if (parsed.data.kind !== undefined && !isCollectionKind(parsed.data.kind)) {
+        fail(line, "kind", "bad_value");
+
+        return;
+      }
+
       collections.push({
         line,
         importKey: parsed.data.import_key,
         title: checked.value.title,
         summary: checked.value.summary,
         region: checked.value.region,
+        extraRegions,
+        kind: parsed.data.kind ?? null,
         placeKeys: parsed.data.places,
         publish: parsed.data.publish ?? false,
       });
@@ -565,6 +684,8 @@ export function parseImportFile(
       description: record.description.text,
       address: record.address,
       accessInfo,
+      accessRestriction: record.access.restriction,
+      eventExclusion: record.event_exclusion,
       latitude: record.location.lat,
       longitude: record.location.lon,
       visitRadiusM: record.location.visit_radius_m,
@@ -656,6 +777,10 @@ export function parseImportFile(
   }
 
   for (const { line, record } of placeRecords) {
+    const image = record.image ?? null;
+    const licence =
+      image === null ? null : normalizeCommonsLicense(image.license_short, image.license_url);
+
     places.push({
       line,
       importKey: record.import_key,
@@ -667,10 +792,34 @@ export function parseImportFile(
       locality: record.admin.locality ?? null,
       descriptionMethod: record.description.method,
       descriptionSources: record.description.sources,
+      ...(record.description.references === undefined
+        ? {}
+        : {
+            references:
+              (inputs.get(record) as PlaceInput).description === ""
+                ? []
+                : record.description.references.map(
+                    (item) => normalizeReference(item) as DescriptionReference,
+                  ),
+          }),
       attribution: record.attribution,
       wikipediaUrl: record.wikipedia_pl ?? null,
       retrievedAt: record.retrieved_at,
       reviewStatus: record.review.status,
+      image:
+        image !== null && licence !== null && licence.ok
+          ? {
+              commonsFile: image.commons_file,
+              title: image.title,
+              pageUrl: image.page_url,
+              authorText: image.author_text,
+              authorUrl: image.author_url ?? null,
+              sourceWidth: image.width,
+              license: licence.license,
+              retrievedAt: image.retrieved_at,
+            }
+          : null,
+      imageSkipped: image !== null && licence !== null && !licence.ok,
     });
   }
 

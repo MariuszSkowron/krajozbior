@@ -12,13 +12,15 @@ import { SIGN_IN_CODE_VALIDITY_MINUTES } from "@/lib/email/sign-in-code-email";
 
 import { isRole, type Actor } from "../domain/actor";
 import type {
+  ActorSession,
   CodeCredentials,
   Credentials,
   IdentityProvider,
   SignInResult,
 } from "../domain/identity-provider";
-import { SESSION_LIMIT_MS } from "../domain/session-policy";
-import { createDatabaseHooks, createSendSignInCode } from "./auth-hooks";
+import { limitSessionExpiry, SESSION_LIMIT_MS } from "../domain/session-policy";
+import { createDatabaseHooks, createSendSignInCode, signInCodeDelivery } from "./auth-hooks";
+import { authLogger } from "./auth-logger";
 import { deleteAccountRows } from "./delete-account-rows";
 
 // The longest session any role may have; the database hooks cut it per role.
@@ -35,7 +37,7 @@ const snake = (...names: string[]) =>
 // able to skip row policies never serves a request.
 export function verifiedPool(pool: Pool): () => Promise<Pool> {
   return async () => {
-    await assertSafeDatabaseRole(async (sql) => (await pool.query(sql)).rows[0]);
+    await assertSafeDatabaseRole(async (sql) => (await pool.query(sql)).rows[0], "krajozbior_auth");
     return pool;
   };
 }
@@ -55,6 +57,8 @@ function createAuth(pool: Pool, secret: string, baseURL?: string) {
     secret,
     baseURL,
     telemetry: { enabled: false },
+    // The library logs whole error objects; ours prints only class and SQLSTATE (D-E11-5).
+    logger: authLogger,
     database: {
       dialect: new PostgresDialect({ pool: verifiedPool(pool) }),
       type: "postgres",
@@ -196,6 +200,35 @@ function toActor(user: { id: string; role?: unknown } | null | undefined): Actor
   return { id: user.id, role: user.role };
 }
 
+type SessionResult = {
+  user: { id: string; role?: unknown };
+  session: { createdAt?: unknown; expiresAt?: unknown };
+};
+
+const asDate = (value: unknown): Date | null => {
+  const date = value instanceof Date || typeof value === "string" ? new Date(value) : null;
+
+  return date !== null && !Number.isNaN(date.getTime()) ? date : null;
+};
+
+// A session that lives longer than the current role allows counts as no
+// session: the role is read on every request, so a session created under one
+// role must not outlive the limit of another (the same limit the hooks apply
+// at creation).
+function toSessionActor(result: SessionResult | null | undefined): Actor | null {
+  const actor = toActor(result?.user);
+  const createdAt = asDate(result?.session?.createdAt);
+  const expiresAt = asDate(result?.session?.expiresAt);
+
+  if (actor === null || createdAt === null || expiresAt === null) {
+    return null;
+  }
+
+  const allowed = limitSessionExpiry(actor.role, createdAt, expiresAt);
+
+  return allowed !== null && allowed.getTime() >= expiresAt.getTime() ? actor : null;
+}
+
 // 4xx means rejected credentials; anything else is a provider failure and must
 // surface as an error rather than as "wrong password".
 async function toSignInResult(response: Response): Promise<SignInResult | null> {
@@ -217,13 +250,38 @@ async function toSignInResult(response: Response): Promise<SignInResult | null> 
   return { actor, setCookies: response.headers.getSetCookie() };
 }
 
+// Whether an account with the address exists. Read before a code sign-in only to tell, after
+// the code was accepted, whether that sign-in created the account; the answer is never used
+// before the code is verified and the read runs for every attempt alike.
+async function accountExistsForAddress(email: string): Promise<boolean> {
+  const { rows } = await (
+    await getAuthPool()
+  ).query(`select 1 from auth.users where lower(email) = lower($1) limit 1`, [email]);
+
+  return rows.length > 0;
+}
+
 export class BetterAuthIdentityProvider implements IdentityProvider {
-  constructor(private readonly auth: () => Auth = getAuth) {}
+  constructor(
+    private readonly auth: () => Auth = getAuth,
+    private readonly accountExists: (email: string) => Promise<boolean> = accountExistsForAddress,
+  ) {}
 
   async getActor(headers: Headers): Promise<Actor | null> {
     const session = await this.auth().api.getSession({ headers });
 
-    return toActor(session?.user);
+    return toSessionActor(session);
+  }
+
+  async getActorWithSession(headers: Headers): Promise<ActorSession | null> {
+    const session = await this.auth().api.getSession({ headers });
+    const actor = toSessionActor(session);
+
+    if (session === null || actor === null) {
+      return null;
+    }
+
+    return { actor, sessionToken: session.session.token };
   }
 
   async signIn(credentials: Credentials, headers: Headers): Promise<SignInResult | null> {
@@ -236,27 +294,50 @@ export class BetterAuthIdentityProvider implements IdentityProvider {
     return toSignInResult(response);
   }
 
-  async requestSignInCode(email: string, headers: Headers): Promise<void> {
-    await this.auth().api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers });
+  async requestSignInCode(
+    email: string,
+    headers: Headers,
+    options: { deliver?: boolean } = {},
+  ): Promise<void> {
+    // The flag reaches the sendVerificationOTP callback through async local storage.
+    await signInCodeDelivery.run({ deliver: options.deliver ?? true }, () =>
+      this.auth().api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers }),
+    );
   }
 
   async signInWithCode(
     credentials: CodeCredentials,
     headers: Headers,
   ): Promise<SignInResult | null> {
+    // A failed lookup counts as "existed": nothing is explained rather than something false.
+    const existed = await this.accountExists(credentials.email).catch(() => true);
     const response = await this.auth().api.signInEmailOTP({
       body: { email: credentials.email, otp: credentials.code },
       headers,
       asResponse: true,
     });
 
-    return toSignInResult(response);
+    const result = await toSignInResult(response);
+
+    return result === null ? null : { ...result, accountCreated: !existed };
   }
 
   async getSessionCreatedAt(headers: Headers): Promise<Date | null> {
     const session = await this.auth().api.getSession({ headers });
 
     return session ? new Date(session.session.createdAt) : null;
+  }
+
+  async getSessionEmail(headers: Headers): Promise<string | null> {
+    const session = await this.auth().api.getSession({ headers });
+
+    return session?.user.email ?? null;
+  }
+
+  async getAccountCreatedAt(headers: Headers): Promise<Date | null> {
+    const session = await this.auth().api.getSession({ headers });
+
+    return session ? new Date(session.user.createdAt) : null;
   }
 
   async deleteAccount(accountId: string): Promise<boolean> {

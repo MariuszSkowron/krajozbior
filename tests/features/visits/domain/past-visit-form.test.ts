@@ -7,8 +7,10 @@ import {
   pickedCountMessage,
   pastVisitFailureMessage,
   pastVisitRemovalFailureMessage,
+  pastVisitPlaceSavedMessage,
   pastVisitSavedMessage,
   toPastVisitDateBody,
+  visitedBadgeText,
 } from "@/features/visits/domain/past-visit-form";
 
 describe("toPastVisitDateBody", () => {
@@ -62,7 +64,7 @@ describe("toPastVisitDateBody", () => {
 describe("messages", () => {
   it("names the failure by status, for one place and for many", () => {
     expect(pastVisitFailureMessage(400, false)).toContain("Sprawdź datę");
-    expect(pastVisitFailureMessage(401, true)).toContain("Sesja wygasła");
+    expect(pastVisitFailureMessage(401, true)).toContain("Zaloguj się, żeby");
     expect(pastVisitFailureMessage(404, false)).toBe("To miejsce nie jest już dostępne.");
     expect(pastVisitFailureMessage(404, true)).toContain("Któreś z zaznaczonych miejsc");
     expect(pastVisitFailureMessage(429, false)).toContain("Za dużo prób");
@@ -70,13 +72,15 @@ describe("messages", () => {
   });
 
   it("names the failure of a removal", () => {
-    expect(pastVisitRemovalFailureMessage(401)).toContain("Sesja wygasła");
+    expect(pastVisitRemovalFailureMessage(401)).toContain("żeby usunąć wizytę");
     expect(pastVisitRemovalFailureMessage(429)).toContain("Za dużo prób");
     expect(pastVisitRemovalFailureMessage(500)).toContain("Nie udało się usunąć");
   });
 
   it("counts what was saved and what was skipped, with Polish plurals", () => {
     expect(pastVisitSavedMessage(1, 0)).toBe("Zapisano 1 wizytę z przeszłości.");
+    expect(pastVisitPlaceSavedMessage(1, 0)).toBe("Dawna wizyta jest w Twoim albumie.");
+    expect(pastVisitPlaceSavedMessage(0, 1)).toBe("To miejsce jest już w Twoim albumie.");
     expect(pastVisitSavedMessage(2, 0)).toBe("Zapisano 2 wizyty z przeszłości.");
     expect(pastVisitSavedMessage(5, 0)).toBe("Zapisano 5 wizyt z przeszłości.");
     expect(pastVisitSavedMessage(12, 0)).toBe("Zapisano 12 wizyt z przeszłości.");
@@ -89,21 +93,34 @@ describe("messages", () => {
   });
 
   it("says when nothing was added because the places already had a visit", () => {
-    expect(pastVisitSavedMessage(0, 1)).toContain("w tym miejscu");
-    expect(pastVisitSavedMessage(0, 2)).toContain("w tych miejscach");
+    expect(pastVisitSavedMessage(0, 1)).toBe("To miejsce jest już w Twoim albumie.");
+    expect(pastVisitSavedMessage(0, 2)).toBe("Te miejsca są już w Twoim albumie.");
   });
 
   it("writes the badge of the place page", () => {
     expect(pastVisitBadgeText("marzec 2019")).toBe("Z przeszłości · marzec 2019");
+    expect(pastVisitBadgeText("2019")).toBe("Z przeszłości · 2019");
+  });
+
+  it("writes the badge of a visit on site with the day in Poland", () => {
+    expect(visitedBadgeText(new Date("2026-11-28T12:00:00Z"))).toBe(
+      "Odwiedzone · 28\u00a0listopada 2026",
+    );
+    // 23:30 UTC on 30 November is already 1 December in Poland.
+    expect(visitedBadgeText(new Date("2026-11-30T23:30:00Z"))).toBe(
+      "Odwiedzone · 1\u00a0grudnia 2026",
+    );
+  });
+
+  it("never breaks a line between the day and the month of a badge", () => {
+    expect(pastVisitBadgeText("12 marca 2019")).toBe("Z przeszłości · 12\u00a0marca 2019");
   });
 
   it("announces the number of chosen places and explains the limit once it is reached", () => {
     expect(pickedCountMessage(0, 100)).toBe("Wybrane: 0.");
     expect(pickedCountMessage(2, 100)).toBe("Wybrane: 2.");
     expect(pickedCountMessage(99, 100)).toBe("Wybrane: 99.");
-    expect(pickedCountMessage(100, 100)).toBe(
-      "Wybrane: 100. Zaznaczono 100 miejsc — to najwięcej naraz.",
-    );
+    expect(pickedCountMessage(100, 100)).toBe("Wybrane: 100. To najwięcej naraz.");
   });
 });
 

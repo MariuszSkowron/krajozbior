@@ -43,9 +43,11 @@ Zostajemy przy gramatyce repozytorium; nazwy z PDF design systemu mapujemy 1:1. 
 | `--track` | `color.progress.track` | tor paska postępu |
 | `--text` / `--strong` / `--muted` / `--muted-2` / `--faint` | `color.text.primary` / `.strong` / `.secondary` / `.label` / `.meta` | tekst; `.meta` także obrys pól i tekst zastępczy (D-22, Q3) |
 | `--accent` / `--accent-text` / `--on-accent` | `color.brand.accent` / `color.text.accent` / `color.text.on-accent` | przyciski i wypełnienia / linki i fokus / tekst na akcencie |
+| (bez skrótu) | `color.logo.ink` | znak i napis logo (jasny `#0b0d12`, nocny `#eceef4`); boczne baszty to `color.text.meta`, drogi `color.brand.accent` (komponent `Logo`) |
 | `--ok` `--warn` `--bad` `--info` (+`-bg`) | `color.feedback.success` / `.warning` / `.danger` / `.info` (+`.bg`) | stany |
 | `--glass` | `color.surface.glass` | półprzezroczyste tło dolnego paska nawigacji (E3-2a) |
 | `--img-a` / `--img-b` | `color.image.placeholder` / `.placeholder-alt` | okładka kolekcji bez zdjęcia: gradient (E3-2a) |
+| `--scrim` / `#fff` | `color.image.scrim` / `color.text.on-image` | przyciemnienie pod tekstem na zdjęciu (gradient w `color-mix`) i tekst na takim zdjęciu; ta sama wartość w obu motywach (D-57, DT-2) |
 
 Tokeny, które pierwszy używa kolejny PR (zasada 5), powstają dopiero w nim: `radius.xl`, `space.2xl`, `space.3xl`, odstępy kart. PR E3-2b dodał `font.size.5xl`, `font.tracking.display`, `motion.duration.medium`, `motion.duration.enter`, `size.row.min`, `size.icon.badge` i `border.width.state`. PR E3-2a dodał `color.surface.glass`, `color.image.placeholder(-alt)`, `shadow.card-hover`, `shadow.accent-glow`, `font.size.2xs` i `font.weight.medium`.
 
@@ -53,7 +55,7 @@ Wysokość dolnego paska nawigacji (`--shell-bottom-bar-height`) to zmienna ukł
 
 ## Tokeny
 
-Pełna lista: `src/design-system/tokens/tokens.ts` (73 tokeny po E3-2b; limit 90). Kolor i cienie zależą od motywu; odstępy, promienie, rozmiary, krój, fokus i ruch są wspólne. Krój: `font.family.{base,display,mono}` (Geist, Instrument Serif, Geist Mono z `src/design-system/fonts/`, z zapasem systemowym), wagi 400 i 600 (Instrument Serif ma tylko 400).
+Pełna lista: `src/design-system/tokens/tokens.ts` (limit 90 tokenów pilnuje test `tests/design-system/tokens.test.ts`). E6-4a (D-52) dodało dwanaście barw `color.legendary.<kategoria>.start` i `.end` (kategorie: `culture-night`, `heritage`, `national-holiday`, `nature-sky`, `trail-community`, `krajozbior`; opalizacja ramki i połysku karty legendarnej, w obu blokach motywu, środek gradientu liczy `color-mix(in oklch, start, end)` w module komponentu) oraz `motion.duration.reveal` (1200 ms, `0ms` przy `prefers-reduced-motion`). Tekst i symbol karty nigdy nie stoją na barwach `color.legendary.*`; mają stały kolor z tokenów tekstu. Kolor i cienie zależą od motywu; odstępy, promienie, rozmiary, krój, fokus i ruch są wspólne. Krój: `font.family.{base,display,mono}` (Geist, Instrument Serif, Geist Mono z `src/design-system/fonts/`, z zapasem systemowym), wagi 400 i 600 (Instrument Serif ma tylko 400).
 
 ## Implementacja
 
@@ -71,7 +73,7 @@ Pełna lista: `src/design-system/tokens/tokens.ts` (73 tokeny po E3-2b; limit 90
 
 ## Dostępność i kontrast
 
-Kontrast tekstu spełnia WCAG 2.2 AA (4,5:1 dla tekstu zwykłego, 3:1 dla dużego i elementów nietekstowych); tekst główny celuje wyżej (7:1). Test `tests/design-system/tokens.test.ts` czyta `tokens.css` i sprawdza w obu motywach kontrast par dozwolonych (tekst 4,5:1, elementy nietekstowe 3:1, odznaki stanu z nałożonym tłem), prawdziwość listy par niedozwolonych (reguła tła, `accessibility.md`), jednakowe nazwy w obu motywach, porządek skal, zgodność listy `tokens.ts` z `tokens.css`, limit tokenów, wyzerowanie ruchu przy `prefers-reduced-motion` i brak literałów koloru w `src/` poza `tokens.css` (wyjątki: stała `themeColor` w `src/app/shell/theme.ts` i pierścienie `color-mix(in srgb, var(--…) N%, transparent)`). Pomiar kontrastu nie dowodzi czytelności w słońcu.
+Kontrast tekstu spełnia WCAG 2.2 AA (4,5:1 dla tekstu zwykłego, 3:1 dla dużego i elementów nietekstowych); tekst główny celuje wyżej (7:1). Test `tests/design-system/tokens.test.ts` czyta `tokens.css` i sprawdza w obu motywach kontrast par dozwolonych (tekst 4,5:1, elementy nietekstowe 3:1, odznaki stanu z nałożonym tłem), prawdziwość listy par niedozwolonych (reguła tła, `accessibility.md`), jednakowe nazwy w obu motywach, porządek skal, zgodność listy `tokens.ts` z `tokens.css`, limit tokenów, wyzerowanie ruchu przy `prefers-reduced-motion` i brak literałów koloru w `src/` poza `tokens.css` (wyjątki: stała `themeColor` w `src/app/shell/theme.ts`, pierścienie `color-mix(in srgb, var(--…) N%, transparent)` i środek gradientu karty legendarnej `color-mix(in oklch, var(--color-legendary-<k>-start), var(--color-legendary-<k>-end))` tej samej kategorii). Pomiar kontrastu nie dowodzi czytelności w słońcu.
 
 ## Zmiana wyglądu projektu
 

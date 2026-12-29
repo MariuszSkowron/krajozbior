@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   decideCollection,
+  decideExtraRegions,
+  decideKind,
   decidePlace,
+  descriptionDiffers,
   diffComposition,
+  referencesAfterUpdate,
   sameIds,
   type ImportKeyState,
   type StoredCollection,
@@ -16,6 +20,7 @@ const wantedPlace: PlaceInput = {
   description: "Opis",
   address: "Adres",
   accessInfo: "Dostęp",
+  accessRestriction: "none",
   latitude: 54.1,
   longitude: 18.2,
   visitRadiusM: 200,
@@ -24,6 +29,87 @@ const placeKey: ImportKeyState = { entityId: "p1", importedVersion: 2, importedP
 const storedPlace = (over: Partial<PlaceInput> = {}, version = 2): StoredPlace => ({
   version,
   content: { ...wantedPlace, ...over },
+  references: [],
+});
+
+const source = { text: "Strona gminy", url: "https://example.org/a" };
+const withSources = (...references: (typeof source)[]): StoredPlace => ({
+  ...storedPlace(),
+  references,
+});
+
+describe("sources of the description (D-79)", () => {
+  it("leaves the stored list alone when the file does not name it and the text is the same", () => {
+    expect(decidePlace(placeKey, withSources(source), wantedPlace)).toBe("noop");
+    expect(referencesAfterUpdate(withSources(source), wantedPlace, undefined)).toBeUndefined();
+  });
+
+  it("updates a place whose list in the file differs, compared by fields", () => {
+    const reordered = { url: source.url, text: source.text };
+
+    expect(decidePlace(placeKey, withSources(source), wantedPlace, [reordered])).toBe("noop");
+    expect(decidePlace(placeKey, withSources(), wantedPlace, [source])).toBe("update");
+    expect(decidePlace(placeKey, withSources(source), wantedPlace, [])).toBe("update");
+    expect(referencesAfterUpdate(withSources(), wantedPlace, [source])).toEqual([source]);
+  });
+
+  it("clears the list of another description when the file has none", () => {
+    const other = { ...wantedPlace, description: "Nowy opis" };
+
+    expect(decidePlace(placeKey, withSources(source), other)).toBe("update");
+    expect(referencesAfterUpdate(withSources(source), other, undefined)).toEqual([]);
+  });
+
+  it("says which places edited by hand differ in the description or the sources", () => {
+    const other = { ...wantedPlace, description: "Nowy opis" };
+
+    expect(descriptionDiffers(withSources(source), other, undefined)).toBe(true);
+    expect(descriptionDiffers(withSources(), wantedPlace, [source])).toBe(true);
+    expect(descriptionDiffers(withSources(source), wantedPlace, [source])).toBe(false);
+    expect(descriptionDiffers(withSources(source), wantedPlace, undefined)).toBe(false);
+  });
+});
+
+describe("decideExtraRegions", () => {
+  it("leaves a deleted collection alone", () => {
+    expect(decideExtraRegions(null, ["opolskie"])).toBe("kept_manual_delete");
+    expect(decideExtraRegions(null, null)).toBe("kept_manual_delete");
+  });
+
+  it("changes nothing when the file does not name the field", () => {
+    expect(decideExtraRegions(["opolskie"], null)).toBe("not_in_file");
+  });
+
+  it("compares the lists as sets", () => {
+    expect(decideExtraRegions(["slaskie", "opolskie"], ["opolskie", "slaskie"])).toBe("noop");
+    expect(decideExtraRegions([], [])).toBe("noop");
+  });
+
+  it("sets, adds, removes and clears", () => {
+    expect(decideExtraRegions([], ["opolskie"])).toBe("set");
+    expect(decideExtraRegions(["opolskie"], ["opolskie", "slaskie"])).toBe("set");
+    expect(decideExtraRegions(["opolskie", "slaskie"], ["opolskie"])).toBe("set");
+    expect(decideExtraRegions(["opolskie"], [])).toBe("set");
+    expect(decideExtraRegions(["opolskie"], ["slaskie"])).toBe("set");
+  });
+});
+
+describe("decideKind", () => {
+  it("leaves a deleted collection alone", () => {
+    expect(decideKind(null, "land")).toBe("kept_manual_delete");
+    expect(decideKind(null, null)).toBe("kept_manual_delete");
+  });
+
+  it("changes nothing when the file does not name the field", () => {
+    expect(decideKind("theme", null)).toBe("not_in_file");
+  });
+
+  it("is a no-op for the same kind and sets a different one", () => {
+    expect(decideKind("land", "land")).toBe("noop");
+    expect(decideKind("theme", "theme")).toBe("noop");
+    expect(decideKind("theme", "land")).toBe("set");
+    expect(decideKind("land", "theme")).toBe("set");
+  });
 });
 
 describe("decidePlace", () => {
@@ -33,6 +119,22 @@ describe("decidePlace", () => {
 
   it("keeps a place the owner deleted", () => {
     expect(decidePlace(placeKey, null, wantedPlace)).toBe("kept_manual_delete");
+  });
+
+  it("does not take a temporary closure of the stored place into the comparison", () => {
+    // The closure is day-to-day handling, not content of the file: loading the file again
+    // neither overwrites nor clears it, and a place that differs only by it stays unchanged.
+    const closed = {
+      version: 2,
+      content: {
+        ...wantedPlace,
+        unavailableUntil: "2027-01-15",
+        unavailableReason: "works",
+        unavailableMessage: "Trwa remont dachu wieży.",
+      },
+    } as unknown as StoredPlace;
+
+    expect(decidePlace(placeKey, closed, wantedPlace)).toBe("noop");
   });
 
   it("keeps a place whose version moved", () => {
@@ -48,11 +150,45 @@ describe("decidePlace", () => {
     { description: "Inny" },
     { address: "Inny" },
     { accessInfo: "Inny" },
+    { accessRestriction: "ruin" as const },
     { latitude: 54.2 },
     { longitude: 18.3 },
     { visitRadiusM: 300 },
   ])("updates when a field differs (%o)", (over) => {
     expect(decidePlace(placeKey, storedPlace(over), wantedPlace)).toBe("update");
+  });
+
+  // D-E6-11 pkt 6: a file without the mark never changes it; an explicit value does.
+  describe("the mark of a place for events", () => {
+    it("leaves a marked place alone when the file does not name the mark", () => {
+      expect(decidePlace(placeKey, storedPlace({ eventExclusion: "memorial" }), wantedPlace)).toBe(
+        "noop",
+      );
+    });
+
+    it("sees no change when the named mark is the stored one", () => {
+      expect(
+        decidePlace(placeKey, storedPlace({ eventExclusion: "memorial" }), {
+          ...wantedPlace,
+          eventExclusion: "memorial",
+        }),
+      ).toBe("noop");
+    });
+
+    it("updates when the file names another mark, `none` included", () => {
+      expect(
+        decidePlace(placeKey, storedPlace({ eventExclusion: "memorial" }), {
+          ...wantedPlace,
+          eventExclusion: "none",
+        }),
+      ).toBe("update");
+      expect(
+        decidePlace(placeKey, storedPlace({ eventExclusion: "none" }), {
+          ...wantedPlace,
+          eventExclusion: "military",
+        }),
+      ).toBe("update");
+    });
   });
 });
 

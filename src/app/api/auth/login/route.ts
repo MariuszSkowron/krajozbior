@@ -1,8 +1,10 @@
+import { after } from "next/server";
 import { z } from "zod";
 
 import { isSameOrigin } from "@/features/identity/domain/origin";
 import { requestedReturnTo } from "@/features/identity/domain/return-to";
 import { getIdentityProvider, getSignInThrottle } from "@/features/identity/infrastructure";
+import { loginEmailClearCookieHeader } from "@/app/login/login-email-cookie";
 import { logFailure } from "@/lib/log-failure";
 
 import {
@@ -15,6 +17,7 @@ import {
   reserveAttempt,
   signedIn,
 } from "../auth-request";
+import { notifyStaffSignIn } from "../staff-sign-in-notice";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +71,30 @@ export async function POST(request: Request) {
     // only after success, so a failed attempt keeps the current user signed in.
     await provider.signOut(request.headers);
 
-    return signedIn(request, result, returnTo, await accountThemeCookies(result.actor));
+    // The address kept for the code sign-in (login-email-cookie.ts) must not outlive this one.
+    const response = await signedIn(request, result, returnTo, [
+      ...(await accountThemeCookies(result.actor)),
+      loginEmailClearCookieHeader(),
+    ]);
+
+    // Every administrator sign-in is logged (event and role only: never the address, the IP or
+    // the account id) and e-mailed to that account's own address, after the response, so a mail
+    // failure never touches the sign-in.
+    if (result.actor.role === "admin") {
+      console.warn(JSON.stringify({ event: "auth.staff_sign_in", role: result.actor.role }));
+      const address = parsed.data.email;
+      try {
+        after(() => notifyStaffSignIn(address));
+      } catch {
+        // `after` throws outside a request scope; planning the mail must never turn a
+        // successful sign-in into a 503.
+        console.warn(
+          JSON.stringify({ event: "auth.staff_sign_in_notice_failed", reason: "not_scheduled" }),
+        );
+      }
+    }
+
+    return response;
   } catch (error) {
     logFailure("Sign-in", error);
     // Provider or database failure: no session cookie is sent. A session created

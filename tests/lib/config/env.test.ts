@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  isEventsAnnounceEnabled,
+  isPlaceReportsEnabled,
+  isReportDigestEnabled,
+  parseReportDigestEnv,
   mediaRootWarning,
   parseAuthEnv,
   parseMediaEnv,
   parseMigrationEnv,
   parseOpsEnv,
+  parsePlaceReportsEnv,
   parseServerEnv,
   ServerConfigError,
 } from "@/lib/config/env";
@@ -49,6 +54,20 @@ describe("parseAuthEnv", () => {
     expect(parseAuthEnv(base).OTP_GLOBAL_DAILY_LIMIT).toBeUndefined();
     for (const value of ["0", "-1", "1.5", "abc", "99999999"]) {
       expect(() => parseAuthEnv({ ...base, OTP_GLOBAL_DAILY_LIMIT: value })).toThrow(
+        ServerConfigError,
+      );
+    }
+  });
+
+  it("reads the daily share of sign-in codes for new addresses as a positive whole number", () => {
+    const base = { DATABASE_AUTH_URL, BETTER_AUTH_SECRET: secret };
+
+    expect(
+      parseAuthEnv({ ...base, OTP_NEW_ACCOUNT_DAILY_LIMIT: "80" }).OTP_NEW_ACCOUNT_DAILY_LIMIT,
+    ).toBe(80);
+    expect(parseAuthEnv(base).OTP_NEW_ACCOUNT_DAILY_LIMIT).toBeUndefined();
+    for (const value of ["0", "-1", "1.5", "abc", "99999999"]) {
+      expect(() => parseAuthEnv({ ...base, OTP_NEW_ACCOUNT_DAILY_LIMIT: value })).toThrow(
         ServerConfigError,
       );
     }
@@ -246,6 +265,86 @@ describe("MEDIA_ROOT (E4 5.11.1)", () => {
     const warning = mediaRootWarning({ MEDIA_ROOT: "media" }, () => "ok");
 
     expect(warning).toContain("not an absolute path");
+  });
+});
+
+describe("the switch of announcing events (EVENTS_ANNOUNCE_ENABLED)", () => {
+  it("is off unless the value is exactly true", () => {
+    expect(isEventsAnnounceEnabled({})).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "false" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "1" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "TRUE" })).toBe(false);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: "true" })).toBe(true);
+    expect(isEventsAnnounceEnabled({ EVENTS_ANNOUNCE_ENABLED: " true " })).toBe(true);
+  });
+});
+
+describe("the daily e-mail about new reports (reports:digest)", () => {
+  it("is off unless the value is exactly true", () => {
+    expect(isReportDigestEnabled({})).toBe(false);
+    expect(isReportDigestEnabled({ FEATURE_REPORT_DIGEST: "" })).toBe(false);
+    expect(isReportDigestEnabled({ FEATURE_REPORT_DIGEST: "false" })).toBe(false);
+    expect(isReportDigestEnabled({ FEATURE_REPORT_DIGEST: "TRUE" })).toBe(false);
+    expect(isReportDigestEnabled({ FEATURE_REPORT_DIGEST: "true" })).toBe(true);
+    expect(isReportDigestEnabled({ FEATURE_REPORT_DIGEST: " true " })).toBe(true);
+  });
+
+  it("reads the connection of the sign-in role and the site address, and nothing else", () => {
+    const source = {
+      DATABASE_AUTH_URL: "postgres://auth:x@db:5432/krajozbior",
+      BETTER_AUTH_URL: "https://krajozbior.example.com",
+      BETTER_AUTH_SECRET: "must-not-be-needed-or-returned-0123456789",
+    };
+
+    expect(parseReportDigestEnv(source)).toEqual({
+      DATABASE_AUTH_URL: source.DATABASE_AUTH_URL,
+      BETTER_AUTH_URL: source.BETTER_AUTH_URL,
+    });
+  });
+
+  it("names the wrong variables, never their values", () => {
+    const error = getError(() =>
+      parseReportDigestEnv({ DATABASE_AUTH_URL: "not a url secret", BETTER_AUTH_URL: "ftp://x" }),
+    );
+
+    expect(error.message).toBe("Invalid server configuration: DATABASE_AUTH_URL, BETTER_AUTH_URL");
+    expect(error.message).not.toContain("secret");
+  });
+});
+
+describe("the switch of reports of a problem with a place", () => {
+  it("is off unless the value is exactly true", () => {
+    expect(isPlaceReportsEnabled({})).toBe(false);
+    expect(isPlaceReportsEnabled({ FEATURE_PLACE_REPORTS: "" })).toBe(false);
+    expect(isPlaceReportsEnabled({ FEATURE_PLACE_REPORTS: "  " })).toBe(false);
+    expect(isPlaceReportsEnabled({ FEATURE_PLACE_REPORTS: "false" })).toBe(false);
+    expect(isPlaceReportsEnabled({ FEATURE_PLACE_REPORTS: "true" })).toBe(true);
+    expect(isPlaceReportsEnabled({ FEATURE_PLACE_REPORTS: " true " })).toBe(true);
+  });
+
+  it("counts a wrong value as off instead of failing, so a typo never collects data", () => {
+    expect(isPlaceReportsEnabled({ FEATURE_PLACE_REPORTS: "TRUE" })).toBe(false);
+    expect(isPlaceReportsEnabled({ FEATURE_PLACE_REPORTS: "1" })).toBe(false);
+    expect(isPlaceReportsEnabled({ FEATURE_PLACE_REPORTS: "yes" })).toBe(false);
+  });
+
+  it("is read on its own: a missing value never touches the rest of the configuration", () => {
+    expect(parsePlaceReportsEnv({})).toEqual({});
+    expect(parsePlaceReportsEnv({ FEATURE_PLACE_REPORTS: "true" })).toEqual({
+      FEATURE_PLACE_REPORTS: "true",
+    });
+    expect(getError(() => parsePlaceReportsEnv({ FEATURE_PLACE_REPORTS: "1" })).message).toBe(
+      "Invalid server configuration: FEATURE_PLACE_REPORTS",
+    );
+  });
+
+  it("reads the process environment by default", () => {
+    vi.stubEnv("FEATURE_PLACE_REPORTS", "true");
+    expect(isPlaceReportsEnabled()).toBe(true);
+    vi.stubEnv("FEATURE_PLACE_REPORTS", "false");
+    expect(isPlaceReportsEnabled()).toBe(false);
+    vi.unstubAllEnvs();
   });
 });
 

@@ -3,6 +3,7 @@ import axe from "axe-core";
 import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
+import { jsonLdBlocks } from "../tests/support/e2e-json-ld";
 
 // E1, PR4: public pages of a collection and a place, seen as a guest. Needs a
 // migrated, seeded database (demo accounts and the demo collection) like the
@@ -32,14 +33,16 @@ async function expectNoAccessibilityViolations(page: Page) {
 }
 
 async function signInAsCurator(page: Page) {
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
+
+  await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
 
   await form.getByLabel("E-mail").fill("curator-a@demo.krajozbior.local");
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
-  await expect(page).toHaveURL(/\/my$/);
+  await expect(page).toHaveURL(/\/curator$/);
 }
 
 async function created(response: APIResponse): Promise<Record<string, string | number>> {
@@ -104,6 +107,27 @@ test.describe("public catalog pages", () => {
 
     await expect(places).toHaveCount(3);
     await expect(places.first()).toContainText("Most Tczewski");
+
+    // SEO PR-C: one block of structured data, with the places under their canonical addresses.
+    const [collectionLd, ...otherCollectionBlocks] = await jsonLdBlocks(page);
+
+    expect(otherCollectionBlocks).toHaveLength(0);
+    expect(collectionLd).toMatchObject({
+      "@type": "CollectionPage",
+      name: DEMO_TITLE,
+      mainEntity: { "@type": "ItemList", numberOfItems: 3 },
+    });
+    // The list holds exactly the places of the page, in its order.
+    const pageHrefs = await places.evaluateAll((links) =>
+      links.map((link) => new URL((link as HTMLAnchorElement).href).pathname),
+    );
+
+    expect(pageHrefs).toHaveLength(3);
+    expect(
+      (
+        collectionLd as { mainEntity: { itemListElement: { url: string }[] } }
+      ).mainEntity.itemListElement.map((item) => new URL(item.url).pathname),
+    ).toEqual(pageHrefs);
     await expectNoAccessibilityViolations(page);
 
     // On a desktop screen a click on the card opens the panel (E12-4; e2e/collection-album.spec.ts),
@@ -112,11 +136,28 @@ test.describe("public catalog pages", () => {
     const placeResponse = await page.goto((await places.first().getAttribute("href")) ?? "");
 
     expect(placeResponse?.headers()["cache-control"]).toBe("private, no-store");
-    await expect(page).toHaveURL(/\/places\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(new RegExp(`/places/[0-9a-f-]{36}\\?kolekcja=${DEMO_SLUG}$`));
     await expect(page.getByRole("heading", { level: 1, name: "Most Tczewski" })).toBeVisible();
-    await expect(page.getByRole("link", { name: DEMO_TITLE })).toHaveAttribute(
+
+    const placeBlocks = await jsonLdBlocks(page);
+
+    expect(placeBlocks).toHaveLength(1);
+    expect(placeBlocks[0]).toMatchObject({
+      "@type": "Place",
+      name: "Most Tczewski",
+      geo: { "@type": "GeoCoordinates" },
+    });
+    // The place page also has a card of the collection; the plain link is the one with exactly the title.
+    await expect(page.getByRole("link", { name: DEMO_TITLE, exact: true })).toHaveAttribute(
       "href",
       `/collections/${DEMO_SLUG}`,
+    );
+    // E5-0: odnośnik „Zgłoś naruszenie” pod treścią miejsca wskazuje adres tej strony.
+    const report = page.getByRole("main").getByRole("link", { name: "Zgłoś naruszenie" });
+
+    await expect(report).toHaveAttribute("href", /^mailto:/);
+    expect(decodeURIComponent((await report.getAttribute("href")) ?? "")).toContain(
+      new URL(page.url()).pathname,
     );
     await expectNoAccessibilityViolations(page);
   });
@@ -174,6 +215,8 @@ test.describe("public catalog pages", () => {
       expect(response?.status(), path).toBe(404);
       expect(response?.headers()["cache-control"], path).toBe("private, no-store");
       expect(await who.getByRole("main").innerText(), path).toBe(referenceBody);
+      // SEO PR-C: a page that is not public carries no structured data.
+      expect(await jsonLdBlocks(who), path).toHaveLength(0);
     }
 
     // A draft: not found for the guest, and also for its own signed-in curator.

@@ -37,12 +37,13 @@ export function HomeIcon(props: IconProps) {
   );
 }
 
-// Moje kolekcje: dwie karty jedna za drugą.
-export function CardsIcon(props: IconProps) {
+// Moje kolekcje: wachlarz kart (przednia karta pionowo, za nią druga pod kątem i trzecia z prawej).
+export function CardFanIcon(props: IconProps) {
   return (
     <Icon {...props}>
-      <rect x="7" y="3.5" width="13" height="13" rx="2.5" />
-      <path d="M4 8v9.5A2.5 2.5 0 0 0 6.5 20H16" />
+      <rect x="8.5" y="5" width="7" height="14" rx="1.8" />
+      <path d="M6.6 7.4 4.9 8a1.5 1.5 0 0 0-.9 1.9l2.4 8.6a1.5 1.5 0 0 0 1.9 1" />
+      <path d="M17.4 7.4 19.1 8a1.5 1.5 0 0 1 .9 1.9l-2.4 8.6a1.5 1.5 0 0 1-1.9 1" />
     </Icon>
   );
 }
@@ -62,6 +63,113 @@ export function ProfileIcon(props: IconProps) {
     <Icon {...props}>
       <circle cx="12" cy="8.5" r="3.5" />
       <path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" />
+    </Icon>
+  );
+}
+
+// Aktualności: złożona gazeta.
+export function NewsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 4h12a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 17.5V6a2 2 0 0 1 2-2Z" />
+      <path d="M8 8.5h8M8 12h8M8 15.5h5" />
+    </Icon>
+  );
+}
+
+// Zwijanie menu bocznego: ramka z lewym panelem i strzałką w jego stronę (obracana w CSS po zwinięciu).
+export function SidebarCollapseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M9.5 4.5v15" />
+      <path d="m16 9.5-2.5 2.5 2.5 2.5" />
+    </Icon>
+  );
+}
+
+// Symbole kategorii kart legendarnych (E6-4a, D-52): proste kontury rysowane od zera, bez godła,
+// herbów i znaków wydarzeń.
+
+// Noc kultury: półksiężyc z gwiazdką.
+export function MoonStarIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M14 4.5a8.5 8.5 0 1 0 6 12.8A8 8 0 0 1 14 4.5Z" />
+      <path d="M18.5 3.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z" />
+    </Icon>
+  );
+}
+
+// Dziedzictwo: kapitel kolumny.
+export function ColumnCapitalIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 5h16v3H4Z" />
+      <path d="M6 8c0 3 2 4 3 4h6c1 0 3-1 3-4" />
+      <path d="M9 12v8M15 12v8M7 20h10" />
+    </Icon>
+  );
+}
+
+// Święto narodowe: kokarda, sam kontur.
+export function RosetteIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="9" r="5" />
+      <circle cx="12" cy="9" r="1.8" />
+      <path d="M9.5 13.4 7.5 20.5l3-1.5 1.5 2" />
+      <path d="M14.5 13.4l2 7.1-3-1.5-1.5 2" />
+    </Icon>
+  );
+}
+
+// Przyroda i niebo: liść.
+export function LeafIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 19C5 10 10 5 19 5c0 9-5 14-14 14Z" />
+      <path d="M5 19 14 10" />
+    </Icon>
+  );
+}
+
+// Szlak i wspólnota: róża wiatrów.
+export function CompassRoseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z" />
+    </Icon>
+  );
+}
+
+// Moje zgłoszenia: chorągiewka na maszcie.
+export function FlagIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 21V4" />
+      <path d="M6 5h11l-2.5 3.5L17 12H6" />
+    </Icon>
+  );
+}
+
+// Ustawienia: dwa suwaki.
+export function SlidersIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 8h9M17 8h3M4 16h3M11 16h9" />
+      <circle cx="15" cy="8" r="2" />
+      <circle cx="9" cy="16" r="2" />
+    </Icon>
+  );
+}
+
+// Napisz do nas: koperta.
+export function MailIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+      <path d="m4.5 7.5 7.5 6 7.5-6" />
     </Icon>
   );
 }

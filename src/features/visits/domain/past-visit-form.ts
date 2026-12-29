@@ -1,4 +1,6 @@
-import type { DatePrecision } from "./past-visit-request";
+import { warsawToday } from "@/lib/time/warsaw-today";
+
+import { formatPastVisitDate, type DatePrecision } from "./past-visit-request";
 
 // The form of a visit from the past (place page and collection page share it):
 // what the person typed, the body for POST /api/me/visits/past, and the texts of
@@ -55,7 +57,7 @@ export function toPastVisitDateBody(form: PastVisitDateForm): PastVisitDateBody 
 
 const FAILURES: Record<number, (many: boolean) => string> = {
   400: () => "Sprawdź datę: nie może być z przyszłości ani sprzed roku 1900.",
-  401: () => "Sesja wygasła. Zaloguj się ponownie.",
+  401: () => "Zaloguj się, żeby zapisać wizytę.",
   404: (many) =>
     many
       ? "Któreś z zaznaczonych miejsc nie jest już dostępne. Odśwież stronę."
@@ -72,7 +74,11 @@ export function pastVisitFailureMessage(status: number, many: boolean): string {
 
 /** The message for a refused removal of a visit from the past. */
 export function pastVisitRemovalFailureMessage(status: number): string {
-  return status === 401 || status === 429
+  if (status === 401) {
+    return "Zaloguj się, żeby usunąć wizytę.";
+  }
+
+  return status === 429
     ? FAILURES[status]!(false)
     : "Nie udało się usunąć wizyty z przeszłości. Spróbuj ponownie.";
 }
@@ -92,8 +98,8 @@ function plural(n: number, one: string, few: string, many: string): string {
 export function pastVisitSavedMessage(recorded: number, alreadyVisited: number): string {
   if (recorded === 0) {
     return alreadyVisited === 1
-      ? "Masz już zapisaną wizytę w tym miejscu, więc nic nie zmieniono."
-      : "Masz już zapisane wizyty w tych miejscach, więc nic nie zmieniono.";
+      ? "To miejsce jest już w Twoim albumie."
+      : "Te miejsca są już w Twoim albumie.";
   }
 
   const saved = `Zapisano ${recorded} ${plural(recorded, "wizytę", "wizyty", "wizyt")} z przeszłości.`;
@@ -104,13 +110,21 @@ export function pastVisitSavedMessage(recorded: number, alreadyVisited: number):
 }
 
 /**
+ * The same for the page of one place: a saved visit is „Dawna wizyta jest w Twoim
+ * albumie.”; the other answers are the general ones.
+ */
+export function pastVisitPlaceSavedMessage(recorded: number, alreadyVisited: number): string {
+  return recorded === 1
+    ? "Dawna wizyta jest w Twoim albumie."
+    : pastVisitSavedMessage(recorded, alreadyVisited);
+}
+
+/**
  * The count of chosen places, read out when it changes. At the limit it says why
  * the other places cannot be chosen any more.
  */
 export function pickedCountMessage(count: number, max: number): string {
-  return count >= max
-    ? `Wybrane: ${count}. Zaznaczono ${max} miejsc — to najwięcej naraz.`
-    : `Wybrane: ${count}.`;
+  return count >= max ? `Wybrane: ${count}. To najwięcej naraz.` : `Wybrane: ${count}.`;
 }
 
 /** Today of the device clock as YYYY-MM-DD (not the UTC day), for the `max` of a date field. */
@@ -121,7 +135,18 @@ export function localDateIso(now: Date): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+/** A no-break space after the day: a badge in two lines never ends with "28" alone. */
+const keepDayWithMonth = (dateText: string) => dateText.replace(/^(\d{1,2}) /, "$1\u00a0");
+
 /** The note on the place page: "Z przeszłości · marzec 2019". */
 export function pastVisitBadgeText(dateText: string): string {
-  return `Z przeszłości · ${dateText}`;
+  return `Z przeszłości · ${keepDayWithMonth(dateText)}`;
+}
+
+/**
+ * The note on the place page of a visit on site: "Odwiedzone · 28 listopada 2026", with the day
+ * in Poland. The date is written like the one of a visit from the past.
+ */
+export function visitedBadgeText(visitedAt: Date): string {
+  return `Odwiedzone · ${keepDayWithMonth(formatPastVisitDate("day", warsawToday(visitedAt)))}`;
 }

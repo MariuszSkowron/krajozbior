@@ -10,15 +10,30 @@ import {
   PROGRESS_FILTERS,
   PROGRESS_FILTER_LABELS,
   matchesProgressFilter,
+  noMatchingCollectionsMessage,
   parseProgressFilter,
+  type ProgressFilter,
 } from "@/features/album/domain/progress-filter";
-import { listNearbyCandidates } from "@/features/catalog/application/public-catalog";
-import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
+import { listMyCards } from "@/features/cards/application/cards";
+import {
+  CARDS_IN_COLLECTION_TEXTS,
+  STASH_PATH,
+  STASH_TEXTS,
+  sealedCardsNote,
+} from "@/features/cards/domain/stash-texts";
+import { getCardsDeps } from "@/features/cards/infrastructure/cards-deps";
+import { toCardView, type CardView } from "@/features/cards/ui/card-view";
+import { CardsShelf } from "@/features/cards/ui/cards-shelf";
 import { REGION_LABELS } from "@/features/catalog/domain/collection";
+import { CollectionCard } from "@/design-system/components/collection-card";
+import { StatusBadge } from "@/design-system/components/status-badge";
+import { listOwnCollections } from "@/features/own-collections/application/own-collections";
+import { OWN_REGION_LABELS } from "@/features/own-collections/domain/own-collection";
+import { getOwnCollectionsDeps } from "@/features/own-collections/infrastructure/own-collections-deps";
 
 import catalog from "../../catalog.module.css";
 import styles from "./collections.module.css";
-import { SavedCollectionsList, type SavedCollectionItem } from "./saved-collections-list";
+import ownStyles from "./own/own.module.css";
 
 // Private page: rendered on every request, never cached by a shared cache.
 export const dynamic = "force-dynamic";
@@ -27,18 +42,9 @@ export const metadata: Metadata = { title: "Moje kolekcje — Krajozbiór" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-// The public list of "W okolicy" (a guest read, the same for everyone): it holds the centre and
-// the first publication of a collection, which "Nowa w okolicy" needs. A failed read only drops
-// the mark; the page itself stays whole.
-async function loadNearbyCandidates() {
-  try {
-    return await listNearbyCandidates(getCatalogDeps());
-  } catch (error) {
-    logReadFailure("My collections nearby read", error);
-
-    return null;
-  }
-}
+// The address of a state filter: "Wszystkie" is the plain page, the rest carry `?stan=`.
+const filterHref = (filter: ProgressFilter) =>
+  filter === "wszystkie" ? "/my/collections" : `/my/collections?stan=${filter}`;
 
 export default async function MyCollectionsPage({ searchParams }: { searchParams: SearchParams }) {
   const actor = await getRequestActor();
@@ -50,51 +56,98 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
   const params = await searchParams;
   const filter = parseProgressFilter(params.stan);
   let result;
+  let ownResult;
 
   try {
-    result = await listMyCollectionsWithProgress(actor, getAlbumDeps());
+    // Two independent reads, one after the other would only make the page slower.
+    [result, ownResult] = await Promise.all([
+      listMyCollectionsWithProgress(actor, getAlbumDeps()),
+      listOwnCollections(actor, getOwnCollectionsDeps()),
+    ]);
   } catch (error) {
     logReadFailure("My collections read", error);
     // Handled by error.tsx next to this page: a server error with a Polish message.
     throw new Error("My collections read failed");
   }
 
-  if (result.status !== "ok") {
+  if (result.status !== "ok" || ownResult.status !== "ok") {
     redirect(loginHref("/my/collections"));
   }
 
+  // The legendary cards (E6-5) are an addition: a failed read leaves the page without the section.
+  let cards: CardView[] = [];
+  // The list stops at MAX_CARDS_LISTED: then it is not the whole count, so the page shows no number
+  // taken from it (the profile has the full one).
+  let cardsTruncated = false;
+
+  try {
+    const answer = await listMyCards(actor, getCardsDeps());
+
+    cards = answer.status === "ok" ? answer.value.cards.map(toCardView) : [];
+    cardsTruncated = answer.status === "ok" && answer.value.truncated;
+  } catch (error) {
+    logReadFailure("My collections cards read", error);
+  }
+
+  const openedCards = cards.filter((card) => card.opened);
+  const sealedCount = cards.length - openedCards.length;
+  const own = ownResult.value;
   const collections = result.value;
-  const candidates = collections.length === 0 ? null : await loadNearbyCandidates();
-  const candidateOf = new Map((candidates ?? []).map((candidate) => [candidate.slug, candidate]));
   const shown = collections.filter((collection) =>
     matchesProgressFilter(collection.progress, filter),
   );
-  const items: SavedCollectionItem[] = shown.map((collection) => {
-    const candidate = candidateOf.get(collection.slug);
+  const counts = Object.fromEntries(
+    PROGRESS_FILTERS.map((value) => [
+      value,
+      collections.filter((collection) => matchesProgressFilter(collection.progress, value)).length,
+    ]),
+  ) as Record<ProgressFilter, number>;
 
-    return {
-      slug: collection.slug,
-      title: collection.title,
-      regionLabel: REGION_LABELS[collection.region],
-      ...progressCounts(collection.progress),
-      centerLat: candidate?.centerLat ?? null,
-      centerLon: candidate?.centerLon ?? null,
-      firstPublishedAt: candidate?.firstPublishedAt ?? null,
-    };
-  });
+  // Zapisane kolekcje (z postępem) są nad własnymi: to ich odkrywca szuka najczęściej.
+  const ownSection = (
+    <section className={catalog.section} aria-labelledby="moje">
+      <div className={ownStyles.sectionHead}>
+        <h2 id="moje">Własne kolekcje ({own.length})</h2>
+        <Link
+          className={`button ${collections.length === 0 ? "button--outline" : "button--primary"}`}
+          href="/my/collections/own/new"
+        >
+          Nowa kolekcja
+        </Link>
+      </div>
+      {own.length === 0 ? (
+        <p className={ownStyles.muted}>
+          Ułóż własną kolekcję z miejsc katalogu, np. na weekend. Widzisz ją tylko Ty.
+        </p>
+      ) : (
+        <ul className={styles.grid}>
+          {own.map((collection) => (
+            <li key={collection.id}>
+              <CollectionCard
+                href={`/my/collections/own/${collection.id}`}
+                title={collection.title}
+                regionLabel={OWN_REGION_LABELS[collection.region]}
+                progress={{ visited: collection.visited, total: collection.total }}
+                note={<StatusBadge tone="neutral">Prywatna</StatusBadge>}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 
   return (
-    <div className={`content-width ${catalog.page}`}>
+    <div className={`content-width-wide ${catalog.page}`}>
       <header className={catalog.header}>
         <h1>Moje kolekcje</h1>
-        <p className={catalog.summary}>Kolekcje, które zapisałeś, razem z Twoim postępem.</p>
       </header>
       {collections.length === 0 ? (
         <section className={styles.empty} aria-labelledby="pusto">
           <h2 id="pusto">Nie masz jeszcze zapisanych kolekcji</h2>
-          <p>Otwórz kolekcję i wybierz „Zapisz kolekcję”, a pojawi się tutaj.</p>
-          <Link className="button button--primary" href="/">
-            Przejdź do katalogu
+          <p>Zapisz kolekcję, którą chcesz zbierać, i odkrywaj ją miejsce po miejscu.</p>
+          <Link className="button button--primary" href="/search">
+            Zobacz kolekcje
           </Link>
         </section>
       ) : (
@@ -104,31 +157,63 @@ export default async function MyCollectionsPage({ searchParams }: { searchParams
               ? `Zapisane kolekcje (${collections.length})`
               : `Zapisane kolekcje (${shown.length} z ${collections.length})`}
           </h2>
-          <form className={styles.filter} method="get" action="/my/collections">
-            <div className={styles.field}>
-              <label htmlFor="stan">Stan postępu</label>
-              <select id="stan" name="stan" defaultValue={filter}>
-                {PROGRESS_FILTERS.map((value) => (
-                  <option key={value} value={value}>
-                    {PROGRESS_FILTER_LABELS[value]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button type="submit" className="button button--outline">
-              Pokaż
-            </button>
-          </form>
-          {items.length === 0 ? (
+          {/* Links with the state in the address: one click, no script needed, no jump to the top. */}
+          <nav className={styles.filter} aria-label="Stan postępu">
+            {PROGRESS_FILTERS.map((value) => (
+              <Link
+                key={value}
+                className={styles.filterLink}
+                href={filterHref(value)}
+                scroll={false}
+                aria-current={value === filter ? "page" : undefined}
+              >
+                {PROGRESS_FILTER_LABELS[value]}{" "}
+                <span className={styles.filterCount}>({counts[value]})</span>
+              </Link>
+            ))}
+          </nav>
+          {shown.length === 0 ? (
             <p className={styles.noMatch}>
-              Żadna zapisana kolekcja nie ma stanu „{PROGRESS_FILTER_LABELS[filter]}”.{" "}
+              {noMatchingCollectionsMessage(filter)}{" "}
               <Link href="/my/collections">Pokaż wszystkie</Link>
             </p>
           ) : (
-            <SavedCollectionsList items={items} offerNearby={candidates !== null} />
+            <ul className={styles.grid}>
+              {shown.map((collection) => (
+                <li key={collection.slug}>
+                  <CollectionCard
+                    href={`/collections/${collection.slug}`}
+                    title={collection.title}
+                    regionLabel={REGION_LABELS[collection.region]}
+                    progress={progressCounts(collection.progress)}
+                  />
+                </li>
+              ))}
+            </ul>
           )}
         </section>
       )}
+      {cards.length === 0 ? null : (
+        <section
+          className={catalog.section}
+          aria-labelledby="karty-legendarne"
+          data-testid="my-legendary-cards"
+        >
+          <h2 id="karty-legendarne">
+            {cardsTruncated
+              ? CARDS_IN_COLLECTION_TEXTS.myCollectionsHeading
+              : `${CARDS_IN_COLLECTION_TEXTS.myCollectionsHeading} (${cards.length})`}
+          </h2>
+          {openedCards.length === 0 ? null : <CardsShelf cards={openedCards} headingLevel={3} />}
+          {sealedCount === 0 ? null : (
+            <p className={styles.noMatch}>
+              {cardsTruncated ? null : <>{sealedCardsNote(sealedCount)} </>}
+              <Link href={STASH_PATH}>{STASH_TEXTS.revealInStash}</Link>
+            </p>
+          )}
+        </section>
+      )}
+      {ownSection}
     </div>
   );
 }

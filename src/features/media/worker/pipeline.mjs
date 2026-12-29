@@ -13,6 +13,7 @@ import {
   MIN_LONG_SIDE,
   MIN_QUALITY,
   MIN_SHORT_SIDE,
+  OG_HEIGHT,
   OG_LONG_SIDE,
   QUALITY_STEP,
   RESHRINK_QUALITY,
@@ -126,16 +127,20 @@ async function encodeMainFile(input, longestSide) {
 }
 
 /**
+ * JPEG 1200×630 do `og:image` z pliku głównego (WebP, który sami wytworzyliśmy); budżet 200 KB.
+ * Zawsze dokładnie 1200×630 (proporcja podglądu linku): `cover` z kadrem na najbardziej wyrazistym
+ * fragmencie (`attention`, nie środek), bo zabytek rzadko stoi w środku kadru; mniejsze zdjęcie
+ * jest powiększane, żeby wymiar zgadzał się z `og:image:width/height` na stronach.
  * @param {Buffer} main
  */
-async function encodeOgJpeg(main) {
+export async function encodeOgJpeg(main) {
   for (let quality = START_QUALITY; quality >= MIN_QUALITY; quality -= QUALITY_STEP) {
-    const data = await sharp(main)
+    const data = await sharp(main, { limitInputPixels: MAX_INPUT_PIXELS, failOn: "error" })
       .resize({
         width: OG_LONG_SIDE,
-        height: OG_LONG_SIDE,
-        fit: "inside",
-        withoutEnlargement: true,
+        height: OG_HEIGHT,
+        fit: "cover",
+        position: "attention",
       })
       .flatten({ background: "#ffffff" })
       .jpeg({ quality, mozjpeg: true })
@@ -143,6 +148,30 @@ async function encodeOgJpeg(main) {
     if (data.length <= MAX_OG_BYTES) return data;
   }
   throw new PipelineError("too_complex");
+}
+
+/**
+ * JPEG do `og:image` z istniejącego pliku `main.webp` (uzupełnienie dla zdjęć pobranych przed E4-3).
+ * Wejście musi być pojedynczym obrazem WebP w budżecie pliku głównego; inne to `processing_failed`.
+ * @param {Buffer} main zawartość `main.webp`
+ */
+export async function ogFromMain(main) {
+  try {
+    if (main.length === 0 || main.length > MAX_MAIN_BYTES) {
+      throw new PipelineError("processing_failed");
+    }
+    const metadata = await sharp(main, {
+      limitInputPixels: MAX_INPUT_PIXELS,
+      failOn: "error",
+    }).metadata();
+    if (metadata.format !== "webp" || (metadata.pages ?? 1) > 1) {
+      throw new PipelineError("processing_failed");
+    }
+    return await encodeOgJpeg(main);
+  } catch (error) {
+    if (error instanceof PipelineError) throw error;
+    throw new PipelineError("processing_failed");
+  }
 }
 
 /**

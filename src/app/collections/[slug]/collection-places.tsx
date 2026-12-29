@@ -6,7 +6,6 @@ import { useRef, useState } from "react";
 import { PastVisitDateFields } from "@/app/past-visit-date-fields";
 import { PastVisitMessage } from "@/app/past-visit-message";
 import pastStyles from "@/app/past-visit.module.css";
-import { StatusBadge } from "@/design-system/components/status-badge";
 import {
   EMPTY_PAST_VISIT_DATE,
   INCOMPLETE_DATE_MESSAGE,
@@ -17,21 +16,11 @@ import {
   type PastVisitDateForm,
 } from "@/features/visits/domain/past-visit-form";
 import { MAX_PAST_VISITS_PER_REQUEST } from "@/features/visits/domain/limits";
-import {
-  albumHref,
-  type CollectionView,
-  type StateFilter,
-} from "@/features/catalog/domain/album-view";
 
-import styles from "../../catalog.module.css";
 import albumStyles from "./album.module.css";
-import { PlaceCardLink } from "./place-card-link";
+import { PlaceTile, type TilePlace } from "./place-tile";
 
-type Place = {
-  id: string;
-  name: string;
-  address: string;
-  position: number;
+type Place = TilePlace & {
   /** The explorer's visit of the place: confirmed on site, from the past, or none. */
   kind: "on_site" | "past" | null;
 };
@@ -44,18 +33,10 @@ type Place = {
 // so the progress above the list grows; the message stays here and gets the focus.
 export function CollectionPlaces({
   places,
-  slug,
-  stan,
-  selectedId,
-  widok,
+  collectionSlug,
 }: {
   places: Place[];
-  /** For the links of the cards: the collection, the chosen filter and the place in the panel. */
-  slug: string;
-  stan: StateFilter;
-  selectedId: string | null;
-  /** The view (cards or map) stays when a card opens the panel. */
-  widok: CollectionView;
+  collectionSlug: string;
 }) {
   const router = useRouter();
   const [picking, setPicking] = useState(false);
@@ -155,13 +136,12 @@ export function CollectionPlaces({
             }}
           >
             <p className={pastStyles.note}>
-              Zaznacz miejsca, w których już byłeś (do {MAX_PAST_VISITS_PER_REQUEST} naraz), a potem
-              zapisz je przyciskiem pod listą.
+              Zaznacz miejsca odwiedzone wcześniej (do {MAX_PAST_VISITS_PER_REQUEST} naraz).
             </p>
             <p className={pastStyles.note} aria-live="polite" aria-atomic="true">
               {pickedCountMessage(chosen.length, MAX_PAST_VISITS_PER_REQUEST)}
             </p>
-            <PastVisitDateFields legend="Kiedy tam byłeś?" value={form} onChange={setForm} />
+            <PastVisitDateFields legend="Kiedy to było?" value={form} onChange={setForm} />
           </form>
         ) : null}
         <PastVisitMessage
@@ -172,58 +152,25 @@ export function CollectionPlaces({
         />
       </div>
       <ol className={albumStyles.grid}>
-        {places.map((place) => {
-          const title = (
-            <span className={styles.itemTitle}>
-              <span className={styles.itemNumber}>{place.position}.</span> {place.name}
-            </span>
-          );
-
-          return (
-            <li
-              key={place.id}
-              className={`${styles.item} ${place.id === selectedId ? albumStyles.selected : ""}`}
-            >
-              {picking && place.kind === null ? (
-                <label className={pastStyles.pickLabel}>
-                  <input
-                    type="checkbox"
-                    checked={chosen.includes(place.id)}
-                    disabled={full && !chosen.includes(place.id)}
-                    onChange={(event) => toggle(place.id, event.target.checked)}
-                  />
-                  <span>
-                    {title}
-                    {place.address === "" ? null : (
-                      <span className={styles.itemMeta}> {place.address}</span>
-                    )}
-                  </span>
-                </label>
-              ) : (
-                <PlaceCardLink
-                  className={styles.itemLink}
-                  href={`/places/${place.id}`}
-                  selectHref={albumHref(slug, { stan, miejsce: place.id, widok })}
-                  selected={place.id === selectedId}
-                >
-                  {title}
-                  {place.address === "" ? null : (
-                    <span className={styles.itemMeta}>{place.address}</span>
-                  )}
-                  {place.kind === null ? null : (
-                    <span className={pastStyles.badgeRow}>
-                      {place.kind === "on_site" ? (
-                        <StatusBadge tone="success">Odwiedzone</StatusBadge>
-                      ) : (
-                        <StatusBadge tone="info">Z przeszłości</StatusBadge>
-                      )}
-                    </span>
-                  )}
-                </PlaceCardLink>
-              )}
-            </li>
-          );
-        })}
+        {places.map((place) => (
+          <PlaceTile
+            key={place.id}
+            place={place}
+            collectionSlug={collectionSlug}
+            state={place.kind ?? "todo"}
+            pick={
+              picking && place.kind === null ? (
+                <input
+                  type="checkbox"
+                  className={albumStyles.pickInput}
+                  checked={chosen.includes(place.id)}
+                  disabled={full && !chosen.includes(place.id)}
+                  onChange={(event) => toggle(place.id, event.target.checked)}
+                />
+              ) : undefined
+            }
+          />
+        ))}
       </ol>
       {picking ? (
         // Under the list, so that the keyboard reaches the checkboxes before the button;

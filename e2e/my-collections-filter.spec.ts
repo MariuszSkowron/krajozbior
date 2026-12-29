@@ -3,21 +3,20 @@ import axe from "axe-core";
 import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
+import { expectScrollKept, waitForEntrance, waitForImages } from "./scroll-support";
 
-// E12-S4: "Moje kolekcje": the filter by the state of progress (?stan=) and the mark "Nowa w
-// okolicy" (read from the position only after a click, counted in the browser). Needs a migrated,
-// seeded database like the other specs that sign in; without it the spec is skipped. The saved
-// collection and the visits are written straight in the disposable E2E database, and the cleanup
-// removes those of the demo explorer before and after each test.
+// E12-S4: "Moje kolekcje": the filter by the state of progress (?stan=), state buttons that are
+// links (one click, no script needed, no jump to the top). The block "Pokaż nowe w okolicy" was
+// removed from this screen (D-49). Needs a migrated, seeded database like the other specs that
+// sign in; without it the spec is skipped. The saved collection and the visits are written
+// straight in the disposable E2E database, and the cleanup removes those of the demo explorer
+// before and after each test.
 const password = process.env.DEMO_ACCOUNT_PASSWORD;
 
 const EXPLORER = "user@demo.krajozbior.local";
 const DEMO_SLUG = "demo-mosty-i-zamki-nad-wisla";
 const DEMO_TITLE = "Mosty i zamki nad Wisłą (demo)";
 const THEME_COOKIE = "krajozbior-theme";
-// About 2 km from the centre of the demo places; a distant point for the negative case.
-const NEAR = { latitude: 54.00123, longitude: 18.90456, accuracy: 25 };
-const FAR = { latitude: 50.04132, longitude: 21.99901, accuracy: 25 };
 
 async function adminQuery<T>(sql: string, params: unknown[] = []): Promise<T[]> {
   const client = new Client({
@@ -61,26 +60,22 @@ const visitFirstPlace = () =>
     [EXPLORER, DEMO_SLUG],
   );
 
-async function signedInPage(
-  browser: Browser,
-  options: { position?: typeof NEAR; width?: number } = {},
-): Promise<Page> {
+async function signedInPage(browser: Browser, options: { width?: number } = {}): Promise<Page> {
   const context = await browser.newContext({
     viewport: { width: options.width ?? 390, height: 800 },
-    ...(options.position === undefined
-      ? {}
-      : { geolocation: options.position, permissions: ["geolocation"] }),
   });
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
+
+  await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
 
   await form.getByLabel("E-mail").fill(EXPLORER);
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
-  await expect(page).toHaveURL(/\/my$/);
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
 
   return page;
 }
@@ -118,7 +113,7 @@ async function inBothThemes(page: Page, check: () => Promise<void>) {
 
 const list = (page: Page) => page.getByRole("region", { name: /^Zapisane kolekcje/ });
 
-test.describe("Moje kolekcje: filtr postępu i „Nowa w okolicy”", () => {
+test.describe("Moje kolekcje: filtr postępu", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");
 
   test.beforeEach(cleanUp);
@@ -130,27 +125,50 @@ test.describe("Moje kolekcje: filtr postępu i „Nowa w okolicy”", () => {
     await saveDemoCollection();
 
     const page = await signedInPage(browser);
+    const states = page.getByRole("navigation", { name: "Stan postępu" });
+    // One click on a state button (a link with the state in the address), no second "Pokaż" click.
     const choose = async (label: string) => {
-      await page.getByLabel("Stan postępu").selectOption({ label });
-      await page.getByRole("button", { name: "Pokaż", exact: true }).click();
+      await states.getByRole("link", { name: new RegExp(`^${label} \\(\\d+\\)$`) }).click();
     };
+    const current = (label: string) =>
+      states.getByRole("link", { name: new RegExp(`^${label} \\(\\d+\\)$`) });
     // A plain string matches a substring of the name (a regular expression would read "(demo)" as a group).
     const card = () => list(page).getByRole("link", { name: DEMO_TITLE });
 
     await page.goto("/my/collections");
     await expect(card()).toBeVisible();
-    await expect(page.getByLabel("Stan postępu")).toHaveValue("wszystkie");
+    await expect(current("Wszystkie")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("button", { name: "Pokaż", exact: true })).toHaveCount(0);
+
+    // The filter does not jump to the top. A low window keeps the page longer than the screen even
+    // when the filtered list is empty, so the browser cannot clamp scrollY to 0 by itself.
+    await page.setViewportSize({ width: 390, height: 360 });
+    // The sections still animate in (the sticky bar moves by up to 12 px) and images may still be
+    // loading: measure only after both have settled. This is a precaution; a deliberately slow
+    // answer to the click (the test below) does not reproduce the rare jump, so its cause is open.
+    await waitForEntrance(page);
+    await waitForImages(page);
+    await states.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, 60));
+
+    const scrollBefore = await page.evaluate(() => Math.round(window.scrollY));
+
+    expect(scrollBefore).toBeGreaterThan(0);
 
     // Nothing visited yet: "Nierozpoczęte" only.
     await choose("W trakcie");
     await expect(page).toHaveURL(/\/my\/collections\?stan=w-trakcie$/);
-    await expect(page.getByText("Żadna zapisana kolekcja nie ma stanu „W trakcie”.")).toBeVisible();
+    await expect(page.getByText("Nie masz kolekcji w trakcie.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Zapisane kolekcje (0 z 1)" })).toBeVisible();
-    await expect(page.getByLabel("Stan postępu")).toHaveValue("w-trakcie");
+    await expect(current("W trakcie")).toHaveAttribute("aria-current", "page");
+    // A shorter list may clamp scrollY to the new maximum, but never to the top.
+    await waitForEntrance(page);
+    await waitForImages(page);
+    await expectScrollKept(page, states, scrollBefore);
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
 
     await choose("Ukończone");
-    await expect(page.getByText("Żadna zapisana kolekcja nie ma stanu „Ukończone”.")).toBeVisible();
+    await expect(page.getByText("Pierwszy komplet jeszcze przed Tobą.")).toBeVisible();
 
     await choose("Nierozpoczęte");
     await expect(card()).toBeVisible();
@@ -159,9 +177,7 @@ test.describe("Moje kolekcje: filtr postępu i „Nowa w okolicy”", () => {
     // One of three places visited: now "W trakcie".
     await visitFirstPlace();
     await page.goto("/my/collections?stan=nierozpoczete");
-    await expect(
-      page.getByText("Żadna zapisana kolekcja nie ma stanu „Nierozpoczęte”."),
-    ).toBeVisible();
+    await expect(page.getByText("Każdą zapisaną kolekcję masz już zaczętą.")).toBeVisible();
     await page.getByRole("link", { name: "Pokaż wszystkie" }).click();
     await expect(page).toHaveURL(/\/my\/collections$/);
     await expect(card()).toBeVisible();
@@ -172,39 +188,96 @@ test.describe("Moje kolekcje: filtr postępu i „Nowa w okolicy”", () => {
 
     await page.goto("/my/collections?stan=cokolwiek");
     await expect(card()).toBeVisible();
-    await expect(page.getByLabel("Stan postępu")).toHaveValue("wszystkie");
+    await expect(current("Wszystkie")).toHaveAttribute("aria-current", "page");
 
     await page.context().close();
   });
 
-  test("the mark 'Nowa w okolicy' appears only after a click and only near the collection", async ({
+  test("a slow answer to a filter click keeps the list and the scroll position (no skeleton)", async ({
     browser,
   }) => {
     await saveDemoCollection();
 
-    const page = await signedInPage(browser, { position: NEAR });
+    const page = await signedInPage(browser);
+    const states = page.getByRole("navigation", { name: "Stan postępu" });
 
     await page.goto("/my/collections");
+    await expect(list(page).getByRole("link", { name: DEMO_TITLE })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 360 });
+    await waitForEntrance(page);
+    await states.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, 60));
 
-    const card = list(page).getByRole("link", { name: DEMO_TITLE });
+    const scrollBefore = await page.evaluate(() => Math.round(window.scrollY));
 
-    await expect(card).toBeVisible();
-    await expect(list(page).getByText("Nowa w okolicy", { exact: true })).toHaveCount(0);
+    expect(scrollBefore).toBeGreaterThan(0);
 
-    await list(page).getByRole("button", { name: "Pokaż nowe w okolicy" }).click();
-    await expect(list(page).getByText("Nowa w okolicy", { exact: true })).toBeVisible();
-    await expect(
-      list(page).getByRole("status").filter({ hasText: "Jedna z Twoich kolekcji" }),
-    ).toBeVisible();
-    await inBothThemes(page, () => expectNoAccessibilityViolations(page));
+    // The server answers the filter navigation late. Meanwhile the old page has to stay: no
+    // skeleton of loading.tsx, no shorter page, no lost scroll position.
+    await page.route(/[?&]stan=/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await states.getByRole("link", { name: /^W trakcie \(\d+\)$/ }).click();
+    await page.waitForTimeout(700);
 
-    // The position stays in the browser: not in the address, not in the storage.
-    expect(page.url()).not.toMatch(/54\.|18\.9/);
-    // (The app itself keeps the e-mail of the sign-in form in the session storage, so the check
-    // is for the coordinates, not for an empty storage.)
-    const storage = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
+    // Proof that the answer is still pending: the address has not changed yet.
+    expect(page.url()).not.toContain("stan=");
+    await expect(page.getByRole("status")).toHaveCount(0);
+    await expect(states).toBeVisible();
+    expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(scrollBefore);
 
-    expect(storage).not.toMatch(/54\.0|18\.9|latitude|longitude/);
+    await expect(page).toHaveURL(/\?stan=w-trakcie$/);
+    await expect(page.getByText("Nie masz kolekcji w trakcie.")).toBeVisible();
+    await waitForEntrance(page);
+    await expectScrollKept(page, states, scrollBefore);
+
+    await page.context().close();
+  });
+
+  for (const width of [1280, 1440]) {
+    test(`on ${width} px the content is as wide as on the home page and the cards use 3 columns`, async ({
+      browser,
+    }) => {
+      await saveDemoCollection();
+
+      const page = await signedInPage(browser, { width });
+      const contentWidth = () =>
+        page.evaluate(
+          () => document.querySelector("main > :first-child")?.getBoundingClientRect().width ?? 0,
+        );
+
+      await page.goto("/");
+      await expect(page.getByRole("main")).toBeVisible();
+
+      const homeWidth = await contentWidth();
+
+      await page.goto("/my/collections");
+      await expect(list(page).getByRole("link", { name: DEMO_TITLE })).toBeVisible();
+      expect(await contentWidth()).toBe(homeWidth);
+
+      const columns = await page.evaluate(
+        () =>
+          getComputedStyle(
+            document.querySelector('section[aria-labelledby="zapisane"] ul')!,
+          ).gridTemplateColumns.split(" ").length,
+      );
+
+      expect(columns).toBeGreaterThanOrEqual(3);
+      await page.context().close();
+    });
+  }
+
+  test("the block 'Pokaż nowe w okolicy' is gone from the screen", async ({ browser }) => {
+    await saveDemoCollection();
+
+    const page = await signedInPage(browser);
+
+    await page.goto("/my/collections");
+    await expect(list(page).getByRole("link", { name: DEMO_TITLE })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pokaż nowe w okolicy" })).toHaveCount(0);
+    await expect(page.getByText("Nowa w okolicy", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Zapisane kolekcje i Twój postęp w nich.")).toHaveCount(0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -212,21 +285,5 @@ test.describe("Moje kolekcje: filtr postępu i „Nowa w okolicy”", () => {
     ).toBeLessThanOrEqual(0);
 
     await page.context().close();
-
-    // Far away (a new browser, because the position may be reused for ten minutes) the same
-    // collection is not new in the neighbourhood.
-    const far = await signedInPage(browser, { position: FAR });
-
-    await far.goto("/my/collections");
-    await expect(list(far).getByRole("link", { name: DEMO_TITLE })).toBeVisible();
-    await list(far).getByRole("button", { name: "Pokaż nowe w okolicy" }).click();
-    await expect(
-      list(far)
-        .getByRole("status")
-        .filter({ hasText: "Żadna z Twoich kolekcji nie jest nowa w okolicy." }),
-    ).toBeVisible();
-    await expect(list(far).getByText("Nowa w okolicy", { exact: true })).toHaveCount(0);
-
-    await far.context().close();
   });
 });

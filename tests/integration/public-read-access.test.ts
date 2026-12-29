@@ -160,6 +160,8 @@ describe("public read of collections and places (guest context)", () => {
         title: "Publiczna",
         summary: "Opis kolekcji",
         region: "pomorskie",
+        extraRegions: [],
+        kind: "theme",
         organization: { name: "Gmina A", slug: "gmina-a" },
         places: [
           {
@@ -169,6 +171,8 @@ describe("public read of collections and places (guest context)", () => {
             position: 1,
             latitude: 54.0928,
             longitude: 18.7919,
+            thumb: null,
+            unavailableUntil: null,
           },
           {
             id: second,
@@ -177,10 +181,13 @@ describe("public read of collections and places (guest context)", () => {
             position: 2,
             latitude: 54.0928,
             longitude: 18.7919,
+            thumb: null,
+            unavailableUntil: null,
           },
         ],
         placeCount: 2,
         contentUpdatedAt: expect.any(Date),
+        cover: null,
       },
     });
 
@@ -194,13 +201,67 @@ describe("public read of collections and places (guest context)", () => {
         description: "Opis miejsca",
         address: "Tczew",
         accessInfo: "Wejście od rynku",
+        accessRestriction: "none",
+        unavailableUntil: null,
+        unavailableReason: null,
+        unavailableMessage: null,
         latitude: 54.0928,
         longitude: 18.7919,
         visitRadiusM: 200,
         organization: { name: "Gmina A", slug: "gmina-a" },
-        collections: [{ slug: collection.slug, title: "Publiczna" }],
+        collections: [
+          {
+            id: collection.id,
+            slug: collection.slug,
+            title: "Publiczna",
+            region: "pomorskie",
+            extraRegions: [],
+            position: 1,
+            placeCount: 2,
+            contentUpdatedAt: expect.any(Date),
+            cover: null,
+          },
+        ],
         source: null,
+        descriptionReferences: [],
+        cover: null,
       },
+    });
+  });
+
+  it("gives a guest the temporary closure of a place, but not the moment it was set", async () => {
+    const collection = await newCollection(curA, orgA, "Z zamkniętym miejscem");
+    const place = await newPlace(curA, orgA, "Zamknięte");
+
+    await link(curA, collection.id, place, orgA, 1);
+    await publish(curA, collection.id);
+    await admin$(
+      `update public.places
+          set unavailable_until = public.app_warsaw_date(now()) + 10,
+              unavailable_reason = 'works', unavailable_message = 'Trwa remont dachu wieży.'
+        where id = $1`,
+      [place],
+    );
+
+    const [{ until }] = await admin$<{ until: string }>(
+      `select to_char(unavailable_until, 'YYYY-MM-DD') as until from public.places where id = $1`,
+      [place],
+    );
+    const read = await getPublishedPlace(place, deps);
+    const summary = await getPublishedCollection(collection.slug, deps);
+
+    expect(read).toMatchObject({
+      status: "ok",
+      value: {
+        unavailableUntil: until,
+        unavailableReason: "works",
+        unavailableMessage: "Trwa remont dachu wieży.",
+      },
+    });
+    expect(read.status === "ok" && "unavailableSetOn" in read.value).toBe(false);
+    expect(summary).toMatchObject({
+      status: "ok",
+      value: { places: [{ id: place, unavailableUntil: until }] },
     });
   });
 
@@ -236,9 +297,202 @@ describe("public read of collections and places (guest context)", () => {
 
     expect(result).toMatchObject({
       status: "ok",
-      value: { collections: [{ slug: published.slug, title: "Opublikowana" }] },
+      value: {
+        collections: [{ id: published.id, slug: published.slug, title: "Opublikowana" }],
+      },
     });
     expect(JSON.stringify(result)).not.toContain("Szkic z tym samym miejscem");
+  });
+
+  it("gives the card of a collection the first photo of its places as the cover, never a hidden one", async () => {
+    const collection = await newCollection(curA, orgA, "Z okładką");
+    const first = await newPlace(curA, orgA, "Bez zdjęcia");
+    const second = await newPlace(curA, orgA, "Ze zdjęciem");
+
+    await link(curA, collection.id, first, orgA, 1);
+    await link(curA, collection.id, second, orgA, 2);
+    await publish(curA, collection.id);
+
+    const withoutPhoto = await getPublishedPlace(second, deps);
+
+    expect(withoutPhoto).toMatchObject({ value: { collections: [{ cover: null }] } });
+
+    const photoId = (
+      await admin$<{ id: string }>(
+        `insert into public.place_photos
+           (organization_id, place_id, position, file_state, storage_key, width, height, alt_text,
+            source_kind, title, author_text, source_url, license_code, license_url, license_label,
+            rights_statement, commons_file)
+         values ($1, $2, 1, 'ready', $3, 1280, 853, 'Opis zdjęcia', 'commons_import', 'Tytuł',
+                 'Autor', 'https://commons.wikimedia.org/wiki/File:X.jpg', 'cc-by-sa-4.0',
+                 'https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0',
+                 'commons-import/1', 'Plik.jpg')
+         returning id`,
+        [orgA, second, randomUUID()],
+      )
+    )[0]!.id;
+
+    // Seen from the other place of the same collection too: the card is the collection's.
+    for (const placeId of [first, second]) {
+      expect(await getPublishedPlace(placeId, deps)).toMatchObject({
+        value: {
+          collections: [
+            {
+              position: placeId === first ? 1 : 2,
+              placeCount: 2,
+              cover: { photoId, width: 1280, height: 853, altText: "Ze zdjęciem" },
+            },
+          ],
+        },
+      });
+    }
+  });
+
+  describe("the cover and the number on the card of a collection of a place", () => {
+    const addPhoto = async (placeId: string, position = 1) =>
+      (
+        await admin$<{ id: string }>(
+          `insert into public.place_photos
+             (organization_id, place_id, position, file_state, storage_key, width, height, alt_text,
+              source_kind, title, author_text, source_url, license_code, license_url, license_label,
+              rights_statement, commons_file)
+           values ($1, $2, $3, 'ready', $4, 1280, 853, 'Opis zdjęcia', 'commons_import', 'Tytuł',
+                   'Autor', 'https://commons.wikimedia.org/wiki/File:X.jpg', 'cc-by-sa-4.0',
+                   'https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0',
+                   'commons-import/1', 'Plik.jpg')
+           returning id`,
+          [orgA, placeId, position, randomUUID()],
+        )
+      )[0]!.id;
+
+    const coverOf = async (placeId: string) => {
+      const result = await getPublishedPlace(placeId, deps);
+
+      if (result.status !== "ok") {
+        throw new Error("place not readable");
+      }
+
+      return result.value.collections[0]!.cover?.photoId ?? null;
+    };
+
+    it("skips a hidden photo of the first place and takes the photo of the second", async () => {
+      const collection = await newCollection(curA, orgA, "Okładka z ukrytym");
+      const first = await newPlace(curA, orgA, "Pierwsze z ukrytym");
+      const second = await newPlace(curA, orgA, "Drugie ze zdjęciem");
+
+      await link(curA, collection.id, first, orgA, 1);
+      await link(curA, collection.id, second, orgA, 2);
+      await publish(curA, collection.id);
+
+      const hidden = await addPhoto(first);
+      const visible = await addPhoto(second);
+
+      await admin$(`update public.place_photos set hidden_at = now() where id = $1`, [hidden]);
+
+      expect(await coverOf(second)).toBe(visible);
+    });
+
+    it("does not take the cover from a place that is in another collection only", async () => {
+      const collection = await newCollection(curA, orgA, "Okładka własna");
+      const other = await newCollection(curA, orgA, "Inna kolekcja");
+      const mine = await newPlace(curA, orgA, "Moje miejsce");
+      const foreign = await newPlace(curA, orgA, "Miejsce z innej kolekcji");
+
+      await link(curA, collection.id, mine, orgA, 5);
+      await link(curA, other.id, foreign, orgA, 1);
+      await publish(curA, collection.id);
+      await publish(curA, other.id);
+      await addPhoto(foreign);
+
+      expect(await coverOf(mine)).toBeNull();
+
+      const own = await addPhoto(mine);
+
+      expect(await coverOf(mine)).toBe(own);
+    });
+
+    it("takes the photo the curator chose instead of the first one", async () => {
+      const collection = await newCollection(curA, orgA, "Okładka wybrana");
+      const first = await newPlace(curA, orgA, "Pierwsze wybrane");
+      const second = await newPlace(curA, orgA, "Drugie wybrane");
+
+      await link(curA, collection.id, first, orgA, 1);
+      await link(curA, collection.id, second, orgA, 2);
+      await publish(curA, collection.id);
+      await addPhoto(first);
+
+      const chosen = await addPhoto(second);
+
+      await admin$(`update public.collections set cover_place_photo_id = $1 where id = $2`, [
+        chosen,
+        collection.id,
+      ]);
+
+      expect(await coverOf(first)).toBe(chosen);
+    });
+
+    it("falls back to the automatic photo when the chosen one is hidden", async () => {
+      const collection = await newCollection(curA, orgA, "Okładka z ukrytym wyborem");
+      const first = await newPlace(curA, orgA, "Pierwsze z ukrytym wyborem");
+      const second = await newPlace(curA, orgA, "Drugie z ukrytym wyborem");
+
+      await link(curA, collection.id, first, orgA, 1);
+      await link(curA, collection.id, second, orgA, 2);
+      await publish(curA, collection.id);
+
+      const automatic = await addPhoto(first);
+      const chosen = await addPhoto(second);
+
+      await admin$(`update public.collections set cover_place_photo_id = $1 where id = $2`, [
+        chosen,
+        collection.id,
+      ]);
+      await admin$(`update public.place_photos set hidden_at = now() where id = $1`, [chosen]);
+
+      expect(await coverOf(first)).toBe(automatic);
+    });
+
+    it("numbers the places on the collection page in sequence, also after a gap in positions", async () => {
+      const collection = await newCollection(curA, orgA, "Strona z dziurą w pozycjach");
+      const a = await newPlace(curA, orgA, "Strona A");
+      const b = await newPlace(curA, orgA, "Strona B");
+      const c = await newPlace(curA, orgA, "Strona C");
+
+      await link(curA, collection.id, a, orgA, 1);
+      await link(curA, collection.id, b, orgA, 4);
+      await link(curA, collection.id, c, orgA, 9);
+      await publish(curA, collection.id);
+
+      const result = await getPublishedCollection(collection.slug, deps);
+
+      expect(result).toMatchObject({ status: "ok" });
+      expect(
+        result.status === "ok" ? result.value.places.map((place) => place.position) : [],
+      ).toEqual([1, 2, 3]);
+    });
+
+    it("numbers the place in its collection in sequence, also after a gap in positions", async () => {
+      const collection = await newCollection(curA, orgA, "Z dziurą w pozycjach");
+      const a = await newPlace(curA, orgA, "Miejsce A");
+      const b = await newPlace(curA, orgA, "Miejsce B");
+      const c = await newPlace(curA, orgA, "Miejsce C");
+
+      // Positions 1, 4 and 9: the places in between were removed.
+      await link(curA, collection.id, a, orgA, 1);
+      await link(curA, collection.id, b, orgA, 4);
+      await link(curA, collection.id, c, orgA, 9);
+      await publish(curA, collection.id);
+
+      for (const [place, number] of [
+        [a, 1],
+        [b, 2],
+        [c, 3],
+      ] as const) {
+        expect(await getPublishedPlace(place, deps)).toMatchObject({
+          value: { collections: [{ position: number, placeCount: 3 }] },
+        });
+      }
+    });
   });
 
   it("hides a withdrawn collection and shows it again after it is published once more", async () => {
@@ -329,12 +583,19 @@ describe("public read of collections and places (guest context)", () => {
       slug: open.slug,
       title: "Publiczna strony głównej",
       region: "pomorskie",
+      extraRegions: [],
+      kind: "theme",
       organization: { name: "Gmina B" },
       placeCount: 2,
+      cover: null,
     });
-    // The fields are public ones only: no organization id, no version, no status.
+    // The fields are public ones only (the kind, land or theme, is shown in the public list of
+    // all collections): no organization id, no version, no status.
     expect(Object.keys(list[0]!).sort()).toEqual([
+      "cover",
+      "extraRegions",
       "id",
+      "kind",
       "organization",
       "placeCount",
       "region",
@@ -511,7 +772,10 @@ describe("public read of collections and places (guest context)", () => {
       // Public fields only: the new ones are the number and the date, nothing of the draft.
       expect(result.status === "ok" ? Object.keys(result.value).sort() : []).toEqual([
         "contentUpdatedAt",
+        "cover",
+        "extraRegions",
         "id",
+        "kind",
         "organization",
         "placeCount",
         "places",
@@ -541,11 +805,18 @@ describe("public read of collections and places (guest context)", () => {
         )
       )[0]!.id as string;
 
-    it("gives the centre and the number of the places of a published collection, public fields only", async () => {
+    it("gives the coordinates and the number of the places of a published collection, public fields only", async () => {
       const open = await newCollection(curB, orgB, "W okolicy: publiczna");
 
       await link(curB, open.id, await placeAt(curB, orgB, "Okolica 1", 54, 18), orgB, 1);
       await link(curB, open.id, await placeAt(curB, orgB, "Okolica 2", 54.2, 18.4), orgB, 2);
+      await link(
+        curB,
+        open.id,
+        await placeAt(curB, orgB, "Okolica 3", 54.123456, 18.987654),
+        orgB,
+        3,
+      );
       await publish(curB, open.id);
 
       const found = (await listNearbyCandidates(deps)).find((entry) => entry.slug === open.slug);
@@ -554,16 +825,20 @@ describe("public read of collections and places (guest context)", () => {
         slug: open.slug,
         title: "W okolicy: publiczna",
         region: "pomorskie",
-        placeCount: 2,
+        placeCount: 3,
       });
-      expect(found!.centerLat).toBeCloseTo(54.1, 9);
-      expect(found!.centerLon).toBeCloseTo(18.2, 9);
+      // Each place by its position in the collection (R-067: the browser measures to the nearest),
+      // rounded to 3 decimals (about 100 m), not the exact position of the place.
+      expect(found!.points).toEqual([
+        [54, 18],
+        [54.2, 18.4],
+        [54.123, 18.988],
+      ]);
       expect(typeof found!.firstPublishedAt).toBe("string");
       expect(Object.keys(found!).sort()).toEqual([
-        "centerLat",
-        "centerLon",
         "firstPublishedAt",
         "placeCount",
+        "points",
         "region",
         "slug",
         "title",
@@ -629,7 +904,7 @@ describe("public read of collections and places (guest context)", () => {
       const list = await listNearbyCandidates(deps);
       const found = list.find((entry) => entry.slug === open.slug);
 
-      expect(found).toMatchObject({ placeCount: 1, centerLat: 54, centerLon: 18 });
+      expect(found).toMatchObject({ placeCount: 1, points: [[54, 18]] });
       expect(list.map((entry) => entry.slug)).not.toContain(draft.slug);
     });
 

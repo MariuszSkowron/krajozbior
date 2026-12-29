@@ -34,6 +34,8 @@ async function expectNoAccessibilityViolations(page: Page) {
 }
 
 async function logIn(page: Page, email: string) {
+  await page.getByText("Logowanie hasłem").click();
+
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
 
   await form.getByLabel("E-mail").fill(email);
@@ -45,9 +47,9 @@ async function signedInPage(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
   await logIn(page, email);
-  await expect(page).toHaveURL(/\/my$/);
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
 
   return page;
 }
@@ -67,6 +69,26 @@ async function removeSaves() {
         where user_id in (select id from auth.users where email = any($1::text[]))`,
       [[EXPLORER_A, EXPLORER_B]],
     );
+  } finally {
+    await client.end();
+  }
+}
+
+async function savedCountFor(email: string): Promise<number> {
+  const client = new Client({
+    connectionString: parseE2eAdminDatabaseUrl(process.env.DATABASE_ADMIN_URL),
+  });
+
+  await client.connect();
+  try {
+    const rows = await client.query(
+      `select count(*)::int as n from public.saved_collections s
+        join auth.users u on u.id = s.user_id
+        where u.email = $1`,
+      [email],
+    );
+
+    return Number(rows.rows[0].n);
   } finally {
     await client.end();
   }
@@ -99,22 +121,44 @@ test.describe("saved collections", () => {
     page,
   }) => {
     await page.goto(`/collections/${DEMO_SLUG}`);
-    await page.getByRole("link", { name: "Zapisz kolekcję" }).click();
+    // Both entrances are offered; the account sits behind the second one.
+    const main = page.getByRole("main");
 
-    await expect(page).toHaveURL(
-      new RegExp(`/login\\?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}`)}$`),
+    await expect(main.getByText("Chcesz dodać tę kolekcję do swoich?")).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: "Tak, zakładam konto", exact: true }),
+    ).toHaveAttribute(
+      "href",
+      `/login/zaloz-konto?returnTo=${encodeURIComponent(`/collections/${DEMO_SLUG}?zapisz=1`)}`,
     );
+    await main.getByRole("link", { name: "Mam konto", exact: true }).click();
+
+    // "Mam konto" carries the intent to save (the address and a marker of this tab).
+    const returnTo = `/collections/${DEMO_SLUG}?zapisz=1`;
+
+    // Compare the parsed address, not a regular expression built from the slug.
+    await page.waitForURL(
+      (url) =>
+        url.pathname === "/login" &&
+        url.searchParams.get("returnTo") === returnTo &&
+        [...url.searchParams.keys()].length === 1,
+    );
+    // The password form is for the team and sits under its own address (the same tab keeps the marker).
+    await page.goto(`/login?returnTo=${encodeURIComponent(returnTo)}&haslo=1`);
     await logIn(page, EXPLORER_A);
     await expect(page).toHaveURL(new RegExp(`/collections/${DEMO_SLUG}$`));
     await expect(page.getByRole("heading", { level: 1, name: DEMO_TITLE })).toBeVisible();
 
-    await page.getByRole("button", { name: "Zapisz kolekcję" }).click();
+    // The collection saves itself: no click on "Zapisuję kolekcję".
     await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
-    await expect(page.getByText("Ta kolekcja jest w Twoich zapisanych.")).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Zapisano w „Moich kolekcjach”." }),
+    ).toHaveCount(1);
+    expect(await savedCountFor(EXPLORER_A)).toBe(1);
     await expectNoAccessibilityViolations(page);
 
     await page.getByRole("button", { name: "Usuń z zapisanych" }).click();
-    await expect(page.getByRole("button", { name: "Zapisz kolekcję" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Zapisuję kolekcję" })).toBeVisible();
     // The page has more than one live region (the list of places has its own, empty one).
     await expect(page.getByRole("status").filter({ hasText: "Usunięto z zapisanych." })).toHaveText(
       "Usunięto z zapisanych.",
@@ -132,11 +176,11 @@ test.describe("saved collections", () => {
     await expect(
       pageA.getByRole("heading", { level: 2, name: "Nie masz jeszcze zapisanych kolekcji" }),
     ).toBeVisible();
-    await expect(pageA.getByRole("link", { name: "Przejdź do katalogu" })).toBeVisible();
+    await expect(pageA.getByRole("link", { name: "Zobacz kolekcje" })).toBeVisible();
     await expectNoAccessibilityViolations(pageA);
 
     await pageA.goto(`/collections/${DEMO_SLUG}`);
-    await pageA.getByRole("button", { name: "Zapisz kolekcję" }).click();
+    await pageA.getByRole("button", { name: "Zapisuję kolekcję" }).click();
     await expect(pageA.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
 
     await pageA.goto("/my/collections");
@@ -158,7 +202,7 @@ test.describe("saved collections", () => {
     ).toBeVisible();
     await expect(pageB.getByRole("link", { name: DEMO_TITLE })).toHaveCount(0);
     await pageB.goto(`/collections/${DEMO_SLUG}`);
-    await expect(pageB.getByRole("button", { name: "Zapisz kolekcję" })).toBeVisible();
+    await expect(pageB.getByRole("button", { name: "Zapisuję kolekcję" })).toBeVisible();
 
     // B's delete of A's save changes nothing: it is silent and A still has it.
     const deleted = await pageB.request.delete(`/api/me/saved-collections/${await demoId()}`, {
@@ -178,7 +222,7 @@ test.describe("saved collections", () => {
 
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto(`/collections/${DEMO_SLUG}`);
-    await page.getByRole("button", { name: "Zapisz kolekcję" }).click();
+    await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
     await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
     await page.goto("/my/collections");
     await expect(page.getByRole("heading", { level: 1, name: "Moje kolekcje" })).toBeVisible();

@@ -6,6 +6,7 @@ import axe from "axe-core";
 import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
+import { skipWelcomeScene } from "./welcome-support";
 
 // E9-5: deleting one's own account from the screen "Ustawienia". The spec uses
 // throwaway accounts made by the sign-in code (never the demo accounts: deleting
@@ -96,11 +97,10 @@ async function signInWithCode(page: Page, email: string, from = "/login") {
   await page.goto(from);
   await page.locator("#code-request-email").fill(email);
   await page.getByRole("button", { name: "Wyślij kod" }).click();
-  await expect(page.getByRole("main").getByRole("status")).toContainText("wysłaliśmy na niego kod");
+  await expect(page.getByRole("main").getByRole("status")).toContainText("kod jest już w drodze");
 
-  await page.locator("#code-verify-email").fill(email);
   await page.locator("#code-verify-code").fill(await codeFor(email, known));
-  await page.getByRole("button", { name: "Zaloguj się kodem" }).click();
+  await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
   await expect(page).not.toHaveURL(/\/login/);
   await acceptTermsWhenAsked(page);
 }
@@ -113,8 +113,9 @@ async function acceptTermsWhenAsked(page: Page) {
   const gate = page.getByRole("heading", { level: 1, name: "Zanim zaczniesz" });
 
   if (await gate.isVisible()) {
-    await page.getByLabel(/Akceptuję Regulamin/).check();
+    await page.getByLabel(/Akceptuję regulamin/).check();
     await page.getByRole("button", { name: "Akceptuję", exact: true }).click();
+    await skipWelcomeScene(page);
     await expect(gate).toBeHidden();
   }
 }
@@ -150,6 +151,10 @@ test.describe("deleting the account", () => {
   test("from Profile to Settings to the deletion screen, a wrong word first, then the account is gone and the audit says so", async ({
     browser,
   }) => {
+    // One long flow: three sign-ins by code (each takes 6-9 s on a loaded machine, the first
+    // one right after the cold start of the app), two accessibility checks in two themes and
+    // the deletion itself. It needs about 25-30 s, so the default 30 s ended it at random.
+    test.setTimeout(120_000);
     const email = newAddress("flow");
     const { context, page } = await newSignedInPage(browser, email);
 
@@ -183,7 +188,7 @@ test.describe("deleting the account", () => {
     await expect(page).toHaveURL(/blad=invalid_confirmation/);
     // Filtered by text: Next.js adds its own role="alert" route announcer to every page.
     await expect(
-      page.getByRole("alert").filter({ hasText: "Wpisz dokładnie słowo USUŃ" }),
+      page.getByRole("alert").filter({ hasText: "Wpisz dokładnie: USUŃ" }),
     ).toBeVisible();
     expect(await accountId(email)).toBe(id);
 
@@ -194,7 +199,7 @@ test.describe("deleting the account", () => {
 
     await confirmDeletion(page, "USUŃ");
     await expect(page).toHaveURL(/\/\?konto=usuniete$/);
-    // Filtered by text: the "W okolicy" section has its own, usually empty, role="status".
+    // Filtered by text: the "Kolekcje do odkrycia" section has its own, usually empty, role="status".
     await expect(
       page
         .getByRole("main")
@@ -250,7 +255,8 @@ test.describe("deleting the account", () => {
     const { context, page } = await newSignedInPage(browser, email);
 
     await adminQuery(
-      `update auth.sessions set created_at = now() - interval '16 minutes'
+      `update auth.sessions set created_at = created_at - interval '16 minutes',
+              expires_at = expires_at - interval '16 minutes'
         where user_id = (select id from auth.users where email = $1)`,
       [email],
     );
@@ -280,17 +286,19 @@ test.describe("deleting the account", () => {
     });
     const page = await context.newPage();
 
-    await page.goto("/login");
+    await page.goto("/login?haslo=1");
+
+    await page.getByText("Logowanie hasłem").click();
 
     const form = page.locator("form", { has: page.getByLabel("Hasło") });
 
     await form.getByLabel("E-mail").fill("admin@demo.krajozbior.local");
     await form.getByLabel("Hasło").fill(password ?? "");
     await form.getByRole("button", { name: "Zaloguj się" }).click();
-    await expect(page).toHaveURL(/\/my$/);
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
 
     await page.goto(SCREEN);
-    await expect(page.getByText("Konto administratora usuwa zespół")).toBeVisible();
+    await expect(page.getByText("Usuwa je zespół")).toBeVisible();
     await expect(page.getByLabel(/Wpisz USUŃ/)).toHaveCount(0);
 
     // Whatever the screen shows, the route refuses (409), and the account stays.

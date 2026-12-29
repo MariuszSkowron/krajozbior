@@ -52,6 +52,138 @@ function errorsOf(content: string, profile?: ImportProfile): readonly ImportFile
 const has = (errors: readonly ImportFileError[], line: number | null, path: string, code: string) =>
   errors.some((error) => error.line === line && error.path === path && error.code === code);
 
+describe("sources of a description (description.references, D-79)", () => {
+  const page = { text: "Strona gminy", url: "https://example.org/a", lang: "de" };
+  const withReferences = (value: unknown, base = fullFile) =>
+    edited((items) => {
+      items[4]!.description = { ...items[4]!.description, references: value };
+    }, base);
+
+  it("leaves the field unnamed when the record has none", () => {
+    const result = parseImportFile(fullFile);
+
+    expect(result.ok && result.places.map((item) => "references" in item)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("accepts the list in both profiles, with trimmed texts", () => {
+    for (const profile of ["full", "public"] as const) {
+      const base = profile === "full" ? fullFile : publicFile;
+      const result = parseImportFile(withReferences([page, { text: "  Kronika, s. 4 " }], base), {
+        profile,
+      });
+
+      expect(result.ok && result.places[1]?.references).toEqual([page, { text: "Kronika, s. 4" }]);
+    }
+  });
+
+  it("empties the list of an empty description", () => {
+    const result = parseImportFile(
+      edited((items) => {
+        items[4]!.description = { ...items[4]!.description, text: "", references: [page] };
+      }),
+    );
+
+    expect(result.ok && result.places[1]?.references).toEqual([]);
+  });
+
+  it.each([
+    [[{ text: "" }], "description.references[0].text", "bad_value"],
+    [[page, { text: "a\nb" }], "description.references[1].text", "bad_value"],
+    [[{ text: "a", url: "http://example.org" }], "description.references[0].url", "bad_url"],
+    [[{ text: "a", url: " https://example.org" }], "description.references[0].url", "bad_url"],
+    [[{ text: "a", lang: "pl" }], "description.references[0].lang", "bad_value"],
+    [[{ text: "a", author: "x" }], "description.references[0]", "unknown_field"],
+    [[page, page], "description.references", "duplicate"],
+    [
+      Array.from({ length: 11 }, (_, index) => ({ text: `Z ${index}` })),
+      "description.references",
+      "length_or_range",
+    ],
+  ])("refuses the file for %j with the line and the path", (value, path, code) => {
+    const errors = errorsOf(withReferences(value));
+
+    expect(has(errors, 5, path as string, code as string)).toBe(true);
+    expect(JSON.stringify(errors)).not.toContain("example.org");
+  });
+});
+
+describe("access restriction of a place (E1-S11)", () => {
+  const withRestriction = (value: unknown) =>
+    edited((items) => {
+      items[4]!.access = { ...items[4]!.access, restriction: value };
+    });
+
+  it("defaults to none when the record has no field", () => {
+    const result = parseImportFile(fullFile);
+
+    expect(result.ok && result.places.map((item) => item.input.accessRestriction)).toEqual([
+      "none",
+      "none",
+      "none",
+    ]);
+  });
+
+  it.each(["none", "private", "fenced", "ruin"])("accepts %s in both profiles", (value) => {
+    for (const profile of ["full", "public"] as const) {
+      const base = profile === "full" ? fullFile : publicFile;
+      const content = edited((items) => {
+        items[4]!.access = { ...items[4]!.access, restriction: value };
+      }, base);
+      const result = parseImportFile(content, { profile });
+
+      expect(result.ok && result.places[1]?.input.accessRestriction).toBe(value);
+    }
+  });
+
+  it("refuses an unknown value with the path of the field and no text from the file", () => {
+    const errors = errorsOf(withRestriction("zamkniete"));
+
+    expect(errors.some((error) => error.line === 5 && error.path.startsWith("access"))).toBe(true);
+    expect(JSON.stringify(errors)).not.toContain("zamkniete");
+  });
+});
+
+describe("the mark of a place for events (E6, D-E6-11 pkt 6)", () => {
+  it("leaves the mark unnamed when the record has no field", () => {
+    const result = parseImportFile(fullFile);
+
+    expect(result.ok && result.places.map((item) => item.input.eventExclusion)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it.each(["none", "worship", "memorial", "military"])("accepts %s in both profiles", (value) => {
+    for (const profile of ["full", "public"] as const) {
+      const base = profile === "full" ? fullFile : publicFile;
+      const content = edited((items) => {
+        items[4]!.event_exclusion = value;
+      }, base);
+      const result = parseImportFile(content, { profile });
+
+      expect(result.ok && result.places[1]?.input.eventExclusion).toBe(value);
+    }
+  });
+
+  it("refuses an unknown value with the path of the field and no text from the file", () => {
+    const errors = errorsOf(
+      edited((items) => {
+        items[4]!.event_exclusion = "cmentarz";
+      }),
+    );
+
+    expect(
+      errors.some((error) => error.line === 5 && error.path.startsWith("event_exclusion")),
+    ).toBe(true);
+    expect(JSON.stringify(errors)).not.toContain("cmentarz");
+  });
+});
+
 describe("the fixtures", () => {
   it("full fixture passes and is normalized for the loader", () => {
     const result = parseImportFile(fullFile);
@@ -162,6 +294,15 @@ describe("lines and records", () => {
     ["bidi override end", "‮"],
     ["bidi isolate start", "⁦"],
     ["bidi isolate end", "⁩"],
+    ["LRM", "‎"],
+    ["RLM", "‏"],
+    ["ALM", "؜"],
+    ["zero-width space", "​"],
+    ["zero-width non-joiner", "‌"],
+    ["zero-width joiner", "‍"],
+    ["word joiner", "⁠"],
+    ["soft hyphen", "­"],
+    ["byte order mark", "﻿"],
   ])("refuses %s in titles and texts", (_label, character) => {
     const inName = edited((items) => {
       items[3]!.name = `a${character}b`;
@@ -278,6 +419,40 @@ describe("batch record", () => {
 });
 
 describe("batch sources", () => {
+  const ODBL = "https://opendatacommons.org/licenses/odbl/1-0/";
+
+  it("accepts a source under an Open Data Commons licence", () => {
+    const content = edited((items) => {
+      items[0]!.sources[1].license = "ODbL 1.0";
+      items[0]!.sources[1].license_url = ODBL;
+    }, publicFile);
+    const result = parseImportFile(content, { profile: "public" });
+
+    expect(result.ok && result.batch.sources[1]).toMatchObject({
+      license: "ODbL 1.0",
+      licenseUrl: ODBL,
+    });
+  });
+
+  it("does not accept that host as the licence of a photo", () => {
+    const content = edited((items) => {
+      items[3]!.image.license_url = ODBL;
+    });
+
+    expect(has(errorsOf(content), 4, "image.license_url", "bad_url")).toBe(true);
+  });
+
+  it.each(["https://opendatacommons.example/x", "http://opendatacommons.org/licenses/odbl/1-0/"])(
+    "refuses the licence address %s",
+    (url) => {
+      const content = edited((items) => {
+        items[0]!.sources[1].license_url = url;
+      });
+
+      expect(has(errorsOf(content), 1, "sources[1].license_url", "bad_url")).toBe(true);
+    },
+  );
+
   it("refuses a repeated source key", () => {
     const content = edited((items) => {
       items[0]!.sources[1].key = "zrodlo_a";
@@ -317,6 +492,94 @@ describe("collection record", () => {
     expect(has(errors, 2, "title", "bad_value")).toBe(true);
     expect(has(errors, 2, "summary", "bad_value")).toBe(true);
     expect(has(errors, 2, "region", "bad_value")).toBe(true);
+  });
+
+  describe("extra voivodeships (extra_regions)", () => {
+    const region = (): string => records(fullFile)[1]!.region as string;
+    const other = (...skip: string[]) =>
+      ["opolskie", "slaskie", "lubuskie", "lodzkie", "podlaskie"].filter(
+        (code) => code !== region() && !skip.includes(code),
+      );
+    const withExtra = (value: unknown) =>
+      edited((items) => {
+        items[1]!.extra_regions = value;
+      });
+    const extraOf = (content: string) => {
+      const result = parseImportFile(content);
+
+      return result.ok ? result.collections[0]!.extraRegions : "refused";
+    };
+
+    it("means 'no change' when the field is absent, and an empty list when it is []", () => {
+      expect(extraOf(fullFile)).toBeNull();
+      expect(extraOf(withExtra([]))).toEqual([]);
+    });
+
+    it("returns the list in the order of REGIONS", () => {
+      const [first, second] = other();
+
+      expect(extraOf(withExtra([second, first]))).toEqual(
+        ["opolskie", "slaskie", "lubuskie", "lodzkie", "podlaskie"].filter(
+          (code) => code === first || code === second,
+        ),
+      );
+    });
+
+    it("reports an unknown code at the path of the element", () => {
+      const errors = errorsOf(withExtra([other()[0], "atlantyda"]));
+
+      expect(has(errors, 2, "extra_regions[1]", "bad_value")).toBe(true);
+    });
+
+    it("refuses a repeat, the main voivodeship and more than three", () => {
+      const [first, second, third, fourth] = other();
+
+      expect(has(errorsOf(withExtra([first, first])), 2, "extra_regions", "duplicate")).toBe(true);
+      expect(has(errorsOf(withExtra([region()])), 2, "extra_regions", "same_as_region")).toBe(true);
+      expect(
+        has(errorsOf(withExtra([first, second, third, fourth])), 2, "extra_regions", "too_many"),
+      ).toBe(true);
+    });
+
+    it("refuses a value that is not a list", () => {
+      expect(has(errorsOf(withExtra("opolskie")), 2, "extra_regions", "wrong_type")).toBe(true);
+    });
+
+    it("keeps the error free of the text of the file", () => {
+      const errors = errorsOf(withExtra(["SEKRET-12345"]));
+
+      expect(JSON.stringify(errors)).not.toContain("SEKRET");
+    });
+  });
+
+  describe("kind of the collection (kind)", () => {
+    const withKind = (value: unknown) =>
+      edited((items) => {
+        items[1]!.kind = value;
+      });
+    const kindOf = (content: string) => {
+      const result = parseImportFile(content);
+
+      return result.ok ? result.collections[0]!.kind : "refused";
+    };
+
+    it("means 'no change' when the field is absent (characterization of a file without it)", () => {
+      const result = parseImportFile(fullFile);
+
+      expect(result.ok).toBe(true);
+      expect(kindOf(fullFile)).toBeNull();
+    });
+
+    it("accepts land and theme", () => {
+      expect(kindOf(withKind("land"))).toBe("land");
+      expect(kindOf(withKind("theme"))).toBe("theme");
+    });
+
+    it("refuses another code or another type, without the text of the file", () => {
+      expect(has(errorsOf(withKind("SEKRET-12345")), 2, "kind", "bad_value")).toBe(true);
+      expect(JSON.stringify(errorsOf(withKind("SEKRET-12345")))).not.toContain("SEKRET");
+      expect(has(errorsOf(withKind(3)), 2, "kind", "wrong_type")).toBe(true);
+    });
   });
 
   it("refuses an empty list of places, a key of the wrong shape and a key without the prefix", () => {
@@ -615,6 +878,61 @@ describe("place record", () => {
 
     expect(has(errors, 4, "image.mime", "bad_value")).toBe(true);
     expect(has(errors, 4, "image.width", "length_or_range")).toBe(true);
+  });
+});
+
+describe("the image block of a place (E4-2a)", () => {
+  it("is accepted by the public profile too and reaches the loader normalized", () => {
+    const withImage = edited((items) => {
+      const place = items[3]!;
+
+      place.image = JSON.parse(
+        fullFile.split("\n").find((line) => line.includes('"image"'))!,
+      ).image;
+      place.image.license_short = "CC BY-SA 3.0 pl";
+      place.image.license_url = "https://creativecommons.org/licenses/by-sa/3.0/pl/deed.en";
+      place.image.width = 3660;
+      delete place.review.flags;
+      delete place.source_refs;
+      delete place.notes;
+    }, publicFile);
+
+    const result = parseImportFile(withImage, { profile: "public" });
+
+    expect(result.ok).toBe(true);
+
+    if (!result.ok) {
+      return;
+    }
+
+    expect(result.places[0]).toMatchObject({
+      imageSkipped: false,
+      image: {
+        commonsFile: "Miejsce testowe pierwsze.jpg",
+        sourceWidth: 3660,
+        authorUrl: null,
+        license: {
+          code: "cc-by-sa-3.0",
+          label: "CC BY-SA 3.0 PL",
+          url: "https://creativecommons.org/licenses/by-sa/3.0/pl/",
+        },
+      },
+    });
+    expect(result.places[1]).toMatchObject({ image: null, imageSkipped: false });
+  });
+
+  it("marks a licence outside the list as skipped without refusing the file", () => {
+    const content = edited((items) => {
+      items[3]!.image.license_short = "CC BY-NC 4.0";
+      items[3]!.image.license_url = "https://creativecommons.org/licenses/by-nc/4.0";
+    });
+    const result = parseImportFile(content);
+
+    expect(result.ok).toBe(true);
+
+    if (result.ok) {
+      expect(result.places[0]).toMatchObject({ image: null, imageSkipped: true });
+    }
   });
 });
 

@@ -54,12 +54,17 @@
   filter: none;
 }
 
-.map :global(.leaflet-control-attribution) {
+/*
+ * Podpis OpenStreetMap (wymóg licencji, musi być widoczny). Selektor z dodatkową klasą
+ * `.leaflet-control` jest mocniejszy niż reguła Leafletu (`.leaflet-container .leaflet-control-attribution`),
+ * a `leaflet.css` ładuje się później; bez tego wygrywa białe tło biblioteki.
+ */
+.map :global(.leaflet-control-attribution.leaflet-control) {
   background: var(--color-surface-glass);
   color: var(--color-text-secondary);
 }
 
-.map :global(.leaflet-control-attribution a) {
+.map :global(.leaflet-control-attribution.leaflet-control a) {
   color: var(--color-text-accent);
 }
 

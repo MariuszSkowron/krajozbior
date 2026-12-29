@@ -4,6 +4,10 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 
+import { placeHref } from "@/app/places/[placeId]/place-context";
+import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
+import { TILES_ATTRIBUTION, TILES_URL } from "@/lib/map-tiles";
+
 import styles from "./collection-map.module.css";
 
 export type MapPlace = {
@@ -19,10 +23,6 @@ export type MapPlace = {
 
 export type MapPoint = { latitude: number; longitude: number };
 
-const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-// The credit required by the tile policy (D-35); the link points to the OSM copyright page.
-const ATTRIBUTION =
-  '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>';
 const MAX_ZOOM = 15;
 const ICON_SIZE = 44;
 
@@ -31,7 +31,7 @@ function markerTitle(place: MapPlace): string {
     return place.name;
   }
 
-  return `${place.name} — ${place.state === "visited" ? "odwiedzone" : "do odwiedzenia"}`;
+  return `${place.name} — ${place.state === "visited" ? "odwiedzone" : "do odkrycia"}`;
 }
 
 // A marker: a circle with the number (to visit) or a rounded square with a check mark (visited).
@@ -51,7 +51,7 @@ function markerIcon(place: MapPlace): L.DivIcon {
 }
 
 // The popup is built from DOM nodes with `textContent`, so a name from the catalog is never HTML.
-function popupContent(place: MapPlace): HTMLElement {
+function popupContent(place: MapPlace, collectionSlug: string): HTMLElement {
   const root = document.createElement("div");
   const name = document.createElement("p");
   const link = document.createElement("a");
@@ -64,11 +64,11 @@ function popupContent(place: MapPlace): HTMLElement {
     const address = document.createElement("p");
 
     address.className = styles.popupAddress;
-    address.textContent = place.address;
+    address.textContent = formatPlaceAddress(place.address);
     root.append(address);
   }
 
-  link.href = `/places/${place.id}`;
+  link.href = placeHref(place.id, collectionSlug);
   link.textContent = "Otwórz miejsce";
   root.append(link);
 
@@ -85,9 +85,11 @@ function popupContent(place: MapPlace): HTMLElement {
 export default function CollectionMap({
   places,
   bounds,
+  collectionSlug,
 }: {
   places: readonly MapPlace[];
   bounds: readonly MapPoint[];
+  collectionSlug: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [tilesFailed, setTilesFailed] = useState(false);
@@ -120,7 +122,7 @@ export default function CollectionMap({
     L.control.zoom({ zoomInTitle: "Przybliż", zoomOutTitle: "Oddal" }).addTo(map);
     L.control.attribution({ prefix: false }).addTo(map);
 
-    const tiles = L.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19 });
+    const tiles = L.tileLayer(TILES_URL, { attribution: TILES_ATTRIBUTION, maxZoom: 19 });
     let reported = false;
 
     // The notice appears once; the markers and the credit stay (the list is the full replacement).
@@ -142,7 +144,7 @@ export default function CollectionMap({
         riseOnHover: true,
       });
 
-      marker.bindPopup(popupContent(place), { closeButton: true });
+      marker.bindPopup(popupContent(place, collectionSlug), { closeButton: true });
       marker.on("popupopen", (event: L.PopupEvent) => {
         opener = marker;
 
@@ -184,13 +186,13 @@ export default function CollectionMap({
     return () => {
       map.remove();
     };
-  }, [signature]);
+  }, [signature, collectionSlug]);
 
   return (
     <div className={styles.wrap}>
       {tilesFailed ? (
         <p className={styles.notice} role="status">
-          Podkład mapy chwilowo się nie wczytuje. Znaczniki i lista miejsc działają dalej.
+          Mapa nie wczytała się w całości. Miejsca są na liście.
         </p>
       ) : null}
       <div
@@ -206,7 +208,7 @@ export default function CollectionMap({
             <span className={styles.legendMark} aria-hidden="true">
               1
             </span>
-            Do odwiedzenia (numer miejsca)
+            Do odkrycia (numer miejsca)
           </span>
           <span className={styles.legendItem}>
             <span className={`${styles.legendMark} ${styles.legendMarkVisited}`} aria-hidden="true">

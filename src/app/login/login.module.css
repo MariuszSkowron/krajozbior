@@ -49,6 +49,32 @@
   justify-self: start;
 }
 
+/* Krok 2 logowania kodem: „Wyślij kod ponownie” i „Zmień adres” obok siebie, zawijane na telefonie. */
+.stepActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+/* „Logowanie hasłem”: natywny details; podsumowanie wygląda jak odnośnik i ma duży obszar dotyku. */
+.passwordToggle summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.passwordToggle summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.passwordToggle[open] summary {
+  margin-block-end: var(--space-md);
+}
+
 .submit[aria-disabled="true"] {
   cursor: progress;
   outline: var(--focus-ring-width) dashed var(--color-border-default);
@@ -60,6 +86,17 @@
   align-items: center;
   min-height: var(--size-touch-min);
   color: var(--color-text-accent);
+}
+
+/* „Masz już konto? Zaloguj się” / „Nie masz konta? Załóż je” pod przyciskiem. */
+.switchEntry {
+  margin: 0;
+}
+
+.switchEntry .textLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
 }
 
 /* Odnośnik w zdaniu (zasady serwisu): kolor akcentu, podkreślenie z theme.css. */
@@ -90,8 +127,16 @@
   box-shadow: var(--shadow-card);
 }
 
+/* Adres w kroku 2 nie łamie się w środku, a bardzo długa domena zawija się dopiero w ostateczności
+   (bez przewijania w poziomie). */
+.address {
+  overflow-wrap: anywhere;
+}
+
 .status {
   margin: 0;
+  /* Link kontaktowy (mailto) zawija się na wąskim ekranie zamiast poszerzać stronę. */
+  overflow-wrap: anywhere;
   padding: var(--space-md);
   background: var(--color-surface-card);
   border: 1px solid var(--color-border-subtle);

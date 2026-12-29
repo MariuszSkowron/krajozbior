@@ -24,6 +24,50 @@ function htmlClass(page: Page) {
   return page.evaluate(() => document.documentElement.className);
 }
 
+// Cele dotyku w nagłówku: wysokość zawsze >= 44 px; szerokość >= 44 px od 360 px, a poniżej
+// (najwęższe telefony, brak miejsca) >= 24 px (WCAG 2.5.8, poziom AA). Elementy nie zachodzą na siebie.
+async function expectHeaderTargets(page: Page, width: number, label: string) {
+  const boxes = await page
+    .getByRole("banner")
+    .locator("a, button")
+    .evaluateAll((elements) =>
+      elements
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+
+          return {
+            name: (element.getAttribute("aria-label") ?? element.textContent ?? "").trim(),
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            width: rect.width,
+            height: rect.height,
+          };
+        })
+        .filter((box) => box.width > 1 && box.height > 1),
+    );
+  const minWidth = width >= 360 ? 44 : 24;
+
+  expect(boxes.length, `${label}: elementy nagłówka`).toBeGreaterThan(1);
+  for (const box of boxes) {
+    expect(box.height, `${label}: „${box.name}” wysokość`).toBeGreaterThanOrEqual(44);
+    expect(box.width, `${label}: „${box.name}” szerokość`).toBeGreaterThanOrEqual(minWidth);
+    expect(box.left, `${label}: „${box.name}” poza oknem z lewej`).toBeGreaterThanOrEqual(0);
+    expect(box.right, `${label}: „${box.name}” poza oknem z prawej`).toBeLessThanOrEqual(width);
+  }
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      const overlaps = a.left < b.right - 0.5 && b.left < a.right - 0.5;
+
+      expect(
+        overlaps && a.top < b.bottom && b.top < a.bottom,
+        `${label}: „${a.name}” i „${b.name}” zachodzą`,
+      ).toBe(false);
+    }
+  }
+}
+
 test.describe("motyw", () => {
   test("bez ciasteczka strona startuje w motywie nocnym z krojami z projektu", async ({ page }) => {
     await page.goto("/");
@@ -40,6 +84,110 @@ test.describe("motyw", () => {
     expect(styles.heading).toMatch(/^instrumentSerif,/);
     expect(styles.text).toMatch(/^geist,/);
     expect(styles.scheme).toBe("dark");
+  });
+
+  test("logo w nagłówku: jeden odnośnik „Krajozbiór”, rysunki ukryte dla czytników, barwy z motywu", async ({
+    page,
+  }) => {
+    for (const [cookie, ink] of [
+      ["dark", "rgb(236, 238, 244)"],
+      ["light", "rgb(11, 13, 18)"],
+    ] as const) {
+      await setThemeCookie(page, cookie);
+      await page.goto("/");
+      const link = page.getByRole("banner").getByRole("link", { name: "Krajozbiór", exact: true });
+      await expect(link).toHaveCount(1);
+      await expect(link).toHaveAttribute("href", "/");
+      const logos = link.locator("svg");
+      await expect(logos).toHaveCount(2);
+      for (const logo of await logos.all()) {
+        await expect(logo).toHaveAttribute("aria-hidden", "true");
+        await expect(logo).toHaveAttribute("focusable", "false");
+      }
+      const fill = await link
+        .locator("svg path")
+        .first()
+        .evaluate((el) => getComputedStyle(el).fill);
+      expect(fill).toBe(ink);
+    }
+  });
+
+  test("logo w nagłówku: przy 1280 px widać poziome, przy 390 px tylko sam znak", async ({
+    page,
+  }) => {
+    const link = page.getByRole("banner").getByRole("link", { name: "Krajozbiór", exact: true });
+    const wide = link.locator("svg").first();
+    const mark = link.locator("svg").nth(1);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await expect(wide).toBeVisible();
+    await expect(mark).toBeHidden();
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(wide).toBeHidden();
+    await expect(mark).toBeVisible();
+  });
+
+  test("logo w nagłówku: sam znak do 767 px, poziome od 769 px", async ({ page }) => {
+    const link = page.getByRole("banner").getByRole("link", { name: "Krajozbiór", exact: true });
+    const wide = link.locator("svg").first();
+    const mark = link.locator("svg").nth(1);
+
+    await page.setViewportSize({ width: 767, height: 800 });
+    await page.goto("/");
+    await expect(wide).toBeHidden();
+    await expect(mark).toBeVisible();
+
+    await page.setViewportSize({ width: 769, height: 800 });
+    await expect(wide).toBeVisible();
+    await expect(mark).toBeHidden();
+  });
+
+  test("nagłówek gościa mieści się w jednym rzędzie, bez przewijania w poziomie (320, 359, 360, 430, 600, 767 px)", async ({
+    page,
+  }) => {
+    for (const cookie of ["dark", "light"]) {
+      await setThemeCookie(page, cookie);
+      for (const width of [320, 359, 360, 430, 600, 767]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/");
+        const header = page.getByRole("banner");
+        const box = await header.boundingBox();
+        // Jeden rząd: cel dotyku 44 px, odstępy i obramowanie; dwa rzędy dawałyby ponad 100 px.
+        expect(box?.height, `${cookie} ${width}px`).toBeLessThanOrEqual(64);
+        const scrolls = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(scrolls, `${cookie} ${width}px: przewijanie w poziomie`).toBe(false);
+        // Przełącznik motywu zostaje dostępny z nazwą, także gdy widać samą ikonę.
+        const themeButton = header.getByRole("button", {
+          name: cookie === "dark" ? "Jasny motyw" : "Nocny motyw",
+        });
+        const themeBox = await themeButton.boundingBox();
+        expect(themeBox?.width).toBeGreaterThanOrEqual(44);
+        expect(themeBox?.height).toBeGreaterThanOrEqual(44);
+        // Znak logo, linki i przyciski: cele dotyku i brak zachodzenia na siebie.
+        await expectHeaderTargets(page, width, `${cookie} ${width}px`);
+      }
+    }
+  });
+
+  test("logo w trybie wymuszonych kolorów zostaje widoczne (kolor tekstu systemu)", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.goto("/");
+    const link = page.getByRole("banner").getByRole("link", { name: "Krajozbiór", exact: true });
+    const fills = await link
+      .locator("svg")
+      .first()
+      .locator("path")
+      .evaluateAll((paths) => paths.map((p) => getComputedStyle(p).fill));
+    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(fills.length).toBeGreaterThan(0);
+    expect(new Set(fills).size).toBe(1);
+    expect(fills[0]).not.toBe(background);
   });
 
   test("ciasteczko light daje motyw jasny, nieznana wartość motyw nocny", async ({ page }) => {
@@ -247,12 +395,16 @@ async function signIn(browser: Browser, name: string): Promise<StorageState> {
   const context = await browser.newContext();
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
+  await page.getByText("Logowanie hasłem").click();
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
   await form.getByLabel("E-mail").fill(`${name}@demo.krajozbior.local`);
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
-  await expect(page).toHaveURL(/\/my$/);
+  // A curator lands in the panel, everyone else on the profile (paczka N, faza 2).
+  await expect(page).toHaveURL(
+    name.startsWith("curator") ? /\/curator$/ : /^https?:\/\/[^/]+\/(my)?$/,
+  );
   const state = await context.storageState();
 
   await context.close();
@@ -348,12 +500,12 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
       .getAttribute("href");
 
     paths.place = placeHref ?? "";
-    await page.getByRole("button", { name: "Zapisz kolekcję" }).click();
-    await expect(page.getByText("Ta kolekcja jest w Twoich zapisanych.")).toBeVisible();
+    await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
+    await expect(page.getByText("Zapisano w „Moich kolekcjach”.")).toBeVisible();
     await page.goto(paths.place);
     await waitForHydration(page);
     await page.getByRole("button", { name: "Chcę zobaczyć", exact: true }).click();
-    await expect(page.getByText("To miejsce jest na Twojej liście")).toBeVisible();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
     await context.close();
 
     const curator = await openScreen(browser, "curator", "dark", DESKTOP, "/curator");
@@ -409,6 +561,8 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
           );
 
           await expect(page.locator("html")).toHaveClass(new RegExp(`theme-${theme}`));
+          // Ekrany z loading.tsx najpierw pokazują szkielet bez nagłówka: czekamy na treść strony.
+          await expect(page.locator("main h1").first()).toBeVisible();
           expect(await axeViolations(page)).toEqual([]);
 
           // Przy reducedMotion: reduce nic nie jest animowane, a przycisk główny nie ma przejścia.
@@ -424,6 +578,36 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
         });
       }
     }
+  }
+
+  // Zalogowany odkrywca i kurator na telefonie: nagłówek w jednym rzędzie, bez przewijania
+  // w poziomie, cele dotyku i brak zachodzenia elementów na siebie (jak u gościa).
+  for (const who of ["explorer", "curator"] as const) {
+    test(`nagłówek zalogowanego (${who}) mieści się w jednym rzędzie (320, 390, 600, 767 px)`, async ({
+      browser,
+    }) => {
+      for (const width of [320, 390, 600, 767]) {
+        const { context, page } = await openScreen(
+          browser,
+          who,
+          "dark",
+          { width, height: 800 },
+          who === "curator" ? "/curator" : "/my",
+        );
+        const label = `${who} ${width}px`;
+        const box = await page.getByRole("banner").boundingBox();
+
+        expect(box?.height, label).toBeLessThanOrEqual(64);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          ),
+          `${label}: przewijanie w poziomie`,
+        ).toBe(false);
+        await expectHeaderTargets(page, width, label);
+        await context.close();
+      }
+    });
   }
 
   test("bez redukcji ruchu wejście sekcji kończy się stanem końcowym", async ({ browser }) => {
@@ -459,11 +643,15 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
         DESKTOP,
         "/my/want-to-see",
       );
-      const row = page.locator("ul li").first();
+      // „Chcę zobaczyć” pokazuje kafelki jak w kolekcji (lista numerowana `ol`).
+      const row = page.locator("main li").first();
       const link = row.getByRole("link");
+
+      // Strona może jeszcze pokazywać szkielet z loading.tsx: czekamy na prawdziwy wiersz.
+      await expect(link).toBeVisible();
       const backgrounds = () =>
         page.evaluate(() => {
-          const li = document.querySelector("main ul li")!;
+          const li = document.querySelector("main li")!;
 
           return [li, li.querySelector("a")!].map((el) => getComputedStyle(el).backgroundColor);
         });
@@ -538,7 +726,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
       geolocation: location ?? undefined,
     });
 
-    await opened.page.getByRole("button", { name: "Potwierdź wizytę" }).click();
+    await opened.page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
 
     return opened;
   }
@@ -569,7 +757,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
       browser,
     }) => {
       const { context, page } = await placeWithLocation(browser, FAR, theme);
-      const status = page.getByRole("status").filter({ hasText: /Jesteś .* km od miejsca\./ });
+      const status = page.getByRole("status").filter({ hasText: /Jesteś .*\skm od miejsca\./ });
 
       await expect(status).toBeVisible();
       await expect(page.getByRole("button", { name: "Sprawdź ponownie" })).toBeVisible();
@@ -583,7 +771,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
     }) => {
       const { context, page } = await openScreen(browser, "explorer", theme, PHONE, paths.place);
 
-      await expect(page.getByRole("button", { name: "Potwierdź wizytę" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Potwierdzam wizytę" })).toBeVisible();
       expect(await axeViolations(page)).toEqual([]);
       await context.close();
     });
@@ -599,7 +787,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
     await expect(page.locator(NAV_BAR)).toBeHidden();
     // Dolny margines treści: ostatni element strony kończy się nad przypiętym przyciskiem.
     expect(await contentGap(page)).toBeGreaterThanOrEqual(0);
-    const button = page.getByRole("button", { name: "Potwierdź wizytę" });
+    const button = page.getByRole("button", { name: "Potwierdzam wizytę" });
 
     await expect(button).toBeInViewport({ ratio: 1 });
     const box = (await button.boundingBox())!;
@@ -642,10 +830,13 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
       return {
         bottom: dock.getBoundingClientRect().bottom,
         innerHeight: window.innerHeight,
-        sectionAnimations: dock
-          .closest("section")!
-          .getAnimations()
-          .filter((animation) => animation.playState === "running").length,
+        // The entrance animates the child of the page frame that holds the dock (since R3 the
+        // two-column block, not the visit section): look at exactly that element.
+        sectionAnimations:
+          dock
+            .closest(".content-width-wide > *, .content-width > *")
+            ?.getAnimations()
+            .filter((animation) => animation.playState === "running").length ?? 0,
       };
     }, DOCK);
 
@@ -662,7 +853,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
     await expect(page.locator(NAV_BAR)).toBeVisible();
     // Opakowanie jest przezroczyste (`display: contents`), a przycisk leży w karcie „Wizyta”.
     const layout = await page
-      .getByRole("button", { name: "Potwierdź wizytę" })
+      .getByRole("button", { name: "Potwierdzam wizytę" })
       .evaluate((button, dockSelector) => {
         const dock = button.closest(dockSelector)!;
         const card = dock.parentElement!.getBoundingClientRect();
@@ -688,7 +879,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
   // mieści się w oknie): bez `scroll-padding-bottom` przeglądarka go nie przewinie, a za mały
   // (np. stara wysokość paska nawigacji zamiast wysokości przycisku) też nie, bo 4 px zakładki
   // wymaga rezerwy równej wysokości przycisku.
-  async function coveredFocus(page: Page, theme: string) {
+  async function coveredFocus(page: Page, theme: string, bar = DOCK) {
     await page.evaluate((dockSelector) => {
       const target = [...document.querySelectorAll<HTMLElement>("main a[href], main button")].find(
         (el) => !el.closest(dockSelector),
@@ -700,7 +891,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
       target.parentElement!.insertBefore(spacer, target);
       // Przerwa siatki rodzica wchodzi w pozycję elementu, więc dopasowanie liczy się z pomiaru.
       spacer.style.height = `${dockTop + 4 - target.getBoundingClientRect().bottom}px`;
-    }, DOCK);
+    }, bar);
 
     const problems: string[] = [];
     let checked = 0;
@@ -720,7 +911,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
           covered: !(hit === element || element.contains(hit)),
           aboveDock: box.bottom <= dock.getBoundingClientRect().top,
         };
-      }, DOCK);
+      }, bar);
 
       if (state.inMain && !state.inDock) {
         checked += 1;
@@ -756,7 +947,7 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
     const { context, page } = await placeWithLocation(browser, FAR);
 
     await expect(
-      page.getByRole("status").filter({ hasText: /Jesteś .* km od miejsca\./ }),
+      page.getByRole("status").filter({ hasText: /Jesteś .*\skm od miejsca\./ }),
     ).toBeVisible();
     expect(await coveredFocus(page, "dark, za daleko")).toEqual([]);
     await context.close();
@@ -778,31 +969,43 @@ test.describe("wygląd ekranów: axe, ruch, reguła tła", () => {
     const { context, page } = await placeWithLocation(browser, null);
 
     await expect(
-      page.getByRole("alert").filter({ hasText: "Nie mamy zgody na lokalizację." }),
+      page.getByRole("alert").filter({ hasText: "Nie mamy dostępu do lokalizacji." }),
     ).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
     await context.close();
   });
 
-  test("miejsce: wizyta potwierdzona, odznaka „Odwiedzone” i lista „Chcę zobaczyć”, axe bez naruszeń", async ({
-    browser,
-  }) => {
-    const { context, page } = await placeWithLocation(browser, BRIDGE);
+  for (const theme of ["dark", "light"] as const) {
+    test(`miejsce: wizyta potwierdzona, odznaka „Odwiedzone” i lista „Chcę zobaczyć”, axe bez naruszeń (${theme})`, async ({
+      browser,
+    }) => {
+      // Oba motywy potwierdzają tę samą wizytę, więc każdy zaczyna bez niej.
+      await adminQuery(
+        `delete from public.visits where user_id in (select id from auth.users where email = $1)`,
+        [EXPLORER],
+      );
+      const { context, page } = await placeWithLocation(browser, BRIDGE, theme);
 
-    await expect(page.getByText("Wizyta potwierdzona.")).toBeVisible();
-    expect(await axeViolations(page)).toEqual([]);
+      await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
 
-    await page.reload();
-    await waitForHydration(page);
-    await expect(page.getByText("Masz już zapisaną wizytę w tym miejscu.")).toBeVisible();
-    expect(await axeViolations(page)).toEqual([]);
+      await page.reload();
+      await waitForHydration(page);
+      await expect(page.getByText(/^Odwiedzone · /)).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+      // Po wizycie nic nie jest przypięte: telefon ma zwykłe menu i ono nie zasłania fokusu.
+      await expect(page.locator(DOCK)).toHaveCount(0);
+      await expect(page.locator(NAV_BAR)).toBeVisible();
+      await expect(page.locator(`${NAV_BAR} a`)).toHaveCount(5);
+      expect(await coveredFocus(page, `${theme}, po wizycie`, NAV_BAR)).toEqual([]);
 
-    await page.goto("/my/want-to-see");
-    await waitForHydration(page);
-    await expect(page.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
-    expect(await axeViolations(page)).toEqual([]);
-    await context.close();
-  });
+      await page.goto("/my/want-to-see");
+      await waitForHydration(page);
+      await expect(page.getByText("Odwiedzone", { exact: true }).first()).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+      await context.close();
+    });
+  }
 
   test("not-found (404): axe bez naruszeń", async ({ browser }) => {
     const { context, page } = await openScreen(browser, "guest", "dark", PHONE, "/nie-ma-takiej");

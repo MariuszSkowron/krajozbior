@@ -5,11 +5,18 @@ import type { Actor } from "@/features/identity/domain/actor";
 import type { TransactionContext } from "@/lib/db/user-context";
 
 import type { DatePrecision } from "../domain/past-visit-request";
-import type { VISIT_KINDS } from "../domain/visit-outcome";
+import type { CardWithheldReason, VISIT_KINDS } from "../domain/visit-outcome";
 import type { VisitRequest } from "../domain/visit-request";
 
 // The row record_on_site_visit() returns (spec D-T3).
-export type VisitFunctionRow = Readonly<{ result: string; distance_m: number | null }>;
+// `cards` is null unless the visit is recorded (E6-3a); `cards_withheld` is the reason the cards of
+// a recorded visit were held back, or null.
+export type VisitFunctionRow = Readonly<{
+  result: string;
+  distance_m: number | null;
+  cards: unknown;
+  cards_withheld: string | null;
+}>;
 
 export interface VisitRepository {
   /** Calls record_on_site_visit(): the database alone decides about distance and accuracy. */
@@ -24,7 +31,8 @@ export interface VisitRepository {
   hasVisitedPlace(tx: TransactionContext, placeId: string): Promise<boolean>;
   /**
    * The kind of the actor's visit of the place (own rows only): whether there is
-   * one confirmed on site, and the visit from the past with its date, if any.
+   * one confirmed on site and when the first of them was, and the visit from the past
+   * with its date, if any.
    */
   getMyVisitOfPlace(tx: TransactionContext, placeId: string): Promise<MyVisitOfPlace>;
   /** For each place of the collection the actor has visited: the kind (on site wins over past). */
@@ -32,6 +40,11 @@ export interface VisitRepository {
     tx: TransactionContext,
     collectionId: string,
   ): Promise<readonly Readonly<{ placeId: string; kind: VisitKind }>[]>;
+  /** The place of the actor's latest visit among the places of the collection, or null. */
+  lastVisitedPlaceOfCollection(
+    tx: TransactionContext,
+    collectionId: string,
+  ): Promise<string | null>;
   /**
    * Marks the places as visited in the past, in ONE statement under an advisory
    * lock of the actor: nothing is written unless every place is publicly
@@ -51,6 +64,8 @@ export type VisitKind = (typeof VISIT_KINDS)[number];
 
 export type MyVisitOfPlace = Readonly<{
   onSite: boolean;
+  /** The moment of the FIRST visit on site (the discovery), or null without one. */
+  onSiteAt: Date | null;
   past: Readonly<{ precision: DatePrecision; visitedOn: string | null }> | null;
 }>;
 
@@ -71,11 +86,18 @@ export type VisitDeps = Readonly<{
   >;
 }>;
 
-/** What the explorer gets back. Never the position, and no distance for a recorded visit. */
+/**
+ * What the explorer gets back. Never the position, and no distance for a recorded visit. The cards
+ * are the explorer's own (PRIV) and only in the answer of a recorded visit; while `cardsWithheld`
+ * is set both lists are empty. A repeated request of the same visit gets empty lists.
+ */
 export type VisitResponse =
   | Readonly<{
       result: "recorded";
       collections: readonly Readonly<{ slug: string; title: string; progress: Progress }>[];
+      cards: readonly Readonly<{ id: string; eventName: string }>[];
+      cardsAlreadyHeld: readonly Readonly<{ eventName: string }>[];
+      cardsWithheld: CardWithheldReason | null;
     }>
   | Readonly<{ result: "out_of_range"; distanceM: number }>
   | Readonly<{ result: "inaccurate"; accuracyM: number }>;

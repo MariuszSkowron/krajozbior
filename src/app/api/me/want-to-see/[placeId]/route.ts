@@ -2,6 +2,7 @@ import {
   addToWantToSee,
   removeFromWantToSee,
 } from "@/features/want-to-see/application/want-to-see";
+import { withAcceptedTerms } from "@/features/terms/http/terms-gate";
 import { handleWantToSeeWrite } from "@/features/want-to-see/http/want-to-see-http";
 
 export const dynamic = "force-dynamic";
@@ -13,11 +14,15 @@ type Context = { params: Promise<{ placeId: string }> };
 export async function PUT(request: Request, { params }: Context) {
   const { placeId } = await params;
 
-  return handleWantToSeeWrite(request, (actor, deps) => addToWantToSee(actor, placeId, deps));
+  return withAcceptedTerms(request, () =>
+    handleWantToSeeWrite(request, (actor, deps) => addToWantToSee(actor, placeId, deps)),
+  );
 }
 
 export async function DELETE(request: Request, { params }: Context) {
   const { placeId } = await params;
 
-  return handleWantToSeeWrite(request, (actor, deps) => removeFromWantToSee(actor, placeId, deps));
+  return withAcceptedTerms(request, () =>
+    handleWantToSeeWrite(request, (actor, deps) => removeFromWantToSee(actor, placeId, deps)),
+  );
 }

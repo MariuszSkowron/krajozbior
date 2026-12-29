@@ -27,6 +27,10 @@ const state = vi.hoisted(() => ({
   app: null as unknown as import("@mikro-orm/postgresql").MikroORM,
 }));
 
+vi.mock(
+  "@/features/terms/infrastructure/terms-deps",
+  () => import("../support/accepted-terms-deps"),
+);
 vi.mock("@/features/identity/infrastructure", () => ({
   getIdentityProvider: () => ({ getActor: async () => state.session }),
   getActionRateLimiter: () => ({
@@ -189,11 +193,15 @@ describe("/api/me/visits/past", () => {
     // The kind and the date come back for A only.
     expect(await getMyVisitOfPlace(a, p1!, deps())).toEqual({
       status: "ok",
-      value: { onSite: false, past: { precision: "month", visitedOn: "2019-03-01" } },
+      value: {
+        onSite: false,
+        onSiteAt: null,
+        past: { precision: "month", visitedOn: "2019-03-01" },
+      },
     });
     expect(await getMyVisitOfPlace(b, p1!, deps())).toEqual({
       status: "ok",
-      value: { onSite: false, past: null },
+      value: { onSite: false, onSiteAt: null, past: null },
     });
   });
 
@@ -338,7 +346,11 @@ describe("/api/me/visits/past", () => {
     expect(await rowsOf(explorerA.id, remembered!, "on_site")).toBe(1);
     expect(await getMyVisitOfPlace(a, remembered!, deps())).toEqual({
       status: "ok",
-      value: { onSite: true, past: { precision: "month", visitedOn: "2019-03-01" } },
+      value: {
+        onSite: true,
+        onSiteAt: expect.any(Date),
+        past: { precision: "month", visitedOn: "2019-03-01" },
+      },
     });
   });
 
@@ -361,6 +373,18 @@ describe("/api/me/visits/past", () => {
 
     expect(kinds).toHaveLength(2);
     expect(kinds.every((k) => k.kind === "past")).toBe(true);
+
+    // The place of the last visit is one of the two, and it is the explorer's own: another
+    // explorer (A) has no visit in this collection and gets nothing.
+    const last = await runInUserContext(app.em, b, (tx) =>
+      postgresVisitRepository.lastVisitedPlaceOfCollection(tx, made.collectionId),
+    );
+    const lastOfOther = await runInUserContext(app.em, a, (tx) =>
+      postgresVisitRepository.lastVisitedPlaceOfCollection(tx, made.collectionId),
+    );
+
+    expect(made.placeIds.slice(0, 2)).toContain(last);
+    expect(lastOfOther).toBeNull();
   });
 
   it("A does not see, and cannot remove, the visits of B, and the curator sees none (R-09)", async () => {

@@ -3,9 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { useCollectionVersion } from "./collection-version";
 import { callApi } from "./curator-api";
 import { failed, FeedbackRegion, type Feedback } from "./curator-ui";
 import styles from "./curator.module.css";
+import {
+  confirmDiscard,
+  focusSaveButton,
+  GO_TO_SAVE_LABEL,
+  UNSAVED_FIRST_MESSAGE,
+  useUnsavedChanges,
+} from "./unsaved-changes";
 
 type PublicationControlsProps = Readonly<{
   collection: Readonly<{
@@ -24,9 +32,20 @@ type PublicationControlsProps = Readonly<{
 // tells the answer.
 export function PublicationControls({ collection }: PublicationControlsProps) {
   const router = useRouter();
+  const known = useCollectionVersion(collection.version);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [pending, setPending] = useState(false);
+  // Clicks on publish while the form has unsaved text. The "save first" notice
+  // lasts only as long as the text is unsaved, so it is derived, not stored.
+  const [unsavedClicks, setUnsavedClicks] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const { dirty } = useUnsavedChanges();
+  const shown: Feedback | null =
+    unsavedClicks > 0
+      ? dirty
+        ? { kind: "info", message: UNSAVED_FIRST_MESSAGE }
+        : null
+      : feedback;
   const canDelete = collection.status === "draft" && !collection.wasPublished;
 
   async function change(path: "publish" | "unpublish", doneMessage: string) {
@@ -34,18 +53,28 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
       return;
     }
 
+    // Publishing sends only the version and reloads the page: the form would
+    // start over and drop the text. Save first (and the saved text is published).
+    if (dirty) {
+      setUnsavedClicks(unsavedClicks + 1);
+
+      return;
+    }
+
+    setUnsavedClicks(0);
     setPending(true);
 
     const result = await callApi(
       "POST",
       `/api/curator/collections/${collection.id}/${path}`,
       "collection",
-      { version: collection.version },
+      { version: known.current },
     );
 
     setPending(false);
 
     if (result.ok) {
+      known.report(result.value);
       setFeedback({ kind: "success", message: doneMessage });
       router.refresh();
     } else {
@@ -82,18 +111,32 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
       <h2 id="publication-heading">Publikacja</h2>
       {collection.status === "draft" ? (
         <p>
-          Szkic widzisz tylko Ty i zespół organizacji. Po publikacji kolekcję zobaczą wszyscy.
-          Publikacja wymaga co najmniej jednego miejsca.
+          Szkic widzi tylko zespół Twojej organizacji. Po publikacji kolekcję zobaczą wszyscy. Do
+          publikacji potrzebne jest co najmniej jedno miejsce.
+          {collection.wasPublished
+            ? " Kolekcja była już opublikowana, więc jej nie usuniesz."
+            : null}
         </p>
       ) : (
         <p>
-          Kolekcja jest opublikowana. Po wycofaniu publikacji znika z katalogu, ale zapisy i wizyty
-          odkrywców zostają i wracają po ponownej publikacji.
+          Opublikowanej kolekcji nie usuniesz, ale możesz ją wycofać. Po wycofaniu znika z katalogu,
+          a zapisy i wizyty odkrywców zostają i wracają po ponownej publikacji.
         </p>
       )}
       <FeedbackRegion
-        feedback={feedback}
+        feedback={shown}
+        announceKey={unsavedClicks}
+        action={
+          unsavedClicks > 0 && dirty
+            ? { label: GO_TO_SAVE_LABEL, onClick: focusSaveButton }
+            : undefined
+        }
         onReload={() => {
+          if (!confirmDiscard(dirty)) {
+            return;
+          }
+
+          setUnsavedClicks(0);
           setFeedback({ kind: "info", message: "Wczytano aktualny stan kolekcji." });
           router.refresh();
         }}
@@ -132,8 +175,8 @@ export function PublicationControls({ collection }: PublicationControlsProps) {
         <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="delete-heading">
           <h2 id="delete-heading">Usunąć ten szkic?</h2>
           <p>
-            Szkic „{collection.title}” zniknie razem z listą jego miejsc. Tej operacji nie można
-            cofnąć. Same miejsca zostają w organizacji.
+            Szkic „{collection.title}” zniknie razem z listą jego miejsc. Tego nie da się cofnąć.
+            Same miejsca zostają w organizacji.
           </p>
           <div className={styles.actions}>
             <button

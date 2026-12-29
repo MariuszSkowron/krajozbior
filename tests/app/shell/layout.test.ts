@@ -5,14 +5,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   themeCookie: undefined as string | undefined,
   getActor: vi.fn(),
+  getMyProfile: vi.fn(),
   listMemberships: vi.fn(),
   pathname: "/",
   search: "",
   termsAccepted: true,
+  acceptedBefore: false,
   url: "/",
 }));
 
-vi.mock("@/app/shell/terms-state", () => ({ shellTermsAccepted: async () => mocks.termsAccepted }));
+vi.mock("@/app/auth-photo-loader", () => ({ loadAuthPhoto: async () => null }));
+vi.mock("@/app/shell/terms-state", () => ({
+  shellTermsAccepted: async () => mocks.termsAccepted,
+  shellTermsEverAccepted: async () => mocks.acceptedBefore,
+}));
 vi.mock("next/headers", () => ({
   // The address of the first request, as the proxy passed it before the fix of the client
   // navigation bypass (F-K3, M1). The shell must not decide by it: after a `next/link`
@@ -40,6 +46,8 @@ vi.mock("@/features/identity/infrastructure", () => ({
   getIdentityProvider: () => ({ getActor: mocks.getActor }),
 }));
 
+vi.mock("@/features/profile/infrastructure/profile-deps", () => ({ getProfileDeps: () => ({}) }));
+vi.mock("@/features/profile/application/profile", () => ({ getMyProfile: mocks.getMyProfile }));
 vi.mock("@/features/organizations/infrastructure/postgres-organization-reader", () => ({
   listMyOrganizationsDeps: {
     withUserContext: async (_actor: unknown, work: (tx: unknown) => Promise<unknown>) => work({}),
@@ -66,20 +74,22 @@ beforeEach(() => {
     .mockImplementation(() => undefined);
   mocks.getActor.mockReset().mockResolvedValue(null);
   mocks.listMemberships.mockReset().mockResolvedValue([]);
+  mocks.getMyProfile.mockReset().mockResolvedValue({ status: "ok", value: { firstName: null } });
   mocks.pathname = "/";
   mocks.search = "";
   mocks.themeCookie = undefined;
   mocks.termsAccepted = true;
+  mocks.acceptedBefore = false;
   mocks.url = "/";
 });
 
 describe("app shell", () => {
-  it("puts the skip link first, then the test bar and header, the main content and the footer", async () => {
+  it("puts the skip link first, then the header, the main content and the footer", async () => {
     const html = await shell();
     const body = html.match(/<body[^>]*>(.*)<\/body>/)?.[1] ?? "";
 
     expect(body).toMatch(
-      /^<a class="[^"]*skipLink[^"]*" href="#tresc">Przejdź do treści<\/a><div class="[^"]*top[^"]*"><div [^>]*testBanner[^>]*>.*<\/div><header/,
+      /^<a class="[^"]*skipLink[^"]*" href="#tresc">Przejdź do treści<\/a><div class="[^"]*top[^"]*"><header/,
     );
     expect(body).toMatch(
       /<\/header><\/div><main id="tresc" tabindex="-1"[^>]*><p>Treść strony<\/p><\/main><footer/,
@@ -87,27 +97,50 @@ describe("app shell", () => {
     expect(html.match(/<main/g)).toHaveLength(1);
   });
 
-  it("shows the test-version bar with a link to the main rules (E11-Q2 A)", async () => {
+  it("has no competition-version bar", async () => {
     const html = await shell();
 
-    expect(html).toMatch(
-      /role="region" aria-label="Wersja testowa"><p><strong>Wersja testowa<\/strong> — dokumenty prawne w wersji roboczej\. <a href="\/zasady">Najważniejsze zasady<\/a><\/p><button type="button"[^>]*>Zamknij<\/button>/,
-    );
+    expect(html).not.toContain("Wersja konkursowa");
   });
 
   it("has a footer with the legal pages and the contact address, for a guest too (F-K3)", async () => {
     const html = await shell();
     const footer = html.match(/<footer[^>]*>.*<\/footer>/)?.[0] ?? "";
 
-    expect(footer).toContain('aria-label="Informacje prawne i kontakt"');
+    expect(footer).toContain('aria-label="O serwisie, kontakt i dokumenty"');
     for (const [href, label] of [
       ["/regulamin", "Regulamin"],
       ["/polityka-prywatnosci", "Polityka prywatności"],
       ["/zasady", "Najważniejsze zasady"],
-      ["mailto:kontakt@mariuszskowron.pl", "Kontakt"],
+      ["/o-krajozbiorze", "O Krajozbiorze"],
+      ["mailto:kontakt@krajozbior.pl", "Kontakt"],
     ]) {
       expect(footer).toMatch(new RegExp(`href="${href}">${label}</a>`));
     }
+  });
+
+  it("keeps the links about the site in the first row of the footer and the documents in the second", async () => {
+    const html = await shell();
+    const footer = html.match(/<footer[^>]*>.*<\/footer>/)?.[0] ?? "";
+    const rows = [...footer.matchAll(/<ul[^>]*>(.*?)<\/ul>/g)].map(([, items]) =>
+      [...items!.matchAll(/<a[^>]*>([^<]*)<\/a>/g)].map(([, label]) => label),
+    );
+
+    expect(rows).toEqual([
+      ["O Krajozbiorze", "Źródła danych", "Kontakt"],
+      ["Regulamin", "Polityka prywatności", "Najważniejsze zasady", "Zgłoś naruszenie"],
+    ]);
+  });
+
+  it("has the report link in the footer, pointing at the current page (E5-0)", async () => {
+    mocks.pathname = "/collections/demo";
+    const html = await shell();
+    const footer = html.match(/<footer[^>]*>.*<\/footer>/)?.[0] ?? "";
+    const href = footer.match(/href="(mailto:[^"]*subject=[^"]*)">Zgłoś naruszenie<\/a>/)?.[1];
+
+    expect(href).toBeDefined();
+    expect(decodeURIComponent(href!.replaceAll("&amp;", "&"))).toContain("/collections/demo");
+    expect(footer).toMatch(/href="mailto:kontakt@krajozbior\.pl">Kontakt<\/a>/);
   });
 
   describe("the terms screen (E11-Q4 A)", () => {
@@ -127,6 +160,21 @@ describe("app shell", () => {
       expect(header(html)).toContain("Wyloguj");
       expect(html).toContain("<footer");
     });
+
+    it.each([
+      [false, "Nie akceptuję — usuń konto"],
+      [true, "Nie akceptuję — wyloguj"],
+    ])(
+      "words the decline button by the acceptance history (acceptedBefore=%s)",
+      async (acceptedBefore, label) => {
+        mocks.getActor.mockResolvedValue(as("user"));
+        mocks.termsAccepted = false;
+        mocks.acceptedBefore = acceptedBefore;
+        mocks.url = mocks.pathname = "/my";
+
+        expect(await shell()).toContain(`${label}</button>`);
+      },
+    );
 
     it.each(["/regulamin", "/polityka-prywatnosci?x=1", "/zasady/", "/oswiadczenie-o-zdjeciach"])(
       "keeps the legal page %s readable before the acceptance, without the menu",
@@ -176,7 +224,7 @@ describe("app shell", () => {
       expect(html).toContain('aria-label="Główna"');
     });
 
-    it("does not show the panel link to an account that has not accepted the terms", async () => {
+    it("does not show the curator label to an account that has not accepted the terms, but keeps the logout", async () => {
       mocks.getActor.mockResolvedValue(as("user"));
       mocks.listMemberships.mockResolvedValue([
         {
@@ -189,7 +237,14 @@ describe("app shell", () => {
       ]);
       mocks.termsAccepted = false;
 
-      expect(await shell()).not.toContain("Panel kuratora");
+      const html = await shell();
+
+      expect(html).not.toContain("Kurator ·");
+      // No menu here, so the header keeps the way out (and no "Profil").
+      expect(header(html)).toContain("Wyloguj");
+      // Without a menu the logout is not hidden on a phone.
+      expect(header(html)).not.toContain("logoutDesktopOnly");
+      expect(header(html)).not.toContain("Profil");
     });
 
     it("does not ask a guest for anything", async () => {
@@ -203,7 +258,16 @@ describe("app shell", () => {
   });
 
   it("links the application name to the start page", async () => {
-    expect(header(await shell())).toMatch(/^<a class="[^"]*brand[^"]*" href="\/">Krajozbiór<\/a>/);
+    // Nazwę linku niesie aria-label; oba rysunki logo (poziome i sam znak) są ukryte dla czytników.
+    const html = header(await shell());
+    expect(html).toMatch(/^<a class="[^"]*brand[^"]*" aria-label="Krajozbiór" href="\/">/);
+    const logos = html.match(/<svg [^>]*>/g)?.slice(0, 2) ?? [];
+    expect(logos).toHaveLength(2);
+    for (const logo of logos) {
+      expect(logo).toContain('aria-hidden="true"');
+      expect(logo).toContain('focusable="false"');
+    }
+    expect(html.match(/^<a [^>]*>.*?<\/a>/)?.[0]).not.toContain("<title");
   });
 
   it("gives a guest a login link back to the current page", async () => {
@@ -212,22 +276,67 @@ describe("app shell", () => {
     const html = await shell();
 
     expect(header(html)).toContain('href="/login?returnTo=%2Fmy">Zaloguj się</a>');
+    expect(header(html)).toContain('href="/login/zaloz-konto?returnTo=%2Fmy">Załóż konto</a>');
     expect(html).not.toContain("Wyloguj");
   });
 
-  it.each([
-    ["user", "Użytkownik"],
-    ["admin", "Administrator"],
-  ] as const)("gives %s the role and a logout form", async (role, label) => {
+  it("keeps the collection of a place in the login links, and no other parameter", async () => {
+    mocks.pathname = "/places/abc";
+    mocks.search = "kolekcja=muzea&sprawdz=1";
+
+    const back = encodeURIComponent("/places/abc?kolekcja=muzea");
+    const html = await shell();
+
+    expect(header(html)).toContain(`href="/login?returnTo=${back}">Zaloguj się</a>`);
+    expect(header(html)).toContain(`href="/login/zaloz-konto?returnTo=${back}">Załóż konto</a>`);
+  });
+
+  it.each(["user", "admin"] as const)("gives %s no guest link", async (role) => {
     mocks.getActor.mockResolvedValue(as(role));
 
     const html = await shell();
 
-    expect(header(html)).toContain(`Twoja rola: </span>${label}`);
-    expect(header(html)).toMatch(
-      /<form action="\/api\/auth\/logout" method="post"><button [^>]*type="submit">Wyloguj<\/button><\/form>/,
-    );
     expect(html).not.toContain("Zaloguj się");
+    expect(html).not.toContain("Użytkownik");
+    expect(html).not.toContain("Twoja rola");
+  });
+
+  // UX-06: "Profil" is only in the menu, the header has neither the name nor the profile link.
+  it.each(["user", "admin"] as const)(
+    "does not repeat Profil or the first name in the header of %s (the menu has Profil)",
+    async (role) => {
+      mocks.getActor.mockResolvedValue(as(role));
+      mocks.getMyProfile.mockResolvedValue({ status: "ok", value: { firstName: "Anna" } });
+
+      const html = await shell();
+
+      expect(header(html)).not.toContain('href="/my"');
+      expect(header(html)).not.toContain("Profil");
+      expect(header(html)).not.toContain("Anna");
+      expect(html).toMatch(/aria-label="Główna"[^>]*>.*Profil/);
+      // D-54 P20 B: the logout is in the header on a computer (hidden by CSS on a phone, where
+      // it is on the profile), and the profile is in the menu.
+      expect(header(html)).toMatch(/<button class="[^"]*logoutDesktopOnly[^"]*"[^>]*>Wyloguj</);
+      expect(mocks.getMyProfile).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not read the profile for a guest", async () => {
+    await shell();
+
+    expect(mocks.getMyProfile).not.toHaveBeenCalled();
+  });
+
+  it("names the administrator next to the profile link", async () => {
+    mocks.getActor.mockResolvedValue(as("admin"));
+
+    expect(header(await shell())).toMatch(/data-role="admin">.*Administrator<\/span><\/p>/);
+  });
+
+  it("does not name the administrator for an explorer", async () => {
+    mocks.getActor.mockResolvedValue(as("user"));
+
+    expect(header(await shell())).not.toContain("Administrator");
   });
 
   const organization = (status: "approved" | "suspended") => ({
@@ -242,7 +351,32 @@ describe("app shell", () => {
     mocks.getActor.mockResolvedValue(as("user"));
     mocks.listMemberships.mockResolvedValue([organization("approved")]);
 
-    expect(header(await shell())).toContain('href="/curator">Panel kuratora</a>');
+    expect(header(await shell())).toMatch(
+      /href="\/curator"><span class="[^"]*curatorText[^"]*">Kurator · Gmina<\/span><\/a>/,
+    );
+  });
+
+  it("names the first approved organization when the curator has several", async () => {
+    mocks.getActor.mockResolvedValue(as("user"));
+    mocks.listMemberships.mockResolvedValue([
+      { ...organization("approved"), name: "Gmina" },
+      { ...organization("approved"), id: "33333333-3333-4333-8333-333333333333", name: "Muzeum" },
+    ]);
+
+    const html = header(await shell());
+
+    expect(html).toContain("Kurator · Gmina");
+    expect(html).not.toContain("Muzeum");
+  });
+
+  it("shows the curator label of an administrator who is also a curator", async () => {
+    mocks.getActor.mockResolvedValue(as("admin"));
+    mocks.listMemberships.mockResolvedValue([organization("approved")]);
+
+    const html = header(await shell());
+
+    expect(html).toContain("Administrator");
+    expect(html).toContain("Kurator · Gmina");
   });
 
   it.each([
@@ -252,11 +386,11 @@ describe("app shell", () => {
     mocks.getActor.mockResolvedValue(as("user"));
     mocks.listMemberships.mockResolvedValue(memberships);
 
-    expect(await shell()).not.toContain("Panel kuratora");
+    expect(await shell()).not.toContain("Kurator ·");
   });
 
   it("shows no panel link to a guest and does not look organizations up", async () => {
-    expect(await shell()).not.toContain("Panel kuratora");
+    expect(await shell()).not.toContain("Kurator ·");
     expect(mocks.listMemberships).not.toHaveBeenCalled();
   });
 
@@ -266,8 +400,8 @@ describe("app shell", () => {
 
     const html = await shell();
 
-    expect(html).not.toContain("Panel kuratora");
-    expect(html).toContain("Wyloguj");
+    expect(html).not.toContain("Kurator ·");
+    expect(html).toContain('aria-label="Główna"');
     expect(console.error).toHaveBeenCalledWith("Curator link lookup failed:", "Error");
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("secret");
   });
@@ -336,8 +470,8 @@ describe("app shell", () => {
     expect(html).toMatch(
       /<\/header><\/div><nav [^>]*aria-label="Główna"[\s\S]*<\/nav><main id="tresc"/,
     );
-    expect(nav(html).match(/<li>/g)).toHaveLength(4);
-    for (const label of ["Start", "Moje kolekcje", "Chcę zobaczyć", "Profil"]) {
+    expect(nav(html).match(/<li>/g)).toHaveLength(5);
+    for (const label of ["Start", "Moje kolekcje", "Chcę zobaczyć", "Profil", "Aktualności"]) {
       expect(nav(html)).toContain(`>${label}</span>`);
     }
     // Tylko bieżąca pozycja ma aria-current i kropkę akcentu.
@@ -355,6 +489,82 @@ describe("app shell", () => {
 
     expect(nav(html)).toContain('data-area="curator"');
     expect(nav(html)).not.toContain("aria-current");
+  });
+
+  // Characterization of the links of the shell, written before the news entry points (E7-R3)
+  // and kept after them: the guest header gained exactly the news link (B4), the signed-in
+  // header and the first four items of the bar did not change.
+  describe("links of the shell", () => {
+    const hrefs = (fragment: string) =>
+      [...fragment.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
+
+    it("links the header of a guest to the start page, collections, news and the login", async () => {
+      expect(hrefs(header(await shell()))).toEqual([
+        "/",
+        "/search",
+        "/news",
+        "/login",
+        "/login/zaloz-konto",
+      ]);
+    });
+
+    it.each([
+      ["/news", true],
+      ["/news/jak-zbierac-miejsca", true],
+      ["/", false],
+      ["/newsy", false],
+    ])("marks the news link of a guest on %s as current: %s", async (pathname, current) => {
+      mocks.pathname = pathname;
+
+      const html = header(await shell());
+
+      expect(/aria-current="page" href="\/news"/.test(html)).toBe(current);
+    });
+
+    it("gives a signed-in explorer no news link in the header, the bar has it", async () => {
+      mocks.getActor.mockResolvedValue(as("user"));
+      mocks.pathname = "/news/jak-zbierac-miejsca";
+
+      const html = await shell();
+
+      expect(hrefs(header(html))).toEqual(["/"]);
+      expect(hrefs(nav(html)).at(-1)).toBe("/news");
+      expect(nav(html)).toMatch(/aria-current="page" href="\/news"/);
+    });
+
+    it("gives an account that has not accepted the terms neither the news link nor the bar", async () => {
+      mocks.getActor.mockResolvedValue(as("user"));
+      mocks.termsAccepted = false;
+
+      const html = await shell();
+
+      expect(hrefs(header(html))).toEqual(["/"]);
+      expect(html).not.toContain('aria-label="Główna"');
+    });
+
+    it("links the header of a signed-in explorer only to the start page (the profile is in the menu)", async () => {
+      mocks.getActor.mockResolvedValue(as("user"));
+
+      expect(hrefs(header(await shell()))).toEqual(["/"]);
+    });
+
+    it("keeps the first four items of the bar in the order of the screens", async () => {
+      mocks.getActor.mockResolvedValue(as("user"));
+
+      expect(hrefs(nav(await shell())).slice(0, 4)).toEqual([
+        "/",
+        "/my/collections",
+        "/my/want-to-see",
+        "/my",
+      ]);
+    });
+
+    it("draws the bar of a signed-in explorer on a collection page with no item current (the page has not said it is saved), not the start item", async () => {
+      mocks.getActor.mockResolvedValue(as("user"));
+      mocks.pathname = "/collections/demo";
+
+      expect(nav(await shell())).not.toMatch(/aria-current="page"/);
+    });
   });
 
   it("offers the switch to the other theme in the header, also for a guest", async () => {

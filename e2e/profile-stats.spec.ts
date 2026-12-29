@@ -39,14 +39,18 @@ async function signedInPage(browser: Browser, email: string, width = 390): Promi
   const context = await browser.newContext({ viewport: { width, height: 800 } });
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
+
+  await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
 
   await form.getByLabel("E-mail").fill(email);
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
-  await expect(page).toHaveURL(/\/my$/);
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
+  // An account with no visit lands on the start page; these tests start on the profile.
+  await page.goto("/my");
 
   return page;
 }
@@ -99,7 +103,7 @@ test.describe("statistics on the profile", () => {
   test.beforeEach(cleanUp);
   test.afterEach(cleanUp);
 
-  test("a new explorer sees zeros, the km caption says 'w linii prostej' and no tile of legendary cards", async ({
+  test("a new explorer sees zeros, the km caption says 'w linii prostej' and the legendary cards tile shows 0", async ({
     browser,
   }) => {
     const page = await signedInPage(browser, EXPLORER_A);
@@ -108,8 +112,12 @@ test.describe("statistics on the profile", () => {
     await expect(stats.getByTestId("stat-places")).toHaveText("0");
     await expect(stats.getByTestId("stat-regions")).toHaveText("0");
     await expect(stats.getByTestId("stat-km")).toHaveText("0");
-    await expect(stats.getByText("km w trasie (w linii prostej)")).toBeVisible();
-    await expect(page.getByRole("main")).not.toContainText("legendarn");
+    await expect(stats.getByText("Km w trasie", { exact: true })).toBeVisible();
+    await expect(stats.getByTestId("stat-cards")).toHaveText("0");
+    await expect(stats.getByText("Karty legendarne", { exact: true })).toBeVisible();
+    // Zero cards: the number is no link, and nothing waits in the stash.
+    await expect(stats.getByTestId("stat-cards").getByRole("link")).toHaveCount(0);
+    await expect(page.getByTestId("vault-sealed")).toHaveCount(0);
 
     await page.context().close();
   });

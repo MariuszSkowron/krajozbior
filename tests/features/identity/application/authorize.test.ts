@@ -13,11 +13,14 @@ function providerFor(actor: Actor | null | Error): IdentityProvider {
 
       return actor;
     },
+    getActorWithSession: async () => null,
     signIn: async () => null,
     requestSignInCode: async () => undefined,
     signInWithCode: async () => null,
     signOut: async () => [],
     getSessionCreatedAt: async () => null,
+    getSessionEmail: async () => null,
+    getAccountCreatedAt: async () => null,
     deleteAccount: async () => false,
   };
 }

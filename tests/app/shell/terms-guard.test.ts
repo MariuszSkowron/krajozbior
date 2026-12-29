@@ -45,12 +45,27 @@ describe("the terms guard of an account without the acceptance (F-K3)", () => {
     },
   );
 
+  it("keeps the collection of a place in the address it returns to", () => {
+    mocks.pathname = "/places/abc";
+    mocks.search = "kolekcja=muzea&sprawdz=1";
+
+    expect(render()).toContain('name="returnTo" value="/places/abc?kolekcja=muzea"');
+  });
+
   it("follows a client navigation from a legal page to the start page", () => {
     mocks.pathname = "/regulamin";
     expect(render()).toContain("Treść strony");
 
     mocks.pathname = "/";
     expect(render()).toContain("<h1>Zanim zaczniesz</h1>");
+  });
+
+  it("explains the new account only for the `wejscie=logowanie` mark", () => {
+    mocks.search = "wejscie=logowanie";
+    expect(render()).toContain("Założyliśmy nowe konto dla tego adresu");
+
+    mocks.search = "wejscie=cokolwiek";
+    expect(render()).not.toContain("Założyliśmy nowe konto dla tego adresu");
   });
 
   it("shows the message for a known `zgoda` code only", () => {

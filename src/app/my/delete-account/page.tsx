@@ -7,6 +7,7 @@ import { getRequestActor, loginHref } from "@/app/request-actor";
 import { LogoutForm } from "@/app/shell/logout-form";
 import { DELETE_CONFIRMATION_WORD, isSignInFresh } from "@/features/account/domain/deletion";
 import { getIdentityProvider } from "@/features/identity/infrastructure";
+import { CONTACT_ADDRESSES } from "@/features/legal/domain/legal-pages";
 
 import styles from "./delete-account.module.css";
 
@@ -21,13 +22,11 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // What the refusal codes of the route mean for the person (the form posts
 // natively and the route redirects back here with `?blad=`).
 const messages: Record<string, string> = {
-  managed_account:
-    "Tego konta nie usuniesz samodzielnie: jesteś jedynym członkiem organizacji. Napisz do zespołu, a ustalimy, co zrobić z treściami organizacji.",
-  invalid_confirmation: `Wpisz dokładnie słowo ${DELETE_CONFIRMATION_WORD}, aby potwierdzić usunięcie.`,
-  stale_session: "Minęło ponad 15 minut od logowania. Zaloguj się ponownie, aby usunąć konto.",
-  invalid_request: "Nie udało się odczytać formularza. Spróbuj jeszcze raz.",
-  unavailable:
-    "Nie udało się usunąć konta. Konto zostało bez zmian, spróbuj jeszcze raz za chwilę.",
+  managed_account: `Tego konta nie usuniesz samodzielnie: jesteś jedyną osobą w zespole organizacji. Napisz do nas na adres ${CONTACT_ADDRESSES.partners} — dodamy do zespołu inną osobę albo ustalimy, co zrobić z kolekcjami organizacji.`,
+  invalid_confirmation: `Wpisz dokładnie: ${DELETE_CONFIRMATION_WORD}.`,
+  stale_session: "Minęło ponad 15 minut od logowania. Zaloguj się ponownie, żeby usunąć konto.",
+  invalid_request: "Nie udało się usunąć konta. Konto zostało bez zmian. Spróbuj ponownie.",
+  unavailable: "Nie udało się usunąć konta. Konto zostało bez zmian. Spróbuj ponownie za chwilę.",
 };
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -55,7 +54,7 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
     return (
       <div className={`content-width ${styles.page}`}>
         <h1>Usuń konto</h1>
-        <p>Konto administratora usuwa zespół, nie da się tego zrobić z aplikacji.</p>
+        <p>Konta administratora nie usuniesz tutaj. Usuwa je zespół.</p>
         <Link className="button button--outline" href="/my/settings">
           Wróć do ustawień
         </Link>
@@ -77,10 +76,11 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
         <h2 id="deletion-gone">Co zniknie</h2>
         <ul className={styles.list}>
           <li>
-            Twoje wizyty, zapisane kolekcje, lista „Chcę zobaczyć” oraz profil (imię, region i
-            widoczność).
+            Twoje wizyty, zapisane kolekcje, lista „Chcę zobaczyć” oraz profil (imię, województwo i
+            ustawienia profilu).
           </li>
-          <li>Twój adres e-mail i dane logowania, a także wszystkie sesje na urządzeniach.</li>
+          <li>Twój adres e-mail i dane logowania.</li>
+          <li>Wylogujemy Cię na wszystkich urządzeniach.</li>
         </ul>
       </section>
 
@@ -91,8 +91,9 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
             Techniczny zapis, że konto usunięto: sam numer konta, bez adresu e-mail i imienia.
           </li>
           <li>
-            Liczniki zabezpieczające logowanie. Zawierają skrót adresu e-mail (a jeden także adres
-            IP) i kasują się same po najwyżej 2 dniach.
+            Zapisy chroniące logowanie przed nadużyciami. Nie ma w nich Twojego adresu e-mail, tylko
+            ciąg znaków utworzony z adresu, z którego nie da się go odczytać (w jednym zapisie jest
+            też adres IP). Znikają same najpóźniej po 2 dniach.
           </li>
         </ul>
         <p>Tym samym adresem możesz później założyć nowe, puste konto.</p>
@@ -108,7 +109,7 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
         <form method="post" action="/api/me/account/deletion" className={styles.form}>
           <div className={styles.field}>
             <label htmlFor="deletion-confirmation">
-              Wpisz {DELETE_CONFIRMATION_WORD}, aby potwierdzić
+              Wpisz {DELETE_CONFIRMATION_WORD}, żeby potwierdzić
             </label>
             <input
               id="deletion-confirmation"
@@ -129,10 +130,7 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
       ) : (
         <section aria-labelledby="deletion-signin" className={styles.form}>
           <h2 id="deletion-signin">Zaloguj się ponownie</h2>
-          <p>
-            Z bezpieczeństwa konto usuniesz tylko po świeżym logowaniu (w ciągu ostatnich 15 minut).
-            Zaloguj się kodem z e-maila, a wrócisz na ten ekran.
-          </p>
+          <p>Konto usuniesz w ciągu 15 minut od logowania. Po zalogowaniu wrócisz tutaj.</p>
           <LogoutForm className="button button--outline" returnTo={SCREEN}>
             Zaloguj się ponownie
           </LogoutForm>

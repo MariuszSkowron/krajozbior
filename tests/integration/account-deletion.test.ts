@@ -61,6 +61,22 @@ async function populate(user: { id: string; email: string }) {
      values (app_current_user_id(), ?, 'past', 'unknown')`,
     [placeId],
   );
+  // A visit on site, which its owner cannot delete: only the cascade of the account removes it.
+  await admin$(
+    `insert into public.visits (user_id, place_id, kind, client_visit_id)
+     values ($1, $2, 'on_site', $3)`,
+    [user.id, placeId, randomUUID()],
+  );
+  // A legendary card (E6-3a): the application cannot insert one, so it is placed as the owner of
+  // the data does; the account deletion removes it with the rest.
+  await admin$(
+    `insert into public.legendary_cards
+       (user_id, place_id, event_name, collection_title, place_name, card_category,
+        event_starts_at, event_ends_at, granted_at)
+     values ($1, $2, 'Noc Muzeów', 'Kolekcja', 'Miejsce', 'krajozbior',
+             now() - interval '2 hours', now() + interval '2 hours', now())`,
+    [user.id, placeId],
+  );
   await as(
     user,
     `insert into public.saved_collections (user_id, collection_id) values (app_current_user_id(), ?)`,
@@ -71,18 +87,89 @@ async function populate(user: { id: string; email: string }) {
     `insert into public.want_to_see_places (user_id, place_id) values (app_current_user_id(), ?)`,
     [placeId],
   );
+  // An own collection with an entry (E8-1a): the deletion removes both (E8-Q6).
+  const [own] = await as(
+    user,
+    `insert into public.user_collections (title, region) values ('Własna', 'polska') returning id`,
+  );
+
+  await as(
+    user,
+    `insert into public.user_collection_items (user_collection_id, position, place_id)
+     values (?, 1, ?)`,
+    [own!.id, placeId],
+  );
   // The profile (E9-2): a name, an initial and a region the deletion must remove.
   await as(
     user,
     `insert into public.profiles (first_name, family_initial, region, visibility)
      values ('Anna', 'K', 'pomorskie', 'public')`,
   );
+  // An application for the curator role: a pending one written by the applicant, and a
+  // decided one of the same account (it goes with the applicant by cascade; the rule
+  // `decided_by` set null is tried separately, in "keeps the application of another account").
+  await as(
+    user,
+    `insert into public.curator_applications
+       (organization_name, organization_kind, applicant_role, contact)
+     values ('Gmina Rumia', 'municipality', 'promocja', 'promocja@example.com')`,
+  );
+  await admin$(
+    `insert into public.curator_applications
+       (applicant_user_id, organization_name, organization_kind, applicant_role, contact,
+        status, decided_at, decided_by, rejection_reason)
+     values ($1, 'Gmina Wejherowo', 'municipality', 'promocja', 'promocja@example.com',
+             'rejected', now(), $1, 'Brak potwierdzenia')`,
+    [user.id],
+  );
   // The theme remembered on the account (E9-4).
   await as(user, `insert into public.account_settings (theme) values ('light')`);
   // The acceptance of the terms (F-K3): evidence that goes with the account.
   await as(user, `insert into public.terms_acceptance (terms_version) values ('0.2')`);
+  // A report of a problem with the place (P4b): the account is its author (the report stays
+  // without the person), and another report the account decided as a curator (`decided_by` is
+  // cleared). The superuser prepares the decided one; the app role cannot name the columns.
+  await as(
+    user,
+    `insert into public.place_reports (place_id, category, message) values (?, 'closed', 'Zamknięte')`,
+    [placeId],
+  );
+  const [decided] = await admin$<{ id: string }>(
+    `insert into public.place_reports (place_id, category, message, author_id)
+     values ($1, 'missing', '', null) returning id`,
+    [placeId],
+  );
+
+  await admin$(
+    `update public.place_reports set status = 'accepted', decided_by = $2, decided_at = now()
+      where id = $1`,
+    [decided!.id, user.id],
+  );
   // A membership of its own organization, with a colleague, so the account may go.
-  await f.newOrganization(`Gmina ${user.id}`, `gmina-${user.id}`, [user, orgOwner]);
+  const ownOrganization = await f.newOrganization(`Gmina ${user.id}`, `gmina-${user.id}`, [
+    user,
+    orgOwner,
+  ]);
+
+  // An official photo whose rights statement the account filed (E4-2a): the photo stays when the
+  // account goes, `created_by` is cleared (the superuser prepares it; the app role cannot name it).
+  const [{ id: photoPlaceId }] = await admin$<{ id: string }>(
+    `insert into public.places (organization_id, name, latitude, longitude)
+     values ($1, 'Miejsce ze zdjęciem', 54.1, 18.7) returning id`,
+    [ownOrganization],
+  );
+
+  await admin$(
+    `insert into public.place_photos
+       (organization_id, place_id, position, file_state, alt_text, source_kind, author_text,
+        source_url, license_code, license_url, license_label, rights_statement, commons_file,
+        created_by)
+     values ($1, $2, 1, 'pending_fetch', 'Opis', 'commons_import', 'Autor',
+             'https://commons.wikimedia.org/wiki/File:X.jpg', 'cc-by-4.0',
+             'https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0', 'commons-import/1',
+             'X.jpg', $3)`,
+    [ownOrganization, photoPlaceId, user.id],
+  );
   await admin$(
     `insert into auth.sessions (expires_at, token, user_id) values (now() + interval '1 day', $1, $2)`,
     [randomUUID(), user.id],
@@ -179,6 +266,7 @@ describe("account deletion on the real database", () => {
 
       expect(referencing.map(({ table }) => table)).toEqual(
         expect.arrayContaining([
+          "public.curator_applications",
           "public.organization_members",
           "public.profiles",
           "public.account_settings",
@@ -221,6 +309,38 @@ describe("account deletion on the real database", () => {
       );
     });
 
+    it("keeps the application of another account that the deleted account decided, only without the decider", async () => {
+      const a = await newExplorer("applicant");
+      const b = await newExplorer("decider");
+      const [{ id: applicationId }] = await admin$<{ id: string }>(
+        `insert into public.curator_applications
+           (applicant_user_id, organization_name, organization_kind, applicant_role, contact,
+            status, decided_at, decided_by, rejection_reason)
+         values ($1, 'Gmina Puck', 'municipality', 'promocja', 'promocja@example.com',
+                 'rejected', now(), $2, 'Brak potwierdzenia')
+         returning id`,
+        [a.id, b.id],
+      );
+      const read = async () =>
+        (
+          await admin$<Record<string, unknown>>(
+            `select status, rejection_reason, decided_at::text as decided_at, decided_by
+               from public.curator_applications where id = $1`,
+            [applicationId],
+          )
+        )[0]!;
+      const before = await read();
+
+      expect(before.decided_by).toBe(b.id);
+      expect(await deleteAccountRows(authPool, b.id)).toBe(true);
+
+      const after = await read();
+
+      expect(after).toEqual({ ...before, decided_by: null });
+      expect(after.status).toBe("rejected");
+      expect(await rowsOf("auth.users", "id", a.id)).toBe(1);
+    });
+
     it("leaves no address of A in clear text in any table of the auth schema, nor in the audit", async () => {
       const a = await newExplorer("address");
 
@@ -255,6 +375,7 @@ describe("account deletion on the real database", () => {
         "profiles",
         "account_settings",
         "terms_acceptance",
+        "curator_applications",
       ]) {
         expect(await as(a, `select * from public.${table}`), table).toEqual([]);
       }
@@ -482,6 +603,7 @@ describe("account deletion on the real database", () => {
       expect(inserts.map(({ name }) => name).sort()).toEqual([
         "operations_audit_account_deletion_insert",
         "operations_audit_ops_insert",
+        "operations_audit_panel_insert",
       ]);
       expect(owner.name).toBe("operations_audit_account_deletion_insert");
       for (const part of [

@@ -104,14 +104,16 @@ async function signedInPage(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
 
-  await page.goto("/login");
+  await page.goto("/login?haslo=1");
+
+  await page.getByText("Logowanie hasłem").click();
 
   const form = page.locator("form", { has: page.getByLabel("Hasło") });
 
   await form.getByLabel("E-mail").fill(email);
   await form.getByLabel("Hasło").fill(password ?? "");
   await form.getByRole("button", { name: "Zaloguj się" }).click();
-  await expect(page).toHaveURL(/\/my$/);
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(my)?$/);
 
   return page;
 }
@@ -159,9 +161,7 @@ test.describe("the map view of a collection", () => {
 
     // The privacy note is there before the map is chosen, and tied to the switch.
     await expect(
-      page.getByText(
-        "Mapę dostarcza OpenStreetMap; po jej włączeniu serwer OpenStreetMap widzi adres IP urządzenia i oglądany obszar.",
-      ),
+      page.getByText("Po włączeniu mapy serwer OpenStreetMap widzi adres IP i oglądany obszar."),
     ).toBeVisible();
     // Tied to the "Mapa" link itself: screen readers rarely announce a description on <nav>.
     await expect(views.getByRole("link", { name: "Mapa" })).toHaveAccessibleDescription(
@@ -231,7 +231,10 @@ test.describe("the map view of a collection", () => {
     const link = popup.getByRole("link", { name: "Otwórz miejsce" });
 
     await expect(popup).toBeVisible();
-    await expect(link).toHaveAttribute("href", /^\/places\/[0-9a-f-]{36}$/);
+    await expect(link).toHaveAttribute(
+      "href",
+      new RegExp(`^/places/[0-9a-f-]{36}\\?kolekcja=${COLLECTION.replace("/collections/", "")}$`),
+    );
     // WCAG 2.4.3: the focus moves to the link that appeared ...
     await expect(link).toBeFocused();
     await expect(popup.getByRole("button", { name: "Zamknij okienko" })).toBeVisible();
@@ -247,7 +250,13 @@ test.describe("the map view of a collection", () => {
     await expect(popup).toHaveCount(0);
     await expect(page.locator(`.leaflet-marker-icon[title="${marker}"]`)).toBeFocused();
 
-    await page.getByRole("link", { name: "Pomiń mapę" }).click();
+    // The skip link is hidden visually and appears when it has the focus (K-26).
+    const skip = page.getByRole("link", { name: "Pomiń mapę" });
+
+    expect((await skip.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+    await skip.focus();
+    expect((await skip.boundingBox())?.width ?? 0).toBeGreaterThan(20);
+    await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/#lista-miejsc$/);
   });
 
@@ -271,9 +280,9 @@ test.describe("the map view of a collection", () => {
       page.locator('.leaflet-marker-icon[title="Most Tczewski — odwiedzone"]'),
     ).toHaveText("✓");
     await expect(
-      page.locator('.leaflet-marker-icon[title="Zamek w Gniewie — do odwiedzenia"]'),
+      page.locator('.leaflet-marker-icon[title="Zamek w Gniewie — do odkrycia"]'),
     ).toHaveText("2");
-    await expect(page.getByText("Do odwiedzenia (numer miejsca)")).toBeVisible();
+    await expect(page.getByText("Do odkrycia (numer miejsca)")).toBeVisible();
 
     // The filter works in the map view: only the markers of the filter stay.
     await page.getByRole("link", { name: "Odwiedzone (1)" }).click();
@@ -289,9 +298,9 @@ test.describe("the map view of a collection", () => {
     await stubTiles(page, "abort");
     await page.goto(MAP);
 
-    await expect(page.getByRole("status").filter({ hasText: "Podkład mapy chwilowo" })).toHaveCount(
-      1,
-    );
+    await expect(
+      page.getByRole("status").filter({ hasText: "Mapa nie wczytała się w całości" }),
+    ).toHaveCount(1);
     await expect(page.locator(".leaflet-marker-icon")).toHaveCount(3);
     await expect(page.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
   });
@@ -303,6 +312,25 @@ test.describe("the map view of a collection", () => {
 
     await inBothThemes(page, async () => {
       await expectNoAccessibilityViolations(page);
+      // The OpenStreetMap credit uses the page tokens (not the white library background) and its
+      // link stays visible (licence).
+      const credit = page.locator(".leaflet-control-attribution");
+      const colors = await credit.evaluate((node) => {
+        const probe = document.createElement("div");
+
+        probe.style.background = "var(--color-surface-glass)";
+        document.body.append(probe);
+        const expected = getComputedStyle(probe).backgroundColor;
+
+        probe.remove();
+
+        return { actual: getComputedStyle(node).backgroundColor, expected };
+      });
+
+      expect(colors.actual).toBe(colors.expected);
+      await expect(
+        credit.getByRole("link", { name: "© OpenStreetMap contributors" }),
+      ).toBeVisible();
       await page.locator(".leaflet-marker-icon").first().click();
       await expect(page.locator(".leaflet-popup")).toBeVisible();
       await expectNoAccessibilityViolations(page);
