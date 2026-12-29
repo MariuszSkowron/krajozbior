@@ -150,6 +150,14 @@
   gap: var(--space-sm);
 }
 
+/* Odnośniki pod komunikatem o braku wyników: każdy w osobnym wierszu, cel dotyku co najmniej 44 px. */
+.emptyLink {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--size-touch-min);
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;

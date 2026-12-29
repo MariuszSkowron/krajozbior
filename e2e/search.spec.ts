@@ -4,6 +4,7 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
+import { waitForEntrance } from "./scroll-support";
 
 // E12-2: the public search `/search` and the search field of the home page. Needs a migrated,
 // seeded database like the other specs that sign in; without it the spec is skipped. The fixtures
@@ -225,8 +226,62 @@ test.describe("search", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Nic nie znaleziono dla „qqqzzzqqq”",
     );
-    await page.getByRole("link", { name: "zobacz wszystkie kolekcje" }).click();
+    const main = page.getByRole("main");
+
+    await expect(
+      main.getByText("Nie mamy jeszcze miejsca ani kolekcji o takiej nazwie."),
+    ).toBeVisible();
+    await expect(main.getByText(/pisown/i)).toHaveCount(0);
+    await expect(main.getByRole("link", { name: "Szukaj w całej Polsce" })).toHaveCount(0);
+    await main.getByRole("link", { name: "Zobacz wszystkie kolekcje" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Wszystkie kolekcje" })).toBeVisible();
+
+    // With a voivodeship: the sentence names it, and the same phrase can be searched everywhere.
+    const phrase = "qqq żółw & zzz";
+
+    await page.goto(`/search?q=${encodeURIComponent(phrase)}&region=lodzkie`);
+    await expect(
+      main.getByText(
+        "W województwie łódzkim nie mamy jeszcze miejsca ani kolekcji o takiej nazwie.",
+      ),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: /Szukaj w całej Polsce|Zobacz wszystkie kolekcje/ }),
+    ).toHaveText(["Szukaj w całej Polsce", "Zobacz wszystkie kolekcje"]);
+    // Touch targets of at least 44 px, also on the narrowest phone.
+    const viewport = page.viewportSize()!;
+
+    for (const width of [viewport.width, 320]) {
+      await page.setViewportSize({ width, height: viewport.height });
+      // Inside the entrance animation the height of 44 px can read as 43.99997.
+      await waitForEntrance(page);
+      for (const name of ["Szukaj w całej Polsce", "Zobacz wszystkie kolekcje"]) {
+        const box = await main.getByRole("link", { name }).boundingBox();
+
+        expect(box!.height, `${name}, ${width} px`).toBeGreaterThanOrEqual(44);
+      }
+    }
+    await page.setViewportSize(viewport);
+    // Hydrated, so the links below navigate in the browser and the form stays on the page.
+    await waitForHydration(page);
+    await expect(main.getByLabel("Województwo")).toHaveValue("lodzkie");
+    await main.getByRole("link", { name: "Szukaj w całej Polsce" }).click();
+    await expect(
+      main.getByText("Nie mamy jeszcze miejsca ani kolekcji o takiej nazwie.", { exact: true }),
+    ).toBeVisible();
+
+    const url = new URL(page.url());
+
+    expect(url.searchParams.get("q")).toBe(phrase);
+    expect(url.searchParams.has("region")).toBe(false);
+    // The form forgets the voivodeship too, so the next search covers the whole country.
+    await expect(main.getByLabel("Województwo")).toHaveValue("");
+
+    await page.goto("/search?q=qqqzzzqqq&region=lodzkie");
+    await waitForHydration(page);
+    await main.getByRole("link", { name: "Zobacz wszystkie kolekcje" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Wszystkie kolekcje" })).toBeVisible();
+    await expect(main.getByLabel("Województwo")).toHaveValue("");
 
     await page.goto("/search?q=a");
     // The route announcer of Next.js is also an alert, so the page's own one is looked up in main.
@@ -319,7 +374,13 @@ test.describe("search", () => {
   test("fits a phone and has no accessibility violations in both themes", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
 
-    for (const url of ["/search?q=lodz", "/search?q=qqqzzzqqq", "/search", "/search?q=a"]) {
+    for (const url of [
+      "/search?q=lodz",
+      "/search?q=qqqzzzqqq",
+      "/search?q=qqqzzzqqq&region=warminsko_mazurskie",
+      "/search",
+      "/search?q=a",
+    ]) {
       await page.goto(url);
       await waitForHydration(page);
 
