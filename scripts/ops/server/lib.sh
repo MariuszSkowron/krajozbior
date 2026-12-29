@@ -103,7 +103,8 @@ kz_env_prepare() {
 # to wait>. The kernel releases it when the script and the programs it started have ended: after a
 # killed script a `docker compose` that still works keeps it, and that is what we want.
 # -Zamknij, -Otworz, -WylogujWszystkich, -Diagnoza and the nightly backup do not take it: they use
-# none of these values, and closing the service must not wait for anything.
+# none of these values, and closing the service must not wait for anything. The backup has its own lock
+# (kz_media_lock).
 KZ_SECRETS_LOCK="$KZ_RUN/secrets.lock"
 KZ_SECRETS_HELD=""
 kz_secrets_lock() {
@@ -551,6 +552,14 @@ KZ_MEDIA_SNAR="$KZ_MEDIA_STATE_DIR/media.snar"
 # Smallest encrypted archive accepted: it only catches an empty stream (an age header alone is about
 # 200 bytes). The archive of an empty volume has 10 KB; kz_media_archive counts the files instead.
 : "${KZ_MIN_MEDIA_BYTES:=300}"
+# How many photo files may be gone since the last good copy (the owner's decision, D-86 pt 5). A copy is
+# not a good one when at least KZ_MEDIA_LOSS_PERCENT percent AND at least KZ_MEDIA_LOSS_FILES files are
+# gone (a few of a small collection are no alarm), or at least KZ_MEDIA_LOSS_BIG_PERCENT percent,
+# however few files that is. The only place with these numbers: the message takes them from here, and
+# the documentation gives only the names.
+: "${KZ_MEDIA_LOSS_PERCENT:=20}"
+: "${KZ_MEDIA_LOSS_FILES:=20}"
+: "${KZ_MEDIA_LOSS_BIG_PERCENT:=50}"
 # Every one-off container: no network, no log, no privileges, only its volumes can be written, and
 # never an image from a public registry.
 KZ_MEDIA_LIMITS=(--rm --network none --log-driver none -u node --read-only --cap-drop ALL
@@ -652,9 +661,57 @@ kz_media_too_old() {
   [[ "$(kz_media_stamp "$1")" < "$cutoff" ]]
 }
 
+# One lock for the nightly backup and the confirmation of a loss (kz_mode_potwierdz_ubytek), which
+# change the same files in state/. kz_media_lock <seconds to wait>: 0 = taken (also when this script
+# has it already), 1 = somebody else has it, 2 = there is no way to lock. Released like
+# kz_secrets_lock: when the script and the programs it started have ended.
+KZ_MEDIA_LOCKED=""
+kz_media_lock() {
+  local status=0
+  [ -z "$KZ_MEDIA_LOCKED" ] || return 0
+  command -v flock >/dev/null || return 2
+  mkdir -p "$KZ_RUN" || return 2
+  { exec 8>>"$KZ_RUN/media.lock"; } 2>/dev/null || return 2
+  flock -w "$1" 8 || status=$?
+  case "$status" in
+    0) KZ_MEDIA_LOCKED=1 ;;
+    1) return 1 ;;
+    *) return 2 ;;
+  esac
+}
+
+# Through a second file, so a failed write leaves the old value: kz_media_state_set <name> <value>.
+kz_media_state_set() {
+  kz_state_set "$1.new" "$2" && mv -f "$KZ_STATE/$1.new" "$KZ_STATE/$1"
+}
+
+# Number of files that the next copy is compared with: the largest one since the last good full
+# archive, that one included. Only a copy without a warning moves it (kz_media_archive), or the owner
+# (kz_mode_potwierdz_ubytek), so a loss raises the alarm every night, and small losses between two
+# full archives add up. Empty when the file is missing or damaged.
+kz_media_reference() {
+  local count
+  count="$(kz_state_get media-file-count)"
+  [[ ! "$count" =~ ^(0|[1-9][0-9]{0,8})$ ]] || printf '%s' "$count"
+}
+
+# Is the fall from $1 to $2 files a loss (KZ_MEDIA_LOSS_*)? Prints the limit that it reached, in
+# percent, for the message; returns 1 when it is no loss.
+kz_media_loss() {
+  local gone=$(($1 - $2))
+  [ "$gone" -gt 0 ] || return 1
+  if [ "$((gone * 100))" -ge "$(($1 * KZ_MEDIA_LOSS_BIG_PERCENT))" ]; then
+    printf '%s' "$KZ_MEDIA_LOSS_BIG_PERCENT"
+  elif [ "$gone" -ge "$KZ_MEDIA_LOSS_FILES" ] && [ "$((gone * 100))" -ge "$(($1 * KZ_MEDIA_LOSS_PERCENT))" ]; then
+    printf '%s' "$KZ_MEDIA_LOSS_PERCENT"
+  else
+    return 1
+  fi
+}
+
 # The last good chain: the name of its full archive, the last one saved without a warning (no photos,
-# half of them gone, not counted). Only the next such full archive takes the marker over. Empty when
-# there is no marker or its file is gone.
+# too many of them gone, not counted or not compared). Only the next such full archive takes the marker
+# over. Empty when there is no marker or its file is gone.
 kz_media_good_chain() {
   local good
   good="$(kz_state_get media-good-chain)"
@@ -663,12 +720,8 @@ kz_media_good_chain() {
   esac
 }
 
-# Through a second file, so a failed write leaves the old marker.
 kz_media_set_good_chain() {
-  if kz_state_set media-good-chain.new "$1" &&
-    mv -f "$KZ_STATE/media-good-chain.new" "$KZ_STATE/media-good-chain"; then
-    return 0
-  fi
+  ! kz_media_state_set media-good-chain "$1" || return 0
   kz_step "nie udalo sie zapisac, ktore archiwum zdjec jest ostatnia dobra kopia; starych nie usunieto"
   return 1
 }
@@ -773,10 +826,21 @@ kz_media_space_ok() {
 KZ_MEDIA_PROBLEM=""
 kz_media_archive() {
   local kind="${1:-daily}" mode=incr file head first size files before attempt code old_left=0
+  local locked=0 marked=1 loss
   KZ_MEDIA_PROBLEM="nieudana"
+  # Longer than the confirmation of a loss can take. Without any lock the backup goes on.
+  kz_media_lock 600 || locked=$?
+  case "$locked" in
+    1)
+      KZ_MEDIA_PROBLEM="nieudana, trwa inna kopia zdjec albo potwierdzenie ubytku"
+      kz_step "ALARM: kopia zdjec $KZ_MEDIA_PROBLEM"
+      return 1 ;;
+    2) kz_step "blokada kopii zdjec niedostepna; kopia idzie dalej bez niej" ;;
+  esac
   # Rotation first, also when the archive below fails or is skipped night after night: only the newest
   # and the last good chain may outlive the age limit (privacy policy pt 9). After a saved archive it
-  # runs again.
+  # runs again, but not when the first one failed: without a marker it would then give it to the new
+  # archive, also to one with a warning.
   kz_media_rotate || old_left=1
   if ! kz_media_volume_exists; then
     if kz_media_volume_known; then
@@ -808,6 +872,11 @@ kz_media_archive() {
   # The rotation leaves the newest chain also when it is too old. It must not grow then: only a new
   # full archive lets it go.
   if [ -n "$first" ] && kz_media_too_old "$first"; then mode=full; fi
+  # The failed rotation may have left no marker, and the next night would give it to the archive made
+  # below. The chain that was there before it is the good one.
+  if [ "$old_left" = 1 ] && [ -n "$first" ] && [ -z "$(kz_media_good_chain)" ]; then
+    kz_media_set_good_chain "$(basename "$first")" || true
+  fi
   kz_media_sh state || mode=full
   size="$(kz_media_sh size | tr -dc '0-9')"
   # In both cases below a full archive that was due stays due: the next night does not go back to the
@@ -824,7 +893,13 @@ kz_media_archive() {
     return 1
   fi
   files="$(kz_media_sh count | tr -dc '0-9')"
-  before="$(kz_state_get media-file-count)"
+  before="$(kz_media_reference)"
+  # No archive yet, so there is nothing to compare with and nothing to lose: a new server starts from
+  # zero, also when its volume is still empty. With archives on the disk a missing number is an alarm
+  # (below).
+  if [ -z "$before" ] && [ -z "$first" ] && [ "$old_left" = 0 ] && kz_media_state_set media-file-count 0; then
+    before=0
+  fi
   # No marker while the archive is being made: tar moves the state file on before the archive has
   # its final name, so an interrupted run (a restart of the server) must be followed by a full one.
   rm -f "$KZ_STATE/media-chain-head" || return 1
@@ -861,20 +936,32 @@ kz_media_archive() {
   kz_state_set media-chain-head "$head" || { kz_media_fail; return 1; }
   kz_step "archiwum zdjec zapisane: $(basename "$file") ($(du -h "$file" | cut -f1))"
   # Fewer photos than expected do not stop the archive, they only raise the alarm, and the last good
-  # chain stays: this archive does not count as the next good one. No numbers in the message.
+  # chain stays: this archive does not count as the next good one, and the number to compare with does
+  # not move, so the alarm comes back every night. No numbers of photos in the message.
+  # The marker goes before the rotation, which may delete the previous good chain only when this one
+  # has it. When the marker or the number cannot be saved, the next archive is a full one and tries
+  # again.
   KZ_MEDIA_PROBLEM=""
   if [ -z "$files" ]; then
     KZ_MEDIA_PROBLEM="zapisana, ale nie udalo sie policzyc plikow"
   elif [ "$files" = 0 ]; then
     KZ_MEDIA_PROBLEM="zapisana, ale nie ma w niej zadnego pliku"
-  elif [ "$((files * 2))" -le "${before:-0}" ]; then
-    KZ_MEDIA_PROBLEM="zapisana, ale ubyla co najmniej polowa plikow"
-  fi
-  [ -z "$files" ] || kz_state_set media-file-count "$files" || true
-  # Before the rotation, which may delete the previous good chain only when this one has the marker.
-  if [ "$mode" = "full" ] && [ -z "$KZ_MEDIA_PROBLEM" ] && ! kz_media_set_good_chain "$head"; then
+  elif [ -z "$before" ]; then
+    KZ_MEDIA_PROBLEM="zapisana, ale nie wiadomo, ile plikow miala ostatnia dobra kopia"
+  elif loss="$(kz_media_loss "$before" "$files")"; then
+    KZ_MEDIA_PROBLEM="zapisana, ale od ostatniej dobrej kopii ubylo co najmniej $loss% plikow"
+  elif [ "$mode" = "full" ] && ! kz_media_set_good_chain "$head"; then
+    marked=0
     KZ_MEDIA_PROBLEM="zapisana, ale nie udalo sie zapisac jej jako ostatniej dobrej"
-  elif ! kz_media_rotate; then
+    rm -f "$KZ_STATE/media-chain-head" || true
+  elif [ "$mode" = "full" ] || [ "$files" -gt "$before" ]; then
+    if ! kz_media_state_set media-file-count "$files"; then
+      KZ_MEDIA_PROBLEM="zapisana, ale nie udalo sie zapisac liczby plikow do porownania"
+      rm -f "$KZ_STATE/media-chain-head" || true
+    fi
+  fi
+  if [ "$marked" = 1 ] && [ "$old_left" = 0 ]; then kz_media_rotate || old_left=1; fi
+  if [ "$old_left" = 1 ]; then
     KZ_MEDIA_PROBLEM="${KZ_MEDIA_PROBLEM:-zapisana}; nie udalo sie usunac starych archiwow"
   fi
   [ -n "$KZ_MEDIA_PROBLEM" ] || return 0

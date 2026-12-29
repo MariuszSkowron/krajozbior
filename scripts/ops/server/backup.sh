@@ -17,6 +17,10 @@ kind=daily
 own_photos=0
 if kz_has_ping HC_PHOTOS_URL; then own_photos=1; fi
 
+# From here to the end the owner cannot confirm a loss of photos (kz_media_lock). The database never
+# waits for the lock: when it is taken now, kz_media_archive waits for it later.
+kz_media_lock 0 || true
+
 database=""
 photos=""
 if kz_backup "$kind"; then

@@ -2002,6 +2002,55 @@ describe("mode wyloguj: everybody signs in again", () => {
   });
 });
 
+describe("mode potwierdz-ubytek: photos deleted on purpose", () => {
+  const deploy = withoutComments(readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8"));
+  const starter = withoutComments(readFileSync(join(OPS_DIR, "wdroz.template.ps1"), "utf8"));
+  const remote = readFileSync(join(OPS_DIR, "server/remote.sh"), "utf8");
+
+  it("asks first and needs no password vault", () => {
+    const start = deploy.indexOf("  'potwierdz-ubytek' {");
+    const mode = deploy.slice(start, deploy.indexOf("\n  }", start));
+
+    expect(start).toBeGreaterThan(0);
+    expect(mode).toMatch(
+      /if \(-not \(Read-YesNo '[^']+'\)\) \{ throw '[^']*Nic nie zrobiono\.' \}/,
+    );
+    expect(mode).toContain("nie usuwa zadnej kopii");
+    expect(mode).not.toMatch(/Open-Vault|Add-Secret|\$plain\./);
+    expect(deploy).toMatch(/ValidateSet\([^)]*'potwierdz-ubytek'/);
+  });
+
+  it("says that the loss is confirmed only after the line of the server", () => {
+    const line = "GOTOWE: ubytek zdjec potwierdzony";
+
+    expect(remote).toContain(`kz_step "${line}`);
+    expect(deploy).toContain(
+      `if ($Mode -eq 'potwierdz-ubytek' -and $line -match '${line}') { $script:lossConfirmed = $true }`,
+    );
+    // The branch without the line comes before the general one for code 0.
+    const nothing = deploy.indexOf(
+      "} elseif ($code -eq 0 -and $Mode -eq 'potwierdz-ubytek' -and -not $lossConfirmed) {",
+    );
+
+    expect(nothing).toBeGreaterThan(0);
+    expect(nothing).toBeLessThan(deploy.indexOf("} elseif ($code -eq 0) {"));
+    expect(deploy).toContain("$Mode -eq 'potwierdz-ubytek' -and $code -eq 3");
+  });
+
+  it("wdroz.ps1 has the switch, in the list of modes and in the hint", () => {
+    expect(starter).toContain("[switch]$PotwierdzUbytekZdjec");
+    expect(starter).toContain("if ($PotwierdzUbytekZdjec) { $modes += 'potwierdz-ubytek' }");
+    expect(starter).toMatch(/Podaj -Commit <sha> albo tryb \([^)]*-PotwierdzUbytekZdjec/);
+  });
+
+  psIt("works only on the server, as deploy", () => {
+    expect(ps(`Assert-DeployTarget 'showcase' 'potwierdz-ubytek' '' ''`).stderr).toContain(
+      "wymaga serwera",
+    );
+    expect(psJson<string>("Get-RemoteUser 'potwierdz-ubytek'")).toBe("deploy");
+  });
+});
+
 describe("mode klucz-brevo: a new key for sending e-mails", () => {
   const deploy = withoutComments(readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8"));
   const starter = withoutComments(readFileSync(join(OPS_DIR, "wdroz.template.ps1"), "utf8"));

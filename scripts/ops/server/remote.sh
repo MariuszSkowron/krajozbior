@@ -28,6 +28,8 @@
 #             adds --publish to both phases (D-68: list in the preview, publication in apply)
 #   zdjecia   photos from Wikimedia Commons (spec 5.11.5, E4-2z): `photos:fetch` in the `ops`
 #             container (only the ops role password in the payload), repeatable
+#   potwierdz-ubytek  the owner says that photos were deleted on purpose: the next nightly archive is
+#             a full one and is compared with the present number of files; deletes no copy, no secrets
 #   jury      demo access to the curator panel: KZ_JURY_ACTION grant|revoke|suspend|approve (per
 #             address, own organisation pokaz-jury-<hash> computed here), report (read-only list of
 #             the demo organisations) or suspend-all; only the ops role password in the payload
@@ -1153,6 +1155,54 @@ kz_mode_zdjecia() {
   esac
 }
 
+# --- potwierdz-ubytek (D-86 pt 5) -----------------------------------------------------------
+
+# Exit 3: refused, nothing changed.
+kz_loss_refused() {
+  kz_step "odmowa (kod 3): $1; nic sie nie zmienilo"
+  exit 3
+}
+
+# After a loss of photos the nightly backup raises the alarm every night (kz_media_archive). When they
+# were deleted on purpose, this mode makes the present number of files the one to compare with, and the
+# next archive a full one, so that one becomes the last good copy and the older copies go by the usual
+# rules. No copy is deleted here. The same way out when the number was lost. Never at the same time as
+# the nightly backup.
+kz_mode_potwierdz_ubytek() {
+  kz_require_initialized
+  # The nightly backup waits for the lock longer than this one container can work.
+  local KZ_MEDIA_TIMEOUT=300 files before locked=0
+  kz_media_lock 0 || locked=$?
+  case "$locked" in
+    1)
+      kz_step "$KZ_BUSY: nocna kopia"
+      kz_step "nic sie nie zmienilo (kod 5)"
+      exit 5 ;;
+    2) kz_fail "nie da sie sprawdzic, czy trwa nocna kopia; nic sie nie zmienilo" ;;
+  esac
+  kz_media_volume_exists || kz_loss_refused "nie ma wolumenu zdjec"
+  files="$(set -o pipefail && kz_media_sh count | tr -dc '0-9')" || files=""
+  [ -n "$files" ] || kz_fail "nie udalo sie policzyc plikow zdjec; nic sie nie zmienilo"
+  [ "$files" != 0 ] || kz_loss_refused "nie ma ani jednego pliku zdjecia, a pustego wolumenu nie da sie potwierdzic"
+  before="$(kz_media_reference)"
+  if [ -n "$before" ]; then
+    if ! kz_media_loss "$before" "$files" >/dev/null; then
+      kz_step "nie ma ubytku do potwierdzenia (plikow teraz: $files, do porownania: $before); nic sie nie zmienilo"
+      return 0
+    fi
+  elif [ -z "$(kz_media_latest_chain)" ]; then
+    kz_step "nie ma jeszcze zadnej kopii zdjec, wiec nie ma czego potwierdzac; nic sie nie zmienilo"
+    return 0
+  fi
+  # First the marker: when the second step fails, the next archive is only a full one with an alarm.
+  rm -f "$KZ_STATE/media-chain-head" || kz_fail "nie udalo sie zapisac zmiany; ubytek nie jest potwierdzony"
+  kz_media_state_set media-file-count "$files" ||
+    kz_fail "nie udalo sie zapisac liczby plikow; ubytek nie jest potwierdzony"
+  kz_step "plikow do porownania: bylo ${before:-nie wiadomo ile}, jest $files"
+  # deploy.ps1 looks for this text.
+  kz_step "GOTOWE: ubytek zdjec potwierdzony, zadnej kopii nie usunieto"
+}
+
 # --- jury (demo access to the curator panel: one organisation per person) -------------------
 # Every person of the jury gets the curator role on their own address in an organisation of
 # their own. The slug is computed HERE from a salt kept on the server and the address; it is never
@@ -1401,8 +1451,9 @@ kz_main() {
   trap kz_cleanup EXIT
   kz_require_deploy
   # Modes that use or change the passwords and keys: one at a time, no waiting (kz_secrets_lock).
+  # potwierdz-ubytek uses none of them, but must not count the files while `zdjecia` adds them.
   case "$KZ_MODE" in
-    klucz-brevo | wymien-hasla | initial | commit | admin | import | aktualnosci | zdjecia | jury | cofnij-karty)
+    klucz-brevo | wymien-hasla | initial | commit | admin | import | aktualnosci | zdjecia | jury | cofnij-karty | potwierdz-ubytek)
       kz_secrets_lock 0 || { kz_step "nic sie nie zmienilo (kod 5)"; exit 5; } ;;
   esac
   case "$KZ_MODE" in
@@ -1421,6 +1472,7 @@ kz_main() {
     zdjecia) kz_mode_zdjecia ;;
     jury) kz_mode_jury ;;
     cofnij-karty) kz_mode_cofnij_karty ;;
+    potwierdz-ubytek) kz_mode_potwierdz_ubytek ;;
     *) kz_fail "nieznany tryb: $KZ_MODE" ;;
   esac
 }

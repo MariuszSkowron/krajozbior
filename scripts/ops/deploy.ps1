@@ -51,6 +51,9 @@
 #                     the owner answers tak/nie, then the deletion. Only the `ops` role password in
 #                     the payload. Refuses on a running version without ops:revoke-cards (or without
 #                     its --dry-run), before anything is asked of the database.
+#   -Mode potwierdz-ubytek  after an alarm about missing photos: the owner confirms that they were
+#                     deleted on purpose, so the next nightly copy of the photos is compared with their
+#                     present number. Deletes no copy. No vault, like zamknij.
 #
 # -Target showcase (default: server) is the agent's rehearsal on the local showcase: modes
 # initial, commit and aktualnosci only, without -SecretsDir and -RepoUrl. It hands over to
@@ -68,7 +71,7 @@
 param(
   [string]$SecretsDir = '',
   [Parameter(Mandatory = $true)]
-  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'zamknij', 'wyloguj', 'klucz-brevo', 'wymien-hasla', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury', 'cofnij-karty')]
+  [ValidateSet('bootstrap', 'initial', 'commit', 'admin', 'diagnoza', 'otworz', 'zamknij', 'wyloguj', 'klucz-brevo', 'wymien-hasla', 'odtworz', 'import', 'zdjecia', 'aktualnosci', 'jury', 'cofnij-karty', 'potwierdz-ubytek')]
   [string]$Mode,
   [Parameter(Mandatory = $true)][string]$Sha,
   [string]$RepoUrl = '',
@@ -408,6 +411,12 @@ switch ($Mode) {
     $vault = Open-Vault
     Add-Secret 'KZ_OPS_PW' $vault.Ops
   }
+  'potwierdz-ubytek' {
+    Write-Say 'Potwierdzenie ubytku zdjec: nastepna nocna kopia uzna obecna liczbe zdjec za prawidlowa.' 'Yellow'
+    Write-Say '  To polecenie nie usuwa zadnej kopii. Po nastepnej dobrej kopii starsze, ze skasowanymi zdjeciami, znikna w zwyklym terminie.'
+    Write-Say '  Nie wiesz, dlaczego ubylo zdjec? Odpowiedz nie i napisz agentowi: ubytek zdjec.' 'Yellow'
+    if (-not (Read-YesNo 'Zdjecia usunieto celowo, a pozostale sa na miejscu')) { throw 'Ubytek nie jest potwierdzony. Nic nie zrobiono.' }
+  }
   'zdjecia' {
     # The command's own limits stay in force (default --limit, space check); nothing from the
     # owner's computer reaches the server except these three numbers and switches.
@@ -471,6 +480,7 @@ function Invoke-RemoteConnection {
     # KZ_BUSY in lib.sh: another command or a timer holds the lock.
     if ($line -match 'inne polecenie jeszcze trwa') { $script:serverBusy = $true }
     if ($Mode -eq 'klucz-brevo' -and $line -match 'to ten sam klucz') { $script:sameKey = $true }
+    if ($Mode -eq 'potwierdz-ubytek' -and $line -match 'GOTOWE: ubytek zdjec potwierdzony') { $script:lossConfirmed = $true }
     # KZ_WRONG_ACCEPTED in remote.sh.
     if ($Mode -eq 'wymien-hasla' -and $line -match 'baza przyjmuje zle haslo') { $script:wrongAccepted = $true }
     if ($Mode -eq 'aktualnosci') {
@@ -525,6 +535,7 @@ $gateWritten = $false
 $serverBusy = $false
 $sameKey = $false
 $wrongAccepted = $false
+$lossConfirmed = $false
 if ($Mode -eq 'import' -or $Mode -eq 'aktualnosci' -or $Mode -eq 'cofnij-karty') {
   $flow = Invoke-ImportFlow {
     param($phase)
@@ -598,6 +609,10 @@ if ($Mode -eq 'zamknij' -or $Mode -eq 'klucz-brevo' -or $Mode -eq 'wymien-hasla'
   Write-Report "wynik: NIC NIE WGRANO (odpowiedz nie)" | Out-Null
   Write-Say ''
   Write-Say 'Nic nie wgrano. Pliku nie ma na serwerze.' 'Green'
+} elseif ($code -eq 0 -and $Mode -eq 'potwierdz-ubytek' -and -not $lossConfirmed) {
+  Write-Report 'wynik: NIC DO POTWIERDZENIA (kod 0): nic sie nie zmienilo' | Out-Null
+  Write-Say ''
+  Write-Say 'Nie bylo czego potwierdzac (powod wyzej). Nic sie nie zmienilo.' 'Green'
 } elseif ($code -eq 0) {
   Write-Report "wynik: GOTOWE (kod 0)" | Out-Null
   Write-Say ''
@@ -613,6 +628,9 @@ if ($Mode -eq 'zamknij' -or $Mode -eq 'klucz-brevo' -or $Mode -eq 'wymien-hasla'
   }
   if ($Mode -eq 'wyloguj') {
     Write-Say 'Wszyscy sa wylogowani. Sprawdz: odswiez strone, na ktorej jestes zalogowany; powinna pokazac przycisk logowania.'
+  }
+  if ($Mode -eq 'potwierdz-ubytek') {
+    Write-Say 'Ubytek zdjec potwierdzony. Alarm zgasnie po najblizszej udanej nocnej kopii (3:15).'
   }
   if ($Mode -eq 'aktualnosci') {
     Write-Say 'Aktualnosci z pliku sa na serwerze (wycofane z pliku znikaja ze strony). Sprawdz je na stronie Aktualnosci.'
@@ -662,6 +680,10 @@ if ($Mode -eq 'zamknij' -or $Mode -eq 'klucz-brevo' -or $Mode -eq 'wymien-hasla'
     Write-Report 'wynik: ODMOWA (kod 3): nic sie nie zmienilo' | Out-Null
     Write-Say 'ODMOWA (kod 3): np. konto z tym adresem nie istnieje (osoba najpierw loguje sie sama kodem z e-maila) albo organizacja nie istnieje. Nic sie nie zmienilo.' 'Yellow'
     Write-Say 'To nie awaria. Popraw przyczyne i powtorz to samo polecenie.' 'Yellow'
+  } elseif ($Mode -eq 'potwierdz-ubytek' -and $code -eq 3) {
+    Write-Report 'wynik: ODMOWA (kod 3): nic sie nie zmienilo' | Out-Null
+    Write-Say 'ODMOWA (kod 3): na serwerze nie ma zadnego zdjecia, a pustego miejsca na zdjecia nie da sie potwierdzic. Nic sie nie zmienilo.' 'Yellow'
+    Write-Say 'Ostatnia dobra kopia zdjec zostaje. Napisz agentowi: brak zdjec.' 'Yellow'
   } elseif ($Mode -eq 'zdjecia' -and $code -eq 3) {
     Write-Report 'wynik: ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa' | Out-Null
     Write-Say 'ZAJETE (kod 3): poprzednie pobieranie jeszcze trwa. Poczekaj 10 minut i uruchom ponownie; to nie awaria.' 'Yellow'
