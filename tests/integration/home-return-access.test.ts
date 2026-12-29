@@ -9,11 +9,14 @@ import { postgresAlbumRepository } from "@/features/album/infrastructure/postgre
 import type { CatalogDeps } from "@/features/catalog/application/catalog-types";
 import {
   getHomePublicReads,
+  getNewDescriptions,
   resetPlaceOfDayCache,
 } from "@/features/catalog/application/public-catalog";
+import { newDescriptionsSince } from "@/features/catalog/domain/new-descriptions";
 import { postgresCatalogRepository } from "@/features/catalog/infrastructure/postgres-catalog-repository";
 import { createOrmConfig } from "@/lib/db/config";
 import { runInGuestContext, runInUserContext } from "@/lib/db/user-context";
+import { warsawToday } from "@/lib/time/warsaw-today";
 import { albumFixtures, newUser, type TestUser } from "../support/album-fixtures";
 import { createScratchDatabase, type ScratchDatabase } from "../support/database-harness";
 
@@ -119,6 +122,30 @@ async function describePlace(organizationId: string, placeId: string) {
 
   return id;
 }
+
+// Źródła opisu; datę pierwszego opisu nadaje od nich wyzwalacz.
+const addReferences = (placeId: string) =>
+  admin$(
+    `update public.places set description_references = '[{"text":"Strona gminy"}]'::jsonb
+      where id = $1`,
+    [placeId],
+  );
+
+// Oba odczyty „Nowych opisów” w kontekście gościa: cała pula i karta wskazanego miejsca. Sama
+// trójka dnia nie wystarcza do odmowy, bo miejsce mogłoby w niej nie stać z przypadku.
+const newDescriptionReads = (placeId: string) =>
+  runInGuestContext(app.em, async (tx) => {
+    const pool = await postgresCatalogRepository.listNewDescriptionCandidates(
+      tx,
+      newDescriptionsSince(warsawToday(new Date())),
+    );
+    const cards = await postgresCatalogRepository.findNewDescriptionCards(tx, [placeId]);
+
+    return { inPool: pool.some(({ id }) => id === placeId), cards: cards.length };
+  });
+
+const LISTED = { inPool: true, cards: 1 };
+const REFUSED = { inPool: false, cards: 0 };
 
 describe("home page: reasons to return", () => {
   beforeAll(async () => {
@@ -391,6 +418,75 @@ describe("home page: reasons to return", () => {
     expect((await getHomePublicReads(catalogDeps())).placeOfDay).toEqual(first);
   });
 
+  // docs#129: „Nowe opisy” to te same publiczne miejsca co „Miejsce dnia”, z datą pierwszego opisu
+  // ze źródłami (nadaje ją wyzwalacz). Miejsce ze szkicu z nowym opisem nie trafia do sekcji.
+  it("lists new descriptions of public places only, never of a draft, for 30 days", async () => {
+    const made = await f.publishedCollection(curA, orgA, 1);
+    const draft = await f.draftCollection(curA, orgA, 1);
+    const placeId = made.placeIds[0]!;
+
+    await retitle(made.collectionId, "Zamki z nowym opisem");
+    for (const id of [placeId, draft.placeIds[0]!]) {
+      await describePlace(orgA, id);
+      await addReferences(id);
+    }
+
+    expect(await newDescriptionReads(placeId)).toEqual(LISTED);
+    expect(await newDescriptionReads(draft.placeIds[0]!)).toEqual(REFUSED);
+
+    const cards = await runInGuestContext(app.em, (tx) =>
+      postgresCatalogRepository.findNewDescriptionCards(tx, [placeId, draft.placeIds[0]!]),
+    );
+
+    expect(cards).toEqual([
+      expect.objectContaining({
+        id: placeId,
+        description: "Zamek nad rzeką. Drugie zdanie.",
+        collection: expect.objectContaining({ title: "Zamki z nowym opisem" }),
+      }),
+    ]);
+
+    const listed = await getNewDescriptions(catalogDeps(), null);
+
+    expect(listed.length).toBeGreaterThan(0);
+    expect(listed.map(({ id }) => id)).not.toContain(draft.placeIds[0]);
+    expect((await getNewDescriptions(catalogDeps(), placeId)).map(({ id }) => id)).not.toContain(
+      placeId,
+    );
+
+    // The window counts whole days in Poland: the 30th day lasts until its end, also later in
+    // the day than the hour the date was set (21:00 UTC is 22:00 or 23:00 of the same day).
+    const [{ addedOn }] = await admin$<{ addedOn: string }>(
+      `select to_char(public.app_warsaw_date(description_added_at), 'YYYY-MM-DD') as "addedOn"
+         from public.places where id = $1`,
+      [placeId],
+    );
+    const eveningAfter = (days: number) =>
+      new Date(Date.parse(addedOn) + (days * 24 + 21) * 60 * 60 * 1000);
+
+    expect(
+      (await getNewDescriptions(catalogDeps(), null, eveningAfter(30))).length,
+    ).toBeGreaterThan(0);
+    expect(await getNewDescriptions(catalogDeps(), null, eveningAfter(31))).toEqual([]);
+  });
+
+  it("takes no new description from a suspended organization", async () => {
+    const made = await f.publishedCollection(curB, orgB, 1);
+    const placeId = made.placeIds[0]!;
+
+    await describePlace(orgB, placeId);
+    await addReferences(placeId);
+    expect(await newDescriptionReads(placeId)).toEqual(LISTED);
+
+    await f.suspendOrganization(orgB);
+
+    try {
+      expect(await newDescriptionReads(placeId)).toEqual(REFUSED);
+    } finally {
+      await f.approveOrganization(orgB);
+    }
+  });
+
   // D-71: opis ze wzoru nie jest powodem do powrotu, więc
   // miejsce z `description_method = 'facts_template'` nie trafia do losowania. Odczyt w kontekście
   // gościa; miejsce z opisem kuratora albo bez wiersza źródeł zostaje kandydatem.
@@ -408,10 +504,14 @@ describe("home page: reasons to return", () => {
 
     for (const made of [template, editorial, unsourced]) {
       await describePlace(orgA, made.placeIds[0]!);
+      await addReferences(made.placeIds[0]!);
     }
 
     await withMethod(template.placeIds[0]!, "facts_template");
     await withMethod(editorial.placeIds[0]!, "curator");
+
+    expect(await newDescriptionReads(template.placeIds[0]!)).toEqual(REFUSED);
+    expect(await newDescriptionReads(editorial.placeIds[0]!)).toEqual(LISTED);
 
     const candidates = () =>
       runInGuestContext(app.em, async (tx) => {
@@ -443,6 +543,7 @@ describe("home page: reasons to return", () => {
     const placeId = made.placeIds[0]!;
 
     await describePlace(orgA, placeId);
+    await addReferences(placeId);
 
     const placeOfDayIds = async () => {
       resetPlaceOfDayCache();
@@ -472,9 +573,11 @@ describe("home page: reasons to return", () => {
       );
 
     expect(await placeOfDayIds()).toContain(placeId);
+    expect(await newDescriptionReads(placeId)).toEqual(LISTED);
 
     await closeUntil(0);
     expect(await placeOfDayIds()).not.toContain(placeId);
+    expect(await newDescriptionReads(placeId)).toEqual(REFUSED);
 
     await closeUntil(7);
     expect(await placeOfDayIds()).not.toContain(placeId);
@@ -528,6 +631,7 @@ describe("home page: reasons to return", () => {
       const placeId = made.placeIds[0]!;
 
       await describePlace(orgA, placeId);
+      await addReferences(placeId);
       await admin$(`update public.places set access_restriction = $2 where id = $1`, [
         placeId,
         restriction,
@@ -551,10 +655,12 @@ describe("home page: reasons to return", () => {
         });
 
       expect(await candidates()).not.toContain(placeId);
+      expect(await newDescriptionReads(placeId)).toEqual(REFUSED);
 
       await admin$(`update public.places set access_restriction = 'none' where id = $1`, [placeId]);
 
       expect(await candidates()).toContain(placeId);
+      expect(await newDescriptionReads(placeId)).toEqual(LISTED);
     });
   }
 });
