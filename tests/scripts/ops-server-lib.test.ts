@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -33,6 +34,7 @@ const SCRIPTS = [
   "remote.sh",
   "backup.sh",
   "restore-test.sh",
+  "restore-media.sh",
   "health-report.sh",
   "cleanup-abandoned.sh",
   "report-digest.sh",
@@ -3681,6 +3683,216 @@ describe("media archive of the photo volume (E4-0b2)", () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("pominiety");
+  });
+
+  // restore-media.sh with the real GNU tar, cp and mv. docker is a stub that keeps every volume in
+  // a folder of VOLS and runs the command of the container on these folders.
+  describe("bringing lost photos back (restore-media.sh)", { timeout: 120_000 }, () => {
+    const VOLUMES_DOCKER = [
+      'echo "$*" >>"$DOCKER_LOG"',
+      'vols="$(cygpath -u "$VOLS" 2>/dev/null || printf %s "$VOLS")"',
+      'case "$1 $2" in',
+      '  "volume inspect") [ -d "$vols/$3" ]; exit ;;',
+      '  "volume create") mkdir "$vols/$3"; exit ;;',
+      '  "volume rm") rm -r "$vols/$3"; exit ;;',
+      "esac",
+      "names=(); paths=()",
+      'while [ "$1" != "--entrypoint" ]; do',
+      '  if [ "$1" = "-v" ]; then',
+      '    IFS=: read -r name path _ <<<"$2"; names+=("$name"); paths+=("$path"); mkdir -p "$vols/$name"; shift',
+      "  fi",
+      "  shift",
+      "done",
+      "shift 6 # --entrypoint timeout IMAGE -k 10 SECONDS",
+      "args=()",
+      'for arg in "$@"; do',
+      '  for i in "${!paths[@]}"; do',
+      '    case "$arg" in "${paths[$i]}" | "${paths[$i]}"/*) arg="$vols/${names[$i]}${arg#"${paths[$i]}"}"; break ;; esac',
+      "  done",
+      '  args+=("$arg")',
+      "done",
+      'exec "${args[@]}"',
+      "",
+    ].join("\n");
+    // The key must come on standard input (`-i -`); AGE_FAIL_ON is an archive damaged in the middle.
+    const KEY_AGE = [
+      'case "$*" in "-d -i - "*)',
+      '  read -r key; [ "$key" = "$TEST_KEY" ] || exit 1',
+      '  [ "$(basename "$4")" != "${AGE_FAIL_ON:-}" ] || { head -c 700 "$4"; exit 1; }',
+      '  cat "$4"; exit 0 ;;',
+      "esac",
+      AGE_STUB,
+    ].join("\n");
+    const KEY = `AGE-SECRET-KEY-1${"Q".repeat(58)}`;
+    const RESTORE = `${WITH_STUBS} printf '%s\\n' "$TEST_KEY" | bash "$SCRIPT"`;
+
+    // A chain of a full archive and two incremental ones: b.jpg was deleted after the first night,
+    // c.jpg and d.jpg came on the second and the third. Made once, every test works on a copy.
+    let made: string | undefined;
+
+    function chainBox() {
+      const box = mediaBox();
+      const vols = join(box.root, "vols");
+      const media = join(vols, "krajozbior-media");
+      const programs = { docker: VOLUMES_DOCKER, age: KEY_AGE, df: DF_STUB };
+      const env = {
+        ...box.env,
+        STUB_BIN: stubBin(programs),
+        VOLS: vols,
+        TEST_KEY: KEY,
+        SCRIPT: join(SERVER_DIR, "restore-media.sh").replaceAll("\\", "/"),
+      };
+      const put = (name: string, text = name) => {
+        mkdirSync(join(media, "place", name), { recursive: true });
+        writeFileSync(join(media, "place", name, "main.jpg"), text);
+      };
+      const read = (name: string) => {
+        const file = join(media, "place", name, "main.jpg");
+
+        return existsSync(file) ? readFileSync(file, "utf8") : undefined;
+      };
+      const night = () => {
+        const result = runLib(`${WITH_STUBS} kz_media_archive daily; sleep 1`, env);
+
+        expect(result.status, result.stdout).toBe(0);
+      };
+
+      if (made === undefined) {
+        put("a");
+        put("b");
+        night();
+        rmSync(join(media, "place", "b"), { recursive: true });
+        put("c");
+        night();
+        put("d");
+        night();
+        made = join(box.root, "..", "made");
+        for (const name of ["backups", "vols"]) {
+          cpSync(join(box.root, name), join(made, name), { recursive: true });
+        }
+      } else {
+        cpSync(made, box.root, { recursive: true });
+      }
+      const archives = list(box.backups).sort();
+
+      expect(archives.map((n) => n.replace(/.*-(\w+)\.tar\.age$/, "$1"))).toEqual([
+        "full",
+        "incr",
+        "incr",
+      ]);
+
+      return { ...box, vols, media, programs, env, put, read, archives };
+    }
+
+    bashIt("adds only the missing files; newer and changed ones stay", () => {
+      const box = chainBox();
+
+      rmSync(join(box.media, "place", "a"), { recursive: true });
+      box.put("c", "changed after the archive");
+      box.put("e", "newer than the archive");
+      const result = runLib(RESTORE, box.env);
+
+      expect(result.status, result.stdout).toBe(0);
+      expect(box.read("a")).toBe("a");
+      expect(box.read("c")).toBe("changed after the archive");
+      expect(box.read("d")).toBe("d");
+      expect(box.read("e")).toBe("newer than the archive");
+      // Deleted while the chain was being made, so the chain does not bring it back.
+      expect(box.read("b")).toBeUndefined();
+      expect(result.stdout).toContain("przywrocono brakujacych plikow: 1;");
+      // The volume of the restore is gone, and the key was never written or passed on.
+      expect(readdirSync(box.vols).sort()).toEqual([
+        "krajozbior-media",
+        "krajozbior-media-backup-state",
+      ]);
+      const log = readFileSync(box.env.DOCKER_LOG, "utf8");
+
+      expect(result.stdout).not.toContain(KEY);
+      expect(log).not.toContain(KEY);
+      expect(readdirSync(box.run)).toEqual([]);
+      // Never unpacked onto the volume of the service, always without network and log.
+      for (const line of log.split("\n").filter((l) => l.includes(" tar -x "))) {
+        expect(line).toMatch(/-v krajozbior-media-restore-\d{14}:\/var\/lib\/krajozbior\/media /);
+        expect(line).toContain("--network none --log-driver none -u node");
+      }
+    });
+
+    bashIt("brings everything back when the whole volume is lost", () => {
+      const box = chainBox();
+
+      rmSync(box.media, { recursive: true });
+      const result = runLib(RESTORE, box.env);
+
+      expect(result.status, result.stdout).toBe(0);
+      expect([box.read("a"), box.read("b"), box.read("c"), box.read("d")]).toEqual([
+        "a",
+        undefined,
+        "c",
+        "d",
+      ]);
+    });
+
+    bashIt("a damaged archive changes nothing; a name ends the chain before it", () => {
+      const box = chainBox();
+      const damaged = { ...box.env, AGE_FAIL_ON: box.archives[2] };
+
+      for (const name of ["a", "c", "d"]) {
+        rmSync(join(box.media, "place", name), { recursive: true });
+      }
+      const failed = runLib(RESTORE, damaged);
+
+      expect(failed.status).toBe(1);
+      expect(failed.stdout).toContain(`nie da sie odtworzyc ${box.archives[2]}`);
+      expect(readdirSync(join(box.media, "place"))).toEqual([]);
+      expect(readdirSync(box.vols)).toHaveLength(2);
+
+      const before = runLib(`${RESTORE} "${box.archives[1]}"`, damaged);
+
+      expect(before.status, before.stdout).toBe(0);
+      expect([box.read("a"), box.read("c"), box.read("d")]).toEqual(["a", "c", undefined]);
+    });
+
+    bashIt("an interrupted copy leaves no half file, and a repeat finishes the work", () => {
+      const box = chainBox();
+
+      rmSync(join(box.media, "place", "a"), { recursive: true });
+      const broken = stubBin({ ...box.programs, cp: 'head -c 0 "$2" >"$3"; exit 1\n' });
+      const failed = runLib(RESTORE, { ...box.env, STUB_BIN: broken });
+
+      expect(failed.status).toBe(1);
+      expect(failed.stdout).toContain("powtorz polecenie");
+      expect(box.read("a")).toBeUndefined();
+      expect(readdirSync(box.vols)).toHaveLength(2);
+      expect(runLib(RESTORE, box.env).status).toBe(0);
+      expect(box.read("a")).toBe("a");
+    });
+
+    bashIt("refuses a wrong key, an unknown archive and a disk without space", () => {
+      const box = chainBox();
+
+      rmSync(join(box.media, "place", "a"), { recursive: true });
+      const wrong = runLib(`${WITH_STUBS} echo secret-text | bash "$SCRIPT"`, box.env);
+
+      expect(wrong.status).toBe(1);
+      expect(wrong.stdout).toContain("to nie wyglada na klucz kopii");
+      expect(wrong.stdout).not.toContain("secret-text");
+      // A key pasted as an argument is refused without repeating it.
+      const argument = runLib(`${RESTORE} "$TEST_KEY"`, box.env);
+
+      expect(argument.status).toBe(1);
+      expect(argument.stdout).not.toContain(KEY);
+      const unknown = runLib(`${RESTORE} krajozbior-media-20200101-000000-full.tar.age`, box.env);
+
+      expect(unknown.status).toBe(1);
+      expect(unknown.stdout).toContain("nie ma takiego archiwum");
+      const full = runLib(RESTORE, { ...box.env, FREE_BYTES: "1000" });
+
+      expect(full.status).toBe(1);
+      expect(full.stdout).toContain("ALARM: za malo miejsca");
+      expect(box.read("a")).toBeUndefined();
+      // Not a single call to Docker, so nothing could change.
+      expect(existsSync(box.env.DOCKER_LOG)).toBe(false);
+    });
   });
 });
 

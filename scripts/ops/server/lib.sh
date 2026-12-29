@@ -497,6 +497,7 @@ kz_write_healthchecks_env() {
 : "${KZ_MEDIA_TIMEOUT:=7200}"
 KZ_MEDIA_DIR="/var/lib/krajozbior/media"
 KZ_MEDIA_STATE_DIR="/var/lib/krajozbior/backup-state"
+KZ_MEDIA_RESTORED_DIR="/var/lib/krajozbior/media-restored"
 KZ_MEDIA_SNAR="$KZ_MEDIA_STATE_DIR/media.snar"
 # Smallest encrypted archive accepted: it only catches an empty stream (an age header alone is about
 # 200 bytes). The archive of an empty volume has 10 KB; kz_media_archive counts the files instead.
@@ -579,7 +580,8 @@ kz_media_stamp() {
   printf '%s' "${name:0:15}"
 }
 
-# Newest chain: the newest full archive and the incremental ones after it, oldest first.
+# Newest chain: the newest full archive and the incremental ones after it, oldest first. With a
+# file name: the chain that ends at this archive.
 kz_media_latest_chain() {
   local file chain=""
   while IFS= read -r file; do
@@ -587,6 +589,7 @@ kz_media_latest_chain() {
       *-full.tar.age) chain="$file" ;;
       *) [ -z "$chain" ] || chain+=$'\n'"$file" ;;
     esac
+    [ "$(basename "$file")" != "${1:-}" ] || break
   done < <(kz_list_media_archives)
   [ -z "$chain" ] || printf '%s\n' "$chain"
 }
@@ -820,3 +823,77 @@ kz_media_chain_report() {
   done <<<"$chain"
   return "$status"
 }
+
+# Decrypts one archive to standard output. The owner's private key goes only to standard input of
+# age, so it is never a file on the server and never an argument of a program.
+kz_media_decrypt() { printf '%s\n' "$KZ_RESTORE_KEY" | age -d -i - "$1"; }
+
+# Unpacks one archive of a chain from standard input into the volume of the restore. In this mode
+# tar also deletes everything that the archive does not know, so the target is never the volume of
+# the service.
+kz_media_unpack() {
+  MSYS2_ARG_CONV_EXCL='*' docker run -i "${KZ_MEDIA_LIMITS[@]}" -v "$1:$KZ_MEDIA_DIR" \
+    --entrypoint timeout "$(kz_media_image)" -k 10 "$KZ_MEDIA_TIMEOUT" \
+    tar -x --listed-incremental=/dev/null -C "$KZ_MEDIA_DIR"
+}
+
+# Copies from the volume of the restore only the files that the service does not have; prints one
+# line for each. Nothing is overwritten or deleted. Every file goes through tmp/ and a rename, so an
+# interrupted copy never leaves half a file that the next attempt would take for a good one.
+kz_media_copy_missing() {
+  MSYS2_ARG_CONV_EXCL='*' docker run "${KZ_MEDIA_LIMITS[@]}" \
+    -v "$1:$KZ_MEDIA_RESTORED_DIR:ro" -v "$KZ_MEDIA_VOLUME:$KZ_MEDIA_DIR" \
+    --entrypoint timeout "$(kz_media_image)" -k 10 "$KZ_MEDIA_TIMEOUT" sh -c '
+      umask 077
+      mkdir -p "$2/tmp" && cd "$1" &&
+        find . -path ./tmp -prune -o -type f -exec sh -c "$3" sh "$2" {} +' \
+    sh "$KZ_MEDIA_RESTORED_DIR" "$KZ_MEDIA_DIR" '
+      to="$1"; part="$1/tmp/restore.part"; shift
+      for file do
+        [ ! -e "$to/$file" ] || continue
+        mkdir -p "$to/${file%/*}" && cp -p "$file" "$part" && mv -n "$part" "$to/$file" ||
+          { rm -f "$part"; exit 1; }
+        echo restored
+      done' </dev/null
+}
+
+# Brings lost photos back (restore-media.sh): kz_media_restore [archive name]. The chain is unpacked
+# into a new, empty volume and only the files missing in the service are copied from there. The new
+# volume disappears at the end, also after an error or a signal. With a name the chain ends at that
+# archive (the last good one before a damaged one, or an older chain). Needs KZ_RESTORE_KEY.
+kz_media_restore() (
+  chain="$(kz_media_latest_chain "${1:-}")"
+  last="$(basename "$(tail -n 1 <<<"$chain")")"
+  if [ -z "$chain" ] || [ "$last" != "${1:-$last}" ]; then
+    kz_step "nie ma takiego archiwum zdjec albo pelnego archiwum przed nim; nic nie zmieniono"
+    return 1
+  fi
+  [ -n "$(kz_state_get current-tag)" ] || { kz_step "brak zapisanej wersji obrazu; nic nie zmieniono"; return 1; }
+  size=0
+  while IFS= read -r file; do size=$((size + $(wc -c <"$file"))); done <<<"$chain"
+  # Twice: the new volume and, when everything is missing, the copies in the volume of the service.
+  dir="${KZ_DOCKER_DIR:-/var/lib/docker}"
+  [ -d "$dir" ] || dir="$KZ_BACKUPS"
+  kz_media_space_ok "$dir" "$((size * 2))" || return 1
+  volume="$KZ_MEDIA_VOLUME-restore-$(date -u +%Y%m%d%H%M%S)"
+  # `docker volume create` accepts a volume that is already there, and this one must be empty.
+  if docker volume inspect "$volume" >/dev/null 2>&1 </dev/null; then
+    kz_step "wolumen $volume juz istnieje; nic nie zmieniono"
+    return 1
+  fi
+  docker volume create "$volume" >/dev/null </dev/null || { kz_step "nie udalo sie utworzyc wolumenu"; return 1; }
+  trap 'docker volume rm "$volume" >/dev/null 2>&1 </dev/null || kz_step "UWAGA: usun recznie: docker volume rm $volume"' EXIT
+  trap 'exit 143' HUP INT TERM PIPE
+  while IFS= read -r file; do
+    if ! (set -o pipefail && kz_media_decrypt "$file" | kz_media_unpack "$volume"); then
+      kz_step "nie da sie odtworzyc $(basename "$file") (zly klucz albo uszkodzone archiwum); zdjec serwisu nie zmieniono"
+      return 1
+    fi
+    kz_step "odtworzono $(basename "$file")"
+  done <<<"$chain"
+  if ! restored="$(set -o pipefail && kz_media_copy_missing "$volume" | wc -l | tr -dc '0-9')"; then
+    kz_step "kopiowanie brakujacych plikow przerwane; powtorz polecenie (gotowe pliki zostana pominiete)"
+    return 1
+  fi
+  kz_step "GOTOWE: przywrocono brakujacych plikow: $restored; istniejacych nie zmieniono"
+)
