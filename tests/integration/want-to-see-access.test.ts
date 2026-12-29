@@ -121,6 +121,22 @@ describe("the want-to-see use cases", () => {
     expect(asB.status === "ok" && asB.value.find((place) => place.id === placeId)?.visited).toBe(
       false,
     );
+
+    // Taking the only visit back returns the place to the plans (docs#131), and a visit of B
+    // does not move it out of the plans of A.
+    await f.as(explorerA, `delete from public.visits where place_id = ?`, [placeId]);
+    await f.as(
+      explorerB,
+      `insert into public.visits (user_id, place_id, kind, date_precision)
+       values (app_current_user_id(), ?, 'past', 'unknown')`,
+      [placeId],
+    );
+
+    const afterUndo = await listWantToSee(explorerA, deps());
+
+    expect(
+      afterUndo.status === "ok" && afterUndo.value.find((place) => place.id === placeId)?.visited,
+    ).toBe(false);
     await removeFromWantToSee(explorerB, placeId, deps());
 
     for (let i = 0; i < 2; i += 1) {

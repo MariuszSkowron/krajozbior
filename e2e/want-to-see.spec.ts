@@ -263,16 +263,81 @@ test.describe("the want-to-see list", () => {
     await expect(page.getByRole("button", { name: "Potwierdzam wizytę" })).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
 
-    // The list marks the visited place.
-    await page.goto("/my/want-to-see");
-    await expect(page.getByRole("link", { name: /Most Tczewski/ })).toContainText("Odwiedzone");
+    // A second place, not visited, stays a plan.
+    await page.goto(`/collections/${DEMO_SLUG}`);
+    await page.goto(
+      (await page.getByRole("link", { name: /Zamek w Gniewie/ }).getAttribute("href")) ?? "",
+    );
+    await waitForHydration(page);
+    await wantButton(page).click();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
 
-    await page.getByRole("link", { name: /Most Tczewski/ }).click();
+    // The list keeps the visited place apart from the plans, collapsed (docs#131).
+    await page.goto("/my/want-to-see");
+
+    const main = page.getByRole("main");
+    const bridge = page.getByRole("link", { name: /Most Tczewski/ });
+    const castle = page.getByRole("link", { name: /Zamek w Gniewie/ });
+    const summary = main.locator("summary", { hasText: "Już odwiedzone (1)" });
+    const details = main.locator("details");
+
+    await expect(main.getByRole("heading", { name: "Zapisane miejsca (1)" })).toBeVisible();
+    await expect(castle).toBeVisible();
+    await expect(summary).toHaveText("Już odwiedzone (1)");
+    await expect(details).not.toHaveAttribute("open", "");
+    await expect(bridge).toBeHidden();
+    expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    // The keyboard opens and closes it, and the focus stays on the summary.
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await expect(bridge).toBeVisible();
+    await expect(bridge).toContainText("Odwiedzone");
+    await expect(summary).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(bridge).toBeHidden();
+    await page.keyboard.press("Space");
+    await expect(bridge).toBeVisible();
+    await expect(summary).toBeFocused();
+    await expectNoAccessibilityViolations(page);
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+
+    // The state is not remembered.
+    await page.reload();
+    await expect(details).not.toHaveAttribute("open", "");
+
+    // Without any plan left the list says so, above the collapsed part.
+    await castle.click();
     await waitForHydration(page);
     await page.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" }).click();
     await expect(page.getByText("Usunięto z listy „Chcę zobaczyć”.")).toBeVisible();
     await page.goto("/my/want-to-see");
-    await expect(page.getByRole("link", { name: /Most Tczewski/ })).toHaveCount(0);
+    await expect(
+      main.getByRole("heading", { name: "Wszystkie zapisane miejsca już za Tobą" }),
+    ).toBeVisible();
+    await expect(main.getByRole("link", { name: "Zobacz kolekcje" })).toHaveAttribute(
+      "href",
+      "/search",
+    );
+    await expect(main.getByText("Od najnowszych.")).toHaveCount(0);
+    await expect(main.getByText(/Zapisane miejsca \(/)).toHaveCount(0);
+    await expect(details).not.toHaveAttribute("open", "");
+
+    await summary.click();
+    await bridge.click();
+    await waitForHydration(page);
+    await page.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" }).click();
+    await expect(page.getByText("Usunięto z listy „Chcę zobaczyć”.")).toBeVisible();
+    await page.goto("/my/want-to-see");
+    await expect(main.getByRole("heading", { level: 1, name: "Chcę zobaczyć" })).toBeVisible();
+    // Not hidden in the collapsed part either: the whole part is gone.
+    await expect(details).toHaveCount(0);
   });
 
   test("under the message 'out of range' the place can be put on the list (R-02)", async ({
