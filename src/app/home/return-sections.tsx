@@ -86,6 +86,13 @@ export function PlaceOfTheDaySection({ place }: Readonly<{ place: PlaceOfTheDay 
   );
 }
 
+/** Wiersz „Nowych opisów” i „Aktualności”: cały jest linkiem nazwy, a ze zdjęciem ma miniaturę. */
+function linkedRowClass(withPhoto: boolean): string {
+  return [styles.visit, styles.linkedRow, withPhoto ? styles.newsRow : null]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /**
  * „Nowe opisy”: do trzech miejsc z niedawno dodanym opisem, w układzie „Aktualności”. Bez nich
  * sekcja znika.
@@ -100,15 +107,12 @@ export function NewDescriptionsSection({
   return (
     <section className={styles.section} aria-labelledby="nowe-opisy-title">
       <h2 id="nowe-opisy-title">Nowe opisy</h2>
-      <ul className={styles.visits}>
+      <ul className={`${styles.visits} ${styles.newsList}`}>
         {places.map((place) => {
           const image = cardCoverImage(place.photo);
 
           return (
-            <li
-              key={place.id}
-              className={image === null ? styles.visit : `${styles.visit} ${styles.newsRow}`}
-            >
+            <li key={place.id} className={linkedRowClass(image !== null)}>
               {image === null ? null : <NewsPhoto image={image} className={styles.newsThumb} />}
               <div className={styles.newsText}>
                 <Link
@@ -175,15 +179,12 @@ export function NewsHighlights({ cards }: Readonly<{ cards: readonly PublicNewsC
           Wszystkie aktualności
         </Link>
       </div>
-      <ul className={styles.visits}>
+      <ul className={`${styles.visits} ${styles.newsList}`}>
         {cards.map((card) => {
           const image = cardCoverImage(card.cover);
 
           return (
-            <li
-              key={card.slug}
-              className={image === null ? styles.visit : `${styles.visit} ${styles.newsRow}`}
-            >
+            <li key={card.slug} className={linkedRowClass(image !== null)}>
               {image === null ? null : <NewsPhoto image={image} className={styles.newsThumb} />}
               <div className={styles.newsText}>
                 <NewsKicker card={card} />

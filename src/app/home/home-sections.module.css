@@ -191,6 +191,40 @@
   box-shadow: var(--shadow-card);
 }
 
+/*
+ * Listy „Nowe opisy” i „Aktualności”: cały wiersz otwiera miejsce albo wpis przez rozciągnięty
+ * link nazwy (`::after`, jak karta na liście aktualności), więc cel dotyku to cały wiersz. Inne
+ * linki w wierszu leżą nad nim, a fokus nazwy rysuje obrys wokół wiersza.
+ */
+.newsList {
+  container: home-news / inline-size;
+}
+
+.linkedRow {
+  position: relative;
+}
+
+.linkedRow .visitName::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.linkedRow .visitMeta a {
+  position: relative;
+  z-index: 1;
+}
+
+.linkedRow:has(.visitName:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.linkedRow .visitName:focus-visible {
+  outline: none;
+  text-decoration: underline;
+}
+
 /* Wpis aktualności ze zdjęciem: mała miniatura 4:3 po lewej, przy górze tekstu, więc wiersz ma
    wysokość tekstu (przycięcie jak na liście aktualności, `NewsPhoto`). */
 .newsRow {
@@ -209,11 +243,20 @@
   gap: var(--space-xs);
   align-content: start;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 48rem) {
   .newsRow {
     grid-template-columns: 8rem minmax(0, 1fr);
+  }
+}
+
+/* Lista wąska względem tekstu (np. telefon z tekstem 200%): zdjęcie nad tekstem. Miara w `em`,
+   bo miniatura w `rem` rośnie razem z tekstem i obok niej nie zostałoby miejsca na napisy. */
+@container home-news (max-width: 16em) {
+  .newsRow {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
