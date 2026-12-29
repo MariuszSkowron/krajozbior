@@ -288,8 +288,21 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         {empty ? (
           <div className={styles.empty}>
             <p>
-              Sprawdź pisownię albo <Link href="/search">zobacz wszystkie kolekcje</Link>.
+              {region === null
+                ? "Nie mamy jeszcze takiego miejsca ani kolekcji."
+                : `W województwie ${REGION_LOCATIVE[region]} nie mamy jeszcze takiego miejsca ani kolekcji.`}
             </p>
+            {region === null ? null : (
+              <Link
+                className={styles.emptyLink}
+                href={`/search?q=${encodeURIComponent(outcome.phrase)}`}
+              >
+                Szukaj w całej Polsce
+              </Link>
+            )}
+            <Link className={styles.emptyLink} href="/search">
+              Zobacz wszystkie kolekcje
+            </Link>
           </div>
         ) : null}
         {outcome.firstSection === "places" ? placesSection : collectionsSection}

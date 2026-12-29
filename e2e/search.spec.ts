@@ -225,8 +225,33 @@ test.describe("search", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Nic nie znaleziono dla „qqqzzzqqq”",
     );
-    await page.getByRole("link", { name: "zobacz wszystkie kolekcje" }).click();
+    const main = page.getByRole("main");
+
+    await expect(main.getByText("Nie mamy jeszcze takiego miejsca ani kolekcji.")).toBeVisible();
+    await expect(main.getByText(/pisown/i)).toHaveCount(0);
+    await expect(main.getByRole("link", { name: "Szukaj w całej Polsce" })).toHaveCount(0);
+    await main.getByRole("link", { name: "Zobacz wszystkie kolekcje" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Wszystkie kolekcje" })).toBeVisible();
+
+    // With a voivodeship: the sentence names it, and the same phrase can be searched everywhere.
+    const phrase = "qqq żółw & zzz";
+
+    await page.goto(`/search?q=${encodeURIComponent(phrase)}&region=lodzkie`);
+    await expect(
+      main.getByText("W województwie łódzkim nie mamy jeszcze takiego miejsca ani kolekcji."),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: /Szukaj w całej Polsce|Zobacz wszystkie kolekcje/ }),
+    ).toHaveText(["Szukaj w całej Polsce", "Zobacz wszystkie kolekcje"]);
+    await main.getByRole("link", { name: "Szukaj w całej Polsce" }).click();
+    await expect(
+      main.getByText("Nie mamy jeszcze takiego miejsca ani kolekcji.", { exact: true }),
+    ).toBeVisible();
+
+    const url = new URL(page.url());
+
+    expect(url.searchParams.get("q")).toBe(phrase);
+    expect(url.searchParams.has("region")).toBe(false);
 
     await page.goto("/search?q=a");
     // The route announcer of Next.js is also an alert, so the page's own one is looked up in main.
@@ -319,7 +344,13 @@ test.describe("search", () => {
   test("fits a phone and has no accessibility violations in both themes", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
 
-    for (const url of ["/search?q=lodz", "/search?q=qqqzzzqqq", "/search", "/search?q=a"]) {
+    for (const url of [
+      "/search?q=lodz",
+      "/search?q=qqqzzzqqq",
+      "/search?q=qqqzzzqqq&region=warminsko_mazurskie",
+      "/search",
+      "/search?q=a",
+    ]) {
       await page.goto(url);
       await waitForHydration(page);
 
