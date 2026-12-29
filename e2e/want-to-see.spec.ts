@@ -365,7 +365,7 @@ test.describe("the want-to-see list", () => {
     await page.reload();
     await expect(details).not.toHaveAttribute("open", "");
 
-    // Without any plan left the list says so, above the collapsed part.
+    // Without any plan left the list asks where to go next, above the collapsed part.
     await castle.click();
     await waitForHydration(page);
     await page.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" }).click();

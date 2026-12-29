@@ -4,6 +4,7 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
+import { waitForEntrance } from "./scroll-support";
 
 // E12-2: the public search `/search` and the search field of the home page. Needs a migrated,
 // seeded database like the other specs that sign in; without it the spec is skipped. The fixtures
@@ -252,6 +253,8 @@ test.describe("search", () => {
 
     for (const width of [viewport.width, 320]) {
       await page.setViewportSize({ width, height: viewport.height });
+      // Inside the entrance animation the height of 44 px can read as 43.99997.
+      await waitForEntrance(page);
       for (const name of ["Szukaj w całej Polsce", "Zobacz wszystkie kolekcje"]) {
         const box = await main.getByRole("link", { name }).boundingBox();
 
@@ -259,6 +262,9 @@ test.describe("search", () => {
       }
     }
     await page.setViewportSize(viewport);
+    // Hydrated, so the links below navigate in the browser and the form stays on the page.
+    await waitForHydration(page);
+    await expect(main.getByLabel("Województwo")).toHaveValue("lodzkie");
     await main.getByRole("link", { name: "Szukaj w całej Polsce" }).click();
     await expect(
       main.getByText("Nie mamy jeszcze miejsca ani kolekcji o takiej nazwie.", { exact: true }),
@@ -268,6 +274,14 @@ test.describe("search", () => {
 
     expect(url.searchParams.get("q")).toBe(phrase);
     expect(url.searchParams.has("region")).toBe(false);
+    // The form forgets the voivodeship too, so the next search covers the whole country.
+    await expect(main.getByLabel("Województwo")).toHaveValue("");
+
+    await page.goto("/search?q=qqqzzzqqq&region=lodzkie");
+    await waitForHydration(page);
+    await main.getByRole("link", { name: "Zobacz wszystkie kolekcje" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Wszystkie kolekcje" })).toBeVisible();
+    await expect(main.getByLabel("Województwo")).toHaveValue("");
 
     await page.goto("/search?q=a");
     // The route announcer of Next.js is also an alert, so the page's own one is looked up in main.
