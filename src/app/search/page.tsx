@@ -289,8 +289,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           <div className={styles.empty}>
             <p>
               {region === null
-                ? "Nie mamy jeszcze takiego miejsca ani kolekcji."
-                : `W województwie ${REGION_LOCATIVE[region]} nie mamy jeszcze takiego miejsca ani kolekcji.`}
+                ? "Nie mamy jeszcze miejsca ani kolekcji o takiej nazwie."
+                : `W województwie ${REGION_LOCATIVE[region]} nie mamy jeszcze miejsca ani kolekcji o takiej nazwie.`}
             </p>
             {region === null ? null : (
               <Link

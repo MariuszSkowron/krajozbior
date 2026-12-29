@@ -227,7 +227,9 @@ test.describe("search", () => {
     );
     const main = page.getByRole("main");
 
-    await expect(main.getByText("Nie mamy jeszcze takiego miejsca ani kolekcji.")).toBeVisible();
+    await expect(
+      main.getByText("Nie mamy jeszcze miejsca ani kolekcji o takiej nazwie."),
+    ).toBeVisible();
     await expect(main.getByText(/pisown/i)).toHaveCount(0);
     await expect(main.getByRole("link", { name: "Szukaj w całej Polsce" })).toHaveCount(0);
     await main.getByRole("link", { name: "Zobacz wszystkie kolekcje" }).click();
@@ -238,7 +240,9 @@ test.describe("search", () => {
 
     await page.goto(`/search?q=${encodeURIComponent(phrase)}&region=lodzkie`);
     await expect(
-      main.getByText("W województwie łódzkim nie mamy jeszcze takiego miejsca ani kolekcji."),
+      main.getByText(
+        "W województwie łódzkim nie mamy jeszcze miejsca ani kolekcji o takiej nazwie.",
+      ),
     ).toBeVisible();
     await expect(
       main.getByRole("link", { name: /Szukaj w całej Polsce|Zobacz wszystkie kolekcje/ }),
@@ -257,7 +261,7 @@ test.describe("search", () => {
     await page.setViewportSize(viewport);
     await main.getByRole("link", { name: "Szukaj w całej Polsce" }).click();
     await expect(
-      main.getByText("Nie mamy jeszcze takiego miejsca ani kolekcji.", { exact: true }),
+      main.getByText("Nie mamy jeszcze miejsca ani kolekcji o takiej nazwie.", { exact: true }),
     ).toBeVisible();
 
     const url = new URL(page.url());

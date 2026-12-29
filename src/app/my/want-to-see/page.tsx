@@ -79,7 +79,7 @@ export default async function WantToSeePage() {
               </p>
             </>
           ) : (
-            <h2 id="pusto">Wszystkie zapisane miejsca już za Tobą</h2>
+            <h2 id="pusto">Dokąd teraz?</h2>
           )}
           <Link className="button button--primary" href="/search">
             Zobacz kolekcje
@@ -87,7 +87,7 @@ export default async function WantToSeePage() {
         </section>
       ) : (
         <section className={catalog.section} aria-labelledby="zapisane">
-          <h2 id="zapisane">{`Zapisane miejsca (${planned.length})`}</h2>
+          <h2 id="zapisane">{`Przed Tobą (${planned.length})`}</h2>
           {tiles(planned)}
         </section>
       )}

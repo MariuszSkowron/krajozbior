@@ -96,9 +96,11 @@ async function adminQuery<T>(sql: string, params: unknown[] = []): Promise<T[]> 
 const createdVisitIds: string[] = [];
 
 // Removes only what this spec creates: list entries of the two explorers and the
-// administrator for the places of the demo collection, and the visits
-// recorded here, by their client id. Other specs share the demo accounts and may
-// run in parallel, so nothing is deleted by user alone.
+// administrator for the places of the demo collection, the visits recorded here,
+// by their client id, and the administrator's visits to those places (no other
+// spec records visits for that account; an interrupted run leaves them behind).
+// Other specs share the demo accounts and may run in parallel, so nothing is
+// deleted by user alone.
 async function cleanUp() {
   await adminQuery(
     `delete from public.want_to_see_places
@@ -108,6 +110,16 @@ async function cleanUp() {
             join public.collections c on c.id = cp.collection_id
            where c.slug = $2)`,
     [[EXPLORER_A, EXPLORER_B, ADMIN], DEMO_SLUG],
+  );
+
+  await adminQuery(
+    `delete from public.visits
+      where user_id in (select id from auth.users where email = $1)
+        and place_id in (
+          select cp.place_id from public.collection_places cp
+            join public.collections c on c.id = cp.collection_id
+           where c.slug = $2)`,
+    [ADMIN, DEMO_SLUG],
   );
 
   if (createdVisitIds.length > 0) {
@@ -314,7 +326,7 @@ test.describe("the want-to-see list", () => {
     const castle = page.getByRole("link", { name: /Zamek w Gniewie/ });
     const summary = main.locator("summary", { hasText: "Już odwiedzone (" });
     const details = main.locator("details");
-    const plans = main.getByRole("region", { name: /^Zapisane miejsca \(\d+\)$/ });
+    const plans = main.getByRole("region", { name: /^Przed Tobą \(\d+\)$/ });
     const visitedPart = main.getByRole("region", { name: /^Już odwiedzone \(\d+\)$/ });
 
     await expectCountMatchesTiles(plans.getByRole("heading", { level: 2 }), plans);
@@ -359,15 +371,13 @@ test.describe("the want-to-see list", () => {
     await page.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" }).click();
     await expect(page.getByText("Usunięto z listy „Chcę zobaczyć”.")).toBeVisible();
     await page.goto("/my/want-to-see");
-    await expect(
-      main.getByRole("heading", { name: "Wszystkie zapisane miejsca już za Tobą" }),
-    ).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Dokąd teraz?" })).toBeVisible();
     await expect(main.getByRole("link", { name: "Zobacz kolekcje" })).toHaveAttribute(
       "href",
       "/search",
     );
     await expect(main.getByText("Od najnowszych.")).toHaveCount(0);
-    await expect(main.getByText(/Zapisane miejsca \(/)).toHaveCount(0);
+    await expect(main.getByText(/Przed Tobą \(/)).toHaveCount(0);
     await expect(details).not.toHaveAttribute("open", "");
 
     await summary.click();
