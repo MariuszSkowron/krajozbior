@@ -4,6 +4,7 @@ import { HOME_BANNER_POOL, type HomeBannerPoolEntry } from "../domain/home-banne
 import { bannerRandom, pickHomeBanner } from "../domain/home-banner";
 import { MAX_COLLECTIONS_PER_LIST } from "../domain/limits";
 import type { NearbyCandidate } from "../domain/nearby";
+import { newDescriptionsSince, pickNewDescriptions } from "../domain/new-descriptions";
 import {
   NEW_COLLECTIONS_LIMIT,
   newCollectionsSince,
@@ -206,6 +207,27 @@ export async function getHomePublicReads(
 
     return { placeOfDay, newCollections };
   });
+}
+
+/**
+ * "Nowe opisy": at most three places that got their first description with sources in the last 30
+ * days and could be "Miejsce dnia", without `excludeId` (today's place of the day). A guest
+ * transaction of its own, so a failed read takes away this section only; the caller catches it.
+ * The same for everyone through the Polish day; the clock is a parameter for tests.
+ */
+export async function getNewDescriptions(
+  deps: CatalogDeps,
+  excludeId: string | null,
+  now: Date = new Date(),
+): Promise<readonly PlaceOfTheDay[]> {
+  const candidates = await deps.withGuestContext((tx) =>
+    deps.repository.listNewDescriptionCandidates(tx, newDescriptionsSince(now), excludeId),
+  );
+
+  return pickNewDescriptions(candidates, warsawToday(now)).map(
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- `addedOn` only builds the pool
+    ({ addedOn: _addedOn, ...place }) => place,
+  );
 }
 
 /**

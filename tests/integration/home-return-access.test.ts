@@ -9,6 +9,7 @@ import { postgresAlbumRepository } from "@/features/album/infrastructure/postgre
 import type { CatalogDeps } from "@/features/catalog/application/catalog-types";
 import {
   getHomePublicReads,
+  getNewDescriptions,
   resetPlaceOfDayCache,
 } from "@/features/catalog/application/public-catalog";
 import { postgresCatalogRepository } from "@/features/catalog/infrastructure/postgres-catalog-repository";
@@ -389,6 +390,40 @@ describe("home page: reasons to return", () => {
     expect(first?.id).not.toBe(hiddenMade.placeIds[0]);
     resetPlaceOfDayCache();
     expect((await getHomePublicReads(catalogDeps())).placeOfDay).toEqual(first);
+  });
+
+  // docs#129: „Nowe opisy” to te same publiczne miejsca co „Miejsce dnia”, z datą pierwszego opisu
+  // ze źródłami (nadaje ją wyzwalacz). Miejsce ze szkicu z nowym opisem nie trafia do sekcji. Żaden
+  // inny test tego pliku nie dodaje źródeł, więc lista zawiera tylko miejsca tego testu.
+  it("lists new descriptions of public places only, never of a draft, for 30 days", async () => {
+    const made = await f.publishedCollection(curA, orgA, 1);
+    const draft = await f.draftCollection(curA, orgA, 1);
+    const placeId = made.placeIds[0]!;
+
+    await retitle(made.collectionId, "Zamki z nowym opisem");
+    for (const id of [placeId, draft.placeIds[0]!]) {
+      await describePlace(orgA, id);
+      await admin$(
+        `update public.places set description_references = '[{"text":"Strona gminy"}]'::jsonb
+          where id = $1`,
+        [id],
+      );
+    }
+
+    const listed = await getNewDescriptions(catalogDeps(), null);
+
+    expect(listed).toEqual([
+      expect.objectContaining({
+        id: placeId,
+        description: "Zamek nad rzeką. Drugie zdanie.",
+        collection: expect.objectContaining({ title: "Zamki z nowym opisem" }),
+      }),
+    ]);
+    expect(await getNewDescriptions(catalogDeps(), placeId)).toEqual([]);
+
+    const later = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000);
+
+    expect(await getNewDescriptions(catalogDeps(), null, later)).toEqual([]);
   });
 
   // D-71: opis ze wzoru nie jest powodem do powrotu, więc
