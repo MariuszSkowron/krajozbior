@@ -1,7 +1,7 @@
 import { Migration } from "@mikro-orm/migrations";
 
-// The moment a place got its first description with sources (docs#129), for "Nowe opisy" on the
-// start page. `updated_at` changes with every correction, so it cannot say what is new. Data class
+// The moment a place got its first description with sources, for "Nowe opisy" on the start
+// page. `updated_at` changes with every correction, so it cannot say what is new. Data class
 // as the place; row security and the policies of `places` stay as they are.
 //
 // The trigger is the only writer: it dates a place when its `description_references` stops being

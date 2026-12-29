@@ -1,4 +1,4 @@
-// „Nowe opisy” na Starcie (docs#129): które miejsca z nowym opisem pokazać danego dnia. Czyste
+// „Nowe opisy” na Starcie: które miejsca z nowym opisem pokazać danego dnia. Czyste
 // funkcje, bez odczytów. Cała paczka opisów ma jedną datę wgrania, więc „trzy najnowsze” byłyby
 // przez miesiąc te same; dlatego trójka przesuwa się co dzień po większej puli.
 
