@@ -3,6 +3,7 @@
 # The owner's private key is not on the server, so the test makes a fresh dump encrypted with
 # the separate TEST key pair (/srv/krajozbior/restore-test.key, D-E11-6), restores it at once into
 # a throw-away postgres container without network, prints only counts and deletes the dump.
+# Then the photo volume goes through the same key pair and back, and its files are counted.
 # Signal: HC_RESTORE_URL. Keep this file ASCII-only.
 set -euo pipefail
 # shellcheck source=lib.sh

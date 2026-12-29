@@ -2928,6 +2928,7 @@ describe("media archive of the photo volume (E4-0b2)", () => {
     '    [ "${TAR_FAIL:-0}" = 1 ] && { echo boom >&2; exit 1; }',
     "    head -c 1000 /dev/zero | tr '\\0' x; exit 0 ;;",
     '  *" sh incr "*) touch "$STUB_STATE/snar"',
+    '    [ -z "${KILL_PID:-}" ] || kill -9 "$KILL_PID"',
     '    [ "${TAR_FAIL:-0}" = 1 ] && { echo boom >&2; exit 1; }',
     "    head -c 1000 /dev/zero | tr '\\0' x; exit 0 ;;",
     '  *" sh count "*)',
@@ -3021,6 +3022,122 @@ describe("media archive of the photo volume (E4-0b2)", () => {
     expect(log).toContain("krajozbior-media:/var/lib/krajozbior/media:ro");
     expect(log).toContain("krajozbior-media-backup-state:/var/lib/krajozbior/backup-state");
     expect(log).toContain("krajozbior-app:abcdef123456");
+    // The default log driver would write the whole archive, unencrypted, to the Docker directory.
+    expect(log).toContain("--log-driver none");
+    // A stuck archive must end by itself: systemd starts no new backup while the old one runs.
+    expect(log).toMatch(/--entrypoint timeout krajozbior-app:abcdef123456 -k 10 7200 sh -c /);
+  });
+
+  // Here the stub of docker runs the real script of the container with the real GNU tar. The stub of
+  // tar only makes the trouble: a file that grows while it is being read (exit status 1) or a file
+  // that is not there (exit status 2).
+  describe("exit status of tar (N7)", () => {
+    const RUN_INNER = [
+      'case "$1" in volume) exit 0 ;; esac',
+      'unix() { cygpath -u "$1" 2>/dev/null || printf %s "$1"; }',
+      'while [ "$1" != "-c" ]; do shift; done',
+      'exec sh -c "$2" sh "$4" "$(unix "$STUB_STATE")/snar" "$(unix "$FIXTURE")"',
+      "",
+    ].join("\n");
+    const TAR = [
+      'case "$*" in *"-cf -"*) ;; *) exec "$REAL_TAR" "$@" ;; esac',
+      'case "${TAR_CASE:-}" in',
+      '  changed) exec "$REAL_TAR" --checkpoint=50 --checkpoint-action=exec=\'printf x >>"$FIXTURE/a.jpg"\' "$@" ;;',
+      '  missing) exec "$REAL_TAR" "$@" no-such-file ;;',
+      "esac",
+      'exec "$REAL_TAR" "$@"',
+      "",
+    ].join("\n");
+    const REAL = `REAL_TAR="$(command -v tar)"; export REAL_TAR; ${WITH_STUBS}`;
+
+    function realTarBox() {
+      const box = mediaBox();
+
+      writeFileSync(join(box.fixture, "a.jpg"), Buffer.alloc(3_000_000));
+
+      return {
+        ...box,
+        env: { ...box.env, STUB_BIN: stubBin({ docker: RUN_INNER, age: AGE_STUB, tar: TAR }) },
+      };
+    }
+
+    const names = (box: ReturnType<typeof realTarBox>, file: string) =>
+      runLib(`tar -tf - <"$ARCHIVE"`, { ...box.env, ARCHIVE: join(box.backups, file) }).stdout;
+
+    bashIt("a file that changes while it is read does not fail the archive", () => {
+      const box = realTarBox();
+      const full = runLib(`${REAL} kz_media_archive daily`, { ...box.env, TAR_CASE: "changed" });
+
+      expect(full.status, full.stdout).toBe(0);
+      expect(full.stdout).toContain("zmienil sie w trakcie odczytu");
+      // The journal goes into the report of -Diagnoza: no names of files.
+      expect(full.stdout).not.toContain("a.jpg");
+      expect(list(box.backups)).toEqual([expect.stringMatching(/-full\.tar\.age$/)]);
+      expect(names(box, list(box.backups)[0])).toContain("./c.jpg");
+
+      // The changed file comes again the next night, the others do not.
+      const next = runLib(`${REAL} sleep 1; kz_media_archive daily`, box.env);
+
+      expect(next.status, next.stdout).toBe(0);
+      expect(next.stdout).not.toContain("zmienil sie w trakcie odczytu");
+      const incremental = list(box.backups).filter((n) => n.endsWith("-incr.tar.age"));
+
+      expect(incremental).toHaveLength(1);
+      expect(names(box, incremental[0])).toContain("./a.jpg");
+      expect(names(box, incremental[0])).not.toContain("./b.jpg");
+    });
+
+    bashIt("a real error of tar still fails the archive and starts a new chain", () => {
+      const box = realTarBox();
+
+      expect(runLib(`${REAL} kz_media_archive daily`, box.env).status).toBe(0);
+      const failed = runLib(`${REAL} sleep 1; kz_media_archive daily`, {
+        ...box.env,
+        TAR_CASE: "missing",
+      });
+
+      expect(failed.status).toBe(1);
+      expect(failed.stdout).toContain("archiwum zdjec nieudane");
+      expect(list(box.backups)).toHaveLength(1);
+      expect(existsSync(join(box.state, "media-chain-head"))).toBe(false);
+    });
+
+    bashIt("the weekly test makes the same difference", () => {
+      const box = realTarBox();
+      const check = `${REAL} kz_media_restore_check recipient identity`;
+      const changed = runLib(check, { ...box.env, TAR_CASE: "changed" });
+
+      expect(changed.status, changed.stdout).toBe(0);
+      expect(changed.stdout).toContain("w wolumenie=3, w archiwum=3");
+      expect(runLib(check, { ...box.env, TAR_CASE: "missing" }).status).toBe(1);
+    });
+  });
+
+  bashIt("an interrupted archive starts a new chain, also when tar has saved its state", () => {
+    const box = mediaBox();
+
+    expect(runLib(`${WITH_STUBS} kz_media_archive weekly`, box.env).status).toBe(0);
+    // The script dies (restart of the server) after tar moved the state file on.
+    runLib(`${WITH_STUBS} export KILL_PID=$$; sleep 1; kz_media_archive daily`, box.env);
+    expect(list(box.backups)).toHaveLength(1);
+    expect(existsSync(join(box.env.STUB_STATE, "snar"))).toBe(true);
+
+    expect(runLib(`${WITH_STUBS} sleep 1; kz_media_archive daily`, box.env).status).toBe(0);
+    expect(list(box.backups).filter((n) => n.endsWith("-full.tar.age"))).toHaveLength(2);
+    expect(list(box.backups).filter((n) => n.endsWith("-incr.tar.age"))).toHaveLength(0);
+  });
+
+  bashIt("rotation removes unfinished files of an interrupted archive after a day", () => {
+    const box = mediaBox();
+    const stale = `${archiveName(2, "full")}.part`;
+    const fresh = `${archiveName(0, "full")}.part`;
+    const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000);
+
+    for (const name of [stale, fresh]) writeFileSync(join(box.backups, name), "x");
+    utimesSync(join(box.backups, stale), twoDaysAgo, twoDaysAgo);
+    expect(runLib(`${WITH_STUBS} kz_media_rotate`, box.env).status).toBe(0);
+
+    expect(readdirSync(box.backups)).toEqual([fresh]);
   });
 
   bashIt("rotation keeps 4 chains, drops chains older than 30 days and orphan incrementals", () => {

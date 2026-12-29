@@ -5,8 +5,8 @@
 # in less than 14 days, or Brevo refused at least one e-mail in the last hour
 # (`email.brevo_rejected`), the daily pool of sign-in codes reached 80% or 100%
 # (`auth.otp_global_limit_*`, `auth.otp_accounts_limit_*`, `auth.otp_new_account_limit_*`) or codes
-# were skipped because a pool was full (`auth.otp_send_skipped`), or the newest backup is older
-# than 26 hours. Errors of the application go to a separate check (HC_ERRORS_URL, below).
+# were skipped because a pool was full (`auth.otp_send_skipped`), or the newest backup or
+# photo archive is older than 26 hours. Errors of the application go to a separate check (HC_ERRORS_URL, below).
 # Prints only counts and names. Keep this file ASCII-only.
 set -euo pipefail
 # shellcheck source=lib.sh

@@ -493,6 +493,8 @@ kz_write_healthchecks_env() {
 : "${KZ_MEDIA_STATE_VOLUME:=krajozbior-media-backup-state}"
 : "${KZ_MEDIA_KEEP_CHAINS:=4}"
 : "${KZ_MEDIA_MAX_DAYS:=30}"
+# Longest work of one container, in seconds.
+: "${KZ_MEDIA_TIMEOUT:=7200}"
 KZ_MEDIA_DIR="/var/lib/krajozbior/media"
 KZ_MEDIA_STATE_DIR="/var/lib/krajozbior/backup-state"
 KZ_MEDIA_SNAR="$KZ_MEDIA_STATE_DIR/media.snar"
@@ -522,18 +524,31 @@ kz_media_mark() {
 #   stream  plain tar of the whole volume to stdout (restore test, no state)
 #   count   number of files in the volume
 #   size    size of the volume in bytes
+# The log of the container is off: the default log driver would write the whole stream, not
+# encrypted, to the Docker directory. `timeout` ends a stuck archive also when this script is
+# killed; without it a stuck one would keep the timer busy and stop the next database backups.
+# tar ends with 1 only when a file changed, shrank or disappeared while it was read (an upload at
+# night). That archive is good: the file has a newer time than the saved state, so the next archive
+# has it again. Everything above 1 is an error. No file names in the journal for these cases.
 kz_media_sh() {
   local image
   image="${KZ_IMAGE_REPOS%% *}:$(kz_state_get current-tag)"
-  MSYS2_ARG_CONV_EXCL='*' docker run --rm --network none -u node \
+  MSYS2_ARG_CONV_EXCL='*' docker run --rm --network none --log-driver none -u node \
     -v "$KZ_MEDIA_VOLUME:$KZ_MEDIA_DIR:ro" -v "$KZ_MEDIA_STATE_VOLUME:$KZ_MEDIA_STATE_DIR" \
-    --entrypoint sh "$image" -c '
+    --entrypoint timeout "$image" -k 10 "$KZ_MEDIA_TIMEOUT" sh -c '
+      pack() {
+        status=0
+        tar --warning=no-file-changed --warning=no-file-removed --warning=no-file-shrank "$@" \
+          -cf - . || status=$?
+        [ "$status" = 1 ] || return "$status"
+        echo "[krajozbior] plik zdjecia zmienil sie w trakcie odczytu (to nie blad)" >&2
+      }
       case "$1" in
         state) [ -f "$2" ] ;;
         reset) rm -f "$2" ;;
-        full) rm -f "$2"; exec tar --no-check-device --listed-incremental="$2" -C "$3" -cf - . ;;
-        incr) exec tar --no-check-device --listed-incremental="$2" -C "$3" -cf - . ;;
-        stream) exec tar -C "$3" -cf - . ;;
+        full) rm -f "$2"; pack --no-check-device --listed-incremental="$2" -C "$3" ;;
+        incr) pack --no-check-device --listed-incremental="$2" -C "$3" ;;
+        stream) pack -C "$3" ;;
         count) find "$3" -type f | wc -l ;;
         size) du -sb "$3" | cut -f1 ;;
         *) exit 2 ;;
@@ -573,6 +588,9 @@ kz_media_rotate() {
   local file cutoff chain_file chain_count index current=""
   local -a chains=() fulls=()
   cutoff="$(date -u -d "-$KZ_MEDIA_MAX_DAYS days" +%Y%m%d-%H%M%S)" || return 1
+  # An unfinished file of an interrupted archive; a day is much longer than KZ_MEDIA_TIMEOUT.
+  [ ! -d "$KZ_BACKUPS" ] ||
+    find "$KZ_BACKUPS" -maxdepth 1 -type f -name 'krajozbior-media-*.tar.age.part' -mmin +1440 -delete || return 1
   while IFS= read -r file; do
     case "$file" in
       *-full.tar.age)
@@ -609,8 +627,9 @@ kz_free_bytes() {
 
 # Archive of the media volume after a good database dump. kind = daily | weekly: weekly asks for
 # a full archive (Sunday); a full one is also made when there is no state file, no full archive
-# on disk or no matching media-chain-head marker; before a full one the free space is checked. No volume = skipped (status 0). Any failure removes the state file, so the next night
-# starts a new chain (no gap in a chain), and returns 1 (backup.sh signals it; the dump stays).
+# on disk or no matching media-chain-head marker; before a full one the free space is checked. No
+# volume = skipped (status 0). Any failure removes the state file, so the next night starts a new
+# chain (no gap in a chain), and returns 1 (backup.sh signals it; the dump stays).
 kz_media_archive() {
   local kind="${1:-daily}" mode=incr file stamp head first size free need
   # Rotation first, also when the archive below fails or is skipped night after night: nothing
@@ -651,6 +670,9 @@ kz_media_archive() {
   stamp="$(date -u +%Y%m%d-%H%M%S)"
   file="$KZ_BACKUPS/krajozbior-media-$stamp-$mode.tar.age"
   rm -f "$file.part"
+  # No marker while the archive is being made: tar moves the state file on before the archive has
+  # its final name, so an interrupted run (a restart of the server) must be followed by a full one.
+  rm -f "$KZ_STATE/media-chain-head" || return 1
   if ! (set -o pipefail && umask 077 && kz_media_sh "$mode" | age -R "$KZ_ROOT/backup.pub" -o "$file.part"); then
     rm -f "$file.part"
     kz_media_fail
@@ -668,7 +690,8 @@ kz_media_archive() {
     kz_media_fail
     return 1
   fi
-  [ "$mode" != "full" ] || kz_state_set media-chain-head "$(basename "$file")"
+  [ "$mode" != "full" ] || head="$(basename "$file")"
+  kz_state_set media-chain-head "$head" || { kz_media_fail; return 1; }
   kz_media_rotate || return 1
   kz_step "archiwum zdjec zapisane: $(basename "$file") ($(du -h "$file" | cut -f1))"
 }

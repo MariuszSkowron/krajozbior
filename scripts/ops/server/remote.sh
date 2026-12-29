@@ -18,6 +18,7 @@
 #             KZ_OPS_PW in the payload, the rest is made here); everybody is signed out, only the
 #             application is recreated; own exit codes 5 (nothing changed), 8 and 9
 #   odtworz   restores the newest real backup with the owner's key into a throw-away container
+#             and counts the files in the newest photo archives
 #   aktualnosci  news file of the editorial team (spec E7-R, E7-R2b): KZ_IMPORT_PHASE=preview
 #             runs news:import --dry-run, apply writes the whole file (all or nothing); the
 #             file comes in the payload like an import file (same helpers, one-time folder)
@@ -484,8 +485,9 @@ kz_mode_diagnoza() {
   echo '--- timery'
   systemctl list-timers 'krajozbior-*' --no-pager 2>&1 | cut -c1-120 || true
   echo '--- kopie (najnowsze)'
+  # Two files a night: the database and the photos.
   # shellcheck disable=SC2012
-  ls -1t "$KZ_BACKUPS" 2>/dev/null | head -n 5 || true
+  ls -1t "$KZ_BACKUPS" 2>/dev/null | head -n 10 || true
   local service
   # How the timers ended: a file in the folder does not say that the backup can be restored.
   for service in backup restore-test; do

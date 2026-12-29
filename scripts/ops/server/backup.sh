@@ -11,8 +11,8 @@ set -euo pipefail
 kind=daily
 [ "$(date -u +%u)" = "7" ] && kind=weekly
 
-# The media archive comes after a good dump (a row without a file is reported later by
-# photos:sweep, a file without a row is removed). Its failure signals `fail`; the dump stays.
+# The media archive comes after a good dump, so it has every photo that the dump names, except
+# those deleted in between. Its failure signals `fail`; the dump stays.
 if kz_backup "$kind" && kz_media_archive "$kind"; then
   kz_ping HC_BACKUP_URL
 else
