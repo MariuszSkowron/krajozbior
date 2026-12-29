@@ -10,20 +10,26 @@ export const NEW_DESCRIPTIONS_LIMIT = 3;
 const POOL_MIN = 6;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Początek okna „Nowych opisów” liczony od `now` (dni po 24 godziny, wystarcza do listy). */
-export function newDescriptionsSince(now: Date): Date {
-  return new Date(now.getTime() - NEW_DESCRIPTIONS_DAYS * DAY_MS);
+/**
+ * Pierwszy dzień okna „Nowych opisów” (`YYYY-MM-DD`) dla dnia `today` w Polsce. Okno liczy się
+ * pełnymi dniami, więc miejsce nie wypada z niego w ciągu dnia, a zmiana czasu nic nie przesuwa.
+ */
+export function newDescriptionsSince(today: string): string {
+  return new Date(Date.parse(today) - NEW_DESCRIPTIONS_DAYS * DAY_MS).toISOString().slice(0, 10);
 }
 
 /**
  * Miejsca pokazywane w dniu `day` (`YYYY-MM-DD`, dzień w Polsce) spośród `candidates`, czyli
  * wszystkich miejsc z okna; `addedOn` to dzień ich opisu. Pula stoi po id, a pokazywane są trzy od
- * pozycji (numer dnia × 3) mod rozmiar puli, po końcu listy od początku. Ten sam wynik dla tego
- * samego dnia i tych samych kandydatów; do trzech miejsc pokazują się wszystkie.
+ * pozycji (numer dnia × 3) mod rozmiar puli, po końcu listy od początku. Miejsce `excludeId` jest
+ * pomijane dopiero przy braniu tych trzech: liczy się do puli i pozycji startowej, więc to, które
+ * to miejsce, nie przestawia całej trójki. Ten sam wynik dla tego samego dnia, kandydatów i
+ * pominiętego miejsca; gdy poza nim są najwyżej trzy, pokazują się wszystkie.
  */
 export function pickNewDescriptions<T extends Readonly<{ id: string; addedOn: string }>>(
   candidates: readonly T[],
   day: string,
+  excludeId: string | null,
 ): T[] {
   const newestFirst = [...candidates].sort((a, b) => b.addedOn.localeCompare(a.addedOn));
   const pool: T[] = [];
@@ -38,14 +44,13 @@ export function pickNewDescriptions<T extends Readonly<{ id: string; addedOn: st
 
   pool.sort((a, b) => a.id.localeCompare(b.id));
 
-  if (pool.length <= NEW_DESCRIPTIONS_LIMIT) {
-    return pool;
-  }
+  // Do trzech miejsc nie ma czego przesuwać: stoją po id, bez względu na dzień.
+  const start =
+    pool.length <= NEW_DESCRIPTIONS_LIMIT
+      ? 0
+      : ((Date.parse(day) / DAY_MS) * NEW_DESCRIPTIONS_LIMIT) % pool.length;
 
-  const start = ((Date.parse(day) / DAY_MS) * NEW_DESCRIPTIONS_LIMIT) % pool.length;
-
-  return Array.from(
-    { length: NEW_DESCRIPTIONS_LIMIT },
-    (_, index) => pool[(start + index) % pool.length] as T,
-  );
+  return [...pool.slice(start), ...pool.slice(0, start)]
+    .filter(({ id }) => id !== excludeId)
+    .slice(0, NEW_DESCRIPTIONS_LIMIT);
 }

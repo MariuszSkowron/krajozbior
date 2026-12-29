@@ -245,16 +245,23 @@ describe("the date of the first description with sources", () => {
     expect((await stateOf(undated)).addedAt).toBeNull();
   });
 
-  it("refuses the application role a write of the date", async () => {
+  it("refuses the application, operations and sign-in roles a write of the date", async () => {
     const placeId = await insertPlace("[]");
-    const [privileges] = await admin$<Record<string, boolean>>(
-      `select
-         has_column_privilege('krajozbior_app', 'places', 'description_added_at', 'select') as app_select,
-         has_column_privilege('krajozbior_app', 'places', 'description_added_at', 'insert') as app_insert,
-         has_column_privilege('krajozbior_app', 'places', 'description_added_at', 'update') as app_update`,
+    const privileges = await admin$(
+      `select role,
+              has_column_privilege(role, 'places', 'description_added_at', 'select') as "select",
+              has_column_privilege(role, 'places', 'description_added_at', 'insert') as "insert",
+              has_column_privilege(role, 'places', 'description_added_at', 'update') as "update"
+         from unnest(array['krajozbior_app', 'krajozbior_ops', 'krajozbior_auth']) as role
+        order by role`,
     );
+    const none = { select: false, insert: false, update: false };
 
-    expect(privileges).toEqual({ app_select: true, app_insert: false, app_update: false });
+    expect(privileges).toEqual([
+      { role: "krajozbior_app", ...none, select: true },
+      { role: "krajozbior_auth", ...none },
+      { role: "krajozbior_ops", ...none },
+    ]);
     await expect(
       as(`update public.places set description_added_at = now() where id = ?`, [placeId]),
     ).rejects.toThrow(/permission denied/);
@@ -299,5 +306,10 @@ describe("the date of the first description with sources", () => {
       await owner.migrator.up();
       expect(await objects()).toEqual(applied);
     });
+
+    // Applied again, it dates the described places from their last change once more.
+    const state = await stateOf(old.inDraft);
+
+    expect(state.addedAt).toBe(state.updatedAt);
   });
 });

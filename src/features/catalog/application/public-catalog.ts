@@ -213,21 +213,32 @@ export async function getHomePublicReads(
  * "Nowe opisy": at most three places that got their first description with sources in the last 30
  * days and could be "Miejsce dnia", without `excludeId` (today's place of the day). A guest
  * transaction of its own, so a failed read takes away this section only; the caller catches it.
- * The same for everyone through the Polish day; the clock is a parameter for tests.
+ * The pool is read without texts, then the cards of the chosen places only. The same for everyone
+ * through the Polish day; the clock is a parameter for tests.
  */
 export async function getNewDescriptions(
   deps: CatalogDeps,
   excludeId: string | null,
   now: Date = new Date(),
 ): Promise<readonly PlaceOfTheDay[]> {
-  const candidates = await deps.withGuestContext((tx) =>
-    deps.repository.listNewDescriptionCandidates(tx, newDescriptionsSince(now), excludeId),
-  );
+  const day = warsawToday(now);
 
-  return pickNewDescriptions(candidates, warsawToday(now)).map(
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- `addedOn` only builds the pool
-    ({ addedOn: _addedOn, ...place }) => place,
-  );
+  return deps.withGuestContext(async (tx) => {
+    const candidates = await deps.repository.listNewDescriptionCandidates(
+      tx,
+      newDescriptionsSince(day),
+    );
+    const ids = pickNewDescriptions(candidates, day, excludeId).map(({ id }) => id);
+
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const cards = await deps.repository.findNewDescriptionCards(tx, ids);
+
+    // In the order of the pick. A place that stopped qualifying between the two reads is left out.
+    return ids.flatMap((id) => cards.filter((card) => card.id === id));
+  });
 }
 
 /**

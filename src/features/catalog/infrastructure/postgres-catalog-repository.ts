@@ -1063,19 +1063,29 @@ export const postgresCatalogRepository: CatalogRepository = {
     return row === undefined ? null : toPlaceCard(row);
   },
 
-  async listNewDescriptionCandidates(tx: TransactionContext, since, excludeId) {
-    // Cała pula jednym odczytem; z opisu wystarcza początek na pierwsze zdanie.
-    const rows = await tx.em.execute<(PlaceCardRow & { addedOn: string })[]>(
-      `select ${placeCardColumns}, left(p.description, 400) as description,
+  async listNewDescriptionCandidates(tx: TransactionContext, since) {
+    // Cała pula bez treści: tylko to, z czego wybiera się trójkę dnia.
+    return tx.em.execute<{ id: string; addedOn: string }[]>(
+      `select p.id,
               to_char(public.app_warsaw_date(p.description_added_at), 'YYYY-MM-DD') as "addedOn"
+         from public.places p
+        where ${placeOfDayCandidate}
+          and public.app_warsaw_date(p.description_added_at) >= ?::date`,
+      [since],
+    );
+  },
+
+  async findNewDescriptionCards(tx: TransactionContext, ids) {
+    // Ten sam warunek co przy puli; z opisu wystarcza początek na pierwsze zdanie.
+    const rows = await tx.em.execute<PlaceCardRow[]>(
+      `select ${placeCardColumns}, left(p.description, 400) as description
          from ${placeCardFrom}
         where ${placeOfDayCandidate}
-          and p.description_added_at >= ?
-          and p.id is distinct from ?::uuid`,
-      [since, excludeId],
+          and p.id = any(array[?]::uuid[])`,
+      [ids],
     );
 
-    return rows.map((row) => ({ ...toPlaceCard(row), addedOn: row.addedOn }));
+    return rows.map(toPlaceCard);
   },
 
   async findCollectionBanner(tx: TransactionContext, slug) {
