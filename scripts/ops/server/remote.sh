@@ -268,7 +268,7 @@ kz_mode_commit() {
 
   # Before anything changes, with the code of the running version.
   kz_step "kopia przed wdrozeniem"
-  kz_backup predeploy || kz_fail "kopia przed wdrozeniem nieudana; nic nie zmieniono (dziala $previous)"
+  kz_backup predeploy || kz_fail "kopia przed wdrozeniem ${KZ_BACKUP_PROBLEM:-nieudana}; nic nie zmieniono (dziala $previous)"
 
   kz_checkout "$KZ_COMMIT"
   # Until the swap succeeds, any exit puts the code folder (compose.yaml, Caddyfile, timer

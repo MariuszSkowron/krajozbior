@@ -366,8 +366,8 @@ kz_dump_encrypted() {
 # every dump and every archive of photos, and only the nightly ones are certain. So it deletes what
 # would pass 30 days before the next night: 720 hours - 24 (a day) - 6 (a late or long next backup).
 # Nightly copies go at the age of 29 days; 4 weekly dumps or chains still fit. The only exception is
-# the last good copy of each kind (the newest dump, the newest chain of photo archives): it stays
-# until the next good one.
+# the last good copy of each kind: the newest dump, and of the photo archives the newest chain and the
+# last good one (kz_media_good_chain). It stays until the next good one.
 : "${KZ_BACKUP_MAX_HOURS:=690}"
 
 # Runs before every dump, so the age limit holds also when the dump then fails. Deletes unfinished
@@ -652,14 +652,39 @@ kz_media_too_old() {
   [[ "$(kz_media_stamp "$1")" < "$cutoff" ]]
 }
 
+# The last good chain: the name of its full archive, the last one saved without a warning (no photos,
+# half of them gone, not counted). Only the next such full archive takes the marker over. Empty when
+# there is no marker or its file is gone.
+kz_media_good_chain() {
+  local good
+  good="$(kz_state_get media-good-chain)"
+  case "$good" in
+    *-full.tar.age) [ ! -f "$KZ_BACKUPS/$good" ] || printf '%s' "$good" ;;
+  esac
+}
+
+# Through a second file, so a failed write leaves the old marker.
+kz_media_set_good_chain() {
+  if kz_state_set media-good-chain.new "$1" &&
+    mv -f "$KZ_STATE/media-good-chain.new" "$KZ_STATE/media-good-chain"; then
+    return 0
+  fi
+  kz_step "nie udalo sie zapisac, ktore archiwum zdjec jest ostatnia dobra kopia; starych nie usunieto"
+  return 1
+}
+
 # Rotation removes whole chains: at most KZ_MEDIA_KEEP_CHAINS chains, and a chain whose full
-# archive is older than KZ_BACKUP_MAX_HOURS disappears completely (privacy policy pt 9). The newest
-# chain always stays, however old: it may be the last good copy of the photos. A new chain exists only
-# when its full archive is complete (until then it is a .part file), so the old one goes after that.
+# archive is older than KZ_BACKUP_MAX_HOURS disappears completely (privacy policy pt 9). Two chains
+# always stay, however old and also over the number: the newest one and the last good one. Without a
+# marker the newest chain gets it: the rotation runs before every archive, so a new archive with a
+# warning cannot push out the chain that was there before it.
+# A new chain exists only when its full archive is complete (until then it is a .part file), so the old
+# one goes after that. A chain is deleted from its newest archive to the full one and stops at a file
+# that cannot be deleted: what is left has no gap, and no incremental archive joins the older chain.
 # Incremental archives without a full archive before them are useless and removed. A file that cannot
-# be deleted does not stop the others, but the result is 1.
+# be deleted does not stop the other chains, but the result is 1.
 kz_media_rotate() {
-  local file archives chain_file chain_count index current="" status=0
+  local file archives chain_file chain_count index good current="" status=0
   local -a chains=() fulls=()
   # Unfinished files of interrupted archives (a day is much longer than one archive can take) and
   # files named by hand, which are not on the list below, so their age is the time of the last write.
@@ -688,10 +713,18 @@ kz_media_rotate() {
   done <<<"$archives"
   if [ -n "$current" ]; then chains+=("$current"); fi
   chain_count="${#chains[@]}"
+  good="$(kz_media_good_chain)"
+  if [ -z "$good" ] && [ "$chain_count" -gt 0 ]; then
+    good="$(basename "${fulls[$((chain_count - 1))]}")"
+    kz_media_set_good_chain "$good" || return 1
+  fi
   for index in "${!chains[@]}"; do
     [ "$index" -lt "$((chain_count - 1))" ] || break
+    [ "$(basename "${fulls[$index]}")" != "$good" ] || continue
     if [ "$index" -lt "$((chain_count - KZ_MEDIA_KEEP_CHAINS))" ] || kz_media_too_old "${fulls[$index]}"; then
-      while IFS= read -r chain_file; do rm -f "$chain_file" || status=1; done <<<"${chains[$index]}"
+      while IFS= read -r chain_file; do
+        rm -f "$chain_file" || { status=1; break; }
+      done < <(tac <<<"${chains[$index]}")
     fi
   done
   [ "$status" = 0 ] || kz_step "nie udalo sie usunac starego archiwum zdjec"
@@ -741,8 +774,9 @@ KZ_MEDIA_PROBLEM=""
 kz_media_archive() {
   local kind="${1:-daily}" mode=incr file head first size files before attempt code old_left=0
   KZ_MEDIA_PROBLEM="nieudana"
-  # Rotation first, also when the archive below fails or is skipped night after night: only the
-  # newest chain may outlive the age limit (privacy policy pt 9). After a good archive it runs again.
+  # Rotation first, also when the archive below fails or is skipped night after night: only the newest
+  # and the last good chain may outlive the age limit (privacy policy pt 9). After a saved archive it
+  # runs again.
   kz_media_rotate || old_left=1
   if ! kz_media_volume_exists; then
     if kz_media_volume_known; then
@@ -826,8 +860,8 @@ kz_media_archive() {
   [ "$mode" != "full" ] || head="$(basename "$file")"
   kz_state_set media-chain-head "$head" || { kz_media_fail; return 1; }
   kz_step "archiwum zdjec zapisane: $(basename "$file") ($(du -h "$file" | cut -f1))"
-  # Fewer photos than expected do not stop the archive, they only raise the alarm: after about a
-  # month the rotation deletes the last chain that still has them. No numbers in the message.
+  # Fewer photos than expected do not stop the archive, they only raise the alarm, and the last good
+  # chain stays: this archive does not count as the next good one. No numbers in the message.
   KZ_MEDIA_PROBLEM=""
   if [ -z "$files" ]; then
     KZ_MEDIA_PROBLEM="zapisana, ale nie udalo sie policzyc plikow"
@@ -837,7 +871,10 @@ kz_media_archive() {
     KZ_MEDIA_PROBLEM="zapisana, ale ubyla co najmniej polowa plikow"
   fi
   [ -z "$files" ] || kz_state_set media-file-count "$files" || true
-  if ! kz_media_rotate; then
+  # Before the rotation, which may delete the previous good chain only when this one has the marker.
+  if [ "$mode" = "full" ] && [ -z "$KZ_MEDIA_PROBLEM" ] && ! kz_media_set_good_chain "$head"; then
+    KZ_MEDIA_PROBLEM="zapisana, ale nie udalo sie zapisac jej jako ostatniej dobrej"
+  elif ! kz_media_rotate; then
     KZ_MEDIA_PROBLEM="${KZ_MEDIA_PROBLEM:-zapisana}; nie udalo sie usunac starych archiwow"
   fi
   [ -n "$KZ_MEDIA_PROBLEM" ] || return 0
@@ -936,7 +973,10 @@ kz_media_copy_missing() {
 # into a new, empty volume and only the files missing in the service are copied from there. The new
 # volume disappears at the end, also after an error or a signal. With a name the chain ends at that
 # archive (the last good one before a damaged one or before the loss). Without a name, and when
-# nothing was missing, it prints the names of the older archives. Needs KZ_RESTORE_KEY.
+# nothing was missing, it prints the names of the older archives. Without a name it takes the newest
+# chain also when that one was saved with a warning, and then names the last good one: it cannot choose
+# by itself, because the good chain may also end with archives made after the loss. Needs
+# KZ_RESTORE_KEY.
 kz_media_restore() (
   chain="$(kz_media_latest_chain "${1:-}")"
   last="$(basename "$(tail -n 1 <<<"$chain")")"
@@ -945,6 +985,11 @@ kz_media_restore() (
     return 1
   fi
   [ -n "$(kz_state_get current-tag)" ] || { kz_step "brak zapisanej wersji obrazu; nic nie zmieniono"; return 1; }
+  good="$(kz_media_good_chain)"
+  if [ -z "${1:-}" ] && [ -n "$good" ] && [ "$good" != "$(basename "$(head -n 1 <<<"$chain")")" ]; then
+    kz_step "UWAGA: najnowsze pelne archiwum zapisano z ostrzezeniem, moze w nim brakowac zdjec"
+    kz_step "ostatnia dobra kopia: $good (nowsze zdjecia moga byc w archiwach -incr po niej, sprzed alarmu)"
+  fi
   size=0
   while IFS= read -r file; do size=$((size + $(wc -c <"$file"))); done <<<"$chain"
   # Twice: the new volume and, when everything is missing, the copies in the volume of the service.
