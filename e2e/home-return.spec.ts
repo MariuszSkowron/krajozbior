@@ -8,8 +8,8 @@ import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
 import { waitForEntrance } from "./scroll-support";
 
-// D-58 pkt 4 (paczka 6): powody do powrotu na Starcie. Gość widzi „Miejsce dnia”, „Nowe opisy”
-// (docs#129), „Nowe kolekcje” i „Aktualności i wydarzenia” (z demo aktualności seedu); odkrywca z zapisaną kolekcją w toku
+// D-58 pkt 4 (paczka 6): powody do powrotu na Starcie. Gość widzi „Miejsce dnia”, „Co kryją te
+// miejsca” (nowe opisy, docs#129), „Nowe kolekcje” i „Aktualności i wydarzenia” (z demo aktualności seedu); odkrywca z zapisaną kolekcją w toku
 // widzi też „Do odkrycia w Twoich kolekcjach”, a z wizytą w niezapisanej kolekcji zachętę do
 // zapisu. Stany puste, oba motywy, telefon i komputer, axe. Wymaga zmigrowanej bazy z seedem;
 // bez niej spec jest pomijany. Zdjęcie miejsca ma wiersz w bazie bez pliku (adres zdjęcia nie jest
@@ -59,7 +59,7 @@ async function seed(client: Client): Promise<Seeded> {
   }
 
   // Two places with a photo and sources of the description: one of them may be the place of the
-  // day, which "Nowe opisy" leaves out, so the section still has the other one.
+  // day, which "Co kryją te miejsca" leaves out, so the section still has the other one.
   for (const [index, placeId] of placeIds.slice(0, 2).entries()) {
     await client.query(
       `insert into public.place_photos
@@ -252,7 +252,18 @@ test.describe("home page: reasons to return", () => {
       );
       await expect(day.getByText(/^z kolekcji /)).toBeVisible();
 
-      const described = region(page, "Nowe opisy");
+      const described = region(page, "Co kryją te miejsca");
+
+      // The heading takes one line at normal text, also at 320 px.
+      expect(
+        await described.getByRole("heading", { level: 2 }).evaluate((heading) => {
+          const text = document.createRange();
+
+          text.selectNodeContents(heading);
+
+          return text.getClientRects().length;
+        }),
+      ).toBe(1);
 
       await expect(
         described.getByRole("link", { name: /^Miejsce powodów [12] / }).first(),
@@ -365,7 +376,7 @@ test.describe("home page: reasons to return", () => {
 
         expect(await overflowOf(page)).toBeLessThanOrEqual(0);
 
-        for (const section of ["Nowe opisy", "Aktualności i wydarzenia"]) {
+        for (const section of ["Co kryją te miejsca", "Aktualności i wydarzenia"]) {
           const row = rowWithPhoto(page, section, name);
           const item = (await row.item.boundingBox())!;
           const photo = (await row.photo.boundingBox())!;
@@ -402,7 +413,7 @@ test.describe("home page: reasons to return", () => {
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       };
 
-      const place = await open("Nowe opisy");
+      const place = await open("Co kryją te miejsca");
       const href = (await place.link.getAttribute("href"))!;
 
       // At normal text the photo stays beside the text.
@@ -430,11 +441,13 @@ test.describe("home page: reasons to return", () => {
       await tap(place.photo);
       await expect(page).toHaveURL(new RegExp(`${href}$`));
 
-      await tap((await open("Nowe opisy")).item.getByText("Opis miejsca testowego."));
+      await tap((await open("Co kryją te miejsca")).item.getByText("Opis miejsca testowego."));
       await expect(page).toHaveURL(new RegExp(`${href}$`));
 
       // The link to the collection stays above the card.
-      await tap((await open("Nowe opisy")).item.getByRole("link", { name: seeded!.title }));
+      await tap(
+        (await open("Co kryją te miejsca")).item.getByRole("link", { name: seeded!.title }),
+      );
       await expect(page).toHaveURL(new RegExp(`/collections/${seeded!.slug}$`));
 
       await tap((await open("Aktualności i wydarzenia")).photo);

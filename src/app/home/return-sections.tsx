@@ -86,7 +86,7 @@ export function PlaceOfTheDaySection({ place }: Readonly<{ place: PlaceOfTheDay 
   );
 }
 
-/** Wiersz „Nowych opisów” i „Aktualności”: cały jest linkiem nazwy, a ze zdjęciem ma miniaturę. */
+/** Wiersz sekcji „Co kryją te miejsca” i „Aktualności”: cały jest linkiem nazwy, a ze zdjęciem ma miniaturę. */
 function linkedRowClass(withPhoto: boolean): string {
   return [styles.visit, styles.linkedRow, withPhoto ? styles.newsRow : null]
     .filter(Boolean)
@@ -94,8 +94,8 @@ function linkedRowClass(withPhoto: boolean): string {
 }
 
 /**
- * „Nowe opisy”: do trzech miejsc z niedawno dodanym opisem, w układzie „Aktualności”. Bez nich
- * sekcja znika.
+ * „Co kryją te miejsca” (w kodzie „nowe opisy”): do trzech miejsc z niedawno dodanym opisem, w
+ * układzie „Aktualności”. Bez nich sekcja znika.
  */
 export function NewDescriptionsSection({
   places,
@@ -106,7 +106,7 @@ export function NewDescriptionsSection({
 
   return (
     <section className={styles.section} aria-labelledby="nowe-opisy-title">
-      <h2 id="nowe-opisy-title">Nowe opisy</h2>
+      <h2 id="nowe-opisy-title">Co kryją te miejsca</h2>
       <ul className={`${styles.visits} ${styles.newsList}`}>
         {places.map((place) => {
           const image = cardCoverImage(place.photo);

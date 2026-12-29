@@ -1144,8 +1144,8 @@ describe("home page of a signed-in explorer", () => {
         html.indexOf('aria-labelledby="nowe-title"'),
       );
 
-      expect(html.indexOf("Miejsce X")).toBeLessThan(html.indexOf("Nowe opisy"));
-      expect(section).toContain("Nowe opisy");
+      expect(html.indexOf("Miejsce X")).toBeLessThan(html.indexOf("Co kryją te miejsca"));
+      expect(section).toContain("Co kryją te miejsca");
       expect(section).toContain('href="/places/n1"');
       expect(section).toContain("Dwór w Bzowie");
       expect(section).toContain("Opis miejsca Dwór w Bzowie.");
@@ -1159,7 +1159,7 @@ describe("home page of a signed-in explorer", () => {
   });
 
   it("has no section of new descriptions without any", async () => {
-    expect(await render()).not.toContain("Nowe opisy");
+    expect(await render()).not.toContain("Co kryją te miejsca");
     expect(mocks.getNewDescriptions).toHaveBeenCalledWith(expect.anything(), null);
   });
 
@@ -1172,7 +1172,7 @@ describe("home page of a signed-in explorer", () => {
 
     const html = await render();
 
-    expect(html).not.toContain("Nowe opisy");
+    expect(html).not.toContain("Co kryją te miejsca");
     expect(html).toContain("Miejsce dnia");
     expect(html).toContain("Nowe kolekcje");
     expect(console.error).toHaveBeenCalledWith("Home new descriptions read failed:", "Error");

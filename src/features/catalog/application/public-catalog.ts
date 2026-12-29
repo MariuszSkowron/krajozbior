@@ -210,7 +210,7 @@ export async function getHomePublicReads(
 }
 
 /**
- * "Nowe opisy": at most three places that got their first description with sources in the last 30
+ * New descriptions (section "Co kryją te miejsca"): at most three places that got their first description with sources in the last 30
  * days and could be "Miejsce dnia", without `excludeId` (today's place of the day). A guest
  * transaction of its own, so a failed read takes away this section only; the caller catches it.
  * The pool is read without texts, then the cards of the chosen places only. The same for everyone

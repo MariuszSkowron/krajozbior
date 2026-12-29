@@ -192,7 +192,7 @@
 }
 
 /*
- * Listy „Nowe opisy” i „Aktualności”: cały wiersz otwiera miejsce albo wpis przez rozciągnięty
+ * Listy „Co kryją te miejsca” i „Aktualności”: cały wiersz otwiera miejsce albo wpis przez rozciągnięty
  * link nazwy (`::after`, jak karta na liście aktualności), więc cel dotyku to cały wiersz. Inne
  * linki w wierszu leżą nad nim, a fokus nazwy rysuje obrys wokół wiersza.
  */

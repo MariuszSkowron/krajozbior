@@ -506,7 +506,7 @@ export interface CatalogRepository {
   /** The candidate number `offset` (0-based) in the stable order of `id`, or `null`. */
   findPlaceOfDayAt(tx: TransactionContext, offset: number): Promise<PlaceOfTheDay | null>;
   /**
-   * The pool of "Nowe opisy": everything that can be "Miejsce dnia" and got its first description
+   * The pool of the new descriptions (section "Co kryją te miejsca"): everything that can be "Miejsce dnia" and got its first description
    * with sources on the Polish day `since` (YYYY-MM-DD) or later, in no particular order.
    * `addedOn` is that Polish day. Guest context.
    */

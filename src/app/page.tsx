@@ -159,7 +159,7 @@ async function loadPublicReads(saved: ReadonlySet<string>) {
   }
 }
 
-// "Nowe opisy", a guest read of its own: a failed one leaves out this section only, and the place
+// New descriptions (section "Co kryją te miejsca"), a guest read of its own: a failed one leaves out this section only, and the place
 // of the day and the new collections stay.
 async function loadNewDescriptions(placeOfDayId: string | null) {
   try {
