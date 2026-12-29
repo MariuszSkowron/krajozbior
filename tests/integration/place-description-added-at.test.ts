@@ -26,8 +26,9 @@ let app: MikroORM;
 const curator = { id: randomUUID(), email: "cur@example.com" };
 let org = "";
 
-// Places written before the migration.
-const old = { described: "", plain: "", closedOnce: "" };
+// Places written before the migration. `described` and `closedOnce` are in no collection, so the
+// SELECT policy of krajozbior_owner, who runs the migration, does not show them; nor `inDraft`.
+const old = { described: "", inDraft: "", published: "", plain: "", closedOnce: "" };
 
 const admin$ = <T>(sql: string, params: unknown[] = []) =>
   withClient(db.adminUrl, async (client) => (await client.query(sql, params)).rows as T[]);
@@ -62,6 +63,35 @@ const setSources = (placeId: string, sources: string) =>
     sources,
   ]);
 
+const putInCollection = async (placeId: string, status: "draft" | "published") => {
+  const [{ id }] = await admin$<{ id: string }>(
+    `insert into public.collections (slug, organization_id, title, region)
+     values ($1, $2, 'Kolekcja', 'pomorskie') returning id`,
+    [`kolekcja-${status}`, org],
+  );
+
+  await admin$(
+    `insert into public.collection_places (collection_id, place_id, organization_id, position)
+     values ($1, $2, $3, 1)`,
+    [id, placeId, org],
+  );
+  await admin$(`update public.collections set status = $2 where id = $1`, [id, status]);
+};
+
+// Everything that decides who reads and writes `places`, and what a migration could leave behind.
+const accessOfPlaces = async () => ({
+  policies: await admin$(
+    `select policyname, permissive, roles::text, cmd, qual, with_check
+       from pg_policies where schemaname = 'public' and tablename = 'places' order by policyname`,
+  ),
+  rowSecurity: await admin$(
+    `select relrowsecurity as enabled, relforcerowsecurity as forced
+       from pg_class where oid = 'public.places'::regclass`,
+  ),
+});
+
+let accessBefore: Awaited<ReturnType<typeof accessOfPlaces>>;
+
 const withOwner = async (work: (owner: MikroORM) => Promise<void>) => {
   const owner = await MikroORM.init(createOrmConfig(db.urls.krajozbior_owner));
 
@@ -93,7 +123,12 @@ describe("the date of the first description with sources", () => {
       [org, curator.id],
     );
 
+    accessBefore = await accessOfPlaces();
     old.described = await insertPlace(SOURCES);
+    old.inDraft = await insertPlace(SOURCES);
+    await putInCollection(old.inDraft, "draft");
+    old.published = await insertPlace(SOURCES);
+    await putInCollection(old.published, "published");
     old.plain = await insertPlace("[]");
     old.closedOnce = await insertPlace(SOURCES);
     // A closure that has already ended: an update of such a row must still pass.
@@ -120,7 +155,7 @@ describe("the date of the first description with sources", () => {
   });
 
   it("fills the date of the places described before with their last change", async () => {
-    for (const placeId of [old.described, old.closedOnce]) {
+    for (const placeId of [old.described, old.inDraft, old.published, old.closedOnce]) {
       const state = await stateOf(placeId);
 
       expect(state.addedAt).toBe(state.updatedAt);
@@ -145,6 +180,27 @@ describe("the date of the first description with sources", () => {
         findRowLevelSecurityGaps(client, ["public.places"]),
       ),
     ).toEqual([]);
+  });
+
+  it("leaves the policies as they were and nothing of the filling behind", async () => {
+    expect(accessBefore.policies.length).toBeGreaterThan(0);
+    expect(accessBefore.rowSecurity).toEqual([{ enabled: true, forced: true }]);
+    expect(await accessOfPlaces()).toEqual(accessBefore);
+    expect(
+      await admin$(
+        `select tgname as name from pg_trigger where tgname like '%backfill%'
+         union all
+         select proname from pg_proc where proname like '%backfill%'`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("leaves the owner of the tables unable to change a place", async () => {
+    const { rowCount } = await withClient(db.urls.krajozbior_owner, (client) =>
+      client.query(`update public.places set description_references = '[]'::jsonb`),
+    );
+
+    expect(rowCount).toBe(0);
   });
 
   it("dates a new place only when it has sources", async () => {
