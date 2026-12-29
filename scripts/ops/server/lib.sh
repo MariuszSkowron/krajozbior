@@ -356,9 +356,16 @@ kz_dump_encrypted() {
   mv "$target.part" "$target" || { rm -f "$target.part"; return 1; }
 }
 
+# Age limit of both kinds of backups, in hours (28 days and 18 hours). No copy may be older than 30
+# days (privacy policy pt 9), but the rotation runs once a day, after the dump. So it deletes what
+# would pass 30 days before the next one: 720 hours - 24 (a day) - 6 (a late or long next backup).
+# Nightly copies go at the age of 29 days; 4 weekly dumps or chains still fit.
+: "${KZ_BACKUP_MAX_HOURS:=690}"
+
 # Real backup: kind = daily | weekly | predeploy. Rotation: 7 daily, 4 weekly, 5 predeploy,
-# nothing older than 30 days (privacy policy pt 9). Returns 1 on failure (no exit: backup.sh
-# must still send the failure signal); old backups are rotated only after a good one.
+# nothing older than KZ_BACKUP_MAX_HOURS (`-mmin`, because `-mtime` drops the part of a day). Returns
+# 1 on failure (no exit: backup.sh must still send the failure signal); old backups are rotated only
+# after a good one.
 kz_backup() {
   local kind="$1" file
   if [ ! -s "$KZ_ROOT/backup.pub" ]; then
@@ -371,7 +378,8 @@ kz_backup() {
   kz_rotate daily 7 || return 1
   kz_rotate weekly 4 || return 1
   kz_rotate predeploy 5 || return 1
-  find "$KZ_BACKUPS" -maxdepth 1 -name "krajozbior-*.$KZ_DUMP_SUFFIX" -mtime +30 -delete || return 1
+  find "$KZ_BACKUPS" -maxdepth 1 -name "krajozbior-*.$KZ_DUMP_SUFFIX" \
+    -mmin +"$((KZ_BACKUP_MAX_HOURS * 60))" -delete || return 1
   kz_step "kopia zapisana: $(basename "$file") ($(du -h "$file" | cut -f1))"
 }
 
@@ -492,7 +500,6 @@ kz_write_healthchecks_env() {
 : "${KZ_MEDIA_VOLUME:=krajozbior-media}"
 : "${KZ_MEDIA_STATE_VOLUME:=krajozbior-media-backup-state}"
 : "${KZ_MEDIA_KEEP_CHAINS:=4}"
-: "${KZ_MEDIA_MAX_DAYS:=30}"
 # Longest work of one container, in seconds.
 : "${KZ_MEDIA_TIMEOUT:=7200}"
 KZ_MEDIA_DIR="/var/lib/krajozbior/media"
@@ -595,14 +602,13 @@ kz_media_latest_chain() {
 }
 
 # Rotation removes whole chains: at most KZ_MEDIA_KEEP_CHAINS chains, and a chain whose full
-# archive is older than KZ_MEDIA_MAX_DAYS days disappears completely (privacy policy pt 9; it runs
-# once a day, so a file lives about a day longer). Incremental archives without a full archive
-# before them are useless and removed. A file that cannot be deleted does not stop the others, but
-# the result is 1.
+# archive is older than KZ_BACKUP_MAX_HOURS disappears completely (privacy policy pt 9). Incremental
+# archives without a full archive before them are useless and removed. A file that cannot be deleted
+# does not stop the others, but the result is 1.
 kz_media_rotate() {
   local file cutoff chain_file chain_count index current="" status=0
   local -a chains=() fulls=()
-  cutoff="$(date -u -d "-$KZ_MEDIA_MAX_DAYS days" +%Y%m%d-%H%M%S)" || return 1
+  cutoff="$(date -u -d "-$KZ_BACKUP_MAX_HOURS hours" +%Y%m%d-%H%M%S)" || return 1
   # An unfinished file of an interrupted archive; a day is much longer than one archive can take.
   [ ! -d "$KZ_BACKUPS" ] ||
     find "$KZ_BACKUPS" -maxdepth 1 -type f -name 'krajozbior-media-*.tar.age.part' -mmin +1440 -delete || status=1
@@ -672,7 +678,7 @@ kz_media_archive() {
   local kind="${1:-daily}" mode=incr file head first size files before attempt code old_left=0
   KZ_MEDIA_PROBLEM="nieudana"
   # Rotation first, also when the archive below fails or is skipped night after night: nothing
-  # may outlive the limit of days (privacy policy pt 9). After a good archive it runs again.
+  # may outlive the age limit (privacy policy pt 9). After a good archive it runs again.
   kz_media_rotate || old_left=1
   if ! kz_media_volume_exists; then
     if kz_media_volume_known; then

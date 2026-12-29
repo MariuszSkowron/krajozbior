@@ -2369,6 +2369,43 @@ describe("backups with a real lib.sh and stubbed docker/age (B3, B4)", () => {
     expect(left).not.toContain(old[1]);
   });
 
+  // Privacy policy pt 9: a dump that would pass 30 days before the next nightly rotation (24 hours
+  // and up to 6 hours of delay) goes now; one that would not stays.
+  bashIt("deletes a dump that would be older than 30 days at the next rotation", () => {
+    const box = backupBox(DOCKER_OK);
+    const aged = (name: string, days: number, hours: number) => {
+      const time = new Date(Date.now() - (days * 24 + hours) * 3_600_000);
+
+      writeFileSync(join(box.root, "backups", name), "x");
+      utimesSync(join(box.root, "backups", name), time, time);
+
+      return name;
+    };
+
+    mkdirSync(join(box.root, "backups"));
+    const tooOld = aged("krajozbior-20261101-031500-weekly.dump.age", 28, 19);
+    const younger = aged("krajozbior-20261102-031500-weekly.dump.age", 28, 17);
+    const result = runLib(`${WITH_STUBS} kz_backup daily`, box.env);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(backups(box.root)).toHaveLength(2);
+    expect(backups(box.root)).toContain(younger);
+    expect(backups(box.root)).not.toContain(tooOld);
+  });
+
+  bashIt("keeps old dumps when the new one fails: they may be the last good ones", () => {
+    const box = backupBox(DOCKER_DOWN);
+    const old = join(box.root, "backups", "krajozbior-20261101-031500-weekly.dump.age");
+    const time = new Date(Date.now() - 40 * 86_400_000);
+
+    mkdirSync(join(box.root, "backups"));
+    writeFileSync(old, "x");
+    utimesSync(old, time, time);
+
+    expect(runLib(`${WITH_STUBS} kz_backup daily`, box.env).status).toBe(1);
+    expect(existsSync(old)).toBe(true);
+  });
+
   bashIt("B4: backup.sh with the database down signals a failure and leaves no backup file", () => {
     const box = backupBox(DOCKER_DOWN);
     const backupScript = join(SERVER_DIR, "backup.sh").replaceAll("\\", "/");
@@ -3274,6 +3311,19 @@ describe("media archive of the photo volume (E4-0b2)", () => {
     expect(left).not.toContain(archiveName(25, "full"));
     expect(left).not.toContain(archiveName(24, "incr"));
     expect(left.filter((n) => n.endsWith("-full.tar.age"))).toHaveLength(4);
+  });
+
+  bashIt("rotation deletes a chain that would be older than 30 days at the next rotation", () => {
+    const box = mediaBox();
+    const HOUR = 3600;
+    const tooOld = [archiveName(28, "full", -19 * HOUR), archiveName(28, "incr", -18 * HOUR)];
+    const younger = archiveName(28, "full", -17 * HOUR);
+
+    for (const name of [...tooOld, younger]) writeFileSync(join(box.backups, name), "x");
+    const result = runLib(`${WITH_STUBS} kz_media_rotate`, box.env);
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(list(box.backups)).toEqual([younger]);
   });
 
   bashIt("rotation never touches database dumps", () => {
