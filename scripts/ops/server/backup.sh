@@ -31,6 +31,8 @@ else
 fi
 
 if [ "$own_photos" = 1 ]; then
+  # Without the address of the database this is the only signal, so it names the failed dump too.
+  if [ -n "$database" ] && ! kz_has_ping HC_BACKUP_URL; then photos="$database; $photos"; fi
   if [ -z "$photos" ]; then kz_ping HC_PHOTOS_URL; else kz_ping HC_PHOTOS_URL fail "$photos"; fi
 elif [ -n "$database" ]; then
   # One signal for both, so its text says which of the two failed.

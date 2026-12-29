@@ -367,12 +367,32 @@ kz_dump_encrypted() {
 # Nightly copies go at the age of 29 days; 4 weekly dumps or chains still fit.
 : "${KZ_BACKUP_MAX_HOURS:=690}"
 
+# Runs before every dump, so the age limit holds also when the dump then fails. Deletes unfinished
+# dumps of killed scripts (a day is much longer than a dump of a backup that is still running) and
+# dumps older than KZ_BACKUP_MAX_HOURS, but never the newest dump: it may be the last good one.
+# Archives of photos have other names and their own rotation (kz_media_rotate). An error gives only a
+# message, because it must not stop the new backup.
+kz_clean_old_dumps() {
+  local newest status=0
+  [ -d "$KZ_BACKUPS" ] || return 0
+  find "$KZ_BACKUPS" -maxdepth 1 -type f -name "krajozbior-*.$KZ_DUMP_SUFFIX.part" -mmin +1440 -delete || status=1
+  newest="$(kz_list_backups | sed -n 1p)" || { newest=""; status=1; }
+  # Without the name of the newest dump nothing is deleted.
+  if [ -n "$newest" ]; then
+    find "$KZ_BACKUPS" -maxdepth 1 -type f -name "krajozbior-*.$KZ_DUMP_SUFFIX" \
+      ! -name "$(basename "$newest")" -mmin +"$((KZ_BACKUP_MAX_HOURS * 60))" -delete || status=1
+  fi
+  [ "$status" = 0 ] || kz_step "UWAGA: nie udalo sie usunac starych kopii bazy"
+}
+
 # Real backup: kind = daily | weekly | predeploy. Rotation: 7 daily, 4 weekly, 5 predeploy,
 # nothing older than KZ_BACKUP_MAX_HOURS (`-mmin`, because `-mtime` drops the part of a day). Returns
-# 1 on failure (no exit: backup.sh must still send the failure signal); old backups are rotated only
-# after a good one.
+# 1 on failure (no exit: backup.sh must still send the failure signal). The numbers of copies are
+# counted only after a good dump. The age is checked again then, because the dump that was the newest
+# one before may go now.
 kz_backup() {
   local kind="$1" file
+  kz_clean_old_dumps
   if [ ! -s "$KZ_ROOT/backup.pub" ]; then
     kz_step "brak klucza publicznego kopii"
     return 1
@@ -874,8 +894,8 @@ kz_media_copy_missing() {
 # Brings lost photos back (restore-media.sh): kz_media_restore [archive name]. The chain is unpacked
 # into a new, empty volume and only the files missing in the service are copied from there. The new
 # volume disappears at the end, also after an error or a signal. With a name the chain ends at that
-# archive (the last good one before a damaged one or before the loss). When nothing was missing, it
-# prints the names of the older archives. Needs KZ_RESTORE_KEY.
+# archive (the last good one before a damaged one or before the loss). Without a name, and when
+# nothing was missing, it prints the names of the older archives. Needs KZ_RESTORE_KEY.
 kz_media_restore() (
   chain="$(kz_media_latest_chain "${1:-}")"
   last="$(basename "$(tail -n 1 <<<"$chain")")"
@@ -912,10 +932,13 @@ kz_media_restore() (
   fi
   if [ "$restored" != 0 ]; then
     kz_step "GOTOWE: przywrocono brakujacych plikow: $restored; istniejacych nie zmieniono"
-    return 0
+    [ -z "${1:-}" ] || return 0
+  else
+    kz_step "nic nie brakowalo wzgledem archiwum $last; nic nie zmieniono"
   fi
   # The archive of the night of the alarm is made after the loss, so it does not have the lost photos.
-  kz_step "nic nie brakowalo wzgledem archiwum $last; nic nie zmieniono"
+  # A photo deleted after that night can come back from it and hide this, so a run without a name always
+  # gives the hint.
   older=""
   while IFS= read -r file; do
     [ "$(basename "$file")" != "$last" ] || break

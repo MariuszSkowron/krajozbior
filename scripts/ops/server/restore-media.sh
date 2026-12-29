@@ -37,6 +37,8 @@ finish() {
 }
 trap finish EXIT
 trap 'exit 143' HUP INT QUIT TERM PIPE
+# Ctrl+Z would give the terminal back to the shell, and a key pasted then would go there.
+trap '' TSTP
 [ -z "$tty" ] || stty -echo || kz_fail "nie da sie ukryc wpisywanego tekstu; nic nie zmieniono"
 
 printf 'Wklej klucz kopii (sam klucz AGE-SECRET-KEY-1... albo cala zawartosc pliku klucza; nie bedzie widoczny) i nacisnij Enter: '

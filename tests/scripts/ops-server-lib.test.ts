@@ -2334,6 +2334,18 @@ describe("backups with a real lib.sh and stubbed docker/age (B3, B4)", () => {
       .split("\n")
       .filter(Boolean);
 
+  // A file in the backup folder, last written so many hours ago.
+  const aged = (root: string, name: string, hours: number) => {
+    const file = join(root, "backups", name);
+    const time = new Date(Date.now() - hours * 3_600_000);
+
+    mkdirSync(join(root, "backups"), { recursive: true });
+    writeFileSync(file, "x");
+    utimesSync(file, time, time);
+
+    return name;
+  };
+
   bashIt("B3: kz_backup on an empty backup folder returns and the deployment goes on", () => {
     const box = backupBox(DOCKER_OK);
     const result = runLib(`${WITH_STUBS} kz_backup predeploy; echo after-backup`, box.env);
@@ -2373,18 +2385,8 @@ describe("backups with a real lib.sh and stubbed docker/age (B3, B4)", () => {
   // and up to 6 hours of delay) goes now; one that would not stays.
   bashIt("deletes a dump that would be older than 30 days at the next rotation", () => {
     const box = backupBox(DOCKER_OK);
-    const aged = (name: string, days: number, hours: number) => {
-      const time = new Date(Date.now() - (days * 24 + hours) * 3_600_000);
-
-      writeFileSync(join(box.root, "backups", name), "x");
-      utimesSync(join(box.root, "backups", name), time, time);
-
-      return name;
-    };
-
-    mkdirSync(join(box.root, "backups"));
-    const tooOld = aged("krajozbior-20261101-031500-weekly.dump.age", 28, 19);
-    const younger = aged("krajozbior-20261102-031500-weekly.dump.age", 28, 17);
+    const tooOld = aged(box.root, "krajozbior-20261101-031500-weekly.dump.age", 28 * 24 + 19);
+    const younger = aged(box.root, "krajozbior-20261102-031500-weekly.dump.age", 28 * 24 + 17);
     const result = runLib(`${WITH_STUBS} kz_backup daily`, box.env);
 
     expect(result.status, result.stdout).toBe(0);
@@ -2393,17 +2395,84 @@ describe("backups with a real lib.sh and stubbed docker/age (B3, B4)", () => {
     expect(backups(box.root)).not.toContain(tooOld);
   });
 
-  bashIt("keeps old dumps when the new one fails: they may be the last good ones", () => {
+  bashIt("keeps the last good dump, however old, until a new one is there", () => {
     const box = backupBox(DOCKER_DOWN);
-    const old = join(box.root, "backups", "krajozbior-20261101-031500-weekly.dump.age");
-    const time = new Date(Date.now() - 40 * 86_400_000);
-
-    mkdirSync(join(box.root, "backups"));
-    writeFileSync(old, "x");
-    utimesSync(old, time, time);
+    const last = aged(box.root, "krajozbior-20261101-031500-weekly.dump.age", 40 * 24);
 
     expect(runLib(`${WITH_STUBS} kz_backup daily`, box.env).status).toBe(1);
-    expect(existsSync(old)).toBe(true);
+    expect(backups(box.root)).toEqual([last]);
+
+    // The first good dump replaces it at once, not a night later.
+    const good = runLib(`${WITH_STUBS} kz_backup daily`, {
+      ...box.env,
+      STUB_BIN: stubBin({ docker: DOCKER_OK, age: AGE }),
+    });
+
+    expect(good.status, good.stdout).toBe(0);
+    expect(backups(box.root)).toEqual([expect.stringMatching(/-daily\.dump\.age$/)]);
+  });
+
+  // Without this one failed night is enough for a dump of a deployment to pass 30 days.
+  bashIt("a failed dump deletes the dumps over the age limit, but never the newest one", () => {
+    const box = backupBox(DOCKER_DOWN);
+
+    aged(box.root, "krajozbior-20261101-093000-predeploy.dump.age", 28 * 24 + 19);
+    const younger = aged(box.root, "krajozbior-20261102-031500-daily.dump.age", 28 * 24 + 17);
+
+    expect(runLib(`${WITH_STUBS} kz_backup daily`, box.env).status).toBe(1);
+    expect(backups(box.root)).toEqual([younger]);
+
+    // A failure that lasts over a month: of the dumps that are all too old the newest one stays.
+    const month = backupBox(DOCKER_DOWN);
+
+    aged(month.root, "krajozbior-20261101-031500-weekly.dump.age", 45 * 24);
+    aged(month.root, "krajozbior-20261102-031500-daily.dump.age", 44 * 24);
+    const newest = aged(month.root, "krajozbior-20261103-093000-predeploy.dump.age", 43 * 24);
+
+    expect(runLib(`${WITH_STUBS} kz_backup daily`, month.env).status).toBe(1);
+    expect(backups(month.root)).toEqual([newest]);
+  });
+
+  // The rest of a dump whose script was killed. A younger one can belong to a backup that is still
+  // running; archives of photos have their own rotation (kz_media_rotate).
+  bashIt("deletes an unfinished dump after a day, also when the new dump fails", () => {
+    const cases = { good: DOCKER_OK, failed: DOCKER_DOWN, "no public key": DOCKER_OK };
+
+    for (const [name, docker] of Object.entries(cases)) {
+      const box = backupBox(docker);
+      const kept = [
+        aged(box.root, "krajozbior-20261103-031500-daily.dump.age.part", 20),
+        aged(box.root, "krajozbior-media-20261101-031500-full.tar.age", 40 * 24),
+        aged(box.root, "krajozbior-media-20261101-031500-incr.tar.age.part", 48),
+      ];
+
+      aged(box.root, "krajozbior-20261102-031500-daily.dump.age.part", 28);
+      if (name === "no public key") rmSync(join(box.root, "backup.pub"));
+      const result = runLib(`${WITH_STUBS} kz_backup predeploy`, box.env);
+
+      expect(result.status, name).toBe(name === "good" ? 0 : 1);
+      expect(
+        backups(box.root).filter((n) => !n.endsWith("-predeploy.dump.age")),
+        name,
+      ).toEqual(kept);
+    }
+  });
+
+  bashIt("an unfinished dump that cannot be deleted gives a message and does not stop", () => {
+    const box = backupBox(DOCKER_OK);
+    const find =
+      'case "$*" in *.part*) echo "find: cannot delete" >&2; exit 1 ;; esac\nexec /usr/bin/find "$@"\n';
+
+    aged(box.root, "krajozbior-20261102-031500-daily.dump.age.part", 28);
+    const result = runLib(`${WITH_STUBS} kz_backup daily; echo after-backup`, {
+      ...box.env,
+      STUB_BIN: stubBin({ docker: DOCKER_OK, age: AGE, find }),
+    });
+
+    expect(result.status, result.stdout).toBe(0);
+    expect(result.stdout).toContain("UWAGA: nie udalo sie usunac starych kopii bazy");
+    expect(result.stdout).toContain("after-backup");
+    expect(backups(box.root).filter((n) => n.endsWith(".dump.age"))).toHaveLength(1);
   });
 
   bashIt("B4: backup.sh with the database down signals a failure and leaves no backup file", () => {
@@ -3511,6 +3580,38 @@ describe("media archive of the photo volume (E4-0b2)", () => {
       },
     );
 
+    // The archive can take hours or be killed; the database must not wait for it.
+    bashIt("the signal of the database goes out before the photo archive starts", () => {
+      const box = mediaBox();
+      const curl = 'echo "$*" >>"$CURL_LOG"\necho "signal $*" >>"$DOCKER_LOG"\n';
+      const result = nightly(box, {}, { curl }, TWO_ADDRESSES);
+      const log = readFileSync(box.env.DOCKER_LOG, "utf8").split("\n");
+      const database = log.findIndex((line) => line.startsWith("signal ") && line.endsWith("/abc"));
+      const archive = log.findIndex((line) => line.includes(" sh full "));
+      const photos = log.findIndex(
+        (line) => line.startsWith("signal ") && line.endsWith("/photos"),
+      );
+
+      expect(result.status, result.stdout).toBe(0);
+      expect(database).toBeGreaterThan(-1);
+      expect(archive).toBeGreaterThan(database);
+      expect(photos).toBeGreaterThan(archive);
+    });
+
+    bashIt("with the address of the photos only, its signal names also the failed dump", () => {
+      const { status, signal } = nightly(
+        mediaBox(),
+        { DUMP_FAIL: "1" },
+        {},
+        "HC_PHOTOS_URL=https://hc.example/photos\n",
+      );
+
+      expect(status).toBe(1);
+      expect(signal.split("\n").filter(Boolean)).toHaveLength(1);
+      expect(signal).toContain("/photos/fail");
+      expect(signal).toContain("kopia bazy: nieudana; kopia zdjec: pominieta");
+    });
+
     bashIt("two good backups send a success to both addresses", () => {
       const { status, database, photos } = signals({});
 
@@ -4173,6 +4274,34 @@ describe("media archive of the photo volume (E4-0b2)", () => {
       expect(result.stdout).not.toContain(KEY);
     });
 
+    // A stopped script gives the terminal back to the shell, and a key pasted then would go there.
+    bashIt("Ctrl+Z at the prompt does not stop the script", () => {
+      const box = mediaBox();
+      const result = runLib(
+        `${WITH_STUBS} set -m
+        bash "$SCRIPT" >"$KZ_RUN/out" 2>&1 < <(
+          until [ -e "$KZ_RUN/sent" ]; do sleep 0.1; done; echo "$TEST_KEY") & pid=$!
+        until grep -q Wklej "$KZ_RUN/out"; do sleep 0.1; done
+        sleep 0.5
+        kill -TSTP "$pid"
+        sleep 0.5
+        touch "$KZ_RUN/sent"
+        code=0; wait "$pid" || code=$?
+        kill -CONT "$pid" 2>/dev/null || true
+        echo "status=$code"; cat "$KZ_RUN/out"`,
+        {
+          ...box.env,
+          TEST_KEY: KEY,
+          SCRIPT: join(SERVER_DIR, "restore-media.sh").replaceAll("\\", "/"),
+        },
+      );
+
+      // The key was read; there is no archive here, so the script ends with its own error.
+      expect(result.stdout).toContain("status=1\n");
+      expect(result.stdout).toContain("nie ma takiego archiwum");
+      expect(result.stdout).not.toContain(KEY);
+    });
+
     bashIt("a signal while an archive is unpacked removes the volume of the restore", () => {
       const box = chainBox();
       const slow = `case "$*" in *" tar -x "*) touch "$STUB_STATE/unpacking"; sleep 60 ;; esac\n`;
@@ -4245,6 +4374,29 @@ describe("media archive of the photo volume (E4-0b2)", () => {
       expect(runLib(`${RESTORE} "${box.archives[0]}"`, box.env).stdout).toContain(
         "starszych archiwow nie ma",
       );
+    });
+
+    bashIt("names the older archives also when only some of the lost photos came back", () => {
+      const box = chainBox();
+
+      // One photo is lost before the archive of the next night, another one after it.
+      rmSync(join(box.media, "place", "a"), { recursive: true });
+      expect(runLib(`${WITH_STUBS} kz_media_archive daily`, box.env).status).toBe(0);
+      rmSync(join(box.media, "place", "d"), { recursive: true });
+      const some = runLib(RESTORE, box.env);
+
+      expect(some.status, some.stdout).toBe(0);
+      expect(some.stdout).toContain("GOTOWE: przywrocono brakujacych plikow: 1;");
+      expect([box.read("a"), box.read("d")]).toEqual([undefined, "d"]);
+      expect(some.stdout).toContain("ostatnie archiwum sprzed alarmu");
+      expect(some.stdout).toContain(`w nazwie):\n${box.archives.map((n) => `  ${n}\n`).join("")}`);
+
+      // The archive was chosen by its name, so the rest of the list is not needed.
+      const chosen = runLib(`${RESTORE} "${box.archives[2]}"`, box.env);
+
+      expect(chosen.stdout).toContain("GOTOWE: przywrocono brakujacych plikow: 1;");
+      expect(chosen.stdout).not.toContain("starsze archiwa");
+      expect(box.read("a")).toBe("a");
     });
   });
 });
