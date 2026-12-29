@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useHydrated } from "@/app/use-hydrated";
@@ -32,6 +33,7 @@ const MESSAGES: Record<number, string> = {
 // idempotent, so a repeated click never fails.
 export function WantToSeeButton({ placeId, initialWanted, onChange, collectionSlug }: Props) {
   const hydrated = useHydrated();
+  const router = useRouter();
   const [wanted, setWanted] = useState(initialWanted);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +54,9 @@ export function WantToSeeButton({ placeId, initialWanted, onChange, collectionSl
         setWanted(!wanted);
         setRemoved(wanted);
         onChange?.(!wanted);
+        // Zapis idzie zwykłą trasą, więc router o nim nie wie: bez odświeżenia „Wstecz” pokazuje
+        // listę zapamiętaną sprzed zmiany.
+        router.refresh();
       } else {
         setError(MESSAGES[response.status] ?? "Nie udało się zapisać zmiany. Spróbuj ponownie.");
         setExpired(response.status === 401);

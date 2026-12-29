@@ -578,6 +578,20 @@ describe("VisitConfirmation after a visit (package 2)", () => {
     expect(flat(true, "Z przeszłości · 2018")).toBe(true);
   });
 
+  it("keeps the button after a removal, when the page read again says the place is not listed", () => {
+    const flat = (wanted: boolean) => {
+      store.cursor = 0;
+      store.refCursor = 0;
+
+      return flatten(
+        VisitConfirmation({ placeId: "p1", initialWanted: wanted, past: "Z przeszłości · 2018" }),
+      ).some((node) => (node.type as { name?: string })?.name === "WantToSeeButton");
+    };
+
+    expect(flat(true)).toBe(true);
+    expect(flat(false)).toBe(true);
+  });
+
   it("drops an old refusal of the location when a visit from the past appears", () => {
     store.values = [{ kind: "problem", problem: "denied" }, null];
 

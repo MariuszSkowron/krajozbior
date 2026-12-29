@@ -11,6 +11,7 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
+import { waitForEntrance } from "./scroll-support";
 
 // E2-S5, PR8: the "Chcę zobaczyć" list. The button on the place page, the list
 // at /my/want-to-see with the date of saving, and the privacy of the list
@@ -361,6 +362,16 @@ test.describe("the want-to-see list", () => {
     ).toBeLessThanOrEqual(0);
     expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
+    // Text at 200%: the open part still fits the narrowest phone.
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    await waitForEntrance(page);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+      "text 200%",
+    ).toBeLessThanOrEqual(0);
+
     // The state is not remembered.
     await page.reload();
     await expect(details).not.toHaveAttribute("open", "");
@@ -389,6 +400,31 @@ test.describe("the want-to-see list", () => {
     await expect(main.getByRole("heading", { level: 1, name: "Chcę zobaczyć" })).toBeVisible();
     // Not hidden in the collapsed part either: the whole part is gone.
     await expect(details).toHaveCount(0);
+  });
+
+  test("Back after a removal does not bring the place back to the list", async ({ browser }) => {
+    test.setTimeout(90_000);
+    const page = await signedInPage(browser, EXPLORER_A);
+
+    await openBridge(page);
+    await wantButton(page).click();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
+
+    const main = page.getByRole("main");
+    const title = main.getByRole("heading", { level: 1, name: "Chcę zobaczyć" });
+
+    await page.goto("/my/want-to-see");
+    await waitForHydration(page);
+    // A click on the tile, not `goto`: Back then stays in the same document.
+    await main.getByRole("link", { name: /Most Tczewski/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Most Tczewski" })).toBeVisible();
+    await waitForHydration(page);
+    await page.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" }).click();
+    await expect(page.getByText("Usunięto z listy „Chcę zobaczyć”.")).toBeVisible();
+
+    await page.goBack();
+    await expect(title).toBeVisible();
+    await expect(main.locator("a", { hasText: "Most Tczewski" })).toHaveCount(0);
   });
 
   test("under the message 'out of range' the place can be put on the list (R-02)", async ({
