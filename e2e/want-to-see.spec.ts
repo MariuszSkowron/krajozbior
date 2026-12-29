@@ -454,7 +454,9 @@ test.describe("the want-to-see list", () => {
     await waitForHydration(page);
 
     // The last place of the collection: the list is scrolled far down.
-    const link = page.getByRole("main").locator('a[href*="/places/"]').last();
+    const main = page.getByRole("main");
+    const link = main.locator('a[href*="/places/"]').last();
+    const collectionTitle = await main.getByRole("heading", { level: 1 }).innerText();
 
     await link.evaluate((element) => element.scrollIntoView({ block: "center" }));
     await waitForEntrance(page);
@@ -469,7 +471,9 @@ test.describe("the want-to-see list", () => {
 
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`/collections/${DEMO_SLUG}$`));
-    await expect(link).toBeAttached();
+    // The address changes at once, the place stays on the screen until the collection arrives, and it
+    // has a link of the same form. Only the heading tells the two pages apart.
+    await expect(main.getByRole("heading", { level: 1, name: collectionTitle })).toBeVisible();
     await waitForHydration(page);
     await waitForEntrance(page);
     await waitForImages(page);
