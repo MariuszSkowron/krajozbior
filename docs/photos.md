@@ -15,4 +15,5 @@ Dokument roboczy. Rośnie razem z fazami E4; specyfikacja leży w repozytorium d
 
 ## Do uzupełnienia w kolejnych fazach
 
-- Trasa `/media` i nagłówki (E4-2b), pobieranie z Commons (E4-2a, E4-2z), wgrywanie przez kuratorów i odkrywców (E4-1, E4-4), porządkowanie plików `photos:sweep` (tylko w `-Zdjecia`, bez uruchamiania po `-Commit`).
+- Gotowe, jeszcze nieopisane tutaj: trasa `/media` (`src/app/media/`) i pobieranie z Commons (`photos:fetch`; `docs/deployment.md`, sekcja „Pobieranie zdjęć z Commons”).
+- Jeszcze niezbudowane: wgrywanie przez kuratorów i odkrywców, porządkowanie plików bez wiersza w bazie.
