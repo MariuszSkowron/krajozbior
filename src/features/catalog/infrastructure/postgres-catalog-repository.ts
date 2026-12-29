@@ -23,6 +23,7 @@ import type {
   HomeBannerCandidate,
   PublishedCollection,
   PlaceCollection,
+  PlaceOfTheDay,
   PublishedPlace,
   RecentCollection,
   SearchPlaceHit,
@@ -246,6 +247,54 @@ const placeOfDayCandidate = `
                 join public.collections c on c.id = cp.collection_id
                 join public.organizations co on co.id = c.organization_id
                where cp.place_id = p.id and c.status = 'published' and co.status = 'approved')`;
+
+// The card of a recommended place (`p`): the first ready photo the guest sees and the first public
+// collection by title. The place of the day and "Nowe opisy" show the same things.
+const placeCardColumns = `p.id, p.name,
+  pc.slug as "collectionSlug", pc.title as "collectionTitle",
+  ph.id as "photoId", ph.width, ph.height`;
+const placeCardFrom = `public.places p
+  join lateral (
+    select c.slug, c.title
+      from public.collection_places cp
+      join public.collections c on c.id = cp.collection_id
+      join public.organizations co on co.id = c.organization_id
+     where cp.place_id = p.id and c.status = 'published' and co.status = 'approved'
+     order by c.title, c.id
+     limit 1
+  ) pc on true
+  join lateral (
+    select x.id, x.width, x.height
+      from public.place_photos x
+     where x.place_id = p.id and x.file_state = 'ready' and x.storage_key is not null
+     order by x.position
+     limit 1
+  ) ph on true`;
+
+type PlaceCardRow = {
+  id: string;
+  name: string;
+  description: string;
+  collectionSlug: string;
+  collectionTitle: string;
+  photoId: string;
+  width: number;
+  height: number;
+};
+
+const toPlaceCard = (row: PlaceCardRow): PlaceOfTheDay => ({
+  id: row.id,
+  name: row.name,
+  description: row.description,
+  collection: { slug: row.collectionSlug, title: row.collectionTitle },
+  photo: {
+    photoId: row.photoId,
+    width: row.width,
+    height: row.height,
+    // Opis zdjęcia to nazwa miejsca (D-71), nie tytuł pliku z Commons.
+    altText: row.name,
+  },
+});
 
 /** A search row without its score (the score only orders the rows and picks the first section). */
 function withoutScore<T extends { searchScore: number }>(row: T): Omit<T, "searchScore"> {
@@ -1001,39 +1050,9 @@ export const postgresCatalogRepository: CatalogRepository = {
   },
 
   async findPlaceOfDayAt(tx: TransactionContext, offset) {
-    // Zdjęcie: pierwsze gotowe i widoczne dla gościa; kolekcja: pierwsza publiczna wg tytułu.
-    const rows = await tx.em.execute<
-      {
-        id: string;
-        name: string;
-        description: string;
-        collectionSlug: string;
-        collectionTitle: string;
-        photoId: string;
-        width: number;
-        height: number;
-      }[]
-    >(
-      `select p.id, p.name, p.description,
-              pc.slug as "collectionSlug", pc.title as "collectionTitle",
-              ph.id as "photoId", ph.width, ph.height
-         from public.places p
-         join lateral (
-           select c.slug, c.title
-             from public.collection_places cp
-             join public.collections c on c.id = cp.collection_id
-             join public.organizations co on co.id = c.organization_id
-            where cp.place_id = p.id and c.status = 'published' and co.status = 'approved'
-            order by c.title, c.id
-            limit 1
-         ) pc on true
-         join lateral (
-           select x.id, x.width, x.height
-             from public.place_photos x
-            where x.place_id = p.id and x.file_state = 'ready' and x.storage_key is not null
-            order by x.position
-            limit 1
-         ) ph on true
+    const rows = await tx.em.execute<PlaceCardRow[]>(
+      `select ${placeCardColumns}, p.description
+         from ${placeCardFrom}
         where ${placeOfDayCandidate}
         order by p.id
         offset ? limit 1`,
@@ -1041,21 +1060,32 @@ export const postgresCatalogRepository: CatalogRepository = {
     );
     const row = rows[0];
 
-    return row === undefined
-      ? null
-      : {
-          id: row.id,
-          name: row.name,
-          description: row.description,
-          collection: { slug: row.collectionSlug, title: row.collectionTitle },
-          photo: {
-            photoId: row.photoId,
-            width: row.width,
-            height: row.height,
-            // Opis zdjęcia to nazwa miejsca (D-71), nie tytuł pliku z Commons.
-            altText: row.name,
-          },
-        };
+    return row === undefined ? null : toPlaceCard(row);
+  },
+
+  async listNewDescriptionCandidates(tx: TransactionContext, since) {
+    // Cała pula bez treści: tylko to, z czego wybiera się trójkę dnia.
+    return tx.em.execute<{ id: string; addedOn: string }[]>(
+      `select p.id,
+              to_char(public.app_warsaw_date(p.description_added_at), 'YYYY-MM-DD') as "addedOn"
+         from public.places p
+        where ${placeOfDayCandidate}
+          and public.app_warsaw_date(p.description_added_at) >= ?::date`,
+      [since],
+    );
+  },
+
+  async findNewDescriptionCards(tx: TransactionContext, ids) {
+    // Ten sam warunek co przy puli; z opisu wystarcza początek na pierwsze zdanie.
+    const rows = await tx.em.execute<PlaceCardRow[]>(
+      `select ${placeCardColumns}, left(p.description, 400) as description
+         from ${placeCardFrom}
+        where ${placeOfDayCandidate}
+          and p.id = any(array[?]::uuid[])`,
+      [ids],
+    );
+
+    return rows.map(toPlaceCard);
   },
 
   async findCollectionBanner(tx: TransactionContext, slug) {

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   getBanner: vi.fn(),
   getHomeBanner: vi.fn(),
   getHomePublicReads: vi.fn(),
+  getNewDescriptions: vi.fn(),
   listLatestNews: vi.fn(),
   connection: vi.fn(),
   getProfile: vi.fn(),
@@ -46,6 +47,7 @@ vi.mock("@/features/catalog/application/public-catalog", () => ({
   getCollectionBanner: mocks.getBanner,
   getHomeBanner: mocks.getHomeBanner,
   getHomePublicReads: mocks.getHomePublicReads,
+  getNewDescriptions: mocks.getNewDescriptions,
   getPublishedCollection: mocks.getCollection,
 }));
 vi.mock("@/features/visits/infrastructure/visit-deps", () => ({ getVisitDeps: () => ({}) }));
@@ -198,6 +200,7 @@ beforeEach(() => {
   mocks.connection.mockReset().mockResolvedValue(undefined);
   mocks.getHomePublicReads.mockReset().mockResolvedValue({ placeOfDay: null, newCollections: [] });
   mocks.listLatestNews.mockReset().mockResolvedValue([]);
+  mocks.getNewDescriptions.mockReset().mockResolvedValue([]);
   mocks.getHomeAlbum.mockReset().mockResolvedValue({ status: "ok", value: album });
   mocks.listSaved.mockReset().mockResolvedValue({ status: "ok", value: [] });
   mocks.getProfile.mockReset().mockResolvedValue({ status: "ok", value: { firstName: "Anna" } });
@@ -1113,6 +1116,67 @@ describe("home page of a signed-in explorer", () => {
 
     expect(html.indexOf('id="do-odkrycia"')).toBeGreaterThan(-1);
     expect(html.indexOf('id="do-odkrycia"')).toBeLessThan(html.indexOf("Miejsce X"));
+  });
+
+  const described = (placeId: string, name: string) => ({
+    id: placeId,
+    name,
+    description: `Opis miejsca ${name}. Drugie zdanie.`,
+    collection: { slug: "dwory", title: "Dwory" },
+    photo: { photoId: `ph-${placeId}`, width: 1600, height: 1000, altText: name },
+  });
+
+  it("shows the new descriptions right after the place of the day, to a guest too", async () => {
+    mocks.getHomePublicReads.mockResolvedValue({
+      placeOfDay: described("pd", "Miejsce X"),
+      newCollections: [
+        { ...discover[0]!, firstPublishedAt: new Date("2026-11-20T10:00:00Z"), title: "Świeże" },
+      ],
+    });
+    mocks.getNewDescriptions.mockResolvedValue([described("n1", "Dwór w Bzowie")]);
+
+    for (const actor of [null, { id, role: "user" }]) {
+      mocks.getActor.mockResolvedValue(actor);
+
+      const html = await render();
+      const section = html.slice(
+        html.indexOf('aria-labelledby="nowe-opisy-title"'),
+        html.indexOf('aria-labelledby="nowe-title"'),
+      );
+
+      expect(html.indexOf("Miejsce X")).toBeLessThan(html.indexOf("Co kryją te miejsca"));
+      expect(section).toContain("Co kryją te miejsca");
+      expect(section).toContain('href="/places/n1"');
+      expect(section).toContain("Dwór w Bzowie");
+      expect(section).toContain("Opis miejsca Dwór w Bzowie.");
+      expect(section).not.toContain("Drugie zdanie.");
+      expect(section).toContain('href="/collections/dwory"');
+      expect(section).toContain("/media/p/ph-n1/w400");
+    }
+
+    // The place of the day is left out of the new ones.
+    expect(mocks.getNewDescriptions).toHaveBeenCalledWith(expect.anything(), "pd");
+  });
+
+  it("has no section of new descriptions without any", async () => {
+    expect(await render()).not.toContain("Co kryją te miejsca");
+    expect(mocks.getNewDescriptions).toHaveBeenCalledWith(expect.anything(), null);
+  });
+
+  it("leaves out only the new descriptions when their read fails", async () => {
+    mocks.getHomePublicReads.mockResolvedValue({
+      placeOfDay: described("pd", "Miejsce X"),
+      newCollections: [{ ...discover[0]!, firstPublishedAt: new Date("2026-11-20T10:00:00Z") }],
+    });
+    mocks.getNewDescriptions.mockRejectedValue(new Error("db down: secret-new"));
+
+    const html = await render();
+
+    expect(html).not.toContain("Co kryją te miejsca");
+    expect(html).toContain("Miejsce dnia");
+    expect(html).toContain("Nowe kolekcje");
+    expect(console.error).toHaveBeenCalledWith("Home new descriptions read failed:", "Error");
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("secret");
   });
 
   it("leaves out only the public reasons to return when their read fails", async () => {

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import axe from "axe-core";
 import { Client } from "pg";
 
@@ -8,8 +8,8 @@ import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
 import { waitForEntrance } from "./scroll-support";
 
-// D-58 pkt 4 (paczka 6): powody do powrotu na Starcie. Gość widzi „Miejsce dnia”, „Nowe kolekcje”
-// i „Aktualności i wydarzenia” (z demo aktualności seedu); odkrywca z zapisaną kolekcją w toku
+// D-58 pkt 4 (paczka 6): powody do powrotu na Starcie. Gość widzi „Miejsce dnia”, „Co kryją te
+// miejsca” (nowe opisy, docs#129), „Nowe kolekcje” i „Aktualności i wydarzenia” (z demo aktualności seedu); odkrywca z zapisaną kolekcją w toku
 // widzi też „Do odkrycia w Twoich kolekcjach”, a z wizytą w niezapisanej kolekcji zachętę do
 // zapisu. Stany puste, oba motywy, telefon i komputer, axe. Wymaga zmigrowanej bazy z seedem;
 // bez niej spec jest pomijany. Zdjęcie miejsca ma wiersz w bazie bez pliku (adres zdjęcia nie jest
@@ -58,17 +58,27 @@ async function seed(client: Client): Promise<Seeded> {
     placeIds.push(placeId);
   }
 
-  await client.query(
-    `insert into public.place_photos
-       (organization_id, place_id, position, file_state, storage_key, width, height, alt_text,
-        source_kind, title, author_text, source_url, license_code, license_url, license_label,
-        rights_statement, commons_file)
-     values ($1, $2, 1, 'ready', $3, 1600, 1067, 'Zamek testowy', 'commons_import', 'Zamek testowy',
-             'Fikcyjny Autor', 'https://commons.wikimedia.org/wiki/File:Zamek_powody.jpg',
-             'cc-by-sa-3.0', 'https://creativecommons.org/licenses/by-sa/3.0/pl/',
-             'CC BY-SA 3.0 PL', 'commons-import/1', $4)`,
-    [organizationId, placeIds[0], randomUUID(), `Zamek-powody-${suffix}.jpg`],
-  );
+  // Two places with a photo and sources of the description: one of them may be the place of the
+  // day, which "Co kryją te miejsca" leaves out, so the section still has the other one.
+  for (const [index, placeId] of placeIds.slice(0, 2).entries()) {
+    await client.query(
+      `insert into public.place_photos
+         (organization_id, place_id, position, file_state, storage_key, width, height, alt_text,
+          source_kind, title, author_text, source_url, license_code, license_url, license_label,
+          rights_statement, commons_file)
+       values ($1, $2, 1, 'ready', $3, 1600, 1067, 'Zamek testowy', 'commons_import',
+               'Zamek testowy', 'Fikcyjny Autor',
+               'https://commons.wikimedia.org/wiki/File:Zamek_powody.jpg',
+               'cc-by-sa-3.0', 'https://creativecommons.org/licenses/by-sa/3.0/pl/',
+               'CC BY-SA 3.0 PL', 'commons-import/1', $4)`,
+      [organizationId, placeId, randomUUID(), `Zamek-powody-${index}-${suffix}.jpg`],
+    );
+    await client.query(
+      `update public.places set description_references = '[{"text":"Strona gminy"}]'::jsonb
+        where id = $1`,
+      [placeId],
+    );
+  }
   await client.query(
     `update public.collections set status = 'published', first_published_at = now() where id = $1`,
     [collectionId],
@@ -225,8 +235,8 @@ test.describe("home page: reasons to return", () => {
     }
   });
 
-  for (const size of SIZES) {
-    test(`a guest sees the place of the day, the new collections and the news at ${size.name}`, async ({
+  for (const size of [...SIZES, { name: "320", width: 320, height: 640 }]) {
+    test(`a guest sees the place of the day, the new descriptions, the new collections and the news at ${size.name}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: size.width, height: size.height });
@@ -241,6 +251,33 @@ test.describe("home page: reasons to return", () => {
         /^\/places\/[0-9a-f-]{36}$/,
       );
       await expect(day.getByText(/^z kolekcji /)).toBeVisible();
+
+      const described = region(page, "Co kryją te miejsca");
+
+      // The heading takes one line at normal text, also at 320 px.
+      expect(
+        await described.getByRole("heading", { level: 2 }).evaluate((heading) => {
+          const text = document.createRange();
+
+          text.selectNodeContents(heading);
+
+          return text.getClientRects().length;
+        }),
+      ).toBe(1);
+
+      await expect(
+        described.getByRole("link", { name: /^Miejsce powodów [12] / }).first(),
+      ).toHaveAttribute("href", /^\/places\/[0-9a-f-]{36}$/);
+      await expect(described.getByText("Opis miejsca testowego.").first()).toBeVisible();
+      await expect(described.getByText(/^z kolekcji /).first()).toBeVisible();
+      expect(await described.getByRole("listitem").count()).toBeLessThanOrEqual(3);
+      // Right after "Miejsce dnia", and without the place shown there.
+      expect((await described.boundingBox())!.y).toBeGreaterThan((await day.boundingBox())!.y);
+      await expect(
+        described.locator(
+          `a[href="${await day.getByRole("link", { name: "Zobacz miejsce" }).getAttribute("href")}"]`,
+        ),
+      ).toHaveCount(0);
 
       const fresh = region(page, "Nowe kolekcje");
 
@@ -273,6 +310,150 @@ test.describe("home page: reasons to return", () => {
       await inBothThemes(page, () => expectNoAccessibilityViolations(page));
     });
   }
+
+  // The lists of places and of news share the row with a photo. A news post about the place with a
+  // photo and a long church name make both rows as tight as they get; the data is put back after.
+  async function withLongNamesAndNews(check: (name: RegExp, slug: string) => Promise<void>) {
+    const client = adminClient();
+    const suffix = randomUUID().slice(0, 8);
+    const longName = `Kościół pw. Wniebowzięcia Najświętszej Maryi Panny i św. Stanisława Kostki ${suffix}`;
+    const slug = `powody-wpis-${suffix}`;
+    const photographed = seeded!.placeIds.slice(0, 2);
+
+    await client.connect();
+    try {
+      const names = await client.query<{ id: string; name: string }>(
+        `select id, name from public.places where id = any($1::uuid[])`,
+        [photographed],
+      );
+
+      try {
+        await client.query(`update public.places set name = $2 where id = any($1::uuid[])`, [
+          photographed,
+          longName,
+        ]);
+        await client.query(
+          `insert into public.news_posts
+             (organization_id, slug, kind, title, lead, body, place_id, collection_id, status)
+           select organization_id, $1, 'guide', $2, 'Krótki tekst wpisu.', 'Treść wpisu.', $3, id,
+                  'published'
+             from public.collections where id = $4`,
+          [slug, longName, photographed[0], seeded!.collectionId],
+        );
+        await check(new RegExp(suffix), slug);
+      } finally {
+        await client.query(`delete from public.news_posts where slug = $1`, [slug]);
+        for (const place of names.rows) {
+          await client.query(`update public.places set name = $2 where id = $1`, [
+            place.id,
+            place.name,
+          ]);
+        }
+      }
+    } finally {
+      await client.end();
+    }
+  }
+
+  const rowWithPhoto = (page: Page, section: string, name: RegExp) => {
+    const item = region(page, section)
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link", { name }) })
+      .first();
+    const link = item.getByRole("link", { name });
+
+    return { item, link, photo: item.locator("img").last(), text: link.locator("xpath=..") };
+  };
+
+  for (const width of [320, 390]) {
+    test(`the rows with a photo fit the screen with text at 200% at ${width}`, async ({ page }) => {
+      await withLongNamesAndNews(async (name) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto("/");
+        await waitForHydration(page);
+        await page.addStyleTag({ content: "html { font-size: 200%; }" });
+        await waitForEntrance(page);
+
+        expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+
+        for (const section of ["Co kryją te miejsca", "Aktualności i wydarzenia"]) {
+          const row = rowWithPhoto(page, section, name);
+          const item = (await row.item.boundingBox())!;
+          const photo = (await row.photo.boundingBox())!;
+          const text = (await row.text.boundingBox())!;
+
+          // The photo is above the text, and the text has most of the width of the card.
+          expect(text.y, section).toBeGreaterThanOrEqual(photo.y + photo.height);
+          expect(text.width / item.width, section).toBeGreaterThan(0.7);
+        }
+      });
+    });
+  }
+
+  test("a tap on the photo or the sentence of a row opens the place or the news", async ({
+    page,
+  }) => {
+    await withLongNamesAndNews(async (name, slug) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+
+      const open = async (section: string) => {
+        await page.goto("/");
+        await waitForHydration(page);
+        await waitForEntrance(page);
+
+        const row = rowWithPhoto(page, section, name);
+
+        await row.item.evaluate((element) => element.scrollIntoView({ block: "center" }));
+
+        return row;
+      };
+      const tap = async (target: Locator) => {
+        const box = (await target.boundingBox())!;
+
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      };
+
+      const place = await open("Co kryją te miejsca");
+      const href = (await place.link.getAttribute("href"))!;
+
+      // At normal text the photo stays beside the text.
+      const photo = (await place.photo.boundingBox())!;
+
+      expect((await place.text.boundingBox())!.x).toBeGreaterThanOrEqual(photo.x + photo.width);
+      // The name of the link is the name of the place alone.
+      await expect(place.link).toHaveAccessibleName((await place.link.textContent())!.trim());
+      // The link is hit in the corners of the card, so the target is the whole card (44 px or more).
+      expect((await place.item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(
+        await place.link.evaluate((link) => {
+          const card = link.closest("li")!.getBoundingClientRect();
+
+          return [
+            [card.left + 8, card.top + 8],
+            [card.right - 8, card.bottom - 8],
+          ].every(([x, y]) => document.elementFromPoint(x!, y!) === link);
+        }),
+      ).toBe(true);
+      // Keyboard focus is drawn around the whole card.
+      await place.link.focus();
+      await expect(place.item).toHaveCSS("outline-style", "solid");
+
+      await tap(place.photo);
+      await expect(page).toHaveURL(new RegExp(`${href}$`));
+
+      await tap((await open("Co kryją te miejsca")).item.getByText("Opis miejsca testowego."));
+      await expect(page).toHaveURL(new RegExp(`${href}$`));
+
+      // The link to the collection stays above the card.
+      await tap(
+        (await open("Co kryją te miejsca")).item.getByRole("link", { name: seeded!.title }),
+      );
+      await expect(page).toHaveURL(new RegExp(`/collections/${seeded!.slug}$`));
+
+      await tap((await open("Aktualności i wydarzenia")).photo);
+      await expect(page).toHaveURL(new RegExp(`/news/${slug}$`));
+    });
+  });
 
   test("the place of the day is the same on every request of the day", async ({ page }) => {
     await page.goto("/");

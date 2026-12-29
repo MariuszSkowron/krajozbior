@@ -4,6 +4,7 @@ import { HOME_BANNER_POOL, type HomeBannerPoolEntry } from "../domain/home-banne
 import { bannerRandom, pickHomeBanner } from "../domain/home-banner";
 import { MAX_COLLECTIONS_PER_LIST } from "../domain/limits";
 import type { NearbyCandidate } from "../domain/nearby";
+import { newDescriptionsSince, pickNewDescriptions } from "../domain/new-descriptions";
 import {
   NEW_COLLECTIONS_LIMIT,
   newCollectionsSince,
@@ -205,6 +206,38 @@ export async function getHomePublicReads(
     }
 
     return { placeOfDay, newCollections };
+  });
+}
+
+/**
+ * New descriptions (section "Co kryją te miejsca"): at most three places that got their first description with sources in the last 30
+ * days and could be "Miejsce dnia", without `excludeId` (today's place of the day). A guest
+ * transaction of its own, so a failed read takes away this section only; the caller catches it.
+ * The pool is read without texts, then the cards of the chosen places only. The same for everyone
+ * through the Polish day; the clock is a parameter for tests.
+ */
+export async function getNewDescriptions(
+  deps: CatalogDeps,
+  excludeId: string | null,
+  now: Date = new Date(),
+): Promise<readonly PlaceOfTheDay[]> {
+  const day = warsawToday(now);
+
+  return deps.withGuestContext(async (tx) => {
+    const candidates = await deps.repository.listNewDescriptionCandidates(
+      tx,
+      newDescriptionsSince(day),
+    );
+    const ids = pickNewDescriptions(candidates, day, excludeId).map(({ id }) => id);
+
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const cards = await deps.repository.findNewDescriptionCards(tx, ids);
+
+    // In the order of the pick. A place that stopped qualifying between the two reads is left out.
+    return ids.flatMap((id) => cards.filter((card) => card.id === id));
   });
 }
 

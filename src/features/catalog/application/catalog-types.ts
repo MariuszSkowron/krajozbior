@@ -506,6 +506,23 @@ export interface CatalogRepository {
   /** The candidate number `offset` (0-based) in the stable order of `id`, or `null`. */
   findPlaceOfDayAt(tx: TransactionContext, offset: number): Promise<PlaceOfTheDay | null>;
   /**
+   * The pool of the new descriptions (section "Co kryją te miejsca"): everything that can be "Miejsce dnia" and got its first description
+   * with sources on the Polish day `since` (YYYY-MM-DD) or later, in no particular order.
+   * `addedOn` is that Polish day. Guest context.
+   */
+  listNewDescriptionCandidates(
+    tx: TransactionContext,
+    since: string,
+  ): Promise<readonly Readonly<{ id: string; addedOn: string }>[]>;
+  /**
+   * The cards of the places of `ids` that can still be "Miejsce dnia", in no particular order.
+   * `description` is only its beginning (enough for the first sentence). Guest context.
+   */
+  findNewDescriptionCards(
+    tx: TransactionContext,
+    ids: readonly string[],
+  ): Promise<readonly PlaceOfTheDay[]>;
+  /**
    * "W okolicy" (E12-3): published collections of approved organizations that have at least one
    * public place, with the mean of the coordinates of those places, newest first, at most `limit`.
    */
