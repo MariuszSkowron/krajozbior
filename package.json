@@ -1,6 +1,6 @@
 {
   "name": "krajozbior",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "private": true,
   "license": "UNLICENSED",
   "engines": {
@@ -39,10 +39,10 @@
     "rename-project": "tsx ./scripts/rename-project.ts"
   },
   "dependencies": {
-    "@mikro-orm/core": "^7.2.15",
-    "@mikro-orm/migrations": "^7.2.15",
-    "@mikro-orm/postgresql": "^7.2.15",
-    "better-auth": "1.7.30",
+    "@mikro-orm/core": "^7.2.16",
+    "@mikro-orm/migrations": "^7.2.16",
+    "@mikro-orm/postgresql": "^7.2.16",
+    "better-auth": "1.7.32",
     "hyphen": "1.14.1",
     "kysely": "^0.29.10",
     "leaflet": "1.9.4",
@@ -55,10 +55,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@mikro-orm/cli": "^7.2.15",
+    "@mikro-orm/cli": "^7.2.16",
     "@playwright/test": "^1.66.1",
-    "@storybook/addon-a11y": "^11.0.7",
-    "@storybook/react-vite": "^11.0.7",
+    "@storybook/addon-a11y": "^11.1.0",
+    "@storybook/react-vite": "^11.1.0",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^22",
     "@types/pg": "^8.23.1",
@@ -73,7 +73,7 @@
     "storybook": "^11.0.2",
     "tsx": "^4.23.16",
     "typescript": "^5",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "overrides": {

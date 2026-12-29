@@ -4,9 +4,23 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: `package.json` ma wersję 1.4.4, czyli wydanie wdrożone 27 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
+Stan formalny: `package.json` ma wersję 1.4.5, czyli wydanie wdrożone 29 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
 
 ## [Nieopublikowane]
+
+## [1.4.5] — 2026-12-29
+
+Wydanie wdrożone na serwer 29 grudnia 2026 roku. Ekrany serwisu się nie zmieniły. Właściciel może szybko wymienić klucz do wysyłki e-maili i hasła bazy, gdyby wpadły w cudze ręce.
+
+### Dodano
+
+- Właściciel może jednym poleceniem wymienić klucz, którym serwis wysyła kody logowania. Nowy klucz jest najpierw sprawdzany, a gdy serwis z nim nie wstanie, wraca poprzedni (#257).
+- Właściciel może jednym poleceniem wymienić hasła bazy. Stare przestają działać, a każdy loguje się od nowa (#259).
+
+### Naprawiono
+
+- Przerwane otwieranie zamkniętego serwisu przywraca hasło, zamiast zostawić stronę otwartą (#257).
+- Wylogowanie wszystkich zrywa także niedokończone logowania (#259).
 
 ## [1.4.4] — 2026-12-27
 
