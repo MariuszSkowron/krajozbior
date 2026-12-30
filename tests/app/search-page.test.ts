@@ -4,8 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   search: vi.fn(),
   listAll: vi.fn(),
+  suggest: vi.fn(),
 }));
 
+vi.mock("@/features/catalog/application/search-suggestion", () => ({
+  suggestSearchPhrase: mocks.suggest,
+}));
 vi.mock("@/features/catalog/application/public-search", () => ({
   searchPublicCatalog: mocks.search,
   listAllPublishedCollections: mocks.listAll,
@@ -213,6 +217,50 @@ describe("the page of all collections", () => {
     expect(await render({ q: "Malbrok" })).toContain(
       'data-message="Nic nie znaleziono dla „Malbrok”."',
     );
+  });
+
+  it("offers the suggestion as a link and says it, keeping the voivodeship", async () => {
+    mocks.suggest.mockResolvedValue("Świdnica");
+    mocks.search.mockResolvedValue({
+      status: "ok",
+      phrase: "swidnca",
+      region: "dolnoslaskie",
+      collections: [],
+      places: [],
+      moreCollections: false,
+      morePlaces: false,
+    });
+
+    const html = await render({ q: "swidnca", region: "dolnoslaskie" });
+
+    expect(mocks.suggest).toHaveBeenCalledWith(
+      "swidnca",
+      "dolnoslaskie",
+      expect.anything(),
+      expect.any(Function),
+    );
+    expect(html).toContain('href="/search?q=%C5%9Awidnica&amp;region=dolnoslaskie"');
+    expect(html).toContain("Może chodziło o: Świdnica</a>");
+    expect(html).toContain(
+      'data-message="Nic nie znaleziono dla „swidnca” w województwie dolnośląskim. Może chodziło o: Świdnica."',
+    );
+    expect(html.indexOf("Może chodziło o")).toBeLessThan(html.indexOf("Szukaj w całej Polsce"));
+  });
+
+  it("does not ask for a suggestion when there are results", async () => {
+    mocks.search.mockResolvedValue({
+      status: "ok",
+      phrase: "zamek",
+      region: null,
+      collections: [card("Zamki", "theme")],
+      places: [],
+      moreCollections: false,
+      morePlaces: false,
+    });
+
+    await render({ q: "zamek" });
+
+    expect(mocks.suggest).not.toHaveBeenCalled();
   });
 
   it("says that a region has no collections", async () => {

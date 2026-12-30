@@ -437,6 +437,38 @@ test.describe("search", () => {
     await expect(field).toHaveValue("");
   });
 
+  // The castle of the demo data has „Malbork” in its address.
+  test("suggests a name for a phrase with a typo, and the link searches for it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+
+    const main = page.getByRole("main");
+    const field = main.getByRole("searchbox", { name: "Szukaj miejsc i kolekcji" });
+    const link = main.getByRole("link", { name: "Może chodziło o: Malbork" });
+
+    // The first read of the list may take longer than the page waits; the next try has it.
+    await expect(async () => {
+      await page.goto("/search");
+      await waitForHydration(page);
+      await field.fill("Malbrok");
+      await field.press("Enter");
+      await expect(link).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 20_000 });
+
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: "Nic nie znaleziono dla „Malbrok”. Może chodziło o: Malbork." }),
+    ).toHaveCount(1);
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    await link.click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("dla „Malbork”");
+    await expect(main.getByRole("link", { name: /Zamek w Malborku/ })).toBeVisible();
+    await expect(field).toHaveValue("Malbork");
+  });
+
   test("fits a phone and has no accessibility violations in both themes", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
 
@@ -444,6 +476,8 @@ test.describe("search", () => {
       "/search?q=lodz",
       "/search?q=qqqzzzqqq",
       "/search?q=qqqzzzqqq&region=warminsko_mazurskie",
+      // With the suggestion (the list is in the memory of the server after the test above).
+      "/search?q=Malbrok&region=pomorskie",
       "/search",
       "/search?q=a",
     ]) {
