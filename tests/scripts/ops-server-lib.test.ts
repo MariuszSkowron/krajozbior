@@ -3857,6 +3857,77 @@ describe("media archive of the photo volume (E4-0b2)", () => {
         expect([good(unknown), reference(unknown)]).toEqual([full(0), "10"]);
       });
 
+      for (const kind of ["daily", "weekly"] as const) {
+        bashIt(`photos added since the last copy and lost during this one (${kind})`, () => {
+          const box = mediaBox();
+
+          expect(nights(box, "weekly", [0], 10).status).toEqual([0]);
+          const loss = nights(box, kind, [1], 20, { COUNT_SEQ: "100 20" });
+
+          expect(loss.status).toEqual([1]);
+          expect(loss.stdout).toContain("ubylo co najmniej 50% plikow");
+          expect(nights(box, kind, [2], 20).status).toEqual([1]);
+          expect([good(box), reference(box)]).toEqual([full(0), "100"]);
+
+          // The photos are back.
+          expect(nights(box, "daily", [3], 100).status).toEqual([0]);
+          expect(nights(box, "weekly", [7], 100).status).toEqual([0]);
+          expect([good(box), reference(box)]).toEqual([full(7), "100"]);
+        });
+      }
+
+      bashIt("photos lost during the first copy: an alarm until the owner confirms", () => {
+        const box = mediaBox();
+
+        expect(nights(box, "daily", [0], 20, { COUNT_SEQ: "100 20" }).status).toEqual([1]);
+        expect(nights(box, "daily", [1], 20).status).toEqual([1]);
+        expect(reference(box)).toBe("100");
+
+        const shown = confirm(box, 20, { KZ_IMPORT_PHASE: "preview", KZ_LOSS_FILES: "" });
+
+        expect(shown.stdout).toContain("kopii: 100, teraz: 20, brakuje: 80\n");
+        expect(confirm(box, 20).stdout).toContain("GOTOWE: ubytek zdjec potwierdzony");
+        expect(nights(box, "daily", [2], 20).status).toEqual([0]);
+        expect([good(box), reference(box)]).toEqual([full(2), "20"]);
+      });
+
+      for (const [title, counts] of [
+        ["no file is left", "100 0"],
+        ["the second number is missing", "100"],
+      ] as const) {
+        bashIt(`${title} after the archive: the next night still knows the larger number`, () => {
+          const box = mediaBox();
+
+          expect(nights(box, "weekly", [0], 10).status).toEqual([0]);
+          expect(nights(box, "daily", [1], 20, { COUNT_SEQ: counts }).status).toEqual([1]);
+          expect(nights(box, "daily", [2], 20).status).toEqual([1]);
+          expect([good(box), reference(box)]).toEqual([full(0), "100"]);
+        });
+      }
+
+      bashIt("the larger number cannot be saved: the alarm comes back all the same", () => {
+        const box = mediaBox();
+        const mv = 'case "$*" in *media-file-count) exit 1 ;; esac\nexec /usr/bin/mv "$@"\n';
+
+        expect(nights(box, "weekly", [0], 10).status).toEqual([0]);
+        expect(nights(box, "daily", [1], 20, { COUNT_SEQ: "100 20" }, { mv }).status).toEqual([1]);
+        const next = nights(box, "daily", [2], 20);
+
+        expect(next.status).toEqual([1]);
+        expect(next.stdout).toContain("nie wiadomo, ile plikow miala ostatnia dobra kopia");
+        expect(good(box)).toBe(full(0));
+      });
+
+      bashIt("photos added before the copy and during it are no alarm", () => {
+        const box = mediaBox();
+
+        expect(nights(box, "weekly", [0], 10).status).toEqual([0]);
+        expect(nights(box, "daily", [1], 103, { COUNT_SEQ: "100 103" }).status).toEqual([0]);
+        expect(reference(box)).toBe("100");
+        expect(nights(box, "daily", [2], 103).status).toEqual([0]);
+        expect([good(box), reference(box)]).toEqual([full(0), "103"]);
+      });
+
       bashIt("a new server has no false alarm, also when it starts without photos", () => {
         const box = mediaBox();
 

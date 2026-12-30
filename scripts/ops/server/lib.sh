@@ -690,7 +690,8 @@ kz_media_state_set() {
 # Number of files that the next copy is compared with: the largest one since the last good full
 # archive, that one included. Only a copy without a warning moves it (kz_media_archive), or the owner
 # (kz_mode_potwierdz_ubytek), so a loss raises the alarm every night, and small losses between two
-# full archives add up. Empty when the file is missing or damaged.
+# full archives add up. One exception: after a loss during the archive it goes up to the number counted
+# just before that archive. Empty when the file is missing or damaged.
 kz_media_reference() {
   local count
   count="$(kz_state_get media-file-count)"
@@ -827,7 +828,7 @@ kz_media_space_ok() {
 # old ones were not deleted or files are missing.
 KZ_MEDIA_PROBLEM=""
 kz_media_archive() {
-  local kind="${1:-daily}" mode=incr file head first size files after before attempt code old_left=0
+  local kind="${1:-daily}" mode=incr file head first size files after before most attempt code old_left=0
   local locked=0 marked=1 loss
   KZ_MEDIA_PROBLEM="nieudana"
   # Longer than the confirmation of a loss can take. Without any lock the backup goes on.
@@ -934,6 +935,10 @@ kz_media_archive() {
   # the archive is not a good one. Before the final name, so an interruption here is followed by a full
   # archive too.
   after="$(kz_media_sh count | tr -dc '0-9')"
+  # Compared with the larger of two numbers, the last good one and the one from before the archive:
+  # photos added since the last copy and lost during this one are a loss too.
+  most="$before"
+  if [ -n "$before" ] && [ -n "$files" ] && [ "$files" -gt "$before" ]; then most="$files"; fi
   if [ -z "$after" ] || { [ -n "$files" ] && [ "$after" -lt "$files" ]; }; then files="$after"; fi
   if ! mv "$file.part" "$file"; then
     rm -f "$file.part"
@@ -945,10 +950,15 @@ kz_media_archive() {
   kz_step "archiwum zdjec zapisane: $(basename "$file") ($(du -h "$file" | cut -f1))"
   # Fewer photos than expected do not stop the archive, they only raise the alarm, and the last good
   # chain stays: this archive does not count as the next good one, and the number to compare with does
-  # not move, so the alarm comes back every night. No numbers of photos in the message.
+  # not go down, so the alarm comes back every night. No numbers of photos in the message.
   # The marker goes before the rotation, which may delete the previous good chain only when this one
   # has it. When the marker or the number cannot be saved, the next archive is a full one and tries
   # again.
+  # After a loss (or no second number) the larger number stays for the next nights. When it cannot be
+  # saved, no number is better than the old one, which would end the alarm.
+  if [ "${most:-0}" -gt "${before:-0}" ] && { [ -z "$files" ] || kz_media_loss "$most" "$files" >/dev/null; }; then
+    kz_media_state_set media-file-count "$most" || rm -f "$KZ_STATE/media-file-count" || true
+  fi
   KZ_MEDIA_PROBLEM=""
   if [ -z "$files" ]; then
     KZ_MEDIA_PROBLEM="zapisana, ale nie udalo sie policzyc plikow"
@@ -956,7 +966,7 @@ kz_media_archive() {
     KZ_MEDIA_PROBLEM="zapisana, ale nie ma w niej zadnego pliku"
   elif [ -z "$before" ]; then
     KZ_MEDIA_PROBLEM="zapisana, ale nie wiadomo, ile plikow miala ostatnia dobra kopia"
-  elif loss="$(kz_media_loss "$before" "$files")"; then
+  elif loss="$(kz_media_loss "$most" "$files")"; then
     KZ_MEDIA_PROBLEM="zapisana, ale od ostatniej dobrej kopii ubylo co najmniej $loss% plikow"
   elif [ "$mode" = "full" ] && ! kz_media_set_good_chain "$head"; then
     marked=0
