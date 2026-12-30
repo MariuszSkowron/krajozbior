@@ -2018,9 +2018,10 @@ describe("mode potwierdz-ubytek: photos deleted on purpose", () => {
   });
 
   it("shows the numbers, then asks, and confirms only the number shown", () => {
-    expect(deploy).toMatch(/if \([^{]*\$Mode -eq 'potwierdz-ubytek'\) \{\n {2}\$flow = Invoke-/);
+    // The .ps1 files have CRLF line endings (.gitattributes).
+    expect(deploy).toMatch(/if \([^{]*\$Mode -eq 'potwierdz-ubytek'\) \{\r?\n {2}\$flow = Invoke-/);
     expect(deploy).toContain("$preview = Get-LossPreview $safe");
-    const start = deploy.indexOf("    if ($Mode -eq 'potwierdz-ubytek') {\n      if (-not");
+    const start = deploy.search(/ {4}if \(\$Mode -eq 'potwierdz-ubytek'\) \{\r?\n {6}if \(-not/);
     const ask = deploy.slice(start, deploy.indexOf("} elseif ($Mode -eq 'cofnij-karty') {", start));
     const steps = [
       // No numbers from the server: no question and no second connection.
