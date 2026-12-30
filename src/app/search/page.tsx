@@ -276,8 +276,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             ? `Nic nie znaleziono dla „${outcome.phrase}”`
             : `${found} dla „${outcome.phrase}”`}
         </h1>
+        {/* Województwo w komunikacie o braku wyników: po „Szukaj w całej Polsce” treść regionu
+            `status` się zmienia, więc czytnik ekranu ją ogłasza. */}
         <ResultAnnouncer
-          message={empty ? `Nic nie znaleziono dla „${outcome.phrase}”.` : `${found}.`}
+          message={
+            empty
+              ? `Nic nie znaleziono dla „${outcome.phrase}”${region === null ? "" : ` w województwie ${REGION_LOCATIVE[region]}`}.`
+              : `${found}.`
+          }
         />
         <SearchForm id="search" phrase={outcome.phrase} region={region} withRegion />
         {outcome.moreCollections || outcome.morePlaces ? (

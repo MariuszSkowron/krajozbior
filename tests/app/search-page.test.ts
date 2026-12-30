@@ -194,6 +194,27 @@ describe("the page of all collections", () => {
     expect(html.match(/_row_/g)).toHaveLength(1);
   });
 
+  it("announces the voivodeship when nothing was found in it", async () => {
+    const nothing = {
+      status: "ok",
+      phrase: "Malbrok",
+      collections: [],
+      places: [],
+      moreCollections: false,
+      morePlaces: false,
+    };
+
+    mocks.search.mockResolvedValue({ ...nothing, region: "warminsko_mazurskie" });
+    expect(await render({ q: "Malbrok", region: "warminsko_mazurskie" })).toContain(
+      'data-message="Nic nie znaleziono dla „Malbrok” w województwie warmińsko-mazurskim."',
+    );
+
+    mocks.search.mockResolvedValue({ ...nothing, region: null });
+    expect(await render({ q: "Malbrok" })).toContain(
+      'data-message="Nic nie znaleziono dla „Malbrok”."',
+    );
+  });
+
   it("says that a region has no collections", async () => {
     mocks.search.mockResolvedValue({ status: "none", region: "opolskie" });
     mocks.listAll.mockResolvedValue({

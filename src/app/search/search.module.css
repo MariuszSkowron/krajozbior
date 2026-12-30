@@ -102,6 +102,11 @@
   }
 }
 
+/* Nagłówek powtarza wpisaną frazę: jedno bardzo długie słowo ma się zawinąć, nie poszerzać strony. */
+.page h1 {
+  overflow-wrap: anywhere;
+}
+
 /* Odnośniki do części listy: w jednym wierszu, każdy z celem dotyku co najmniej 44 px. */
 .partLinks {
   display: flex;
