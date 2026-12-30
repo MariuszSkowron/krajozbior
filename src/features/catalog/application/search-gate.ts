@@ -2,6 +2,8 @@
 // no index, so a burst of requests could take the whole connection pool. A request waits for
 // a free place a short time; after that the caller says "busy" (never a server error).
 
+import { SEARCH_MAX_CONCURRENT, SEARCH_QUEUE_WAIT_MS } from "../domain/search";
+
 export type SearchGate = Readonly<{
   /** Runs `work` when a place is free (waiting up to `waitMs`); `null` when it stayed busy. */
   run<T>(work: () => Promise<T>): Promise<T | null>;
@@ -64,3 +66,6 @@ export function createSearchGate(maxConcurrent: number, waitMs: number): SearchG
     state: () => ({ active, waiting: waiting.length }),
   };
 }
+
+/** One gate per process, shared by the search and the list read for its suggestion. */
+export const searchGate = createSearchGate(SEARCH_MAX_CONCURRENT, SEARCH_QUEUE_WAIT_MS);

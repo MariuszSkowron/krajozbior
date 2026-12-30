@@ -1324,6 +1324,52 @@ export const postgresCatalogRepository: CatalogRepository = {
     return rows.map(toRecentCollection);
   },
 
+  async listSearchSuggestionEntries(tx) {
+    // Public data only, read in the guest context: a place counts in its public collections, so
+    // a draft, a withdrawn collection and a suspended organization add neither a word nor a
+    // voivodeship. One time budget for both queries, as in the search.
+    const startedAt = Date.now();
+    const limitStatement = () =>
+      tx.em.execute(
+        `set local statement_timeout = '${remainingBudgetMs(SEARCH_TIME_BUDGET_MS, Date.now() - startedAt)}ms'`,
+      );
+    const regionsOfCollection = `array_append(c.extra_regions, c.region::text)`;
+
+    await limitStatement();
+
+    const places = await tx.em.execute<{ name: string; address: string; regions: unknown[][] }[]>(
+      `select p.name, p.address, json_agg(to_json(${regionsOfCollection})) as regions
+         from public.places p
+         join public.collection_places cp on cp.place_id = p.id
+         join public.collections c on c.id = cp.collection_id
+         join public.organizations o on o.id = c.organization_id
+        where ${publishedCollection} and ${placeInPublicCollection}
+        group by p.id
+        order by p.name, p.id`,
+    );
+
+    await limitStatement();
+
+    const collections = await tx.em.execute<{ title: string; regions: unknown }[]>(
+      `select c.title, to_json(${regionsOfCollection}) as regions
+         from public.collections c
+         join public.organizations o on o.id = c.organization_id
+        where ${publishedCollection}
+        order by c.title, c.id`,
+    );
+
+    return [
+      ...places.map(({ name, address, regions }) => ({
+        texts: [name, address],
+        regions: knownRegions(regions.flat()),
+      })),
+      ...collections.map(({ title, regions }) => ({
+        texts: [title],
+        regions: knownRegions(regions),
+      })),
+    ];
+  },
+
   async searchPublicCatalog(tx, criteria, limit) {
     // The scan has no index (D-E12-10): the time limit protects the database, and the
     // transaction is read only. `set local` ends with the transaction. The limit is one

@@ -13,6 +13,7 @@ import type { NearbyCandidate } from "../domain/nearby";
 import type { AccessRestriction, EventExclusion, PlaceInput } from "../domain/place";
 import type { UnavailabilityChange, UnavailableReason } from "../domain/place-availability";
 import type { SearchWord } from "../domain/search";
+import type { SuggestionEntry } from "../domain/search-suggestion";
 
 // What a curator sees of a collection and a place of the own organization.
 export type CollectionRow = Readonly<{
@@ -543,6 +544,12 @@ export interface CatalogRepository {
     criteria: SearchCriteria,
     limit: number,
   ): Promise<SearchRows>;
+  /**
+   * The list behind the suggestion for a typo: name and address of every public place and title
+   * of every public collection, with their voivodeships. The same conditions of visibility as
+   * the search. Sets a time limit for the transaction first.
+   */
+  listSearchSuggestionEntries(tx: TransactionContext): Promise<readonly SuggestionEntry[]>;
   /** True when the error is the query being cancelled by the time limit. */
   isSearchTimeout(error: unknown): boolean;
 }

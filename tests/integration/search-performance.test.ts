@@ -11,6 +11,11 @@ import {
 import type { CatalogDeps } from "@/features/catalog/application/catalog-types";
 import { searchPublicCatalog } from "@/features/catalog/application/public-search";
 import { foldSql } from "@/features/catalog/domain/search";
+import {
+  parseSuggestionQuery,
+  prepareSuggestionList,
+  suggestPhrase,
+} from "@/features/catalog/domain/search-suggestion";
 import { postgresCatalogRepository } from "@/features/catalog/infrastructure/postgres-catalog-repository";
 import { createOrmConfig } from "@/lib/db/config";
 import { runInGuestContext } from "@/lib/db/user-context";
@@ -175,5 +180,104 @@ describe("search on synthetic data (guest, RLS on)", () => {
       writeFileSync(process.env.SEARCH_EXPLAIN_OUT, `${report}\n`, "utf8");
     }
     expect(explain).toContain("Execution Time");
+  }, 120_000);
+});
+
+// The suggestion for a typo reads every public name once in five minutes and compares a phrase in
+// memory. Measured on data of the size of the catalog (1 300 places, 125 collections).
+describe("the suggestion for a typo on synthetic data (guest, RLS on)", () => {
+  let suggestionDb: ScratchDatabase;
+  let suggestionApp: MikroORM;
+
+  beforeAll(async () => {
+    suggestionDb = await createScratchDatabase("krajozbior_integration_suggestion_perf");
+    await suggestionDb.migrate();
+
+    await withClient(suggestionDb.adminUrl, async (client) => {
+      const orgId = (
+        (
+          await client.query(
+            `insert into public.organizations (name, slug, kind)
+             values ('Gmina Perf', 'gmina-perf', 'municipality') returning id`,
+          )
+        ).rows as { id: string }[]
+      )[0]!.id;
+
+      await client.query(
+        `insert into public.collections (slug, organization_id, title, summary, region, status)
+         select 'perf-' || n, $1, 'Ziemia Kolekcyjna ' || n, '', 'pomorskie', 'published'
+           from generate_series(1, 125) n`,
+        [orgId],
+      );
+      await client.query(
+        `insert into public.places (organization_id, name, address, latitude, longitude)
+         select $1, 'Kościół św. Michała Archanioła w Miejscowości ' || n,
+                'Miejscowość' || n || ', gm. Gmina' || n % 300 || ', woj. pomorskie', 54, 18
+           from generate_series(1, 1300) n`,
+        [orgId],
+      );
+      await client.query(
+        `insert into public.collection_places (collection_id, place_id, organization_id, position)
+         select c.id, p.id, $1, row_number() over (partition by c.id order by p.name)
+           from (select id, row_number() over (order by slug) - 1 as rn from public.collections) c
+           join (select id, name, row_number() over (order by name) - 1 as rn from public.places) p
+             on p.rn % 125 = c.rn`,
+        [orgId],
+      );
+    });
+
+    suggestionApp = await MikroORM.init({
+      ...createOrmConfig(suggestionDb.urls.krajozbior_app),
+      pool: { min: 1, max: 1 },
+    });
+  }, 120_000);
+
+  afterAll(async () => {
+    await suggestionApp?.close(true);
+    await suggestionDb?.drop();
+  });
+
+  it("reads and prepares the list and compares a phrase well inside the limits", async () => {
+    const median = (times: number[]) =>
+      [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)]!;
+    const readList = async () =>
+      prepareSuggestionList(
+        await runInGuestContext(suggestionApp.em, (tx) =>
+          postgresCatalogRepository.listSearchSuggestionEntries(tx),
+        ),
+      );
+
+    await readList(); // warm-up
+
+    const reads: number[] = [];
+    let list = await readList();
+
+    for (let run = 0; run < 7; run += 1) {
+      const started = performance.now();
+
+      list = await readList();
+      reads.push(performance.now() - started);
+    }
+
+    expect(list).toHaveLength(1425);
+
+    const compares: number[] = [];
+
+    for (const phrase of ["Mcihała", "koscoil Archanoila", "zzzz nie ma"]) {
+      const query = parseSuggestionQuery(phrase)!;
+
+      for (let run = 0; run < 5; run += 1) {
+        const started = performance.now();
+
+        suggestPhrase(list, query, null);
+        compares.push(performance.now() - started);
+      }
+    }
+
+    console.info(
+      `Suggestion, median: read and prepare ${median(reads).toFixed(1)} ms, compare ${median(compares).toFixed(1)} ms.`,
+    );
+    expect(median(reads)).toBeLessThan(500);
+    expect(median(compares)).toBeLessThan(20);
   }, 120_000);
 });
