@@ -371,6 +371,72 @@ test.describe("search", () => {
     await plain.close();
   });
 
+  test("a very long word of the phrase does not widen the page", async ({ page }) => {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/search?q=${"a".repeat(62)}`);
+      await waitForHydration(page);
+      await waitForEntrance(page);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Nic nie znaleziono");
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+
+      expect(overflow, `${width} px`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("the field shows the phrase of the address after a link and after Back", async ({
+    page,
+  }) => {
+    await page.goto("/search");
+    await waitForHydration(page);
+
+    const main = page.getByRole("main");
+    const field = main.getByRole("searchbox", { name: "Szukaj miejsc i kolekcji" });
+
+    await field.fill("qqqzzzqqq");
+    await field.press("Enter");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Nic nie znaleziono dla „qqqzzzqqq”",
+    );
+    // Enter keeps the focus in the field.
+    await expect(field).toBeFocused();
+
+    await main.getByRole("link", { name: "Zobacz wszystkie kolekcje" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Wszystkie kolekcje" })).toBeVisible();
+    await expect(field).toHaveValue("");
+
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("dla „qqqzzzqqq”");
+    await expect(field).toHaveValue("qqqzzzqqq");
+  });
+
+  test("Back clears the field also after a phrase typed with a space at the end", async ({
+    page,
+  }) => {
+    await page.goto("/search");
+    await waitForHydration(page);
+
+    const field = page.getByRole("main").getByRole("searchbox", {
+      name: "Szukaj miejsc i kolekcji",
+    });
+
+    await field.fill("qqqzzzqqq ");
+    await field.press("Enter");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Nic nie znaleziono dla „qqqzzzqqq”",
+    );
+    // The typed text stays as it was: a second word may be on its way.
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("qqqzzzqqq ");
+
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1, name: "Wszystkie kolekcje" })).toBeVisible();
+    await expect(field).toHaveValue("");
+  });
+
   test("fits a phone and has no accessibility violations in both themes", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
 

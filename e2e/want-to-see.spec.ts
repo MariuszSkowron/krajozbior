@@ -11,6 +11,7 @@ import { Client } from "pg";
 
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
+import { waitForEntrance, waitForImages } from "./scroll-support";
 
 // E2-S5, PR8: the "Chcę zobaczyć" list. The button on the place page, the list
 // at /my/want-to-see with the date of saving, and the privacy of the list
@@ -151,6 +152,22 @@ async function confirmVisit(page: Page) {
   await page.getByRole("button", { name: "Potwierdzam wizytę" }).click();
   createdVisitIds.push(((await request).postDataJSON() as { clientVisitId: string }).clientVisitId);
   await expect(page.getByText("Most Tczewski jest w Twoim albumie.")).toBeVisible();
+}
+
+// The scroll position once it has stopped changing (the same in five readings, 100 ms apart).
+async function settledScrollY(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    let previous = window.scrollY;
+    let same = 0;
+
+    for (let reading = 0; reading < 50 && same < 5; reading += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      same = window.scrollY === previous ? same + 1 : 0;
+      previous = window.scrollY;
+    }
+
+    return previous;
+  });
 }
 
 // The number in the title of a part of the list equals the number of its tiles (also hidden ones).
@@ -361,6 +378,16 @@ test.describe("the want-to-see list", () => {
     ).toBeLessThanOrEqual(0);
     expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
+    // Text at 200%: the open part still fits the narrowest phone.
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    await waitForEntrance(page);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+      "text 200%",
+    ).toBeLessThanOrEqual(0);
+
     // The state is not remembered.
     await page.reload();
     await expect(details).not.toHaveAttribute("open", "");
@@ -389,6 +416,70 @@ test.describe("the want-to-see list", () => {
     await expect(main.getByRole("heading", { level: 1, name: "Chcę zobaczyć" })).toBeVisible();
     // Not hidden in the collapsed part either: the whole part is gone.
     await expect(details).toHaveCount(0);
+  });
+
+  test("Back after a removal does not bring the place back to the list", async ({ browser }) => {
+    test.setTimeout(90_000);
+    const page = await signedInPage(browser, EXPLORER_A);
+
+    await openBridge(page);
+    await wantButton(page).click();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
+
+    const main = page.getByRole("main");
+    const title = main.getByRole("heading", { level: 1, name: "Chcę zobaczyć" });
+
+    await page.goto("/my/want-to-see");
+    await waitForHydration(page);
+    // A click on the tile, not `goto`: Back then stays in the same document.
+    await main.getByRole("link", { name: /Most Tczewski/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Most Tczewski" })).toBeVisible();
+    await waitForHydration(page);
+    await page.getByRole("button", { name: "Usuń z „Chcę zobaczyć”" }).click();
+    await expect(page.getByText("Usunięto z listy „Chcę zobaczyć”.")).toBeVisible();
+
+    await page.goBack();
+    await expect(title).toBeVisible();
+    await expect(main.locator("a", { hasText: "Most Tczewski" })).toHaveCount(0);
+  });
+
+  test("on a phone Back after saving returns to the same spot of the collection", async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    const page = await signedInPage(browser, EXPLORER_A);
+
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.goto(`/collections/${DEMO_SLUG}`);
+    await waitForHydration(page);
+
+    // The last place of the collection: the list is scrolled far down.
+    const main = page.getByRole("main");
+    const link = main.locator('a[href*="/places/"]').last();
+    const collectionTitle = await main.getByRole("heading", { level: 1 }).innerText();
+
+    await link.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await waitForEntrance(page);
+    await waitForImages(page);
+    const before = await settledScrollY(page);
+
+    expect(before).toBeGreaterThan(300);
+    await link.click();
+    await waitForHydration(page);
+    await wantButton(page).click();
+    await expect(page.getByText("Zapisane w „Chcę zobaczyć”.")).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/collections/${DEMO_SLUG}$`));
+    // The address changes at once, the place stays on the screen until the collection arrives, and it
+    // has a link of the same form. Only the heading tells the two pages apart.
+    await expect(main.getByRole("heading", { level: 1, name: collectionTitle })).toBeVisible();
+    await waitForHydration(page);
+    await waitForEntrance(page);
+    await waitForImages(page);
+    const after = await settledScrollY(page);
+
+    expect(Math.abs(after - before), `before ${before}, after ${after}`).toBeLessThanOrEqual(50);
   });
 
   test("under the message 'out of range' the place can be put on the list (R-02)", async ({

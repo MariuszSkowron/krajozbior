@@ -212,15 +212,19 @@ function splitSearchWords(folded: string): string[] {
 }
 
 /**
- * Trims and collapses the spaces of a phrase from the address, then checks its length (2-80).
- * Control characters (Unicode Cc, NUL included) count as spaces: PostgreSQL refuses a NUL in
- * text, so it never reaches the database (LIVE-6).
+ * Trims and collapses the spaces of a phrase. Control characters (Unicode Cc, NUL included)
+ * count as spaces: PostgreSQL refuses a NUL in text, so it never reaches the database (LIVE-6).
  */
-export function parseSearchPhrase(raw: string | undefined): SearchPhrase {
-  const display = (raw ?? "")
+export function cleanSearchPhrase(raw: string): string {
+  return raw
     .normalize("NFC")
     .replace(/[\s\p{Cc}]+/gu, " ")
     .trim();
+}
+
+/** Cleans a phrase from the address, then checks its length (2-80). */
+export function parseSearchPhrase(raw: string | undefined): SearchPhrase {
+  const display = cleanSearchPhrase(raw ?? "");
   const length = Array.from(display).length;
 
   if (length === 0) {
