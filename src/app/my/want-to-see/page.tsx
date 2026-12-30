@@ -41,43 +41,62 @@ export default async function WantToSeePage() {
   }
 
   const places = result.value;
+  const planned = places.filter((place) => !place.visited);
+  const visited = places.filter((place) => place.visited);
   const today = warsawToday(new Date());
+  const tiles = (list: typeof places) => (
+    <ol className={albumStyles.grid}>
+      {list.map((place, index) => (
+        <PlaceTile
+          key={place.id}
+          place={{
+            ...place,
+            position: index + 1,
+            closedUntil: closedUntil(place.unavailableUntil, today),
+          }}
+          state={place.visited ? "on_site" : "todo"}
+          plain
+          note={`Zapisano: ${formatSavedDate(place.savedAt)}`}
+        />
+      ))}
+    </ol>
+  );
 
   return (
     <div className={`content-width-wide ${catalog.page}`}>
       <header className={catalog.header}>
         <h1>Chcę zobaczyć</h1>
-        <p className={catalog.summary}>Od najnowszych.</p>
+        {planned.length === 0 ? null : <p className={catalog.summary}>Od najnowszych.</p>}
       </header>
-      {places.length === 0 ? (
+      {planned.length === 0 ? (
         <section className={styles.empty} aria-labelledby="pusto">
-          <h2 id="pusto">Nie masz jeszcze zapisanych miejsc</h2>
-          <p>
-            Miejsca, do których chcesz kiedyś dotrzeć, zapiszesz przyciskiem „Chcę zobaczyć” na
-            stronie miejsca.
-          </p>
+          {visited.length === 0 ? (
+            <>
+              <h2 id="pusto">Nie masz jeszcze zapisanych miejsc</h2>
+              <p>
+                Miejsca, do których chcesz kiedyś dotrzeć, zapiszesz przyciskiem „Chcę zobaczyć” na
+                stronie miejsca.
+              </p>
+            </>
+          ) : (
+            <h2 id="pusto">Dokąd teraz?</h2>
+          )}
           <Link className="button button--primary" href="/search">
             Zobacz kolekcje
           </Link>
         </section>
       ) : (
         <section className={catalog.section} aria-labelledby="zapisane">
-          <h2 id="zapisane">{`Zapisane miejsca (${places.length})`}</h2>
-          <ol className={albumStyles.grid}>
-            {places.map((place, index) => (
-              <PlaceTile
-                key={place.id}
-                place={{
-                  ...place,
-                  position: index + 1,
-                  closedUntil: closedUntil(place.unavailableUntil, today),
-                }}
-                state={place.visited ? "on_site" : "todo"}
-                plain
-                note={`Zapisano: ${formatSavedDate(place.savedAt)}`}
-              />
-            ))}
-          </ol>
+          <h2 id="zapisane">{`Przed Tobą (${planned.length})`}</h2>
+          {tiles(planned)}
+        </section>
+      )}
+      {visited.length === 0 ? null : (
+        <section aria-labelledby="odwiedzone">
+          <details className={styles.visited}>
+            <summary id="odwiedzone">{`Już odwiedzone (${visited.length})`}</summary>
+            {tiles(visited)}
+          </details>
         </section>
       )}
     </div>

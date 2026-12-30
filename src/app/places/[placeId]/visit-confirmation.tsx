@@ -645,7 +645,9 @@ export function VisitConfirmation({
           onSaved={() => setPastSaved(true)}
           onOpenChange={setPastFormOpen}
         />
-        {past !== null && initialWanted !== true ? null : initialWanted === null ? (
+        {/* `wantedEver`, nie stan ze strony: po usunięciu strona czyta się od nowa, a przycisk z
+            komunikatem ma zostać. */}
+        {past !== null && !wantedEver ? null : initialWanted === null && wantedNow === null ? (
           <p className={styles.feedback}>Lista „Chcę zobaczyć” jest chwilowo niedostępna.</p>
         ) : (
           <WantToSeeButton

@@ -79,7 +79,8 @@ export function NewsEventDays({ card }: Readonly<{ card: PublicNewsCard }>) {
  *
  * `responsive`: karta listy. Na telefonie pole ma całą szerokość karty, więc przy gęstym ekranie
  * przeglądarka bierze plik główny (`srcSet` i `sizes` jak na innych kartach). Miniatura na Starcie
- * jest mała i zawsze bierze `w400`.
+ * zawsze bierze `w400`: przy zwykłym tekście jest mała, a przy bardzo dużym, gdy staje nad opisem,
+ * może być mniej ostra.
  */
 export function NewsPhoto({
   image,

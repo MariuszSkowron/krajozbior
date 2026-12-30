@@ -1,8 +1,7 @@
 import Form from "next/form";
 
 import { REGIONS, REGION_LABELS, type Region } from "@/features/catalog/domain/collection";
-import { SEARCH_MAX_LENGTH } from "@/features/catalog/domain/search";
-
+import { PhraseInput } from "./phrase-input";
 import styles from "./search.module.css";
 
 // Wyszukiwarka jako zwykły formularz GET (D-E12-4): z JavaScriptem nawigacja po stronie klienta,
@@ -32,20 +31,14 @@ export function SearchForm({
     >
       <div className={styles.field}>
         <label htmlFor={`${id}-q`}>Szukaj miejsc i kolekcji</label>
-        <input
-          id={`${id}-q`}
-          name="q"
-          type="search"
-          defaultValue={phrase}
-          maxLength={SEARCH_MAX_LENGTH}
-          autoComplete="off"
-          placeholder="np. wieża, Gniew, pomorskie"
-        />
+        <PhraseInput id={`${id}-q`} phrase={phrase} />
       </div>
       {withRegion ? (
         <div className={styles.field}>
           <label htmlFor={`${id}-region`}>Województwo</label>
-          <select id={`${id}-region`} name="region" defaultValue={region ?? ""}>
+          {/* The key: after a link without the region („Szukaj w całej Polsce”) React would keep the
+              old choice, and the next search would be limited to it again. */}
+          <select key={region ?? ""} id={`${id}-region`} name="region" defaultValue={region ?? ""}>
             <option value="">Wszystkie województwa</option>
             {REGIONS.map((code) => (
               <option key={code} value={code}>

@@ -27,6 +27,10 @@ vi.mock("react", async (importOriginal) => ({
 // The hook needs a React render; in these tests the page is already hydrated.
 vi.mock("@/app/use-hydrated", () => ({ useHydrated: () => true }));
 
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
 const { WantToSeeButton } = await import("@/app/places/[placeId]/want-to-see-button");
 
 type ButtonElement = { props: { onClick: () => void } };
@@ -54,6 +58,7 @@ async function click(initialWanted: boolean) {
 beforeEach(() => {
   store.values = [];
   store.cursor = 0;
+  router.refresh.mockClear();
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200 }));
 });
 
@@ -70,6 +75,18 @@ describe("WantToSeeButton", () => {
     expect(fetch).toHaveBeenLastCalledWith(`/api/me/want-to-see/${PLACE}`, { method: "DELETE" });
     expect(render(true)).toContain("Usunięto z listy „Chcę zobaczyć”.");
     expect(render(true)).toContain(">Chcę zobaczyć<");
+  });
+
+  it("reads the page again after a change, so that Back does not show the old list", async () => {
+    await click(true);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not read the page again when the change was refused", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 429 }));
+
+    await click(true);
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it("leads back to sign-in, returning to this place, when the session has expired (D2)", async () => {

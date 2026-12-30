@@ -276,8 +276,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             ? `Nic nie znaleziono dla „${outcome.phrase}”`
             : `${found} dla „${outcome.phrase}”`}
         </h1>
+        {/* Województwo w komunikacie o braku wyników: po „Szukaj w całej Polsce” treść regionu
+            `status` się zmienia, więc czytnik ekranu ją ogłasza. */}
         <ResultAnnouncer
-          message={empty ? `Nic nie znaleziono dla „${outcome.phrase}”.` : `${found}.`}
+          message={
+            empty
+              ? `Nic nie znaleziono dla „${outcome.phrase}”${region === null ? "" : ` w województwie ${REGION_LOCATIVE[region]}`}.`
+              : `${found}.`
+          }
         />
         <SearchForm id="search" phrase={outcome.phrase} region={region} withRegion />
         {outcome.moreCollections || outcome.morePlaces ? (
@@ -288,8 +294,21 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         {empty ? (
           <div className={styles.empty}>
             <p>
-              Sprawdź pisownię albo <Link href="/search">zobacz wszystkie kolekcje</Link>.
+              {region === null
+                ? "Nie mamy jeszcze miejsca ani kolekcji o takiej nazwie."
+                : `W województwie ${REGION_LOCATIVE[region]} nie mamy jeszcze miejsca ani kolekcji o takiej nazwie.`}
             </p>
+            {region === null ? null : (
+              <Link
+                className={styles.emptyLink}
+                href={`/search?q=${encodeURIComponent(outcome.phrase)}`}
+              >
+                Szukaj w całej Polsce
+              </Link>
+            )}
+            <Link className={styles.emptyLink} href="/search">
+              Zobacz wszystkie kolekcje
+            </Link>
           </div>
         ) : null}
         {outcome.firstSection === "places" ? placesSection : collectionsSection}

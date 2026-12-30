@@ -259,6 +259,8 @@
 
 .tileLink {
   display: flex;
+  /* Przy powiększonym tekście obok miniatury nie ma miejsca: tekst schodzi pod nią. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-md);
   box-sizing: border-box;
@@ -364,6 +366,7 @@
 
 .tileText {
   display: grid;
+  flex: 1 1 8rem;
   gap: var(--space-xs);
   min-width: 0;
 }

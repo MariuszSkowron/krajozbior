@@ -12,6 +12,7 @@ import {
   getCollectionBanner,
   getHomeBanner,
   getHomePublicReads,
+  getNewDescriptions,
   getPublishedCollection,
   listRecentlyPublishedCollections,
 } from "@/features/catalog/application/public-catalog";
@@ -58,6 +59,7 @@ import { RecentVisits } from "./home/recent-visits";
 import { UpcomingEvents } from "./home/upcoming-events";
 import {
   NewCollectionsSection,
+  NewDescriptionsSection,
   NewsHighlights,
   PlaceOfTheDaySection,
   SaveStartedCollection,
@@ -152,6 +154,18 @@ async function loadPublicReads(saved: ReadonlySet<string>) {
     return await getHomePublicReads(getCatalogDeps(), saved);
   } catch (error) {
     logReadFailure("Home public reads", error);
+
+    return null;
+  }
+}
+
+// New descriptions (section "Co kryją te miejsca"), a guest read of its own: a failed one leaves out this section only, and the place
+// of the day and the new collections stay.
+async function loadNewDescriptions(placeOfDayId: string | null) {
+  try {
+    return await getNewDescriptions(getCatalogDeps(), placeOfDayId);
+  } catch (error) {
+    logReadFailure("Home new descriptions read", error);
 
     return null;
   }
@@ -289,6 +303,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const existingAccount =
     actor !== null && first(params[FIRST_SIGN_IN_PARAM]) === FIRST_SIGN_IN_EXISTING_ACCOUNT;
   const savedRead = actor === null ? Promise.resolve(null) : loadSavedSlugs(actor);
+  // The saved ones are left out of "Nowe kolekcje" (they have their place in "Moje kolekcje").
+  const publicRead = savedRead.then((slugs) => loadPublicReads(slugs ?? new Set()));
   const [
     allDiscover,
     album,
@@ -297,6 +313,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     saved,
     guestDrawn,
     publicReads,
+    newDescriptions,
     news,
     upcomingEvents,
   ] = await Promise.all([
@@ -307,8 +324,9 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     savedRead,
     // A guest always gets the draw, so its read starts with the others, not after them.
     actor === null ? loadDrawnBanner() : Promise.resolve(null),
-    // The saved ones are left out of "Nowe kolekcje" (they have their place in "Moje kolekcje").
-    savedRead.then((slugs) => loadPublicReads(slugs ?? new Set())),
+    publicRead,
+    // After the public reads: the place of the day is not repeated among the new descriptions.
+    publicRead.then((reads) => loadNewDescriptions(reads?.placeOfDay?.id ?? null)),
     loadNews(),
     actor === null ? Promise.resolve(null) : loadUpcomingEvents(actor),
   ]);
@@ -513,6 +531,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         allSaved={allSaved}
       />
       <PlaceOfTheDaySection place={publicReads?.placeOfDay ?? null} />
+      <NewDescriptionsSection places={newDescriptions} />
       <NewCollectionsSection collections={publicReads?.newCollections ?? null} />
       <NewsHighlights cards={news} />
     </div>

@@ -17,6 +17,23 @@
   margin: 0;
 }
 
+/* „Już odwiedzone” na liście „Chcę zobaczyć”: natywny details; dopełnienie daje cel dotyku
+   co najmniej 44 px i zostawia znacznik rozwinięcia przeglądarki. */
+.visited summary {
+  padding-block: calc((var(--size-touch-min) - 1em) / 2);
+  color: var(--color-text-accent);
+  cursor: pointer;
+}
+
+.visited summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.visited[open] summary {
+  margin-block-end: var(--space-md);
+}
+
 /* Siatka kart: kolumny co najmniej 260 px, na telefonie jedna kolumna. */
 .grid {
   display: grid;
