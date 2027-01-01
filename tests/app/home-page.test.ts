@@ -114,6 +114,7 @@ const discover = [
     organization: { name: "Gmina A" },
     placeCount: 3,
     cover: null,
+    kind: "land",
   },
 ];
 
@@ -689,6 +690,30 @@ describe("home page of a signed-in explorer", () => {
     expect(html).not.toContain('href="/collections/m-0"');
     expect(html).not.toContain('href="/collections/m-1"');
     expect(html.match(/href="\/collections\/m-\d+"/g)).toHaveLength(12);
+  });
+
+  it("draws the twelve cards by the day in Poland", async () => {
+    mocks.listRecent.mockResolvedValue(
+      Array.from({ length: 30 }, (_, i) => ({
+        ...discover[0],
+        id: `d${i}`,
+        slug: `d-${i}`,
+        title: `Kolekcja ${i}`,
+      })),
+    );
+    const today = async () =>
+      [...(await render()).matchAll(/href="\/collections\/(d-\d+)"/g)].map((match) => match[1]);
+
+    // 23:30 UTC is already the next day in Poland.
+    vi.setSystemTime(new Date("2026-11-22T10:00:00Z"));
+    const first = await today();
+
+    vi.setSystemTime(new Date("2026-11-22T20:00:00Z"));
+    expect(await today()).toEqual(first);
+
+    vi.setSystemTime(new Date("2026-11-22T23:30:00Z"));
+    expect(await today()).not.toEqual(first);
+    expect(first).toHaveLength(12);
   });
 
   it("shows no collection twice: 'Do odkrycia' skips the ones shown as new", async () => {

@@ -17,6 +17,7 @@ import {
   getPublishedCollection,
   listRecentlyPublishedCollections,
 } from "@/features/catalog/application/public-catalog";
+import { dailyDiscover } from "@/features/catalog/domain/daily-discover";
 import { MAX_COLLECTIONS_PER_LIST } from "@/features/catalog/domain/limits";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import type { Actor } from "@/features/identity/domain/actor";
@@ -53,7 +54,6 @@ import { warsawToday } from "@/lib/time/warsaw-today";
 import { AlbumSummary } from "./home/album-summary";
 import { CollectionsToDiscover } from "./home/collections-to-discover";
 import { FavoriteCollections, MoreFavoriteCollections } from "./home/favorite-collections";
-import { discoverLists } from "./home/discover-lists";
 import { HomeBanner } from "./home/home-banner";
 import bannerStyles from "./home/home-banner.module.css";
 import { RecentVisits } from "./home/recent-visits";
@@ -78,9 +78,6 @@ export const metadata: Metadata = {
   ...pageOpenGraph({ title: HOME_TITLE, description: SITE_DESCRIPTION, path: "/" }),
 };
 
-// Kolekcje do odkrycia na stronie głównej. Przycisk „Pokaż najbliższe” sortuje właśnie tę listę,
-// więc jest dłuższa niż dawna lista „W okolicy” (sześć), ale mieści się w trzech–czterech rzędach.
-const DISCOVER_LIMIT = 12;
 // „Aktualności i wydarzenia” na Starcie: dwa–trzy najnowsze wpisy.
 const NEWS_ON_HOME = 3;
 
@@ -332,8 +329,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     loadNews(),
     actor === null ? Promise.resolve(null) : loadUpcomingEvents(actor),
   ]);
-  // A saved collection is not "to discover": it has its place in "Moje kolekcje". The list is
-  // trimmed to twelve only after the filter, so it does not shrink with every save.
+  // A saved collection is not "to discover": it has its place in "Moje kolekcje". The twelve of
+  // the day are picked only after the filter, so the list does not shrink with every save.
   const unsaved =
     allDiscover === null || saved === null
       ? allDiscover
@@ -341,7 +338,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   // No collection appears twice on the page: "Kolekcje do odkrycia" skips the ones shown in
   // "Nowe kolekcje". When that would leave nothing, the list stays whole.
   const shownAsNew = new Set((publicReads?.newCollections ?? []).map(({ slug }) => slug));
-  const lists = unsaved === null ? null : discoverLists(unsaved, shownAsNew, DISCOVER_LIMIT);
+  const lists =
+    unsaved === null ? null : dailyDiscover(unsaved, shownAsNew, warsawToday(new Date()));
   const discover = lists?.shown ?? null;
   const allSaved =
     unsaved !== null && allDiscover !== null && allDiscover.length > 0 && unsaved.length === 0;
@@ -359,7 +357,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const bannerSlug =
     favorites.length > 0
       ? favorites[0].slug
-      : (unsaved?.slice(0, DISCOVER_LIMIT).find(({ cover }) => cover !== null)?.slug ?? null);
+      : (discover?.find(({ cover }) => cover !== null)?.slug ?? null);
   // A guest and an explorer without a saved collection first get a drawn photo from the pool
   // (R3, PR 4); with no photo in the pool (or a failed read) the fixed photo stays as the fallback.
   const drawn =
