@@ -21,9 +21,10 @@ const mocks = vi.hoisted(() => ({
   visitKinds: vi.fn(),
   getCollection: vi.fn(),
   listMyEvents: vi.fn(),
+  requestHeaders: vi.fn(),
 }));
 
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({ headers: mocks.requestHeaders }));
 vi.mock("@/features/identity/infrastructure", () => ({
   getIdentityProvider: () => ({ getActor: mocks.getActor }),
 }));
@@ -220,6 +221,7 @@ beforeEach(() => {
   mocks.visitKinds.mockReset().mockResolvedValue({ status: "ok", value: [] });
   mocks.getCollection.mockReset().mockResolvedValue({ status: "not_found" });
   mocks.listMyEvents.mockReset().mockResolvedValue({ status: "ok", value: [] });
+  mocks.requestHeaders.mockReset().mockResolvedValue(new Headers());
 });
 
 describe("structured data of the home page (SEO PR-C)", () => {
@@ -752,6 +754,21 @@ describe("home page of a signed-in explorer", () => {
     expect(html.indexOf("Moje kolekcje")).toBeLessThan(html.indexOf("Twój album"));
     // „Kolekcje do odkrycia” (z „Pokaż najbliższe”) idą zaraz po albumie, przed aktualnościami.
     expect(html.indexOf("Twój album")).toBeLessThan(html.indexOf("Kolekcje do odkrycia"));
+  });
+
+  // D-90 pkt 3: one form, and on a phone it stands under "Moje kolekcje" in the DOM itself.
+  it.each([
+    ["a computer", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", false],
+    ["a phone", "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148", true],
+  ])("places the search of a saved explorer for %s", async (_, agent, below) => {
+    mocks.requestHeaders.mockResolvedValue(new Headers({ "user-agent": agent }));
+
+    const html = await render();
+
+    expect(html.match(/role="search"/g)).toHaveLength(1);
+    expect(html.indexOf('id="start-title"')).toBeLessThan(html.indexOf('role="search"'));
+    expect(html.indexOf('id="ulubione-title"') < html.indexOf('role="search"')).toBe(below);
+    expect(html.indexOf('role="search"')).toBeLessThan(html.indexOf('id="album-title"'));
   });
 
   it("keeps a calm placeholder banner when the saved collection has no photo", async () => {

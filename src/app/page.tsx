@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { headers } from "next/headers";
 
 import { getRequestActor, logActorFailure, logReadFailure } from "@/app/request-actor";
 import { getHomeAlbum } from "@/features/album/application/home-album";
@@ -56,6 +57,7 @@ import { discoverLists } from "./home/discover-lists";
 import { HomeBanner } from "./home/home-banner";
 import bannerStyles from "./home/home-banner.module.css";
 import { RecentVisits } from "./home/recent-visits";
+import { SavedExplorerTop } from "./home/saved-explorer-top";
 import { UpcomingEvents } from "./home/upcoming-events";
 import {
   NewCollectionsSection,
@@ -386,6 +388,40 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       ? firstUnvisited
       : await loadNextGoal(actor, bannerCollection, firstUnvisited);
 
+  // An explorer with a saved collection: on a phone the search stands under "Moje kolekcje"
+  // (D-90 pkt 3). The server guesses the phone from the request, so the first paint is already
+  // right there; the browser then measures the window.
+  const savedExplorer = album !== null && !newExplorer && favorites.length > 0;
+  const phoneGuess = savedExplorer && /Mobi/.test((await headers()).get("user-agent") ?? "");
+  const greeting = (
+    <h1 id="start-title">
+      {firstName === null ? (
+        "Dzień dobry"
+      ) : (
+        <>
+          Dzień dobry, <em>{firstName}</em>
+        </>
+      )}
+    </h1>
+  );
+  const favoritesSection =
+    album === null || newExplorer ? null : (
+      <FavoriteCollections
+        collections={album.favorites}
+        banner={favorites.length > 0 ? banner : null}
+        fallbackBanner={favorites.length > 0 ? null : banner}
+        hasVisits={album.summary.discoveredPlaces > 0}
+        hasSaveNudge={album.homeReturn.saveNudge !== null}
+        ownCollections={shownOwnCollections}
+        nextGoal={nextGoal}
+      >
+        <MoreFavoriteCollections
+          collections={album.favorites}
+          ownCollections={shownOwnCollections}
+        />
+      </FavoriteCollections>
+    );
+
   return (
     <div className={`content-width-wide ${styles.page}`}>
       {homeJsonLd(siteUrl()).map((data) => (
@@ -489,40 +525,27 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             <SearchForm id="home-search" outlineButton />
           </div>
         </>
+      ) : savedExplorer ? (
+        <SavedExplorerTop
+          phoneGuess={phoneGuess}
+          greeting={greeting}
+          search={<SearchForm id="home-search" outlineButton />}
+          events={<UpcomingEvents items={upcomingEvents} />}
+          collections={favoritesSection}
+        />
       ) : (
         <section className={styles.hero} aria-labelledby="start-title">
-          <h1 id="start-title">
-            {firstName === null ? (
-              "Dzień dobry"
-            ) : (
-              <>
-                Dzień dobry, <em>{firstName}</em>
-              </>
-            )}
-          </h1>
+          {greeting}
           <SearchForm id="home-search" outlineButton />
         </section>
       )}
-      <UpcomingEvents items={upcomingEvents} />
-      {album === null || newExplorer ? null : (
+      {savedExplorer ? null : (
         <>
-          <FavoriteCollections
-            collections={album.favorites}
-            banner={favorites.length > 0 ? banner : null}
-            fallbackBanner={favorites.length > 0 ? null : banner}
-            hasVisits={album.summary.discoveredPlaces > 0}
-            hasSaveNudge={album.homeReturn.saveNudge !== null}
-            ownCollections={shownOwnCollections}
-            nextGoal={nextGoal}
-          >
-            <MoreFavoriteCollections
-              collections={album.favorites}
-              ownCollections={shownOwnCollections}
-            />
-          </FavoriteCollections>
-          <AlbumSummary summary={album.summary} />
+          <UpcomingEvents items={upcomingEvents} />
+          {favoritesSection}
         </>
       )}
+      {album === null || newExplorer ? null : <AlbumSummary summary={album.summary} />}
       {album === null || newExplorer ? null : <SaveStartedCollection value={album.homeReturn} />}
       {album === null ? null : <RecentVisits visits={album.recentVisits} />}
       <CollectionsToDiscover
