@@ -16,7 +16,7 @@
 
 /* Strona główna: pole frazy, a pod nim województwo i przycisk „Szukaj” w jednym wierszu (telefon,
    wąska kolumna obok powitania). Gdzie jest miejsce, wszystko stoi w jednym wierszu; gdy brakuje
-   go na listę (320 px, powiększony tekst), przycisk schodzi pod nią. */
+   go na listę (ekrany węższe niż ok. 355 px, powiększony tekst), przycisk schodzi pod nią. */
 .inline {
   display: flex;
   flex-wrap: wrap;
@@ -25,12 +25,12 @@
 }
 
 .inline .field {
-  flex: 1 1 14rem;
+  flex: 1 1 12rem;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
-.inline .field:first-of-type {
+.inline .phraseField {
   flex: 2 1 18rem;
 }
 
@@ -53,11 +53,6 @@
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
     align-items: end;
     max-width: none;
-  }
-
-  .form:not(:has(select)) {
-    grid-template-columns: minmax(0, 1fr) auto;
-    max-width: 40rem;
   }
 }
 

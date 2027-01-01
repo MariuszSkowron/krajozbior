@@ -395,7 +395,12 @@ test.describe("search", () => {
 
       await search("lodz", "lodzkie");
       await expect(page.getByRole("heading", { level: 1 })).toContainText("dla „lodz”");
-      await expect(page.getByRole("link", { name: /Łódź włókniarzy/ })).toBeVisible();
+      // A place of the collection names it too, so the link is looked up among the collections.
+      await expect(
+        page
+          .getByRole("region", { name: "Kolekcje" })
+          .getByRole("link", { name: /Łódź włókniarzy/ }),
+      ).toBeVisible();
 
       await search("lodz", "pomorskie");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(

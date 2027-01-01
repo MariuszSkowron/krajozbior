@@ -439,7 +439,7 @@ describe("home page of a guest", () => {
     expect(html).toMatch(/<label [^>]*for="home-search-region"[^>]*>Województwo<\/label>/);
     expect(html).toMatch(/<select (?=[^>]*id="home-search-region")(?=[^>]*name="region")/);
     // No choice is preselected: the search covers the whole country.
-    expect(html).toMatch(/<option value="" selected="">Wszystkie województwa<\/option>/);
+    expect(html).toMatch(/<option value="" selected="">Cała Polska<\/option>/);
   });
 
   it("shows the fixed banner photo with the place as a link and the full credit", async () => {

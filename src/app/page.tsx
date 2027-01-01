@@ -461,7 +461,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             </HomeBanner>
           </section>
           <div className={styles.guestSearch}>
-            <SearchForm id="home-search" withRegion outlineButton />
+            <SearchForm id="home-search" outlineButton />
           </div>
         </>
       ) : newExplorer ? (
@@ -486,7 +486,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             </HomeBanner>
           </section>
           <div className={styles.guestSearch}>
-            <SearchForm id="home-search" withRegion outlineButton />
+            <SearchForm id="home-search" outlineButton />
           </div>
         </>
       ) : (
@@ -500,7 +500,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
               </>
             )}
           </h1>
-          <SearchForm id="home-search" withRegion outlineButton />
+          <SearchForm id="home-search" outlineButton />
         </section>
       )}
       <UpcomingEvents items={upcomingEvents} />
