@@ -45,6 +45,16 @@ describe("/llms.txt", () => {
     expect(text).not.toMatch(/kurator|gmin|organizacje turystyczne|w przyszłości/i);
   });
 
+  it("starts from the lands and the own map, says what it is not and promises no stamps", () => {
+    const text = llmsText("https://krajozbior.pl");
+
+    expect(text).toMatch(/^# Krajozbiór\n\n> Krajozbiór to 89 krain Polski i własna mapa odkrywcy/);
+    expect(text).toContain(
+      "Krajozbiór to nie nawigacja, nie geocaching ani przewodnik po opuszczonych miejscach.",
+    );
+    expect(text).not.toMatch(/piecząt|paszport/i);
+  });
+
   it("names the sources of the data about places and of the photos", () => {
     expect(llmsText("https://krajozbior.pl")).toContain(
       "Dane o miejscach pochodzą z Wikidanych, rejestru zabytków Narodowego Instytutu Dziedzictwa, Wikipedii i OpenStreetMap, a zdjęcia z Wikimedia Commons (źródło i licencja przy każdym miejscu).",

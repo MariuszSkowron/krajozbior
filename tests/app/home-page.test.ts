@@ -78,13 +78,13 @@ describe("the metadata of the home page (SEO PR-A, PR-B)", () => {
   });
 
   it("has a title with the words people search for, and a preview with the default image", () => {
-    expect(homeMetadata.title).toBe("Krajozbiór — kolekcje zabytków i ciekawych miejsc w Polsce");
+    expect(homeMetadata.title).toBe("Krajozbiór — krainy, zabytki i ciekawe miejsca w Polsce");
     expect(homeMetadata.openGraph).toMatchObject({
       type: "website",
       siteName: "Krajozbiór",
       locale: "pl_PL",
       url: "/",
-      title: "Krajozbiór — kolekcje zabytków i ciekawych miejsc w Polsce",
+      title: "Krajozbiór — krainy, zabytki i ciekawe miejsca w Polsce",
       images: [{ url: "/og-default.jpg", width: 1200, height: 630 }],
     });
     expect(homeMetadata.twitter).toMatchObject({ card: "summary_large_image" });
