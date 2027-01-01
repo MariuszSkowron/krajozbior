@@ -159,12 +159,20 @@ describe("the suggestion for a phrase with a typo", () => {
     expect(suggest("Sandomeirz !!")).toBeNull();
   });
 
+  // The catalog has „Sandomierzu” too: another form is never suggested.
   it.each(["Sandomierz?", "„Sandomierz”"])(
-    "has no suggestion for %s, correct but for the punctuation around it",
+    "suggests the clean name for %s, correct but for the punctuation around it",
     (typed) => {
-      expect(suggest(typed)).toBeNull();
+      expect(suggest(typed)).toBe("Sandomierz");
+      expect(suggest(typed, "swietokrzyskie")).toBe("Sandomierz");
     },
   );
+
+  it("suggests no other word when the clean name lies in another voivodeship", () => {
+    const entries = [...CATALOG, collection("Sandomier", "slaskie")];
+
+    expect(suggest("Sandomierz?", "slaskie", entries)).toBeNull();
+  });
 
   it("drops the punctuation of a correct word when another word needs a change", () => {
     expect(suggest("„Sandomierz” koscoil")).toBe("Sandomierz Kościół");

@@ -223,8 +223,9 @@ type Candidate = Readonly<{ text: string; fixes: number; count: number }>;
 /**
  * The phrase to suggest, or `null`. Only the wrong words change, to the spelling of the catalog.
  * The best one has the fewest changed words, then fits the most entries, then is first in the
- * alphabet. A phrase that already meets an entry without a change (in another voivodeship, say),
- * or with only the punctuation around its words dropped, gets no suggestion.
+ * alphabet. A phrase that already meets an entry without a change (in another voivodeship, say)
+ * gets no suggestion. One that is met with only the punctuation around its words dropped is
+ * suggested without it, never with other words.
  */
 export function suggestPhrase(
   list: SuggestionList,
@@ -237,6 +238,9 @@ export function suggestPhrase(
     needle: remembered(needleOf),
     lower: remembered((text) => text.toLocaleLowerCase("pl")),
   };
+
+  // Some entry meets the phrase once only the punctuation is dropped.
+  let cleanMet = false;
 
   for (const item of list) {
     let phrases: (readonly string[])[] = [query.parts];
@@ -268,7 +272,12 @@ export function suggestPhrase(
     }
 
     if (fixes === 0) {
-      return null;
+      // Met exactly as typed (no word replaced, so still the typed parts): nothing to suggest.
+      if (phrases[0] === query.parts) {
+        return null;
+      }
+
+      cleanMet = true;
     }
 
     if (region !== null && !item.regions.has(region)) {
@@ -302,5 +311,10 @@ export function suggestPhrase(
     (a, b) => a.fixes - b.fixes || b.count - a.count || collator.compare(a.text, b.text),
   );
 
-  return best === undefined || letters(best.text) > SEARCH_MAX_LENGTH ? null : best.text;
+  // A clean phrase that lies only in another voivodeship must not turn into other words here.
+  if (best === undefined || (cleanMet && best.fixes > 0)) {
+    return null;
+  }
+
+  return letters(best.text) > SEARCH_MAX_LENGTH ? null : best.text;
 }
