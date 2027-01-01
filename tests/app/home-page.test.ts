@@ -405,12 +405,18 @@ describe("home page of a guest", () => {
     const html = await render();
 
     expect(html).toMatch(/<h1[^>]*>Zbuduj własną/);
-    // "Załóż konto" is the main button, "Zobacz kolekcje" the second; under them the way in
+    // "Znajdź swoją krainę" is the main button, "Załóż konto" the second; under them the way in
     // for people who already have an account.
-    expect(html).toMatch(
-      /<a [^>]*class="button button--primary"[^>]*href="\/login\/zaloz-konto"[^>]*>Załóż konto<\/a>/,
+    expect(html).toContain(
+      "89 krain, od Kaszub po Bieszczady. Wybierz swoją, odkrywaj miejsce po miejscu i zachowaj ślad po każdej wyprawie.",
     );
-    expect(html).toMatch(/<a [^>]*href="#do-odkrycia"[^>]*>Zobacz kolekcje<\/a>/);
+    expect(html).toMatch(
+      /<a class="button button--primary" href="\/search#krainy">Znajdź swoją krainę<\/a>/,
+    );
+    expect(html).toMatch(
+      /<a [^>]*class="button button--outline[^"]*"[^>]*href="\/login\/zaloz-konto"[^>]*>Załóż konto<\/a>/,
+    );
+    expect(html).not.toContain("Zobacz kolekcje");
     expect(html).toMatch(/Masz już konto\? <a [^>]*href="\/login"[^>]*>Zaloguj się<\/a>/);
     expect(html).not.toContain("ciekawych miejsc");
     expect(html).toContain('id="do-odkrycia"');
@@ -461,7 +467,7 @@ describe("home page of a guest", () => {
     expect(html).toMatch(/<img [^>]*alt="Zamek w Płotach"/);
     expect(html).toContain("CC BY-SA 4.0");
     expect(html).toContain("<em>mapę Polski</em>");
-    // The search button is an outline button; the primary one is "Załóż konto" on the banner.
+    // The search button is an outline button; the primary one is on the banner.
     expect(html).toMatch(/<button [^>]*class="button button--outline"[^>]*>Szukaj<\/button>/);
   });
 
@@ -626,6 +632,97 @@ describe("home page of a guest", () => {
     expect(other.match(/role="status"/g)).toHaveLength(1);
     expect(other).toMatch(/<p role="status"[^>]*><\/p>/);
     expect(other).not.toContain("Twoje konto zostało usunięte.");
+  });
+});
+
+describe("the example map and „Jak to działa” (docs#144)", () => {
+  const land = (withPhoto: number, total = 14) => ({
+    status: "ok",
+    value: {
+      placeCount: total,
+      places: Array.from({ length: total }, (_, i) => ({
+        id: `z${i}`,
+        name: `Twierdza ${i + 1}`,
+        thumb: i < withPhoto ? { photoId: `zp${i}`, width: 800, height: 600 } : null,
+      })),
+    },
+  });
+  const example = (html: string) =>
+    html.match(/<section[^>]*aria-labelledby="przyklad-title"[\s\S]*?<\/section>/)?.[0] ?? "";
+  const newAccount = () => {
+    mocks.getActor.mockResolvedValue({ id, role: "user" });
+    mocks.getHomeAlbum.mockResolvedValue({ status: "ok", value: newAlbum() });
+  };
+
+  it("shows a guest six places of the land with photos, three of them visited, in one sentence", async () => {
+    mocks.getCollection.mockResolvedValue(land(9));
+
+    const html = await render();
+    const section = example(html);
+
+    expect(mocks.getCollection).toHaveBeenCalledWith("ziemia-klodzka-n1s2cj", expect.anything());
+    expect(section).toContain("Tak rośnie Twoja mapa");
+    expect(section.replaceAll("<!-- -->", "")).toContain(
+      "Przykład: w Ziemi Kłodzkiej odwiedzono 3 z 14 miejsc.",
+    );
+    expect(section.replaceAll("<!-- -->", "")).toContain("Ziemia Kłodzka · 3/14");
+    expect(section.match(/<li/g)).toHaveLength(6);
+    expect(section.match(/Odwiedzone/g)).toHaveLength(3);
+    expect(section).toMatch(/<ul [^>]*aria-hidden="true"/);
+    expect(section.match(/<a /g)).toHaveLength(1);
+    expect(section).toContain('href="/collections/ziemia-klodzka-n1s2cj">Zobacz Ziemię Kłodzką');
+    expect(section).toContain("Zapełnia się w Twoim tempie.");
+  });
+
+  it("shows a guest the order: search, the example, the steps, the collections", async () => {
+    mocks.getCollection.mockResolvedValue(land(6));
+
+    const html = await render();
+    const order = ['role="search"', "przyklad-title", "jak-title", "odkrycie-title"].map((mark) =>
+      html.indexOf(mark),
+    );
+
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBeGreaterThan(-1);
+    expect(html).toContain("Masz za sobą lata wycieczek? Dodaj też dawne wizyty.");
+    expect(html).toContain("Mapy doprowadzą Cię na miejsce. Tutaj zostaje to, po co się jechało.");
+    expect(html).toContain('href="/o-krajozbiorze"');
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    // Nothing about stamps or a passport until they exist.
+    expect(await renderRaw()).not.toMatch(/piecząt|paszport/i);
+  });
+
+  it("shows a new account the example under its own title, without the steps", async () => {
+    newAccount();
+    mocks.getCollection.mockResolvedValue(land(6));
+
+    const html = await render();
+
+    expect(example(html)).toContain("Tu zacznie się Twoja mapa");
+    expect(html.indexOf('role="search"')).toBeLessThan(html.indexOf("przyklad-title"));
+    expect(html).not.toContain("jak-title");
+  });
+
+  it("shows no example to an explorer with a saved collection", async () => {
+    mocks.getActor.mockResolvedValue({ id, role: "user" });
+    mocks.getCollection.mockResolvedValue(land(6));
+
+    expect(await render()).not.toContain("przyklad-title");
+  });
+
+  it.each([
+    ["there is no such land", () => Promise.resolve({ status: "not_found" })],
+    ["it has fewer than six photos", () => Promise.resolve(land(5))],
+    ["its read fails", () => Promise.reject(new Error("db down: secret-land"))],
+  ])("leaves out the example only when %s", async (_, read) => {
+    mocks.getCollection.mockImplementation(read);
+
+    const html = await render();
+
+    expect(html).not.toContain("przyklad-title");
+    expect(html).toContain("jak-title");
+    expect(html).toContain("Mosty i zamki");
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("secret");
   });
 });
 

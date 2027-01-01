@@ -56,6 +56,8 @@ import { CollectionsToDiscover } from "./home/collections-to-discover";
 import { FavoriteCollections, MoreFavoriteCollections } from "./home/favorite-collections";
 import { HomeBanner } from "./home/home-banner";
 import bannerStyles from "./home/home-banner.module.css";
+import { HowItWorks } from "./home/how-it-works";
+import { MAP_EXAMPLE, MapExample, mapExampleData } from "./home/map-example";
 import { RecentVisits } from "./home/recent-visits";
 import { SavedExplorerTop } from "./home/saved-explorer-top";
 import { UpcomingEvents } from "./home/upcoming-events";
@@ -226,6 +228,20 @@ async function loadUpcomingEvents(actor: Actor) {
   }
 }
 
+// The land of the example map (public read). Missing, with too few photos or a failed read leaves
+// out this section only.
+async function loadMapExample() {
+  try {
+    const result = await getPublishedCollection(MAP_EXAMPLE.slug, getCatalogDeps());
+
+    return result.status === "ok" ? mapExampleData(result.value) : null;
+  } catch (error) {
+    logReadFailure("Home map example read", error);
+
+    return null;
+  }
+}
+
 async function loadNews() {
   try {
     return await listLatestNews(NEWS_ON_HOME, getNewsReadDeps());
@@ -389,6 +405,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   // An explorer with a saved collection: on a phone the search stands under "Moje kolekcje"
   // (D-90 pkt 3). The server guesses the phone from the request, so the first paint is already
   // right there; the browser then measures the window.
+  // The example map: for a guest and a new account only, read as a guest.
+  const mapExample = actor === null || newExplorer ? await loadMapExample() : null;
   const savedExplorer = album !== null && !newExplorer && favorites.length > 0;
   const phoneGuess = savedExplorer && /Mobi/.test((await headers()).get("user-agent") ?? "");
   const greeting = (
@@ -471,19 +489,18 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
                 Zbuduj własną <em>mapę Polski</em>
               </h1>
               <p className={bannerStyles.lead}>
-                Od surowych murów zamków Kazimierza Wielkiego, przez sudeckie wieże w chmurach, aż
-                po ciche synagogi Lubelszczyzny. Zapisuj miejsca, które Cię zachwyciły, twórz własne
-                szlaki i zobacz, jak wiele jeszcze przed Tobą.
+                89 krain, od Kaszub po Bieszczady. Wybierz swoją, odkrywaj miejsce po miejscu i
+                zachowaj ślad po każdej wyprawie.
               </p>
               <div className={bannerStyles.actions}>
-                <Link className="button button--primary" href={SIGNUP_PATH}>
-                  Załóż konto
+                <Link className="button button--primary" href="/search#krainy">
+                  Znajdź swoją krainę
                 </Link>
                 <Link
                   className={`button button--outline ${bannerStyles.onPhoto}`}
-                  href="#do-odkrycia"
+                  href={SIGNUP_PATH}
                 >
-                  Zobacz kolekcje
+                  Załóż konto
                 </Link>
               </div>
               <p className={bannerStyles.haveAccount}>
@@ -497,6 +514,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           <div className={styles.guestSearch}>
             <SearchForm id="home-search" outlineButton />
           </div>
+          <MapExample data={mapExample} title="Tak rośnie Twoja mapa" />
+          <HowItWorks />
         </>
       ) : newExplorer ? (
         <>
@@ -522,6 +541,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           <div className={styles.guestSearch}>
             <SearchForm id="home-search" outlineButton />
           </div>
+          <MapExample data={mapExample} title="Tu zacznie się Twoja mapa" />
         </>
       ) : savedExplorer ? (
         <SavedExplorerTop
