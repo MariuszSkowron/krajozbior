@@ -4,20 +4,13 @@ import { StatusBadge } from "@/design-system/components/status-badge";
 import { VisitMark } from "@/design-system/components/visit-mark";
 import type { PublishedCollection } from "@/features/catalog/application/catalog-types";
 
+import { MAP_EXAMPLE } from "./map-example-land";
 import styles from "./map-example.module.css";
 
 // „Tak rośnie Twoja mapa”: przykład mapy na jednej krainie, z prawdziwymi zdjęciami i liczbą miejsc.
 // Nic tu nie jest stanem odbiorcy: trzy pierwsze kafelki są pokazane jako odwiedzone, bez dat.
 // Kafelki nie są odnośnikami i dla czytnika ekranu są ozdobą; słyszy on jedno zdanie o przykładzie.
 // Autor i licencja zdjęcia są na stronie miejsca, jak przy miniaturach w kolekcji (D-55 pkt 2).
-
-/** The land of the example: its address and its name in the cases the texts need. */
-export const MAP_EXAMPLE = {
-  slug: "ziemia-klodzka-n1s2cj",
-  name: "Ziemia Kłodzka",
-  inName: "w Ziemi Kłodzkiej",
-  link: "Zobacz Ziemię Kłodzką",
-} as const;
 
 const TILES = 6;
 const VISITED = 3;

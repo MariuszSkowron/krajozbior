@@ -101,9 +101,13 @@ for (const size of [
       // The banner of a guest: the main button, the second one and the way in for an owner.
       const main = page.getByRole("main");
 
+      await expectOnFirstScreen(page, main.getByRole("link", { name: "Znajdź swoją krainę" }));
       await expectOnFirstScreen(page, main.getByRole("link", { name: "Załóż konto" }));
       await shot(page, `start-goscia-${size.name}`);
-      await expect(main.getByRole("link", { name: "Zobacz kolekcje" })).toBeVisible();
+      await expect(main.getByRole("link", { name: "Znajdź swoją krainę" })).toHaveAttribute(
+        "href",
+        "/search#krainy",
+      );
       await expect(main.getByText("Masz już konto?")).toBeVisible();
       await expect(main.getByRole("link", { name: "Zaloguj się" })).toHaveAttribute(
         "href",
@@ -245,6 +249,21 @@ for (const size of [
     });
   });
 }
+
+test.describe("pierwszy ekran gościa na 360 × 740", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test("hasło i „Znajdź swoją krainę” widać bez przewijania", async ({ page }) => {
+    await page.goto("/");
+
+    const main = page.getByRole("main");
+
+    await expectOnFirstScreen(page, main.getByRole("heading", { level: 1 }));
+    await expectOnFirstScreen(page, main.getByRole("link", { name: "Znajdź swoją krainę" }));
+    await expect(main.getByRole("heading", { level: 2, name: "Jak to działa" })).toBeVisible();
+    expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+  });
+});
 
 test.describe("„Załóż konto” adresem, który ma już konto", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");

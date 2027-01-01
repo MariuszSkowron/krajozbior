@@ -57,7 +57,8 @@ import { FavoriteCollections, MoreFavoriteCollections } from "./home/favorite-co
 import { HomeBanner } from "./home/home-banner";
 import bannerStyles from "./home/home-banner.module.css";
 import { HowItWorks } from "./home/how-it-works";
-import { MAP_EXAMPLE, MapExample, mapExampleData } from "./home/map-example";
+import { MapExample, mapExampleData } from "./home/map-example";
+import { MAP_EXAMPLE } from "./home/map-example-land";
 import { RecentVisits } from "./home/recent-visits";
 import { SavedExplorerTop } from "./home/saved-explorer-top";
 import { UpcomingEvents } from "./home/upcoming-events";
@@ -373,7 +374,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const bannerSlug =
     favorites.length > 0
       ? favorites[0].slug
-      : (discover?.find(({ cover }) => cover !== null)?.slug ?? null);
+      : (unsaved?.find(({ cover }) => cover !== null)?.slug ?? null);
   // A guest and an explorer without a saved collection first get a drawn photo from the pool
   // (R3, PR 4); with no photo in the pool (or a failed read) the fixed photo stays as the fallback.
   const drawn =

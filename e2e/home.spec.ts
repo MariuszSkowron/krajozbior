@@ -5,7 +5,6 @@ import { Client } from "pg";
 import { parseE2eAdminDatabaseUrl } from "../tests/support/e2e-database-url";
 import { waitForHydration } from "../tests/support/e2e-hydration";
 import { jsonLdBlocks } from "../tests/support/e2e-json-ld";
-import { waitForEntrance } from "./scroll-support";
 
 // E12-1: the home page of a guest and of a signed-in explorer. The sign-out messages and
 // the phone layout need no database. The rest needs a migrated, seeded database like the
@@ -20,7 +19,7 @@ const EXPLORER_A = "user@demo.krajozbior.local";
 const EXPLORER_B = "user2@demo.krajozbior.local";
 const THEME_COOKIE = "krajozbior-theme";
 
-async function expectNoAccessibilityViolations(page: Page) {
+async function finishAnimations(page: Page) {
   // Wejście sekcji przygasza treść; axe liczy kontrast dopiero po końcu animacji. Kończymy je
   // od razu (`finish()` nie zależy od zegara animacji), zamiast czekać na `finished`: ta obietnica
   // nie spełni się, gdy strona nie rysuje klatek (karta w tle, obciążony komputer), a wszystkie
@@ -38,6 +37,10 @@ async function expectNoAccessibilityViolations(page: Page) {
   );
 
   expect(infinite).toEqual([]);
+}
+
+async function expectNoAccessibilityViolations(page: Page) {
+  await finishAnimations(page);
   await page.addScriptTag({ content: axe.source });
 
   const violations = await page.evaluate(async () => {
@@ -90,17 +93,17 @@ async function expectEveryLinkWorks(page: Page) {
 }
 
 // The search form on a phone, with normal and doubled text: nothing sticks out of the screen and
-// every field and the button stay at least 44 px high.
+// every field and the button stay at least 44 px high. The page is loaded once; only the width and
+// the text size change (the last style tag wins).
 async function expectSearchFormFits(page: Page) {
   const viewport = page.viewportSize()!;
 
-  for (const width of [320, 390]) {
-    for (const fontSize of ["100%", "200%"]) {
+  for (const fontSize of ["100%", "200%"]) {
+    await page.addStyleTag({ content: `html { font-size: ${fontSize}; }` });
+
+    for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
-      await page.reload();
-      await waitForHydration(page);
-      await page.addStyleTag({ content: `html { font-size: ${fontSize}; }` });
-      await waitForEntrance(page);
+      await finishAnimations(page);
 
       const where = `${width} px, text ${fontSize}`;
       const overflow = await page.evaluate(
@@ -249,9 +252,58 @@ test.describe("home page with the catalog", () => {
 
     await expectEveryLinkWorks(page);
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
-    await expectSearchFormFits(page);
     await page.setViewportSize({ width: 320, height: 844 });
     await inBothThemes(page, () => expectNoAccessibilityViolations(page));
+  });
+
+  test("the search form of a guest fits a phone, also with doubled text", async ({ page }) => {
+    await page.goto("/");
+    await waitForHydration(page);
+    await expectSearchFormFits(page);
+  });
+
+  test("the search form of an explorer fits a phone; with a saved collection it stands under 'Moje kolekcje' there and above it on a computer", async ({
+    browser,
+  }) => {
+    const page = await signedInPage(browser, EXPLORER_A);
+
+    await page.goto("/");
+    await waitForHydration(page);
+    await expectSearchFormFits(page);
+
+    await page.goto(`/collections/${DEMO_SLUG}`);
+    await waitForHydration(page);
+    await page.getByRole("button", { name: "Zapisuję kolekcję" }).click();
+    await expect(page.getByRole("button", { name: "Usuń z zapisanych" })).toBeVisible();
+
+    const main = page.getByRole("main");
+    const search = main.getByRole("search");
+    const favorites = page.getByRole("region", { name: "Moje kolekcje" });
+    // The order in the DOM, so also of reading and of the focus, not only on the screen.
+    const searchIsAfterFavorites = () =>
+      search.evaluate(
+        (form) =>
+          (document.getElementById("ulubione-title")!.compareDocumentPosition(form) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0,
+      );
+
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/");
+    await waitForHydration(page);
+    await expect.poll(searchIsAfterFavorites).toBe(true);
+    await expect(search).toHaveCount(1);
+    await finishAnimations(page);
+    expect((await search.boundingBox())!.y).toBeGreaterThan((await favorites.boundingBox())!.y);
+    await expectSearchFormFits(page);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(searchIsAfterFavorites).toBe(false);
+    await expect(search).toHaveCount(1);
+    await finishAnimations(page);
+    expect((await search.boundingBox())!.y).toBeLessThan((await favorites.boundingBox())!.y);
+    await expectNoAccessibilityViolations(page);
+    await page.context().close();
   });
 
   test("an explorer sees the album: the saved collection first with 1/3, the visit from the past, 1 discovered place; explorer B sees none of it", async ({
@@ -317,7 +369,6 @@ test.describe("home page with the catalog", () => {
 
     await expectEveryLinkWorks(a);
     await inBothThemes(a, () => expectNoAccessibilityViolations(a));
-    await expectSearchFormFits(a);
 
     // Explorer B has nothing of A's: the start of a new explorer, no album of zeros.
     await b.goto("/");
@@ -327,7 +378,6 @@ test.describe("home page with the catalog", () => {
     await expect(b.getByText("Pierwsza wizyta jeszcze przed Tobą")).toBeVisible();
     await expect(b.getByRole("region", { name: "Twój album" })).toHaveCount(0);
     await expect(b.getByRole("link", { name: /Mosty i zamki/ }).first()).not.toContainText("1/3");
-    await expectSearchFormFits(b);
 
     await a.context().close();
     await b.context().close();

@@ -280,10 +280,10 @@ test.describe("home page: the R3 look", () => {
         const main = page.getByRole("main");
         const photo = main.locator('img[fetchpriority="high"]');
         const heading = main.getByRole("heading", { level: 1, name: /Zbuduj własną mapę Polski/ });
-        // "Załóż konto" is the main button; "Masz już konto? Zaloguj się" is a link under them.
-        const login = main.getByRole("link", { name: "Załóż konto" });
+        // "Znajdź swoją krainę" is the main button; "Masz już konto? Zaloguj się" is a link under them.
+        const primary = main.getByRole("link", { name: "Znajdź swoją krainę" });
         const haveAccount = main.getByText("Masz już konto?");
-        const collections = main.getByRole("link", { name: "Zobacz kolekcje" });
+        const signUp = main.getByRole("link", { name: "Załóż konto" });
         // The title of the photo in the credit leads to the place; the cards of collections also
         // carry the place name (alt of the cover), so the link is found by target in the credit.
         const placeLink = main
@@ -292,8 +292,8 @@ test.describe("home page: the R3 look", () => {
 
         await expect(photo).toBeVisible();
         await expect(heading).toBeVisible();
-        await expect(login).toBeVisible();
-        await expect(collections).toBeVisible();
+        await expect(primary).toBeVisible();
+        await expect(signUp).toBeVisible();
         await expect(placeLink).toHaveAttribute("href", `/places/${placeIds[0]}`);
         await expect(main.getByText("fot. Fikcyjny Autor R3")).toBeVisible();
         await expect(main.getByText("Tę kopię udostępniamy")).toHaveCount(0);
@@ -305,7 +305,7 @@ test.describe("home page: the R3 look", () => {
           "href",
           "/login",
         );
-        for (const part of [heading, login, collections, haveAccount, placeLink]) {
+        for (const part of [heading, primary, signUp, haveAccount, placeLink]) {
           const box = (await part.boundingBox())!;
 
           expect(box.y).toBeGreaterThanOrEqual(photoBox.y);
@@ -325,7 +325,7 @@ test.describe("home page: the R3 look", () => {
         if (theme === "dark") {
           for (const part of [
             heading,
-            main.getByText(/Od surowych murów zamków/),
+            main.getByText(/89 krain, od Kaszub/),
             haveAccount,
             main.getByText("fot. Fikcyjny Autor R3"),
           ]) {
@@ -334,7 +334,7 @@ test.describe("home page: the R3 look", () => {
         }
 
         // The buttons on the white photo: text 4.5:1 on the fill, the boundary 3:1 on the photo.
-        for (const part of [login, collections]) {
+        for (const part of [primary, signUp]) {
           const { text, boundary } = await buttonContrast(page, part);
           // The text over what is really drawn under it (fill, blur and photo together).
           const drawn = await contrastOver(page, part, 3);
@@ -383,22 +383,22 @@ test.describe("home page: the R3 look", () => {
         const main = page.getByRole("main");
         const photo = main.locator('img[fetchpriority="high"]');
         const heading = main.getByRole("heading", { level: 1, name: /Zbuduj własną mapę Polski/ });
-        const login = main.getByRole("link", { name: "Załóż konto" });
-        const collections = main.getByRole("link", { name: "Zobacz kolekcje" });
+        const primary = main.getByRole("link", { name: "Znajdź swoją krainę" });
+        const signUp = main.getByRole("link", { name: "Załóż konto" });
 
         await expect(photo).toBeVisible();
-        await expect(login).toBeVisible();
+        await expect(primary).toBeVisible();
 
         for (const part of [
           heading,
-          main.getByText(/Od surowych murów zamków/),
+          main.getByText(/89 krain, od Kaszub/),
           main.getByText("Masz już konto?"),
           main.getByText("fot. Fikcyjny Autor R3"),
         ]) {
           expect(await contrastOver(page, part)).toBeGreaterThanOrEqual(4.5);
         }
 
-        for (const part of [login, collections]) {
+        for (const part of [primary, signUp]) {
           const { text, boundary } = await buttonContrast(page, part);
 
           expect(text).toBeGreaterThanOrEqual(4.5);
