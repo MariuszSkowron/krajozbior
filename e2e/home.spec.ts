@@ -94,12 +94,14 @@ async function expectEveryLinkWorks(page: Page) {
 
 // The search form on a phone, with normal and doubled text: nothing sticks out of the screen and
 // every field and the button stay at least 44 px high. The page is loaded once; only the width and
-// the text size change (the last style tag wins).
+// the text size change (the last style tag wins). The style tags and the viewport are put back at
+// the end, so later checks see the page at normal text.
 async function expectSearchFormFits(page: Page) {
   const viewport = page.viewportSize()!;
+  const styles = [];
 
   for (const fontSize of ["100%", "200%"]) {
-    await page.addStyleTag({ content: `html { font-size: ${fontSize}; }` });
+    styles.push(await page.addStyleTag({ content: `html { font-size: ${fontSize}; }` }));
 
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
@@ -126,6 +128,9 @@ async function expectSearchFormFits(page: Page) {
     }
   }
 
+  for (const style of styles) {
+    await style.evaluate((node) => (node as Element).remove());
+  }
   await page.setViewportSize(viewport);
 }
 

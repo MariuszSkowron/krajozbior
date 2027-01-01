@@ -20,36 +20,19 @@
   gap: var(--space-md);
 }
 
-.hero h1,
-.greeting h1 {
+.hero h1 {
   margin: 0;
   font-size: var(--font-size-2xl);
   line-height: 1;
 }
 
-.hero h1 em,
-.greeting h1 em {
+.hero h1 em {
   font-style: italic;
 }
 
 @media (min-width: 48rem) {
-  .hero h1,
-  .greeting h1 {
+  .hero h1 {
     font-size: var(--font-size-4xl);
-  }
-}
-
-/* Odkrywca z zapisaną kolekcją: powitanie, wyszukiwarka i „Moje kolekcje” jako rodzeństwo (na
-   telefonie wyszukiwarka jest w DOM za kolekcjami, `SavedExplorerTop`). */
-.savedTop {
-  display: grid;
-  gap: var(--space-xl);
-}
-
-/* Na szerszym ekranie wyszukiwarka stoi zaraz pod powitaniem, z odstępem jak w `.hero`. */
-@media (min-width: 48rem) {
-  .greeting + .topSearch {
-    margin-block-start: calc(var(--space-md) - var(--space-xl));
   }
 }
 
@@ -61,29 +44,20 @@
     align-items: end;
     gap: var(--space-xl);
   }
+}
 
-  .savedTop {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
-    column-gap: var(--space-xl);
+/* Odkrywca z zapisaną kolekcją (D-90 pkt 3): dwa formularze wyszukiwarki, zawsze jeden ukryty
+   (także dla czytnika ekranu i klawiatury). Na telefonie widać ten pod „Moimi kolekcjami”, na
+   szerszym ekranie ten przy powitaniu. */
+@media (max-width: 47.99rem) {
+  .wideSearch {
+    display: none;
   }
+}
 
-  .savedTop > * {
-    grid-column: 1 / -1;
-  }
-
-  .savedTop > .greeting,
-  .savedTop > .topSearch {
-    grid-row: 1;
-    align-self: end;
-    margin-block-start: 0;
-  }
-
-  .savedTop > .greeting {
-    grid-column: 1;
-  }
-
-  .savedTop > .topSearch {
-    grid-column: 2;
+@media (min-width: 48rem) {
+  .phoneSearch {
+    display: none;
   }
 }
 

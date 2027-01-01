@@ -15,7 +15,7 @@ export function SearchForm({
 }: Readonly<{
   /** Przycisk „Szukaj” obrysowy (strona główna, gdzie główny przycisk jest na banerze). */
   outlineButton?: boolean;
-  /** Prefiks identyfikatorów pól: na stronie jest jeden formularz, ale id musi być unikalne. */
+  /** Prefiks identyfikatorów pól: różny dla każdego formularza na stronie (Start ma czasem dwa). */
   id: string;
   phrase?: string;
   region?: Region | null;

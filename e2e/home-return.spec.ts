@@ -527,6 +527,14 @@ test.describe("home page: reasons to return", () => {
 
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(size.height - size.reserved);
+      // Nothing lies over the button: a tap in its middle reaches it.
+      expect(
+        await button.evaluate((link) => {
+          const { x, y, width, height } = link.getBoundingClientRect();
+
+          return link.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        }),
+      ).toBe(true);
       expect(await overflowOf(page)).toBeLessThanOrEqual(0);
       await page.context().close();
     });

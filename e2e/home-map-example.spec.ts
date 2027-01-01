@@ -29,21 +29,42 @@ async function withClient(run: (client: Client) => Promise<void>) {
   }
 }
 
-let collectionId: string | null = null;
-const placeIds: string[] = [];
+const SUMMARY = "Miejsca przykładu mapy.";
+
+// Removes the collection of this spec with its places, also the one left by an interrupted run
+// (its address is fixed and unique). The summary keeps a real land under the same address safe.
+async function cleanUp(client: Client) {
+  const found = await client.query<{ id: string }>(
+    "select id from public.collections where slug = $1 and summary = $2",
+    [MAP_EXAMPLE.slug, SUMMARY],
+  );
+
+  for (const { id } of found.rows) {
+    const places = await client.query<{ place_id: string }>(
+      "delete from public.collection_places where collection_id = $1 returning place_id",
+      [id],
+    );
+
+    await client.query("delete from public.collections where id = $1", [id]);
+    await client.query("delete from public.places where id = any($1::uuid[])", [
+      places.rows.map((row) => row.place_id),
+    ]);
+  }
+}
 
 async function seed(client: Client) {
+  await cleanUp(client);
+
   const org = await client.query<{ id: string }>(
     `select id from public.organizations where name = 'Gmina A (demo)'`,
   );
   const organizationId = org.rows[0]!.id;
   const collection = await client.query<{ id: string }>(
-    `insert into public.collections (slug, organization_id, title, summary, region, status)
-     values ($1, $2, $3, 'Miejsca przykładu mapy.', 'dolnoslaskie', 'draft') returning id`,
-    [MAP_EXAMPLE.slug, organizationId, MAP_EXAMPLE.name],
+    `insert into public.collections (slug, organization_id, title, summary, region, status, kind)
+     values ($1, $2, $3, $4, 'dolnoslaskie', 'draft', 'land') returning id`,
+    [MAP_EXAMPLE.slug, organizationId, MAP_EXAMPLE.name, SUMMARY],
   );
-
-  collectionId = collection.rows[0]!.id;
+  const collectionId = collection.rows[0]!.id;
 
   for (let index = 0; index < PLACES; index += 1) {
     const place = await client.query<{ id: string }>(
@@ -53,7 +74,6 @@ async function seed(client: Client) {
     );
     const placeId = place.rows[0]!.id;
 
-    placeIds.push(placeId);
     await client.query(
       `insert into public.collection_places (collection_id, place_id, organization_id, position)
        values ($1, $2, $3, $4)`,
@@ -97,17 +117,50 @@ test.describe("the example map on the start page of a guest", () => {
 
   test.beforeAll(() => withClient(seed));
 
-  test.afterAll(() =>
-    withClient(async (client) => {
-      if (collectionId !== null) {
-        await client.query("delete from public.collection_places where collection_id = $1", [
-          collectionId,
-        ]);
-        await client.query("delete from public.collections where id = $1", [collectionId]);
-        await client.query("delete from public.places where id = any($1::uuid[])", [placeIds]);
+  test.afterAll(() => withClient(cleanUp));
+
+  // Doubled text (docs/design/accessibility.md): "ODWIEDZONE" is one word that cannot break, so
+  // the row takes fewer tiles instead of pushing it over the next one.
+  test("the tiles and their marks fit with doubled text", async ({ page }) => {
+    await page.goto("/");
+    await waitForHydration(page);
+    await page.addStyleTag({ content: "html { font-size: 200%; }" });
+
+    const section = page.getByRole("region", { name: "Tak rośnie Twoja mapa" });
+
+    // 1024 px: six tiles in a row at normal text.
+    for (const width of [320, 390, 1024]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() =>
+        document.getAnimations().forEach((animation) => animation.finish()),
+      );
+
+      const outside = await section.locator("li").evaluateAll((items) =>
+        items.flatMap((item) => {
+          const tile = item.getBoundingClientRect();
+
+          return [...item.querySelectorAll("*")]
+            .filter((part) => {
+              const box = part.getBoundingClientRect();
+
+              return box.left < tile.left - 0.5 || box.right > tile.right + 0.5;
+            })
+            .map((part) => `${part.tagName} ${part.textContent}`);
+        }),
+      );
+
+      expect(outside, `${width} px`).toEqual([]);
+      // On a computer the rest of the page is not checked here: only the tiles are.
+      if (width < 768) {
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          ),
+          `${width} px`,
+        ).toBeLessThanOrEqual(0);
       }
-    }),
-  );
+    }
+  });
 
   for (const size of [
     { name: "360x740", width: 360, height: 740, columns: 3 },

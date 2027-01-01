@@ -17,9 +17,14 @@
   gap: var(--space-sm);
 }
 
+/* Trzy kolumny (od 64 rem sześć), ale kafelek nie węższy niż 5,5 rem: przy powiększonym tekście
+   w rzędzie jest ich mniej, a napis „Odwiedzone” mieści się w kafelku. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(5.5rem, calc((100% - 2 * var(--space-sm)) / 3))), 1fr)
+  );
   gap: var(--space-sm);
   margin: 0;
   padding: 0;
@@ -28,13 +33,17 @@
 
 @media (min-width: 64rem) {
   .tiles {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, max(5.5rem, calc((100% - 5 * var(--space-md)) / 6))), 1fr)
+    );
     gap: var(--space-md);
   }
 }
 
 .tiles li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-xs);
   min-width: 0;
@@ -42,6 +51,7 @@
 
 .photo {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
@@ -60,6 +70,7 @@
 }
 
 .name {
+  hyphens: auto;
   overflow-wrap: anywhere;
   font-size: var(--font-size-sm);
   line-height: 1.3;

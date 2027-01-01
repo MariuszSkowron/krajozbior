@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { headers } from "next/headers";
 
 import { getRequestActor, logActorFailure, logReadFailure } from "@/app/request-actor";
 import { getHomeAlbum } from "@/features/album/application/home-album";
@@ -60,7 +59,6 @@ import { HowItWorks } from "./home/how-it-works";
 import { MapExample, mapExampleData } from "./home/map-example";
 import { MAP_EXAMPLE } from "./home/map-example-land";
 import { RecentVisits } from "./home/recent-visits";
-import { SavedExplorerTop } from "./home/saved-explorer-top";
 import { UpcomingEvents } from "./home/upcoming-events";
 import {
   NewCollectionsSection,
@@ -332,6 +330,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     newDescriptions,
     news,
     upcomingEvents,
+    guestExample,
   ] = await Promise.all([
     loadDiscover(),
     actor === null ? Promise.resolve(null) : loadAlbum(actor),
@@ -345,6 +344,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     publicRead.then((reads) => loadNewDescriptions(reads?.placeOfDay?.id ?? null)),
     loadNews(),
     actor === null ? Promise.resolve(null) : loadUpcomingEvents(actor),
+    actor === null ? loadMapExample() : Promise.resolve(null),
   ]);
   // A saved collection is not "to discover": it has its place in "Moje kolekcje". The twelve of
   // the day are picked only after the filter, so the list does not shrink with every save.
@@ -403,41 +403,13 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       ? firstUnvisited
       : await loadNextGoal(actor, bannerCollection, firstUnvisited);
 
+  // The example map: for a guest and a new account only, read as a guest. A new account is known
+  // only after the album read.
+  const mapExample = actor === null ? guestExample : newExplorer ? await loadMapExample() : null;
   // An explorer with a saved collection: on a phone the search stands under "Moje kolekcje"
-  // (D-90 pkt 3). The server guesses the phone from the request, so the first paint is already
-  // right there; the browser then measures the window.
-  // The example map: for a guest and a new account only, read as a guest.
-  const mapExample = actor === null || newExplorer ? await loadMapExample() : null;
+  // (D-90 pkt 3). The page then has two forms, and CSS hides one of them by the window width.
   const savedExplorer = album !== null && !newExplorer && favorites.length > 0;
-  const phoneGuess = savedExplorer && /Mobi/.test((await headers()).get("user-agent") ?? "");
-  const greeting = (
-    <h1 id="start-title">
-      {firstName === null ? (
-        "Dzień dobry"
-      ) : (
-        <>
-          Dzień dobry, <em>{firstName}</em>
-        </>
-      )}
-    </h1>
-  );
-  const favoritesSection =
-    album === null || newExplorer ? null : (
-      <FavoriteCollections
-        collections={album.favorites}
-        banner={favorites.length > 0 ? banner : null}
-        fallbackBanner={favorites.length > 0 ? null : banner}
-        hasVisits={album.summary.discoveredPlaces > 0}
-        hasSaveNudge={album.homeReturn.saveNudge !== null}
-        ownCollections={shownOwnCollections}
-        nextGoal={nextGoal}
-      >
-        <MoreFavoriteCollections
-          collections={album.favorites}
-          ownCollections={shownOwnCollections}
-        />
-      </FavoriteCollections>
-    );
+  const heroSearch = <SearchForm id="home-search" outlineButton />;
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
@@ -544,27 +516,45 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           </div>
           <MapExample data={mapExample} title="Tu zacznie się Twoja mapa" />
         </>
-      ) : savedExplorer ? (
-        <SavedExplorerTop
-          phoneGuess={phoneGuess}
-          greeting={greeting}
-          search={<SearchForm id="home-search" outlineButton />}
-          events={<UpcomingEvents items={upcomingEvents} />}
-          collections={favoritesSection}
-        />
       ) : (
         <section className={styles.hero} aria-labelledby="start-title">
-          {greeting}
-          <SearchForm id="home-search" outlineButton />
+          <h1 id="start-title">
+            {firstName === null ? (
+              "Dzień dobry"
+            ) : (
+              <>
+                Dzień dobry, <em>{firstName}</em>
+              </>
+            )}
+          </h1>
+          {savedExplorer ? <div className={styles.wideSearch}>{heroSearch}</div> : heroSearch}
         </section>
       )}
-      {savedExplorer ? null : (
+      <UpcomingEvents items={upcomingEvents} />
+      {album === null || newExplorer ? null : (
         <>
-          <UpcomingEvents items={upcomingEvents} />
-          {favoritesSection}
+          <FavoriteCollections
+            collections={album.favorites}
+            banner={favorites.length > 0 ? banner : null}
+            fallbackBanner={favorites.length > 0 ? null : banner}
+            hasVisits={album.summary.discoveredPlaces > 0}
+            hasSaveNudge={album.homeReturn.saveNudge !== null}
+            ownCollections={shownOwnCollections}
+            nextGoal={nextGoal}
+          >
+            <MoreFavoriteCollections
+              collections={album.favorites}
+              ownCollections={shownOwnCollections}
+            />
+          </FavoriteCollections>
+          {savedExplorer ? (
+            <div className={styles.phoneSearch}>
+              <SearchForm id="home-search-phone" outlineButton />
+            </div>
+          ) : null}
+          <AlbumSummary summary={album.summary} />
         </>
       )}
-      {album === null || newExplorer ? null : <AlbumSummary summary={album.summary} />}
       {album === null || newExplorer ? null : <SaveStartedCollection value={album.homeReturn} />}
       {album === null ? null : <RecentVisits visits={album.recentVisits} />}
       <CollectionsToDiscover

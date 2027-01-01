@@ -21,10 +21,9 @@ const mocks = vi.hoisted(() => ({
   visitKinds: vi.fn(),
   getCollection: vi.fn(),
   listMyEvents: vi.fn(),
-  requestHeaders: vi.fn(),
 }));
 
-vi.mock("next/headers", () => ({ headers: mocks.requestHeaders }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/features/identity/infrastructure", () => ({
   getIdentityProvider: () => ({ getActor: mocks.getActor }),
 }));
@@ -222,7 +221,6 @@ beforeEach(() => {
   mocks.visitKinds.mockReset().mockResolvedValue({ status: "ok", value: [] });
   mocks.getCollection.mockReset().mockResolvedValue({ status: "not_found" });
   mocks.listMyEvents.mockReset().mockResolvedValue({ status: "ok", value: [] });
-  mocks.requestHeaders.mockReset().mockResolvedValue(new Headers());
 });
 
 describe("structured data of the home page (SEO PR-C)", () => {
@@ -436,19 +434,37 @@ describe("home page of a guest", () => {
   });
 
   it.each([
-    ["a guest", null, album],
-    ["a new explorer", { id, role: "user" }, newAlbum()],
-    ["an explorer with an album", { id, role: "user" }, album],
-  ])("offers the voivodeship next to the phrase to %s", async (_, actor, value) => {
+    ["a guest", null, album, ["home-search"]],
+    ["a new explorer", { id, role: "user" }, newAlbum(), ["home-search"]],
+    [
+      "an explorer without a saved collection",
+      { id, role: "user" },
+      { ...album, favorites: [] },
+      ["home-search"],
+    ],
+    // Two forms for the two widths; CSS shows one of them.
+    [
+      "an explorer with a saved collection",
+      { id, role: "user" },
+      album,
+      ["home-search", "home-search-phone"],
+    ],
+  ])("offers the voivodeship next to the phrase to %s", async (_, actor, value, forms) => {
     mocks.getActor.mockResolvedValue(actor);
     mocks.getHomeAlbum.mockResolvedValue({ status: "ok", value });
     const html = await render();
 
-    expect(html.match(/role="search"/g)).toHaveLength(1);
-    expect(html).toMatch(/<label [^>]*for="home-search-region"[^>]*>Województwo<\/label>/);
-    expect(html).toMatch(/<select (?=[^>]*id="home-search-region")(?=[^>]*name="region")/);
+    expect(html.match(/role="search"/g)).toHaveLength(forms.length);
+    for (const form of forms) {
+      expect(html).toMatch(new RegExp(`<label [^>]*for="${form}-region"[^>]*>Województwo</label>`));
+      expect(html).toMatch(
+        new RegExp(`<select (?=[^>]*id="${form}-region")(?=[^>]*name="region")`),
+      );
+    }
     // No choice is preselected: the search covers the whole country.
-    expect(html).toMatch(/<option value="" selected="">Cała Polska<\/option>/);
+    expect(html.match(/<option value="" selected="">Cała Polska<\/option>/g)).toHaveLength(
+      forms.length,
+    );
   });
 
   it("shows the fixed banner photo with the place as a link and the full credit", async () => {
@@ -878,19 +894,23 @@ describe("home page of a signed-in explorer", () => {
     expect(html.indexOf("Twój album")).toBeLessThan(html.indexOf("Kolekcje do odkrycia"));
   });
 
-  // D-90 pkt 3: one form, and on a phone it stands under "Moje kolekcje" in the DOM itself.
-  it.each([
-    ["a computer", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", false],
-    ["a phone", "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148", true],
-  ])("places the search of a saved explorer for %s", async (_, agent, below) => {
-    mocks.requestHeaders.mockResolvedValue(new Headers({ "user-agent": agent }));
-
+  // D-90 pkt 3: on a phone the search stands under "Moje kolekcje" in the DOM itself; the form
+  // of the wider screen stays next to the greeting, and CSS hides one of the two.
+  it("puts one search form at the greeting and the phone one under 'Moje kolekcje'", async () => {
     const html = await render();
+    const order = [
+      'id="start-title"',
+      "wideSearch",
+      'id="home-search-q"',
+      'id="ulubione-title"',
+      "phoneSearch",
+      'id="home-search-phone-q"',
+      'id="album-title"',
+    ].map((mark) => html.indexOf(mark));
 
-    expect(html.match(/role="search"/g)).toHaveLength(1);
-    expect(html.indexOf('id="start-title"')).toBeLessThan(html.indexOf('role="search"'));
-    expect(html.indexOf('id="ulubione-title"') < html.indexOf('role="search"')).toBe(below);
-    expect(html.indexOf('role="search"')).toBeLessThan(html.indexOf('id="album-title"'));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBeGreaterThan(-1);
+    expect(order).not.toContain(-1);
   });
 
   it("keeps a calm placeholder banner when the saved collection has no photo", async () => {
