@@ -4,9 +4,33 @@ Wszystkie istotne zmiany w Krajozbiorze są opisane w tym pliku. Format opiera s
 
 Wersja 1.0.0 to pierwsze wydanie, w którym obiecujemy stabilny, opisany sposób działania aplikacji: ścieżka od utworzenia kolekcji przez kuratora do potwierdzenia wizyty przez odkrywcę, ochrona danych prywatnych i instrukcja uruchomienia. Kolejne wersje nie powinny tego psuć: drobne poprawki zwiększą trzecią cyfrę (1.0.1), nowe funkcje drugą (1.1.0), a zmiana niezgodna z poprzednimi wersjami pierwszą (2.0.0). Wydanie 1.0.0 pokazuje zdjęcia miejsc z Wikimedia Commons; wgrywanie własnych zdjęć przez odkrywców pojawi się w kolejnym wydaniu.
 
-Stan formalny: `package.json` ma wersję 1.4.5, czyli wydanie wdrożone 29 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
+Stan formalny: `package.json` ma wersję 1.5.0, czyli wydanie wdrożone 30 grudnia 2026 roku; wydanie konkursowe z 29 listopada 2026 roku to 1.0.0. Nowy wpis powstaje przy każdym wdrożeniu na serwer. Znacznik wersji (tag) i wydanie (Release) na GitHubie powstają po scaleniu wpisu.
 
 ## [Nieopublikowane]
+
+## [1.5.0] — 2026-12-30
+
+Wydanie wdrożone na serwer 30 grudnia 2026 roku. Strona główna codziennie pokazuje trzy miejsca z niedawno dodaną opowieścią, a wyszukiwarka mówi wprost, gdy czegoś jeszcze nie mamy.
+
+### Dodano
+
+- Sekcja „Co kryją te miejsca” na stronie głównej: codziennie trzy inne miejsca, które niedawno dostały opis ze źródłami (#262).
+- Gdy wyszukiwarka nic nie znajdzie w wybranym województwie, jednym dotknięciem można poszukać tej samej nazwy w całej Polsce (#261).
+
+### Zmieniono
+
+- Wyszukiwarka bez wyników mówi, że nie mamy jeszcze miejsca ani kolekcji o takiej nazwie. Wcześniej radziła sprawdzić pisownię, nawet gdy nazwa była poprawna (#261).
+- Lista „Chcę zobaczyć” pokazuje najpierw miejsca przed Tobą, a już odwiedzone zbiera w osobnej, zwijanej części (#261).
+- Na stronie głównej cały wiersz aktualności otwiera się po dotknięciu, nie tylko jej tytuł (#262).
+- Nowsze wersje bibliotek, w tym biblioteki logowania (#258).
+
+### Naprawiono
+
+- Lista aktualności na stronie głównej mieści się na ekranie także przy bardzo dużym tekście (#262).
+- Po przejściu do wszystkich kolekcji wyszukiwarka nie zawęża już wyników do wybranego wcześniej województwa (#261).
+- Miejsce usunięte z „Chcę zobaczyć” nie wraca na listę po naciśnięciu „Wstecz” (#263).
+- Po „Wstecz” i po dotknięciu odnośnika pole wyszukiwarki pokazuje frazę, dla której widać wyniki (#263).
+- Wyszukiwarka mieści się na telefonie także przy bardzo długim słowie, a miejsca w kolekcjach i na liście „Chcę zobaczyć” także przy bardzo dużym tekście (#263).
 
 ## [1.4.5] — 2026-12-29
 
