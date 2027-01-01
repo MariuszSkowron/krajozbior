@@ -3,6 +3,7 @@ import {
   SEARCH_MAX_LENGTH,
   SEARCH_MAX_WORDS,
   WORD_SEPARATORS,
+  cleanSearchPhrase,
   foldSearchText,
   normalizeSearchText,
   parseSearchPhrase,
@@ -30,7 +31,10 @@ export type SuggestionList = readonly Readonly<{
 }>[];
 
 export type SuggestionQuery = Readonly<{
-  /** The phrase cut into words (even positions) and the separators between them (odd ones). */
+  /**
+   * The phrase cut into words (even positions) and the separators between them (odd ones).
+   * A word of one sign that is no letter or digit is left empty.
+   */
   parts: readonly string[];
   /** Positions in `parts` of the words that are compared (longer than one letter). */
   positions: readonly number[];
@@ -39,6 +43,11 @@ export type SuggestionQuery = Readonly<{
 /** Characters cut from both ends of a word: everything but letters and digits. */
 const EDGES = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
 const PARTS = new RegExp(`(${WORD_SEPARATORS.source})`, "u");
+/**
+ * A word of one sign that is no letter or digit, for example an invisible mark of the text
+ * direction. It is not compared, so it would reach the suggestion unchecked.
+ */
+const LONE_SIGN = /^[^\p{L}\p{N}]$/u;
 const collator = new Intl.Collator("pl");
 
 const letters = (text: string) => Array.from(text).length;
@@ -54,7 +63,9 @@ export function parseSuggestionQuery(rawPhrase: string | undefined): SuggestionQ
     return null;
   }
 
-  const parts = phrase.display.split(PARTS);
+  const parts = phrase.display
+    .split(PARTS)
+    .map((part, index) => (index % 2 === 0 && LONE_SIGN.test(part) ? "" : part));
   const positions = parts.flatMap((part, index) =>
     index % 2 === 0 && letters(foldSearchText(part)) > 1 ? [index] : [],
   );
@@ -139,28 +150,32 @@ function isMet(texts: readonly string[], { folded, stemAtWord }: Needle): boolea
 
 /** A typed word with all that every entry is asked about, worked out once for a phrase. */
 type TypedWord = Readonly<{
-  position: number;
   typed: string;
+  /** Where it stands in the phrase: more than once when the word is repeated. */
+  positions: readonly number[];
   needle: Needle;
   /** The word without the punctuation around it, as typed and folded, and where it starts. */
   core: string;
   foldedCore: string;
   start: number;
-  /** The needle of the core when punctuation was cut from the word, `null` otherwise. */
+  /**
+   * The needle of the core when punctuation was cut from the word, `null` otherwise. Also `null`
+   * for one letter ("a?"): it lies in almost every name, and the search takes no such phrase.
+   */
   bare: Needle | null;
 }>;
 
-function toTypedWord(typed: string, position: number): TypedWord {
+function toTypedWord(typed: string, positions: readonly number[]): TypedWord {
   const core = typed.replace(EDGES, "");
 
   return {
-    position,
     typed,
+    positions,
     needle: needleOf(typed),
     core,
     foldedCore: foldSearchText(core),
     start: typed.indexOf(core),
-    bare: core === "" || core === typed ? null : needleOf(core),
+    bare: core === typed || letters(core) < 2 ? null : needleOf(core),
   };
 }
 
@@ -218,103 +233,146 @@ function replacements(
   return [...found.values()];
 }
 
-type Candidate = Readonly<{ text: string; fixes: number; count: number }>;
+/** How one entry meets the phrase: for every compared word the spellings that can stand there. */
+type Fit = readonly (readonly string[])[];
+
+/** The key that stands at a word in the most fits, then the first in the alphabet. */
+function mostFrequent(fits: readonly Fit[], word: number, memory: Memory): string {
+  const counts = new Map<string, number>();
+
+  for (const fit of fits) {
+    for (const option of fit[word]!) {
+      const key = memory.lower(option);
+
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+
+  return [...counts].reduce((best, next) =>
+    next[1] > best[1] || (next[1] === best[1] && collator.compare(next[0], best[0]) < 0)
+      ? next
+      : best,
+  )[0];
+}
 
 /**
  * The phrase to suggest, or `null`. Only the wrong words change, to the spelling of the catalog.
- * The best one has the fewest changed words, then fits the most entries, then is first in the
- * alphabet. A phrase that already meets an entry without a change (in another voivodeship, say)
- * gets no suggestion. One that is met with only the punctuation around its words dropped is
- * suggested without it, never with other words.
+ * The best one has the fewest changed words. Among those the words are chosen one after another:
+ * each time the one in the most entries, then the first in the alphabet, and only the entries
+ * that have it stay for the next word. So one entry always has all the chosen words, and the work
+ * grows with the sum of the similar words, never with the number of their combinations.
+ * A phrase that already meets an entry without a change (in another voivodeship, say) gets no
+ * suggestion. One that is met with only the punctuation around its words dropped is suggested
+ * without it, never with other words.
  */
 export function suggestPhrase(
   list: SuggestionList,
   query: SuggestionQuery,
   region: Region | null,
 ): string | null {
-  const found = new Map<string, Candidate>();
-  const words = query.positions.map((position) => toTypedWord(query.parts[position]!, position));
+  // A repeated word is compared once: the same word of the catalog is the best in every place.
+  const words = [...new Set(query.positions.map((position) => query.parts[position]!))].map(
+    (typed) =>
+      toTypedWord(
+        typed,
+        query.positions.filter((position) => query.parts[position] === typed),
+      ),
+  );
   const memory: Memory = {
     needle: remembered(needleOf),
     lower: remembered((text) => text.toLocaleLowerCase("pl")),
   };
 
-  // Some entry meets the phrase once only the punctuation is dropped.
-  let cleanMet = false;
+  // The entries of the region that need the fewest changed words.
+  let fits: Fit[] = [];
+  let fewest = Infinity;
 
   for (const item of list) {
-    let phrases: (readonly string[])[] = [query.parts];
+    const inRegion = region === null || item.regions.has(region);
+    const fit: (readonly string[])[] = [];
     let fixes = 0;
+    let asTyped = true;
 
     for (const word of words) {
       if (isMet(item.texts, word.needle)) {
+        fit.push([word.typed]);
         continue;
       }
 
+      asTyped = false;
+
       // Correct but for the punctuation around it: no mistake, only the marks are dropped.
-      const marked = word.bare !== null && isMet(item.texts, word.bare);
-      const options = marked ? [word.core] : replacements(item, word, memory);
-
-      if (!marked) {
-        fixes += 1;
+      if (word.bare !== null && isMet(item.texts, word.bare)) {
+        fit.push([word.core]);
+        continue;
       }
 
-      phrases = phrases.flatMap((parts) =>
-        options.map((option) =>
-          parts.map((part, index) => (index === word.position ? option : part)),
-        ),
-      );
+      fixes += word.positions.length;
+
+      const options = inRegion && fixes <= fewest ? replacements(item, word, memory) : [];
+
+      if (options.length === 0) {
+        break;
+      }
+
+      fit.push(options);
     }
 
-    // A word that nothing can stand for leaves no phrase.
-    if (phrases.length === 0) {
+    // A word that nothing can stand for, or more changes than another entry needs.
+    if (fit.length < words.length) {
       continue;
     }
 
-    if (fixes === 0) {
-      // Met exactly as typed (no word replaced, so still the typed parts): nothing to suggest.
-      if (phrases[0] === query.parts) {
-        return null;
-      }
-
-      cleanMet = true;
+    if (asTyped) {
+      return null;
     }
 
-    if (region !== null && !item.regions.has(region)) {
-      continue;
+    // Also a clean phrase (no changed word) that lies only in another voivodeship counts here,
+    // so that it does not turn into other words.
+    if (fixes < fewest) {
+      fewest = fixes;
+      fits = [];
     }
 
-    const texts = new Map(
-      phrases.map((parts) => {
-        const text = parts.join("");
-
-        return [memory.lower(text), text];
-      }),
-    );
-
-    for (const [key, text] of texts) {
-      const earlier = found.get(key);
-
-      found.set(key, {
-        text:
-          earlier !== undefined &&
-          (earlier.text === text || capitals(earlier.text) >= capitals(text))
-            ? earlier.text
-            : text,
-        fixes,
-        count: (earlier?.count ?? 0) + 1,
-      });
+    if (inRegion) {
+      fits.push(fit);
     }
   }
 
-  const [best] = [...found.values()].sort(
-    (a, b) => a.fixes - b.fixes || b.count - a.count || collator.compare(a.text, b.text),
-  );
-
-  // A clean phrase that lies only in another voivodeship must not turn into other words here.
-  if (best === undefined || (cleanMet && best.fixes > 0)) {
+  if (fits.length === 0) {
     return null;
   }
 
-  return letters(best.text) > SEARCH_MAX_LENGTH ? null : best.text;
+  const chosen: string[] = [];
+
+  for (const index of words.keys()) {
+    const key = mostFrequent(fits, index, memory);
+
+    chosen.push(key);
+    fits = fits.filter((fit) => fit[index]!.some((option) => memory.lower(option) === key));
+  }
+
+  // The entries left have the same phrase and may differ by capitals: the capital one is shown.
+  const spellings = new Set(
+    fits.map((fit) => {
+      const parts = [...query.parts];
+
+      words.forEach(({ positions }, index) => {
+        const option = fit[index]!.find((spelling) => memory.lower(spelling) === chosen[index])!;
+
+        for (const position of positions) {
+          parts[position] = option;
+        }
+      });
+
+      return parts.join("");
+    }),
+  );
+  const best = [...spellings].reduce((earlier, text) =>
+    capitals(earlier) >= capitals(text) ? earlier : text,
+  );
+  // A dropped sign leaves its spaces behind.
+  const text = cleanSearchPhrase(best);
+
+  return letters(text) > SEARCH_MAX_LENGTH ? null : text;
 }

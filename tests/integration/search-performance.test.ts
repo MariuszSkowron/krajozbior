@@ -211,7 +211,8 @@ describe("the suggestion for a typo on synthetic data (guest, RLS on)", () => {
       );
       await client.query(
         `insert into public.places (organization_id, name, address, latitude, longitude)
-         select $1, 'Kościół św. Michała Archanioła w Miejscowości ' || n,
+         select $1, 'Kościół św. Michała Archanioła w Miejscowości ' || n ||
+                case when n % 4 = 0 then ' na pomorskim szlaku kolei pomorskich' else '' end,
                 'Miejscowość' || n || ', gm. Gmina' || n % 300 || ', woj. pomorskie', 54, 18
            from generate_series(1, 1300) n`,
         [orgId],
@@ -265,11 +266,13 @@ describe("the suggestion for a typo on synthetic data (guest, RLS on)", () => {
     expect(median(reads)).toBeLessThan(500);
 
     // Every phrase on its own, so the cheap ones do not hide the dearest: five words of 15
-    // letters, 79 characters, which meet nothing. The median of 15 runs shrugs off the bursts
-    // of a loaded machine.
+    // letters, 79 characters, which meet nothing, and a mistyped voivodeship five times, which
+    // is close to a word of every address and to three words of every fourth place. The median
+    // of 15 runs shrugs off the bursts of a loaded machine.
     const longest = ["a", "b", "c", "d", "e"].map((letter) => letter.repeat(15)).join(" ");
+    const repeated = Array(5).fill("pomorskiq").join(" ");
 
-    for (const phrase of ["Mcihała", "koscoil Archanoila", "zzzz nie ma", longest]) {
+    for (const phrase of ["Mcihała", "koscoil Archanoila", "zzzz nie ma", longest, repeated]) {
       const query = parseSuggestionQuery(phrase)!;
       const compares: number[] = [];
 

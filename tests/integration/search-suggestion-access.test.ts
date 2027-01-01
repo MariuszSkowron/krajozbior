@@ -43,24 +43,37 @@ let counter = 0;
 
 async function collection(
   title: string,
-  options: { organization?: string; status?: "draft" | "published"; extraRegion?: string } = {},
+  options: {
+    organization?: string;
+    status?: "draft" | "published";
+    region?: string;
+    extraRegion?: string;
+  } = {},
 ) {
   counter += 1;
 
   return (
     await admin$<{ id: string }>(
       `insert into public.collections (slug, organization_id, title, summary, region, status, extra_regions)
-       values ($1, $2, $3, '', 'pomorskie', $4, $5::text[]) returning id`,
+       values ($1, $2, $3, '', $4, $5, $6::text[]) returning id`,
       [
         `podpowiedz-${counter}`,
         options.organization ?? orgId,
         title,
+        options.region ?? "pomorskie",
         options.status ?? "published",
         options.extraRegion === undefined ? [] : [options.extraRegion],
       ],
     )
   )[0]!.id;
 }
+
+const putInCollection = (placeId: string, collectionId: string, organization = orgId) =>
+  admin$(
+    `insert into public.collection_places (collection_id, place_id, organization_id, position)
+     values ($1, $2, $3, (select count(*) + 1 from public.collection_places where collection_id = $1))`,
+    [collectionId, placeId, organization],
+  );
 
 async function place(name: string, address: string, collectionId: string, organization = orgId) {
   const id = (
@@ -71,11 +84,9 @@ async function place(name: string, address: string, collectionId: string, organi
     )
   )[0]!.id;
 
-  await admin$(
-    `insert into public.collection_places (collection_id, place_id, organization_id, position)
-     values ($1, $2, $3, (select count(*) + 1 from public.collection_places where collection_id = $1))`,
-    [collectionId, id, organization],
-  );
+  await putInCollection(id, collectionId, organization);
+
+  return id;
 }
 
 const report = vi.fn();
@@ -196,6 +207,20 @@ describe("the suggestion for a typo never tells what is not public", () => {
     // The phrase as typed lies elsewhere: the page offers the whole country instead.
     await collection("Czartroyja");
     expect(await suggest("Czartroyja", "opolskie")).toBeNull();
+  });
+
+  it("does not tell that a public place also lies in a draft of another voivodeship", async () => {
+    const shown = await collection("Wybrzeże");
+    const hidden = await collection("Zapowiedź", { status: "draft", region: "opolskie" });
+
+    await putInCollection(await place("Brzezniak", "Rowy", shown), hidden);
+
+    expect(await suggest("Brzeznaik", "pomorskie")).toBe("Brzezniak");
+    expect(await suggest("Brzeznaik", "opolskie")).toBeNull();
+
+    // The other voivodeship counts once the draft is public.
+    await admin$(`update public.collections set status = 'published' where id = $1`, [hidden]);
+    expect(await suggest("Brzeznaik", "opolskie")).toBe("Brzezniak");
   });
 
   it("forgets a withdrawn word after five minutes", async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Region } from "@/features/catalog/domain/collection";
 import {
@@ -204,6 +204,54 @@ describe("the suggestion for a phrase with a typo", () => {
     ];
 
     expect(suggest("Sarbxa", null, entries)).toBe("Sarbka");
+    // Whichever of the spellings comes first.
+    expect(suggest("Sarbxa", null, entries.slice(1, 4))).toBe("Sarbka");
+  });
+
+  it("chooses the words one after another, all from one entry", () => {
+    const entry = (title: string) => collection(title, "pomorskie");
+    const entries = [
+      entry("Sarbia Borkowa"),
+      entry("Sarbia Borkowo"),
+      entry("Sarbia Borkowo"),
+      entry("Sarbka Borkowy"),
+      entry("Sarbka Borkowy"),
+    ];
+
+    // „Sarbia” is in three entries, and „Borkowo” in two of them.
+    expect(suggest("Sarbxa Borkowx", null, entries)).toBe("Sarbia Borkowo");
+    // The first word decides: „Sarbka” is now in four, though „Borkowo” is the most frequent.
+    expect(
+      suggest("Sarbxa Borkowx", null, [
+        ...entries,
+        entry("Sarbia Borkowo"),
+        entry("Sarbka Borkowa"),
+        entry("Sarbka Borkowa"),
+        entry("Sarbka Borkowa"),
+      ]),
+    ).toBe("Sarbka Borkowa");
+    // Also when a whole phrase in fewer entries of the first word is the most frequent one.
+    expect(
+      suggest("Sarbxa Borkowx", null, [
+        entry("Sarbia Borkowa"),
+        entry("Sarbia Borkowe"),
+        entry("Sarbia Borkowo"),
+        entry("Sarbka Borkowy"),
+        entry("Sarbka Borkowy"),
+      ]),
+    ).toBe("Sarbia Borkowa");
+  });
+
+  // „a” lies in almost every name, and the search does not take a phrase of one letter.
+  it.each(["a?", "(w)"])("has no suggestion for one letter with a sign: %s", (typed) => {
+    expect(suggest(typed)).toBeNull();
+  });
+
+  it("drops a sign that stands alone, such as an invisible mark of the text direction", () => {
+    expect(suggest("\u202e Sandomeirz")).toBe("Sandomierz");
+    expect(suggest("Sandomeirz \u2066")).toBe("Sandomierz");
+    expect(suggest("rezerwat \u202e Kadizelnia")).toBe("rezerwat Kadzielnia");
+    expect(suggest("w \u200f Mosznje")).toBe("w Mosznej");
   });
 
   it("gives no suggestion longer than 80 characters", () => {
@@ -212,6 +260,59 @@ describe("the suggestion for a phrase with a typo", () => {
 
     expect(suggest(`${long} swidnca`, null, entries)).toBeNull();
     expect(suggest(`${long.slice(1)} swidnca`, null, entries)).toBe(`${long.slice(1)} Świdnica`);
+  });
+});
+
+// The work is counted, not timed: every spelling or phrase that is weighed is lowered once, so
+// the count shows whether the spellings are added up or multiplied by each other.
+describe("the work for a phrase with many similar words", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** How many texts are lowered for a phrase of these words, and the suggestion. */
+  function weigh(entries: readonly SuggestionEntry[], words: readonly string[]) {
+    const list = prepareSuggestionList(entries);
+    const query = parseSuggestionQuery(words.join(" "))!;
+    const lower = vi.spyOn(String.prototype, "toLocaleLowerCase");
+    const answer = suggestPhrase(list, query, null);
+    const lowered = lower.mock.calls.length;
+
+    lower.mockRestore();
+
+    return { answer, lowered };
+  }
+
+  it.each([
+    ["five different words", ["aaaaa1", "aaaaa2", "aaaaa3", "aaaaa4", "aaaaa5"]],
+    ["one word five times", Array<string>(5).fill("aaaaa1")],
+  ])("stays small for an entry full of words one letter away: %s", (_what, typed) => {
+    // 39 words in a name of up to 120 and an address of up to 200 characters.
+    const similar = Array.from("67890abcdefghijklmnopqrstvwxyząćęłńóśźż", (end) => `aaaaa${end}`);
+    const name = similar.slice(0, 17).join(" ");
+    const address = similar.slice(17).join(" ");
+
+    expect(similar).toHaveLength(39);
+    expect(name.length).toBeLessThanOrEqual(120);
+    expect(address.length).toBeLessThanOrEqual(200);
+
+    // From one word up, so that a rule that multiplies fails at two and never gets to five.
+    for (const count of [1, 2, 3, 4, 5]) {
+      const { answer, lowered } = weigh([place(name, address, "pomorskie")], typed.slice(0, count));
+
+      expect(lowered, `${count} words`).toBeLessThan(100);
+      expect(answer).toBe(Array(count).fill("aaaaa0").join(" "));
+    }
+  });
+
+  it("stays small for a mistyped voivodeship typed five times", () => {
+    const entries = Array.from({ length: 300 }, (_, index) =>
+      place(`Zamek ${index} na śląskim szlaku`, "Kolej śląskich miast, woj. śląskie", "slaskie"),
+    );
+    const { answer, lowered } = weigh(entries, Array<string>(5).fill("slaskiq"));
+
+    expect(lowered).toBeLessThan(50);
+    expect(answer).toBe(Array(5).fill("śląskich").join(" "));
   });
 });
 
