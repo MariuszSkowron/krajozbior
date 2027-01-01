@@ -289,7 +289,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         <ResultAnnouncer
           message={
             empty
-              ? `${nothing}${suggestion === null ? "" : ` Może chodziło o: ${suggestion}.`}`
+              ? `${nothing}${suggestion === null ? "" : ` Może chodziło o: ${suggestion.replace(/\.+$/, "")}.`}`
               : `${found}.`
           }
         />

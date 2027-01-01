@@ -51,7 +51,8 @@ export function createSuggestSearchPhrase(options: {
 
       return prepareSuggestionList(entries);
     } catch (error) {
-      if (!deps.repository.isSearchTimeout(error)) {
+      // A busy queue and the time limit are expected under load: the log feeds the error alarm.
+      if (!(error instanceof SearchBusyError) && !deps.repository.isSearchTimeout(error)) {
         reportFailure(error);
       }
 

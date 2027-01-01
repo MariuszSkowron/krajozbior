@@ -142,9 +142,8 @@ describe("suggestSearchPhrase", () => {
 
     expect(await suggest("Sandomeirz", undefined, depsReading(read), report)).toBeNull();
     expect(read).not.toHaveBeenCalled();
-    expect(report).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ name: "SearchBusyError" }),
-    );
+    // A busy queue is no failure of the application: nothing for the log and its alarm.
+    expect(report).not.toHaveBeenCalled();
 
     free();
     await busy;

@@ -159,6 +159,21 @@ describe("the suggestion for a phrase with a typo", () => {
     expect(suggest("Sandomeirz !!")).toBeNull();
   });
 
+  it.each(["Sandomierz?", "„Sandomierz”"])(
+    "has no suggestion for %s, correct but for the punctuation around it",
+    (typed) => {
+      expect(suggest(typed)).toBeNull();
+    },
+  );
+
+  it("drops the punctuation of a correct word when another word needs a change", () => {
+    expect(suggest("„Sandomierz” koscoil")).toBe("Sandomierz Kościół");
+  });
+
+  it("shows the capital one of two spellings in one entry", () => {
+    expect(suggest("Sarbxa", null, [collection("Sarbka sarbka", "pomorskie")])).toBe("Sarbka");
+  });
+
   it("changes the fewest words, then takes the most frequent, then the first in the alphabet", () => {
     const entry = (title: string) => collection(title, "pomorskie");
 

@@ -83,6 +83,12 @@ export function prepareSuggestionList(entries: readonly SuggestionEntry[]): Sugg
  * different. The first letter has to agree.
  */
 export function isOneMistake(typed: string, known: string): boolean {
+  // The way out for almost every pair, before the words are cut into letters. A letter takes one
+  // or two code units, so words a letter apart never differ by more than two.
+  if (typed[0] !== known[0] || Math.abs(typed.length - known.length) > 2) {
+    return false;
+  }
+
   const a = Array.from(typed);
   const b = Array.from(known);
 
@@ -114,48 +120,111 @@ export function isOneMistake(typed: string, known: string): boolean {
   return a.length < b.length ? same(i, i + 1) : same(i + 1, i);
 }
 
-/** The word lies in one of the texts, or its stem starts a word there (as the ordinary search). */
-function isMet(texts: readonly string[], word: string): boolean {
+/** What the texts are searched for: the folded word and its stem at the start of a word. */
+type Needle = Readonly<{ folded: string; stemAtWord: string | null }>;
+
+function needleOf(word: string): Needle {
   const folded = foldSearchText(word);
   const stem = stemOf(folded);
 
+  return { folded, stemAtWord: stem === null ? null : ` ${stem}` };
+}
+
+/** The word lies in one of the texts, or its stem starts a word there (as the ordinary search). */
+function isMet(texts: readonly string[], { folded, stemAtWord }: Needle): boolean {
   return texts.some(
-    (text) => text.includes(folded) || (stem !== null && text.includes(` ${stem}`)),
+    (text) => text.includes(folded) || (stemAtWord !== null && text.includes(stemAtWord)),
   );
 }
 
-/** The words of an entry that can stand for a typed word, one for each spelling. */
-function replacements(item: SuggestionList[number], typed: string): readonly string[] {
+/** A typed word with all that every entry is asked about, worked out once for a phrase. */
+type TypedWord = Readonly<{
+  position: number;
+  typed: string;
+  needle: Needle;
+  /** The word without the punctuation around it, as typed and folded, and where it starts. */
+  core: string;
+  foldedCore: string;
+  start: number;
+  /** The needle of the core when punctuation was cut from the word, `null` otherwise. */
+  bare: Needle | null;
+}>;
+
+function toTypedWord(typed: string, position: number): TypedWord {
   const core = typed.replace(EDGES, "");
-  const folded = foldSearchText(core);
-  const start = typed.indexOf(core);
+
+  return {
+    position,
+    typed,
+    needle: needleOf(typed),
+    core,
+    foldedCore: foldSearchText(core),
+    start: typed.indexOf(core),
+    bare: core === "" || core === typed ? null : needleOf(core),
+  };
+}
+
+/** Keeps the answers of a pure function, so entries with the same word do not ask again. */
+function remembered<T>(work: (text: string) => T): (text: string) => T {
+  const answers = new Map<string, T>();
+
+  return (text) => {
+    const known = answers.get(text) ?? work(text);
+
+    answers.set(text, known);
+
+    return known;
+  };
+}
+
+/** The same for every entry, remembered while one phrase is compared. */
+type Memory = Readonly<{
+  needle: (word: string) => Needle;
+  lower: (text: string) => string;
+}>;
+
+const capitals = (text: string) =>
+  Array.from(text).filter((letter) => letter !== letter.toLocaleLowerCase("pl")).length;
+
+/** The words of an entry that can stand for a typed word, one for each spelling. */
+function replacements(
+  item: SuggestionList[number],
+  word: TypedWord,
+  memory: Memory,
+): readonly string[] {
+  const { typed, core, foldedCore, start } = word;
   const found = new Map<string, string>();
 
-  for (const word of item.words) {
-    if (!isOneMistake(folded, word.folded)) {
+  for (const known of item.words) {
+    if (!isOneMistake(foldedCore, known.folded)) {
       continue;
     }
 
     // Punctuation typed around the word stays, unless the search would then miss the entry.
-    const kept = `${typed.slice(0, start)}${word.shown}${typed.slice(start + core.length)}`;
-    const replacement = isMet(item.texts, kept) ? kept : word.shown;
+    const kept = `${typed.slice(0, start)}${known.shown}${typed.slice(start + core.length)}`;
+    const replacement = isMet(item.texts, memory.needle(kept)) ? kept : known.shown;
+    const key = memory.lower(replacement);
+    const earlier = found.get(key);
 
-    found.set(replacement.toLocaleLowerCase("pl"), replacement);
+    // Of spellings that differ only by capitals the capital one is shown.
+    if (
+      earlier === undefined ||
+      (earlier !== replacement && capitals(earlier) <= capitals(replacement))
+    ) {
+      found.set(key, replacement);
+    }
   }
 
   return [...found.values()];
 }
-
-const capitals = (text: string) =>
-  Array.from(text).filter((letter) => letter !== letter.toLocaleLowerCase("pl")).length;
 
 type Candidate = Readonly<{ text: string; fixes: number; count: number }>;
 
 /**
  * The phrase to suggest, or `null`. Only the wrong words change, to the spelling of the catalog.
  * The best one has the fewest changed words, then fits the most entries, then is first in the
- * alphabet. A phrase that already meets an entry without a change (in another voivodeship, say)
- * gets no suggestion.
+ * alphabet. A phrase that already meets an entry without a change (in another voivodeship, say),
+ * or with only the punctuation around its words dropped, gets no suggestion.
  */
 export function suggestPhrase(
   list: SuggestionList,
@@ -163,23 +232,33 @@ export function suggestPhrase(
   region: Region | null,
 ): string | null {
   const found = new Map<string, Candidate>();
+  const words = query.positions.map((position) => toTypedWord(query.parts[position]!, position));
+  const memory: Memory = {
+    needle: remembered(needleOf),
+    lower: remembered((text) => text.toLocaleLowerCase("pl")),
+  };
 
   for (const item of list) {
     let phrases: (readonly string[])[] = [query.parts];
     let fixes = 0;
 
-    for (const position of query.positions) {
-      const typed = query.parts[position]!;
-
-      if (isMet(item.texts, typed)) {
+    for (const word of words) {
+      if (isMet(item.texts, word.needle)) {
         continue;
       }
 
-      const options = replacements(item, typed);
+      // Correct but for the punctuation around it: no mistake, only the marks are dropped.
+      const marked = word.bare !== null && isMet(item.texts, word.bare);
+      const options = marked ? [word.core] : replacements(item, word, memory);
 
-      fixes += 1;
+      if (!marked) {
+        fixes += 1;
+      }
+
       phrases = phrases.flatMap((parts) =>
-        options.map((option) => parts.map((part, index) => (index === position ? option : part))),
+        options.map((option) =>
+          parts.map((part, index) => (index === word.position ? option : part)),
+        ),
       );
     }
 
@@ -200,7 +279,7 @@ export function suggestPhrase(
       phrases.map((parts) => {
         const text = parts.join("");
 
-        return [text.toLocaleLowerCase("pl"), text];
+        return [memory.lower(text), text];
       }),
     );
 
@@ -209,7 +288,10 @@ export function suggestPhrase(
 
       found.set(key, {
         text:
-          earlier !== undefined && capitals(earlier.text) >= capitals(text) ? earlier.text : text,
+          earlier !== undefined &&
+          (earlier.text === text || capitals(earlier.text) >= capitals(text))
+            ? earlier.text
+            : text,
         fixes,
         count: (earlier?.count ?? 0) + 1,
       });

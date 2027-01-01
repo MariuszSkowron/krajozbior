@@ -476,12 +476,22 @@ test.describe("search", () => {
       "/search?q=lodz",
       "/search?q=qqqzzzqqq",
       "/search?q=qqqzzzqqq&region=warminsko_mazurskie",
-      // With the suggestion (the list is in the memory of the server after the test above).
+      // With the suggestion, waited for below.
       "/search?q=Malbrok&region=pomorskie",
       "/search",
       "/search?q=a",
     ]) {
       await page.goto(url);
+      // The first read of the list may miss the 500 ms of the page (this test run alone, a slow
+      // machine): axe has to see the screen with the link, so the address is opened again.
+      if (url.includes("Malbrok")) {
+        await expect(async () => {
+          await page.goto(url);
+          await expect(page.getByRole("link", { name: "Może chodziło o: Malbork" })).toBeVisible({
+            timeout: 3000,
+          });
+        }).toPass({ timeout: 20_000 });
+      }
       await waitForHydration(page);
 
       const overflow = await page.evaluate(

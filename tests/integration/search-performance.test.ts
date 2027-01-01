@@ -261,23 +261,27 @@ describe("the suggestion for a typo on synthetic data (guest, RLS on)", () => {
 
     expect(list).toHaveLength(1425);
 
-    const compares: number[] = [];
+    console.info(`Suggestion, median: read and prepare ${median(reads).toFixed(1)} ms.`);
+    expect(median(reads)).toBeLessThan(500);
 
-    for (const phrase of ["Mcihała", "koscoil Archanoila", "zzzz nie ma"]) {
+    // Every phrase on its own, so the cheap ones do not hide the dearest: five words of 15
+    // letters, 79 characters, which meet nothing. The median of 15 runs shrugs off the bursts
+    // of a loaded machine.
+    const longest = ["a", "b", "c", "d", "e"].map((letter) => letter.repeat(15)).join(" ");
+
+    for (const phrase of ["Mcihała", "koscoil Archanoila", "zzzz nie ma", longest]) {
       const query = parseSuggestionQuery(phrase)!;
+      const compares: number[] = [];
 
-      for (let run = 0; run < 5; run += 1) {
+      for (let run = 0; run < 15; run += 1) {
         const started = performance.now();
 
         suggestPhrase(list, query, null);
         compares.push(performance.now() - started);
       }
-    }
 
-    console.info(
-      `Suggestion, median: read and prepare ${median(reads).toFixed(1)} ms, compare ${median(compares).toFixed(1)} ms.`,
-    );
-    expect(median(reads)).toBeLessThan(500);
-    expect(median(compares)).toBeLessThan(20);
+      console.info(`Suggestion, median: compare "${phrase}" ${median(compares).toFixed(1)} ms.`);
+      expect(median(compares), phrase).toBeLessThan(20);
+    }
   }, 120_000);
 });

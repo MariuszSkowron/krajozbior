@@ -117,6 +117,7 @@ describe("the page of all collections", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.search.mockResolvedValue({ status: "none", region: null });
+    mocks.suggest.mockResolvedValue(null);
   });
 
   it("lists the collections in the given order under a heading with their number", async () => {
@@ -214,9 +215,29 @@ describe("the page of all collections", () => {
     );
 
     mocks.search.mockResolvedValue({ ...nothing, region: null });
-    expect(await render({ q: "Malbrok" })).toContain(
-      'data-message="Nic nie znaleziono dla „Malbrok”."',
-    );
+
+    const html = await render({ q: "Malbrok" });
+
+    expect(html).toContain('data-message="Nic nie znaleziono dla „Malbrok”."');
+    expect(html).not.toContain("Może chodziło o");
+  });
+
+  it("ends the spoken suggestion with one full stop", async () => {
+    mocks.suggest.mockResolvedValue("Sandomierz.");
+    mocks.search.mockResolvedValue({
+      status: "ok",
+      phrase: "Sandomeirz.",
+      region: null,
+      collections: [],
+      places: [],
+      moreCollections: false,
+      morePlaces: false,
+    });
+
+    const html = await render({ q: "Sandomeirz." });
+
+    expect(html).toContain("Może chodziło o: Sandomierz.");
+    expect(html).not.toContain("Sandomierz..");
   });
 
   it("offers the suggestion as a link and says it, keeping the voivodeship", async () => {
