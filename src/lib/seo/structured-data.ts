@@ -6,6 +6,7 @@ import type {
 } from "@/features/catalog/application/catalog-types";
 import { ogImageUrl } from "@/features/catalog/domain/collection-cover";
 import { formatPlaceAddress } from "@/features/catalog/domain/place-address";
+import { mapPointUrl } from "@/features/catalog/domain/place-directions";
 import { wikidataUrl } from "@/features/catalog/domain/place-sources";
 import { CONTACT_EMAIL } from "@/features/legal/domain/legal-pages";
 import type { PublicNewsItem } from "@/features/news/application/news-read-types";
@@ -188,6 +189,7 @@ export function placeJsonLd(
     name: place.name,
     url: `${origin}/places/${place.id}`,
     geo: { "@type": "GeoCoordinates", latitude: place.latitude, longitude: place.longitude },
+    hasMap: mapPointUrl(place),
     ...present({
       description: place.description.replace(/\s+/g, " ").trim(),
       address: formatPlaceAddress(place.address),
