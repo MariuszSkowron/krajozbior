@@ -53,6 +53,7 @@
 /* „Twój album” (R3): jeden wiersz pod banerem, etykieta mono, trzy liczby serifem z podpisami,
    cienkie linie między nimi. Telefon: trzy kolumny. Liczba 36 px to wartość z makiety. */
 .album {
+  container: home-album / inline-size;
   padding-block: var(--space-md);
   border-block: 1px solid var(--color-border-subtle);
 }
@@ -98,6 +99,20 @@
 .stat:first-child {
   padding-inline-start: 0;
   border-inline-start: 0;
+}
+
+/* Album wąski względem tekstu (telefon z tekstem 200%): trzy liczby jedna pod drugą, bo słowo
+   „kolekcje” nie mieści się w jednej trzeciej szerokości i rozpychało stronę w bok. */
+@container home-album (max-width: 14em) {
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+  }
+
+  .stat {
+    padding-inline: 0;
+    border-inline-start: 0;
+  }
 }
 
 @media (min-width: 48rem) {
@@ -323,6 +338,31 @@
   .dayBody {
     align-content: center;
     padding: var(--space-lg);
+  }
+}
+
+/* Gość: „Jak to działa” i „Miejsce dnia”. Telefon i tablet: jedno pod drugim (odstęp jak między
+   sekcjami strony). Od 64 rem jeden rząd; bez „Miejsca dnia” pierwsza sekcja ma rząd dla siebie.
+   W kolumnie zdjęcie stoi nad tekstem, bo obok siebie byłoby za ciasno. */
+.pair {
+  display: grid;
+  gap: var(--space-xl);
+}
+
+@media (min-width: 64rem) {
+  .pair {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .pair .day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pair .dayImage {
+    height: 14rem;
+    min-height: 0;
   }
 }
 

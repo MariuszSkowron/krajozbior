@@ -6,7 +6,9 @@
 export function llmsText(origin: string): string {
   return `# Krajozbiór
 
-> Krajozbiór to album odwiedzonych miejsc w Polsce. Gotowe kolekcje zamków, cerkwi, synagog, wież, rezerwatów i innych miejsc przygotowuje redakcja serwisu. Odkrywcy zapisują kolekcje i potwierdzają wizyty na miejscu.
+> Krajozbiór to 89 krain Polski i własna mapa odkrywcy: kraina po krainie, z miejscami, które znasz, i tymi, które dopiero poznasz. Gotowe kolekcje zamków, cerkwi, synagog, wież, rezerwatów i innych miejsc przygotowuje redakcja serwisu. Odkrywcy zapisują kolekcje i potwierdzają wizyty na miejscu.
+
+Krajozbiór nie jest nawigacją, geocachingiem ani przewodnikiem po opuszczonych miejscach.
 
 Dane o miejscach pochodzą z Wikidanych, rejestru zabytków Narodowego Instytutu Dziedzictwa, Wikipedii i OpenStreetMap, a zdjęcia z Wikimedia Commons (źródło i licencja przy każdym miejscu).
 Nie zgadzamy się na pobieranie treści serwisu do trenowania modeli AI (regulamin, rozdział 11 ust. 3; zastrzeżenie także w ${origin}/.well-known/tdmrep.json). Nie dotyczy to danych na otwartych licencjach, np. z OpenStreetMap i Wikimedia Commons. Treści można cytować z odnośnikiem do strony.

@@ -183,7 +183,7 @@
   text-underline-offset: 3px;
 }
 
-/* „Zobacz kolekcje” na zdjęciu: półprzezroczyste tło ze scrimem i jasny obrys. */
+/* Drugi przycisk banera na zdjęciu („Załóż konto”): półprzezroczyste tło ze scrimem i jasny obrys. */
 .onPhoto {
   background: color-mix(in srgb, var(--color-image-scrim) 50%, transparent);
   border-color: color-mix(in srgb, var(--color-text-on-image) 60%, transparent);

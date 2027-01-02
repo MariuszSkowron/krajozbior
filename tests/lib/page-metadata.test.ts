@@ -85,9 +85,12 @@ describe("photoPreviewImage", () => {
 
 describe("the texts and the default image of the site", () => {
   it("has the home title with the words people search for, within a search result", () => {
-    expect(HOME_TITLE).toBe("Krajozbiór — kolekcje zabytków i ciekawych miejsc w Polsce");
+    expect(HOME_TITLE).toBe("Krajozbiór — krainy, zabytki i ciekawe miejsca w Polsce");
     expect(HOME_TITLE.length).toBeLessThanOrEqual(60);
     expect(SITE_DESCRIPTION.length).toBeLessThanOrEqual(155);
+    expect(SITE_DESCRIPTION).toContain("89 krain Polski");
+    // No promise of stamps or a passport before they exist.
+    expect(`${HOME_TITLE} ${SITE_DESCRIPTION}`).not.toMatch(/piecząt|paszport/i);
   });
 
   it("points to a real JPEG file of 1200×630 in public/", () => {

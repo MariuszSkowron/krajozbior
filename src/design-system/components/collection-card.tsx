@@ -5,8 +5,8 @@ import { PinIcon } from "../icons/icons";
 import { CollectionProgress } from "./collection-progress";
 import styles from "./collection-card.module.css";
 
-// Etykieta kilku województw to nazwy rozdzielone „ · ”. Każda nazwa jest niełamliwą całością
-// (łamanie tylko między nazwami). Kropkę rysuje CSS (`::after` poprzedniej nazwy, z pustym tekstem
+// Etykieta kilku województw to nazwy rozdzielone „ · ”. Nazwa łamie się tylko wtedy, gdy sama nie
+// mieści się w karcie (długa nazwa, wąski ekran, powiększony tekst). Kropkę rysuje CSS (`::after` poprzedniej nazwy, z pustym tekstem
 // zastępczym), więc w tekście dostępnym jest jeden separator: przecinek i spacja.
 const REGION_SPLIT = /\s·\s/;
 
