@@ -18,6 +18,7 @@
 #             KZ_OPS_PW in the payload, the rest is made here); everybody is signed out, only the
 #             application is recreated; own exit codes 5 (nothing changed), 8 and 9
 #   odtworz   restores the newest real backup with the owner's key into a throw-away container
+#             and counts the files in the newest photo archives
 #   aktualnosci  news file of the editorial team (spec E7-R, E7-R2b): KZ_IMPORT_PHASE=preview
 #             runs news:import --dry-run, apply writes the whole file (all or nothing); the
 #             file comes in the payload like an import file (same helpers, one-time folder)
@@ -27,6 +28,9 @@
 #             adds --publish to both phases (D-68: list in the preview, publication in apply)
 #   zdjecia   photos from Wikimedia Commons (spec 5.11.5, E4-2z): `photos:fetch` in the `ops`
 #             container (only the ops role password in the payload), repeatable
+#   potwierdz-ubytek  the owner says that photos were deleted on purpose: the next nightly archive is
+#             a full one and is compared with the present number of files; deletes no copy, no secrets.
+#             KZ_IMPORT_PHASE=preview shows the numbers, apply confirms the one shown (KZ_LOSS_FILES)
 #   jury      demo access to the curator panel: KZ_JURY_ACTION grant|revoke|suspend|approve (per
 #             address, own organisation pokaz-jury-<hash> computed here), report (read-only list of
 #             the demo organisations) or suspend-all; only the ops role password in the payload
@@ -228,6 +232,7 @@ kz_mode_initial() {
   kz_state_set current-tag "$IMAGE_TAG"
   kz_state_set current-commit "$KZ_COMMIT"
   kz_state_set initialized "$(date -u +%FT%TZ)"
+  kz_media_mark
   kz_check_secrets_absent
   kz_step "GOTOWE: pierwsze wdrozenie $IMAGE_TAG"
 }
@@ -266,7 +271,7 @@ kz_mode_commit() {
 
   # Before anything changes, with the code of the running version.
   kz_step "kopia przed wdrozeniem"
-  kz_backup predeploy || kz_fail "kopia przed wdrozeniem nieudana; nic nie zmieniono (dziala $previous)"
+  kz_backup predeploy || kz_fail "kopia przed wdrozeniem ${KZ_BACKUP_PROBLEM:-nieudana}; nic nie zmieniono (dziala $previous)"
 
   kz_checkout "$KZ_COMMIT"
   # Until the swap succeeds, any exit puts the code folder (compose.yaml, Caddyfile, timer
@@ -292,6 +297,7 @@ kz_mode_commit() {
     kz_state_set previous-commit "$previous_commit"
     kz_state_set current-tag "$IMAGE_TAG"
     kz_state_set current-commit "$KZ_COMMIT"
+    kz_media_mark
     kz_prune_images "$IMAGE_TAG" "$previous"
     kz_step "GOTOWE: wdrozono $IMAGE_TAG (poprzednio $previous)"
     return 0
@@ -482,8 +488,15 @@ kz_mode_diagnoza() {
   echo '--- timery'
   systemctl list-timers 'krajozbior-*' --no-pager 2>&1 | cut -c1-120 || true
   echo '--- kopie (najnowsze)'
+  # Two files a night: the database and the photos.
   # shellcheck disable=SC2012
-  ls -1t "$KZ_BACKUPS" 2>/dev/null | head -n 5 || true
+  ls -1t "$KZ_BACKUPS" 2>/dev/null | head -n 10 || true
+  # Only whether it is there, never the address.
+  if kz_has_ping HC_PHOTOS_URL; then
+    echo 'osobny adres alarmu kopii zdjec: ustawiony'
+  else
+    echo 'BRAK osobnego adresu alarmu kopii zdjec (HealthcheckPhotosUrl): awaria kopii zdjec moze zaslonic awarie kopii bazy'
+  fi
   local service
   # How the timers ended: a file in the folder does not say that the backup can be restored.
   for service in backup restore-test; do
@@ -896,6 +909,11 @@ kz_mode_odtworz() {
   unset KZ_RESTORE_KEY
   kz_step "odtwarzam $(basename "$dump") do jednorazowego kontenera bez sieci"
   if kz_restore_check "$dump" "$KZ_RUN/restore.key"; then
+    # Photo archives (E4-0b2): file counts only, nothing is unpacked. No archive is not an error.
+    kz_media_chain_report "$KZ_RUN/restore.key" || {
+      rm -f "$KZ_RUN/restore.key"
+      kz_fail "odczyt archiwum zdjec nieudany (zly klucz albo uszkodzone archiwum)"
+    }
     rm -f "$KZ_RUN/restore.key"
     kz_step "GOTOWE: kopia odtworzona kluczem wlasciciela (K-8, K-19)"
   else
@@ -1136,6 +1154,77 @@ kz_mode_zdjecia() {
       exit 3 ;;
     *) kz_fail "pobieranie nieudane (kod $status); pobrane wczesniej zdjecia zostaja, to samo polecenie mozna powtorzyc" ;;
   esac
+}
+
+# --- potwierdz-ubytek (D-86 pt 5) -----------------------------------------------------------
+
+# Exit 3: refused, nothing changed.
+kz_loss_refused() {
+  kz_step "odmowa (kod 3): $1; nic sie nie zmienilo"
+  exit 3
+}
+
+# After a loss of photos the nightly backup raises the alarm every night (kz_media_archive). When they
+# were deleted on purpose, this mode makes the present number of files the one to compare with, and the
+# next archive a full one, so that one becomes the last good copy and the older copies go by the usual
+# rules. No copy is deleted here. The same way out when the number was lost. Never at the same time as
+# the nightly backup.
+# Two connections: KZ_IMPORT_PHASE=preview prints the numbers and changes nothing, apply confirms only
+# the number that the owner saw (KZ_LOSS_FILES). Exit 4: it is another one now, nothing changed.
+kz_mode_potwierdz_ubytek() {
+  kz_require_initialized
+  case "${KZ_IMPORT_PHASE:-}" in
+    preview) ;;
+    apply)
+      [[ "${KZ_LOSS_FILES:-}" =~ ^[1-9][0-9]{0,8}$ ]] ||
+        kz_fail "brak liczby plikow z podgladu; nic sie nie zmienilo" ;;
+    *) kz_fail "nieznana faza potwierdzania ubytku; nic sie nie zmienilo" ;;
+  esac
+  # The nightly backup waits for the lock longer than this one container can work.
+  local KZ_MEDIA_TIMEOUT=300 files before locked=0
+  kz_media_lock 0 || locked=$?
+  case "$locked" in
+    1)
+      kz_step "$KZ_BUSY: nocna kopia"
+      kz_step "nic sie nie zmienilo (kod 5)"
+      exit 5 ;;
+    2) kz_fail "nie da sie sprawdzic, czy trwa nocna kopia; nic sie nie zmienilo" ;;
+  esac
+  kz_media_volume_exists || kz_loss_refused "nie ma wolumenu zdjec"
+  files="$(set -o pipefail && kz_media_sh count | tr -dc '0-9')" || files=""
+  [ -n "$files" ] || kz_fail "nie udalo sie policzyc plikow zdjec; nic sie nie zmienilo"
+  [ "$files" != 0 ] || kz_loss_refused "nie ma ani jednego pliku zdjecia, a pustego wolumenu nie da sie potwierdzic"
+  before="$(kz_media_reference)"
+  if [ -n "$before" ]; then
+    if ! kz_media_loss "$before" "$files" >/dev/null; then
+      kz_step "nie ma ubytku do potwierdzenia (plikow teraz: $files, do porownania: $before); nic sie nie zmienilo"
+      return 0
+    fi
+  elif [ -z "$(kz_media_latest_chain)" ]; then
+    kz_step "nie ma jeszcze zadnej kopii zdjec, wiec nie ma czego potwierdzac; nic sie nie zmienilo"
+    return 0
+  fi
+  if [ "$KZ_IMPORT_PHASE" = "preview" ]; then
+    # deploy.ps1 reads this line (Get-LossPreview).
+    if [ -n "$before" ]; then
+      kz_step "plikow zdjec w ostatniej dobrej kopii: $before, teraz: $files, brakuje: $((before - files))"
+    else
+      kz_step "plikow zdjec w ostatniej dobrej kopii: nie wiadomo ile, teraz: $files"
+    fi
+    kz_step "GOTOWE: podglad (nic nie zapisano)"
+    return 0
+  fi
+  if [ "$files" != "$KZ_LOSS_FILES" ]; then
+    kz_step "liczba plikow zdjec zmienila sie od podgladu (w podgladzie: $KZ_LOSS_FILES, teraz: $files); nic sie nie zmienilo (kod 4)"
+    exit 4
+  fi
+  # First the marker: when the second step fails, the next archive is only a full one with an alarm.
+  rm -f "$KZ_STATE/media-chain-head" || kz_fail "nie udalo sie zapisac zmiany; ubytek nie jest potwierdzony"
+  kz_media_state_set media-file-count "$files" ||
+    kz_fail "nie udalo sie zapisac liczby plikow; ubytek nie jest potwierdzony"
+  kz_step "plikow do porownania: bylo ${before:-nie wiadomo ile}, jest $files"
+  # deploy.ps1 looks for this text.
+  kz_step "GOTOWE: ubytek zdjec potwierdzony, zadnej kopii nie usunieto"
 }
 
 # --- jury (demo access to the curator panel: one organisation per person) -------------------
@@ -1386,8 +1475,9 @@ kz_main() {
   trap kz_cleanup EXIT
   kz_require_deploy
   # Modes that use or change the passwords and keys: one at a time, no waiting (kz_secrets_lock).
+  # potwierdz-ubytek uses none of them, but must not count the files while `zdjecia` adds them.
   case "$KZ_MODE" in
-    klucz-brevo | wymien-hasla | initial | commit | admin | import | aktualnosci | zdjecia | jury | cofnij-karty)
+    klucz-brevo | wymien-hasla | initial | commit | admin | import | aktualnosci | zdjecia | jury | cofnij-karty | potwierdz-ubytek)
       kz_secrets_lock 0 || { kz_step "nic sie nie zmienilo (kod 5)"; exit 5; } ;;
   esac
   case "$KZ_MODE" in
@@ -1406,6 +1496,7 @@ kz_main() {
     zdjecia) kz_mode_zdjecia ;;
     jury) kz_mode_jury ;;
     cofnij-karty) kz_mode_cofnij_karty ;;
+    potwierdz-ubytek) kz_mode_potwierdz_ubytek ;;
     *) kz_fail "nieznany tryb: $KZ_MODE" ;;
   esac
 }
