@@ -5,8 +5,9 @@
 # in less than 14 days, or Brevo refused at least one e-mail in the last hour
 # (`email.brevo_rejected`), the daily pool of sign-in codes reached 80% or 100%
 # (`auth.otp_global_limit_*`, `auth.otp_accounts_limit_*`, `auth.otp_new_account_limit_*`) or codes
-# were skipped because a pool was full (`auth.otp_send_skipped`), or the newest backup is older
-# than 26 hours. Errors of the application go to a separate check (HC_ERRORS_URL, below).
+# were skipped because a pool was full (`auth.otp_send_skipped`), or the newest backup or
+# photo archive is older than 26 hours. Two alarms have their own checks: the photo archive
+# (HC_PHOTOS_URL, when it is set) and errors of the application (HC_ERRORS_URL, below).
 # Prints only counts and names. Keep this file ASCII-only.
 set -euo pipefail
 # shellcheck source=lib.sh
@@ -44,6 +45,27 @@ fi
 if [ -n "$(find "$KZ_STATE/initialized" -mmin +1560 2>/dev/null)" ] &&
   [ -z "$(find "$KZ_BACKUPS" -maxdepth 1 -name 'krajozbior-*.dump.age' -mmin -1560 2>/dev/null)" ]; then
   problems+=("brak kopii z ostatnich 26 godzin")
+fi
+
+# No media archive from the last 26 hours, but only a day after the first deployment or backup
+# that saw the photo volume (marker state/media-volume-since, written by kz_media_mark). Only `fail`
+# goes to the address of the photos: whether the archive is good says the nightly backup.
+if [ -n "$(find "$KZ_STATE/media-volume-since" -mmin +1440 2>/dev/null)" ] &&
+  [ -z "$(find "$KZ_BACKUPS" -maxdepth 1 -name 'krajozbior-media-*.tar.age' -mmin -1560 2>/dev/null)" ]; then
+  no_archive="brak archiwum zdjec z ostatnich 26 godzin"
+  if kz_has_ping HC_PHOTOS_URL; then
+    kz_step "ALARM KOPII ZDJEC: $no_archive"
+    kz_ping HC_PHOTOS_URL fail "$no_archive"
+  else
+    problems+=("$no_archive")
+  fi
+fi
+
+# Docker volumes live in the Docker directory; a second df covers a separate file system.
+: "${KZ_DOCKER_DIR:=/var/lib/docker}"
+if [ -d "$KZ_DOCKER_DIR" ] && [ "$(stat -c %d "$KZ_DOCKER_DIR" 2>/dev/null)" != "$(stat -c %d "$KZ_ROOT" 2>/dev/null)" ]; then
+  used_docker="$(df --output=pcent "$KZ_DOCKER_DIR" | tail -n 1 | tr -dc '0-9')"
+  [ "${used_docker:-100}" -le 80 ] || problems+=("dysk katalogu Dockera zajety w ${used_docker}%")
 fi
 
 rejected="$(journalctl CONTAINER_NAME="$KZ_PROJECT-app-1" --since '-1h' -o cat --no-pager 2>/dev/null |

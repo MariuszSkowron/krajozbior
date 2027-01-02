@@ -150,6 +150,14 @@ describe("serwer.conf (Read-DeployConfig)", () => {
     ).toMatchObject({ HealthcheckErrorsUrl: "https://hc.example/e" });
   });
 
+  psIt("reads the address of the photo backup check", () => {
+    expect(
+      psJson<Record<string, unknown>>(
+        'Read-DeployConfig "Address=192.0.2.10`nHealthcheckPhotosUrl=https://hc.example/p"',
+      ),
+    ).toMatchObject({ HealthcheckPhotosUrl: "https://hc.example/p" });
+  });
+
   it("every healthcheck address goes from the secrets script to the server", () => {
     const deploy = readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8");
     const secrets = readFileSync(join(OPS_DIR, "new-deploy-secrets.ps1"), "utf8");
@@ -159,6 +167,7 @@ describe("serwer.conf (Read-DeployConfig)", () => {
       ["HealthcheckRestoreUrl", "KZ_HC_RESTORE"],
       ["HealthcheckHealthUrl", "KZ_HC_HEALTH"],
       ["HealthcheckErrorsUrl", "KZ_HC_ERRORS"],
+      ["HealthcheckPhotosUrl", "KZ_HC_PHOTOS"],
     ]) {
       expect(deploy).toContain(`@('${key}', '${name}')`);
       expect(secrets).toContain(`[string]$${key} = ''`);
@@ -174,6 +183,7 @@ describe("serwer.conf (Read-DeployConfig)", () => {
     ["Address=192.0.2.10\nBackupPublicKey=age1abc", "BackupPublicKey must be"],
     ["Address=192.0.2.10\nHealthcheckBackupUrl=http://x", "HealthcheckBackupUrl must be"],
     ["Address=192.0.2.10\nHealthcheckErrorsUrl=http://x", "HealthcheckErrorsUrl must be"],
+    ["Address=192.0.2.10\nHealthcheckPhotosUrl=http://x", "HealthcheckPhotosUrl must be"],
     ["Address=192.0.2.10\nbroken", "expected KEY=VALUE"],
   ] as const) {
     psIt(`refuses: ${message} (${text.split("\n").at(-1)})`, () => {
@@ -1989,6 +1999,127 @@ describe("mode wyloguj: everybody signs in again", () => {
   psIt("works only on the server, as deploy", () => {
     expect(ps(`Assert-DeployTarget 'showcase' 'wyloguj' '' ''`).stderr).toContain("wymaga serwera");
     expect(psJson<string>("Get-RemoteUser 'wyloguj'")).toBe("deploy");
+  });
+});
+
+describe("mode potwierdz-ubytek: photos deleted on purpose", () => {
+  const deploy = withoutComments(readFileSync(join(OPS_DIR, "deploy.ps1"), "utf8"));
+  const starter = withoutComments(readFileSync(join(OPS_DIR, "wdroz.template.ps1"), "utf8"));
+  const remote = readFileSync(join(OPS_DIR, "server/remote.sh"), "utf8");
+
+  it("needs no password vault and asks nothing before the preview", () => {
+    const start = deploy.indexOf("  'potwierdz-ubytek' {");
+    const mode = deploy.slice(start, deploy.indexOf("\n  }", start));
+
+    expect(start).toBeGreaterThan(0);
+    expect(mode).toContain("nie usuwa zadnej kopii");
+    expect(mode).not.toMatch(/Read-YesNo|Open-Vault|Add-Secret|\$plain\./);
+    expect(deploy).toMatch(/ValidateSet\([^)]*'potwierdz-ubytek'/);
+  });
+
+  it("shows the numbers, then asks, and confirms only the number shown", () => {
+    // The .ps1 files have CRLF line endings (.gitattributes).
+    expect(deploy).toMatch(/if \([^{]*\$Mode -eq 'potwierdz-ubytek'\) \{\r?\n {2}\$flow = Invoke-/);
+    expect(deploy).toContain("$preview = Get-LossPreview $safe");
+    const start = deploy.search(/ {4}if \(\$Mode -eq 'potwierdz-ubytek'\) \{\r?\n {6}if \(-not/);
+    const ask = deploy.slice(start, deploy.indexOf("} elseif ($Mode -eq 'cofnij-karty') {", start));
+    const steps = [
+      // No numbers from the server: no question and no second connection.
+      "if (-not $script:lossPreview) {",
+      "$false",
+      "foreach ($text in $script:lossPreview.Lines) { Write-Say $text",
+      "$plain.KZ_LOSS_FILES = [string]$script:lossPreview.Files",
+      // The question also fits the alarm about a number that was lost.
+      "Read-YesNo 'Czy na serwerze sa wszystkie zdjecia, ktore powinny byc'",
+    ].map((step) => ask.indexOf(step));
+
+    expect(start).toBeGreaterThan(0);
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    // "nie" is not the "nothing was loaded" of a file, and a changed number is not an error.
+    const declined = deploy.indexOf("-and $Mode -eq 'potwierdz-ubytek' -and $lossPreview) {");
+
+    expect(declined).toBeGreaterThan(0);
+    expect(declined).toBeLessThan(
+      deploy.indexOf("} elseif ($code -eq 0 -and $importResult -eq 'declined') {"),
+    );
+    expect(deploy).toContain("$Mode -eq 'potwierdz-ubytek' -and $code -eq 4");
+  });
+
+  psIt("reads the numbers of the preview, and no other line", () => {
+    type Preview = { Files: number; Lines: string[] } | null;
+    const read = (line: string) => psJson<Preview>(`Get-LossPreview '[krajozbior] ${line}'`);
+    const text = "plikow zdjec w ostatniej dobrej kopii: ";
+
+    expect(remote).toContain(
+      `kz_step "${text}$before, teraz: $files, brakuje: $((before - files))"`,
+    );
+    expect(remote).toContain(`kz_step "${text}nie wiadomo ile, teraz: $files"`);
+    expect(read(`${text}500, teraz: 400, brakuje: 100`)).toEqual({
+      Files: 400,
+      Lines: [
+        "Pliki zdjec (jedno zdjecie to 2 albo 3 pliki):",
+        "  w ostatniej dobrej kopii:  500",
+        "  teraz na serwerze:         400",
+        "  brakuje:                   100",
+      ],
+    });
+    const unknown = read(`${text}nie wiadomo ile, teraz: 400`);
+
+    expect(unknown?.Files).toBe(400);
+    expect(unknown?.Lines).toContain("  brakuje:                   nie wiadomo ile");
+    for (const line of [
+      "nie ma ubytku do potwierdzenia (plikow teraz: 10, do porownania: 10)",
+      `${text}500, teraz: , brakuje: 100`,
+      "GOTOWE: podglad (nic nie zapisano)",
+    ]) {
+      expect(psJson<boolean>(`$null -eq (Get-LossPreview '[krajozbior] ${line}')`), line).toBe(
+        true,
+      );
+    }
+  });
+
+  psIt("during the nightly backup it says to come back in hours, not in minutes", () => {
+    const line = "inne polecenie jeszcze trwa: nocna kopia";
+
+    expect(remote).toContain('kz_step "$KZ_BUSY: nocna kopia"');
+    expect(deploy).toContain(`if ($line -match '${line}') { $script:backupBusy = $true }`);
+    expect(deploy).toContain("$(if ($backupBusy) { $BackupBusyLines } else { $BusyLines })");
+    const text = psJson<string[]>("$BackupBusyLines").join(" ");
+
+    expect(text).toContain("ZAJETE (kod 5)");
+    expect(text).toContain("kilka godzin");
+    expect(text).not.toContain("minut");
+  });
+
+  it("says that the loss is confirmed only after the line of the server", () => {
+    const line = "GOTOWE: ubytek zdjec potwierdzony";
+
+    expect(remote).toContain(`kz_step "${line}`);
+    expect(deploy).toContain(
+      `if ($Mode -eq 'potwierdz-ubytek' -and $line -match '${line}') { $script:lossConfirmed = $true }`,
+    );
+    // The branch without the line comes before the general one for code 0.
+    const nothing = deploy.indexOf(
+      "} elseif ($code -eq 0 -and $Mode -eq 'potwierdz-ubytek' -and -not $lossConfirmed) {",
+    );
+
+    expect(nothing).toBeGreaterThan(0);
+    expect(nothing).toBeLessThan(deploy.indexOf("} elseif ($code -eq 0) {"));
+    expect(deploy).toContain("$Mode -eq 'potwierdz-ubytek' -and $code -eq 3");
+  });
+
+  it("wdroz.ps1 has the switch, in the list of modes and in the hint", () => {
+    expect(starter).toContain("[switch]$PotwierdzUbytekZdjec");
+    expect(starter).toContain("if ($PotwierdzUbytekZdjec) { $modes += 'potwierdz-ubytek' }");
+    expect(starter).toMatch(/Podaj -Commit <sha> albo tryb \([^)]*-PotwierdzUbytekZdjec/);
+  });
+
+  psIt("works only on the server, as deploy", () => {
+    expect(ps(`Assert-DeployTarget 'showcase' 'potwierdz-ubytek' '' ''`).stderr).toContain(
+      "wymaga serwera",
+    );
+    expect(psJson<string>("Get-RemoteUser 'potwierdz-ubytek'")).toBe("deploy");
   });
 });
 

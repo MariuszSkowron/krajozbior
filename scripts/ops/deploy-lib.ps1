@@ -7,7 +7,8 @@
 Set-StrictMode -Version Latest
 
 $DeployConfigKeys = @('Address', 'Port', 'SiteHost', 'EmailFrom', 'BackupPublicKey', 'ReportDir',
-  'HealthcheckBackupUrl', 'HealthcheckRestoreUrl', 'HealthcheckHealthUrl', 'HealthcheckErrorsUrl', 'ImportDir')
+  'HealthcheckBackupUrl', 'HealthcheckRestoreUrl', 'HealthcheckHealthUrl', 'HealthcheckErrorsUrl',
+  'HealthcheckPhotosUrl', 'ImportDir')
 
 # serwer.conf in the owner's secrets folder: KEY=VALUE lines, '#' comments. The server address
 # lives only there (never in the public repository).
@@ -38,7 +39,8 @@ function Read-DeployConfig([string]$text) {
   if ($config.ContainsKey('BackupPublicKey') -and -not (Test-AgePublicKey $config.BackupPublicKey)) {
     throw 'serwer.conf: BackupPublicKey must be an age public key (age1...)'
   }
-  foreach ($key in @('HealthcheckBackupUrl', 'HealthcheckRestoreUrl', 'HealthcheckHealthUrl', 'HealthcheckErrorsUrl')) {
+  foreach ($key in @('HealthcheckBackupUrl', 'HealthcheckRestoreUrl', 'HealthcheckHealthUrl', 'HealthcheckErrorsUrl',
+      'HealthcheckPhotosUrl')) {
     if ($config.ContainsKey($key) -and $config[$key] -notmatch '^https://[A-Za-z0-9./_-]+$') {
       throw "serwer.conf: $key must be an https:// address"
     }
@@ -345,6 +347,29 @@ $BusyLines = @(
   'ZAJETE (kod 5): na serwerze jeszcze trwa inne polecenie albo codzienne zadanie. Nic sie nie zmienilo.',
   'To nie awaria. Poczekaj kilka minut i uruchom to samo polecenie jeszcze raz. Po 30 minutach nadal zajete? Napisz agentowi: zajete.'
 )
+
+# The nightly backup holds the lock of the photos (kz_media_lock in lib.sh); their archive can take hours.
+$BackupBusyLines = @(
+  'ZAJETE (kod 5): na serwerze trwa nocna kopia. Nic sie nie zmienilo.',
+  'To nie awaria. Kopia zdjec moze trwac kilka godzin, wiec uruchom to samo polecenie jeszcze raz po poludniu. Wieczorem nadal zajete? Napisz agentowi: zajete.'
+)
+
+# The preview of -PotwierdzUbytekZdjec (kz_mode_potwierdz_ubytek in remote.sh): Files is the present
+# number, which the owner confirms, and Lines are for the owner's window. $null for any other line, so
+# without the numbers nobody is asked and nothing is confirmed.
+function Get-LossPreview([string]$line) {
+  if ($line -notmatch 'plikow zdjec w ostatniej dobrej kopii: (\d{1,9}|nie wiadomo ile), teraz: (\d{1,9})(?:, brakuje: (\d{1,9}))?\s*$') { return $null }
+  $before = $Matches[1]
+  $files = [int]$Matches[2]
+  $gone = if ($Matches.ContainsKey(3)) { $Matches[3] } else { 'nie wiadomo ile' }
+  $lines = @(
+    'Pliki zdjec (jedno zdjecie to 2 albo 3 pliki):',
+    "  w ostatniej dobrej kopii:  $before",
+    "  teraz na serwerze:         $files",
+    "  brakuje:                   $gone"
+  )
+  return @{ Files = $files; Lines = $lines }
+}
 
 # What the owner reads after -KluczBrevo (exit codes of kz_mode_klucz_brevo). Every other code,
 # also a lost connection, means that the result is not known: the server ends its work alone.
