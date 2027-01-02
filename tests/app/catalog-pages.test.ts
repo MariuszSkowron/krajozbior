@@ -1239,12 +1239,64 @@ describe("public catalog pages", () => {
       const order = [
         "<dt>Adres</dt>",
         "<dt>Wejście na teren</dt>",
+        "<dt>Dojazd</dt>",
         "<dt>Dostęp</dt>",
         "<dt>Opis</dt>",
       ].map((dt) => html.indexOf(dt));
 
       expect(order).not.toContain(-1);
       expect(order).toEqual([...order].sort((a, b) => a - b));
+    });
+  });
+
+  describe("the way to a place (docs#143)", () => {
+    const RESERVE_NOTE = "W rezerwacie chodzi się tylko wyznaczonym szlakiem.";
+    const render = async (value: Record<string, unknown> = {}) => {
+      mocks.place.mockResolvedValue({ status: "ok", value: { ...place, ...value } });
+
+      const html = withoutJsonLd(
+        renderToStaticMarkup(
+          await placePage.default({ params: Promise.resolve({ placeId: next() }) }),
+        ),
+      );
+
+      return /<div[^>]*data-testid="place-directions"[^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? "";
+    };
+    const linkTo = (row: string, text: string) =>
+      new RegExp(`<a [^>]*>${text}</a>`).exec(row)?.[0] ?? "";
+
+    it("gives a guest the route to the coordinates, in a new tab without the opener", async () => {
+      mocks.actor.mockResolvedValue(null);
+
+      const link = linkTo(await render(), "Wyznacz trasę");
+
+      expect(link).toContain(
+        'href="https://www.google.com/maps/dir/?api=1&amp;destination=54%2C18"',
+      );
+      expect(link).toContain('target="_blank"');
+      expect(link).toContain('rel="noopener noreferrer"');
+      // The name a screen reader says starts with the visible text.
+      expect(link).toContain(
+        'aria-label="Wyznacz trasę do: Most Tczewski, otwiera Mapy Google w nowej karcie"',
+      );
+    });
+
+    it("links to the reviews by name and address, in a new tab without the opener", async () => {
+      const link = linkTo(await render(), "Opinie i godziny w Mapach Google");
+
+      expect(link).toContain(
+        'href="https://www.google.com/maps/search/?api=1&amp;query=Most+Tczewski%2C+Tczew"',
+      );
+      expect(link).toContain('target="_blank"');
+      expect(link).toContain('rel="noopener noreferrer"');
+    });
+
+    it("says above the button how to walk in a nature reserve, and only there", async () => {
+      const row = await render({ name: "Rezerwat Cisy" });
+
+      expect(row.indexOf(RESERVE_NOTE)).toBeGreaterThan(-1);
+      expect(row.indexOf(RESERVE_NOTE)).toBeLessThan(row.indexOf("Wyznacz trasę"));
+      expect(await render()).not.toContain(RESERVE_NOTE);
     });
   });
 
@@ -1985,7 +2037,8 @@ describe("public catalog pages", () => {
     );
 
     expect(collectionHtml).not.toContain("Tczew<");
-    expect(placeHtml).not.toContain("<dt>");
+    // Only the way to the place stays: every place has coordinates.
+    expect(placeHtml.match(/<dt>.*?<\/dt>/g)).toEqual(["<dt>Dojazd</dt>"]);
   });
 
   // E12-4: the collection as an album: filter of the state, selected place, panel.
