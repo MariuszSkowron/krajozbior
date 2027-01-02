@@ -13,6 +13,7 @@ import {
   listAllPublishedCollections,
   searchPublicCatalog,
 } from "@/features/catalog/application/public-search";
+import { suggestSearchPhrase } from "@/features/catalog/application/search-suggestion";
 import {
   REGIONS,
   REGION_LABELS,
@@ -253,6 +254,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       outcome.firstSection,
     );
     const empty = collections.length === 0 && places.length === 0;
+    // Only after an empty result; without a suggestion the page stays as it is.
+    const suggestion = empty
+      ? await suggestSearchPhrase(outcome.phrase, region ?? undefined, getCatalogDeps(), (error) =>
+          logReadFailure("Search suggestion", error),
+        )
+      : null;
+    const nothing = `Nic nie znaleziono dla „${outcome.phrase}”${region === null ? "" : ` w województwie ${REGION_LOCATIVE[region]}`}.`;
     // The more relevant part first (the announcer names the parts in the same order).
     const collectionsSection =
       collections.length === 0 ? null : (
@@ -281,7 +289,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         <ResultAnnouncer
           message={
             empty
-              ? `Nic nie znaleziono dla „${outcome.phrase}”${region === null ? "" : ` w województwie ${REGION_LOCATIVE[region]}`}.`
+              ? `${nothing}${suggestion === null ? "" : ` Może chodziło o: ${suggestion.replace(/\.+$/, "")}.`}`
               : `${found}.`
           }
         />
@@ -298,6 +306,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 ? "Nie mamy jeszcze miejsca ani kolekcji o takiej nazwie."
                 : `W województwie ${REGION_LOCATIVE[region]} nie mamy jeszcze miejsca ani kolekcji o takiej nazwie.`}
             </p>
+            {suggestion === null ? null : (
+              <Link
+                className={styles.emptyLink}
+                href={`/search?q=${encodeURIComponent(suggestion)}${region === null ? "" : `&region=${region}`}`}
+              >
+                Może chodziło o: {suggestion}
+              </Link>
+            )}
             {region === null ? null : (
               <Link
                 className={styles.emptyLink}

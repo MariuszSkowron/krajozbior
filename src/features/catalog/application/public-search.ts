@@ -1,8 +1,6 @@
 import type { Region } from "../domain/collection";
 import { MAX_COLLECTIONS_PER_LIST } from "../domain/limits";
 import {
-  SEARCH_MAX_CONCURRENT,
-  SEARCH_QUEUE_WAIT_MS,
   SEARCH_RESULT_LIMIT,
   firstSearchSection,
   parseSearchPhrase,
@@ -12,10 +10,7 @@ import {
 } from "../domain/search";
 import { splitByKind } from "../domain/split-by-kind";
 import type { CatalogDeps, RecentCollection, SearchPlaceHit } from "./catalog-types";
-import { createSearchGate } from "./search-gate";
-
-// One gate per process (D-E12-10, m1 [P]): a burst of searches cannot take the connection pool.
-const searchGate = createSearchGate(SEARCH_MAX_CONCURRENT, SEARCH_QUEUE_WAIT_MS);
+import { searchGate } from "./search-gate";
 
 // The public search and the list of all collections (E12-2). Always the guest
 // context (D-T4): a signed-in curator gets exactly what a guest gets, so no draft,

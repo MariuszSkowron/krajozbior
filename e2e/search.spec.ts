@@ -476,6 +476,38 @@ test.describe("search", () => {
     await expect(field).toHaveValue("");
   });
 
+  // The castle of the demo data has „Malbork” in its address.
+  test("suggests a name for a phrase with a typo, and the link searches for it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+
+    const main = page.getByRole("main");
+    const field = main.getByRole("searchbox", { name: "Szukaj miejsc i kolekcji" });
+    const link = main.getByRole("link", { name: "Może chodziło o: Malbork" });
+
+    // The first read of the list may take longer than the page waits; the next try has it.
+    await expect(async () => {
+      await page.goto("/search");
+      await waitForHydration(page);
+      await field.fill("Malbrok");
+      await field.press("Enter");
+      await expect(link).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 20_000 });
+
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: "Nic nie znaleziono dla „Malbrok”. Może chodziło o: Malbork." }),
+    ).toHaveCount(1);
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    await link.click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("dla „Malbork”");
+    await expect(main.getByRole("link", { name: /Zamek w Malborku/ })).toBeVisible();
+    await expect(field).toHaveValue("Malbork");
+  });
+
   test("fits a phone and has no accessibility violations in both themes", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
 
@@ -483,10 +515,22 @@ test.describe("search", () => {
       "/search?q=lodz",
       "/search?q=qqqzzzqqq",
       "/search?q=qqqzzzqqq&region=warminsko_mazurskie",
+      // With the suggestion, waited for below.
+      "/search?q=Malbrok&region=pomorskie",
       "/search",
       "/search?q=a",
     ]) {
       await page.goto(url);
+      // The first read of the list may miss the 500 ms of the page (this test run alone, a slow
+      // machine): axe has to see the screen with the link, so the address is opened again.
+      if (url.includes("Malbrok")) {
+        await expect(async () => {
+          await page.goto(url);
+          await expect(page.getByRole("link", { name: "Może chodziło o: Malbork" })).toBeVisible({
+            timeout: 3000,
+          });
+        }).toPass({ timeout: 20_000 });
+      }
       await waitForHydration(page);
 
       const overflow = await page.evaluate(

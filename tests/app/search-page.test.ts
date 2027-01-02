@@ -4,8 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   search: vi.fn(),
   listAll: vi.fn(),
+  suggest: vi.fn(),
 }));
 
+vi.mock("@/features/catalog/application/search-suggestion", () => ({
+  suggestSearchPhrase: mocks.suggest,
+}));
 vi.mock("@/features/catalog/application/public-search", () => ({
   searchPublicCatalog: mocks.search,
   listAllPublishedCollections: mocks.listAll,
@@ -113,6 +117,7 @@ describe("the page of all collections", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.search.mockResolvedValue({ status: "none", region: null });
+    mocks.suggest.mockResolvedValue(null);
   });
 
   it("lists the collections in the given order under a heading with their number", async () => {
@@ -210,9 +215,73 @@ describe("the page of all collections", () => {
     );
 
     mocks.search.mockResolvedValue({ ...nothing, region: null });
-    expect(await render({ q: "Malbrok" })).toContain(
-      'data-message="Nic nie znaleziono dla „Malbrok”."',
+
+    const html = await render({ q: "Malbrok" });
+
+    expect(html).toContain('data-message="Nic nie znaleziono dla „Malbrok”."');
+    expect(html).not.toContain("Może chodziło o");
+  });
+
+  it("ends the spoken suggestion with one full stop", async () => {
+    mocks.suggest.mockResolvedValue("Sandomierz.");
+    mocks.search.mockResolvedValue({
+      status: "ok",
+      phrase: "Sandomeirz.",
+      region: null,
+      collections: [],
+      places: [],
+      moreCollections: false,
+      morePlaces: false,
+    });
+
+    const html = await render({ q: "Sandomeirz." });
+
+    expect(html).toContain("Może chodziło o: Sandomierz.");
+    expect(html).not.toContain("Sandomierz..");
+  });
+
+  it("offers the suggestion as a link and says it, keeping the voivodeship", async () => {
+    mocks.suggest.mockResolvedValue("Świdnica");
+    mocks.search.mockResolvedValue({
+      status: "ok",
+      phrase: "swidnca",
+      region: "dolnoslaskie",
+      collections: [],
+      places: [],
+      moreCollections: false,
+      morePlaces: false,
+    });
+
+    const html = await render({ q: "swidnca", region: "dolnoslaskie" });
+
+    expect(mocks.suggest).toHaveBeenCalledWith(
+      "swidnca",
+      "dolnoslaskie",
+      expect.anything(),
+      expect.any(Function),
     );
+    expect(html).toContain('href="/search?q=%C5%9Awidnica&amp;region=dolnoslaskie"');
+    expect(html).toContain("Może chodziło o: Świdnica</a>");
+    expect(html).toContain(
+      'data-message="Nic nie znaleziono dla „swidnca” w województwie dolnośląskim. Może chodziło o: Świdnica."',
+    );
+    expect(html.indexOf("Może chodziło o")).toBeLessThan(html.indexOf("Szukaj w całej Polsce"));
+  });
+
+  it("does not ask for a suggestion when there are results", async () => {
+    mocks.search.mockResolvedValue({
+      status: "ok",
+      phrase: "zamek",
+      region: null,
+      collections: [card("Zamki", "theme")],
+      places: [],
+      moreCollections: false,
+      morePlaces: false,
+    });
+
+    await render({ q: "zamek" });
+
+    expect(mocks.suggest).not.toHaveBeenCalled();
   });
 
   it("says that a region has no collections", async () => {

@@ -88,7 +88,7 @@ export const SEARCH_MAX_WORDS = 5;
  * `, . ; " -`. The SQL twin (`normalizedSql` in the repository) uses the same set. Other
  * characters (`_ % ' ? : $ \`) stay inside a word.
  */
-const WORD_SEPARATORS = /[\s,.;"-]+/u;
+export const WORD_SEPARATORS = /[\s,.;"-]+/u;
 
 /** The folded text as the search compares it: a leading space and single spaces between words. */
 export function normalizeSearchText(text: string): string {
