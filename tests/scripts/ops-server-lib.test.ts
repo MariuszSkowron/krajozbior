@@ -4986,7 +4986,11 @@ describe("media archive of the photo volume (E4-0b2)", () => {
 
       expect(result.stdout).not.toContain(KEY);
       expect(log).not.toContain(KEY);
-      expect(readdirSync(box.run)).toEqual([]);
+      // With a real flock (Linux) the empty file of the lock stays; nothing else may be left here.
+      expect(readdirSync(box.run).filter((name) => name !== "media.lock")).toEqual([]);
+      if (existsSync(join(box.run, "media.lock"))) {
+        expect(readFileSync(join(box.run, "media.lock"), "utf8")).toBe("");
+      }
       // Never unpacked onto the volume of the service, always without network and log.
       for (const line of log.split("\n").filter((l) => l.includes(" tar -x "))) {
         expect(line).toMatch(/-v krajozbior-media-restore-\d{14}:\/var\/lib\/krajozbior\/media /);
