@@ -16,6 +16,7 @@ import {
   getPublishedCollection,
   listRecentlyPublishedCollections,
 } from "@/features/catalog/application/public-catalog";
+import { dailyDiscover } from "@/features/catalog/domain/daily-discover";
 import { MAX_COLLECTIONS_PER_LIST } from "@/features/catalog/domain/limits";
 import { getCatalogDeps } from "@/features/catalog/infrastructure/catalog-deps";
 import type { Actor } from "@/features/identity/domain/actor";
@@ -52,9 +53,11 @@ import { warsawToday } from "@/lib/time/warsaw-today";
 import { AlbumSummary } from "./home/album-summary";
 import { CollectionsToDiscover } from "./home/collections-to-discover";
 import { FavoriteCollections, MoreFavoriteCollections } from "./home/favorite-collections";
-import { discoverLists } from "./home/discover-lists";
 import { HomeBanner } from "./home/home-banner";
 import bannerStyles from "./home/home-banner.module.css";
+import { HowItWorks } from "./home/how-it-works";
+import { MapExample, mapExampleData } from "./home/map-example";
+import { MAP_EXAMPLE } from "./home/map-example-land";
 import { RecentVisits } from "./home/recent-visits";
 import { UpcomingEvents } from "./home/upcoming-events";
 import {
@@ -64,6 +67,7 @@ import {
   PlaceOfTheDaySection,
   SaveStartedCollection,
 } from "./home/return-sections";
+import sectionStyles from "./home/home-sections.module.css";
 import styles from "./home.module.css";
 import { SearchForm } from "./search/search-form";
 
@@ -76,9 +80,6 @@ export const metadata: Metadata = {
   ...pageOpenGraph({ title: HOME_TITLE, description: SITE_DESCRIPTION, path: "/" }),
 };
 
-// Kolekcje do odkrycia na stronie głównej. Przycisk „Pokaż najbliższe” sortuje właśnie tę listę,
-// więc jest dłuższa niż dawna lista „W okolicy” (sześć), ale mieści się w trzech–czterech rzędach.
-const DISCOVER_LIMIT = 12;
 // „Aktualności i wydarzenia” na Starcie: dwa–trzy najnowsze wpisy.
 const NEWS_ON_HOME = 3;
 
@@ -227,6 +228,20 @@ async function loadUpcomingEvents(actor: Actor) {
   }
 }
 
+// The land of the example map (public read). Missing, with too few photos or a failed read leaves
+// out this section only.
+async function loadMapExample() {
+  try {
+    const result = await getPublishedCollection(MAP_EXAMPLE.slug, getCatalogDeps());
+
+    return result.status === "ok" ? mapExampleData(result.value) : null;
+  } catch (error) {
+    logReadFailure("Home map example read", error);
+
+    return null;
+  }
+}
+
 async function loadNews() {
   try {
     return await listLatestNews(NEWS_ON_HOME, getNewsReadDeps());
@@ -316,6 +331,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     newDescriptions,
     news,
     upcomingEvents,
+    guestExample,
   ] = await Promise.all([
     loadDiscover(),
     actor === null ? Promise.resolve(null) : loadAlbum(actor),
@@ -329,9 +345,10 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     publicRead.then((reads) => loadNewDescriptions(reads?.placeOfDay?.id ?? null)),
     loadNews(),
     actor === null ? Promise.resolve(null) : loadUpcomingEvents(actor),
+    actor === null ? loadMapExample() : Promise.resolve(null),
   ]);
-  // A saved collection is not "to discover": it has its place in "Moje kolekcje". The list is
-  // trimmed to twelve only after the filter, so it does not shrink with every save.
+  // A saved collection is not "to discover": it has its place in "Moje kolekcje". The twelve of
+  // the day are picked only after the filter, so the list does not shrink with every save.
   const unsaved =
     allDiscover === null || saved === null
       ? allDiscover
@@ -339,7 +356,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   // No collection appears twice on the page: "Kolekcje do odkrycia" skips the ones shown in
   // "Nowe kolekcje". When that would leave nothing, the list stays whole.
   const shownAsNew = new Set((publicReads?.newCollections ?? []).map(({ slug }) => slug));
-  const lists = unsaved === null ? null : discoverLists(unsaved, shownAsNew, DISCOVER_LIMIT);
+  const lists =
+    unsaved === null ? null : dailyDiscover(unsaved, shownAsNew, warsawToday(new Date()));
   const discover = lists?.shown ?? null;
   const allSaved =
     unsaved !== null && allDiscover !== null && allDiscover.length > 0 && unsaved.length === 0;
@@ -357,7 +375,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const bannerSlug =
     favorites.length > 0
       ? favorites[0].slug
-      : (unsaved?.slice(0, DISCOVER_LIMIT).find(({ cover }) => cover !== null)?.slug ?? null);
+      : (unsaved?.find(({ cover }) => cover !== null)?.slug ?? null);
   // A guest and an explorer without a saved collection first get a drawn photo from the pool
   // (R3, PR 4); with no photo in the pool (or a failed read) the fixed photo stays as the fallback.
   const drawn =
@@ -385,6 +403,15 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       bannerCollection.progress.visited >= bannerCollection.progress.total)
       ? firstUnvisited
       : await loadNextGoal(actor, bannerCollection, firstUnvisited);
+
+  // The example map: for a guest and a new account only, read as a guest. A new account is known
+  // only after the album read.
+  const mapExample = actor === null ? guestExample : newExplorer ? await loadMapExample() : null;
+  // An explorer with a saved collection: on a phone the search stands under "Moje kolekcje"
+  // (D-90 pkt 3). The page then has two forms, and CSS hides one of them by the window width.
+  const savedExplorer = album !== null && !newExplorer && favorites.length > 0;
+  const heroSearch = <SearchForm id="home-search" outlineButton />;
+  const placeOfDay = <PlaceOfTheDaySection place={publicReads?.placeOfDay ?? null} />;
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
@@ -437,19 +464,18 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
                 Zbuduj własną <em>mapę Polski</em>
               </h1>
               <p className={bannerStyles.lead}>
-                Od surowych murów zamków Kazimierza Wielkiego, przez sudeckie wieże w chmurach, aż
-                po ciche synagogi Lubelszczyzny. Zapisuj miejsca, które Cię zachwyciły, twórz własne
-                szlaki i zobacz, jak wiele jeszcze przed Tobą.
+                89 krain, od Kaszub po Bieszczady. Wybierz swoją, odkrywaj miejsce po miejscu i
+                zachowaj ślad po każdej wyprawie.
               </p>
               <div className={bannerStyles.actions}>
-                <Link className="button button--primary" href={SIGNUP_PATH}>
-                  Załóż konto
+                <Link className="button button--primary" href="/search">
+                  Znajdź swoją krainę
                 </Link>
                 <Link
                   className={`button button--outline ${bannerStyles.onPhoto}`}
-                  href="#do-odkrycia"
+                  href={SIGNUP_PATH}
                 >
-                  Zobacz kolekcje
+                  Załóż konto
                 </Link>
               </div>
               <p className={bannerStyles.haveAccount}>
@@ -462,6 +488,11 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           </section>
           <div className={styles.guestSearch}>
             <SearchForm id="home-search" outlineButton />
+          </div>
+          <MapExample data={mapExample} title="Tak rośnie Twoja mapa" />
+          <div className={sectionStyles.pair}>
+            <HowItWorks />
+            {placeOfDay}
           </div>
         </>
       ) : newExplorer ? (
@@ -488,6 +519,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           <div className={styles.guestSearch}>
             <SearchForm id="home-search" outlineButton />
           </div>
+          <MapExample data={mapExample} title="Tak będzie rosła Twoja mapa" />
         </>
       ) : (
         <section className={styles.hero} aria-labelledby="start-title">
@@ -500,7 +532,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
               </>
             )}
           </h1>
-          <SearchForm id="home-search" outlineButton />
+          {savedExplorer ? <div className={styles.wideSearch}>{heroSearch}</div> : heroSearch}
         </section>
       )}
       <UpcomingEvents items={upcomingEvents} />
@@ -520,17 +552,23 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
               ownCollections={shownOwnCollections}
             />
           </FavoriteCollections>
+          {savedExplorer ? (
+            <div className={styles.phoneSearch}>
+              <SearchForm id="home-search-phone" outlineButton />
+            </div>
+          ) : null}
           <AlbumSummary summary={album.summary} />
         </>
       )}
       {album === null || newExplorer ? null : <SaveStartedCollection value={album.homeReturn} />}
       {album === null ? null : <RecentVisits visits={album.recentVisits} />}
+      {/* A guest has it above, next to „Jak to działa”. */}
+      {actor === null ? null : placeOfDay}
       <CollectionsToDiscover
         collections={discover}
         nearestPool={lists?.rest ?? null}
         allSaved={allSaved}
       />
-      <PlaceOfTheDaySection place={publicReads?.placeOfDay ?? null} />
       <NewDescriptionsSection places={newDescriptions} />
       <NewCollectionsSection collections={publicReads?.newCollections ?? null} />
       <NewsHighlights cards={news} />

@@ -1,0 +1,105 @@
+/* „Tak rośnie Twoja mapa”: przykład z sześciu kafelków. Telefon: dwa rzędy po trzy, od 64 rem
+   jeden rząd. Tylko tokeny. */
+.section {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.section h2,
+.section p {
+  margin: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+/* Trzy kolumny (od 64 rem sześć), ale kafelek nie węższy niż 5,5 rem: przy powiększonym tekście
+   w rzędzie jest ich mniej, a napis „Odwiedzone” mieści się w kafelku. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(5.5rem, calc((100% - 2 * var(--space-sm)) / 3))), 1fr)
+  );
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 320 px: przy większym odstępie kafelek jest o włos za wąski na „w Gorzanowie” i ostatnia litera
+   spada do nowego wiersza. */
+@media (max-width: 22.49rem) {
+  .tiles {
+    column-gap: var(--space-xs);
+  }
+}
+
+@media (min-width: 64rem) {
+  .tiles {
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, max(5.5rem, calc((100% - 5 * var(--space-md)) / 6))), 1fr)
+    );
+    gap: var(--space-md);
+  }
+}
+
+.tiles li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.photo {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--color-image-placeholder);
+  border-radius: var(--radius-sm);
+}
+
+/* Jeszcze nieodwiedzone: przygaszone samo zdjęcie, nazwa zachowuje kontrast. */
+.todo .photo {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.visited .photo {
+  border: 1px solid var(--color-border-strong);
+}
+
+.name {
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+}
+
+.mark {
+  font-size: var(--font-size-sm);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--size-touch-min);
+  font-weight: var(--font-weight-strong);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

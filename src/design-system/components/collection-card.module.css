@@ -130,13 +130,16 @@
   margin-block: calc((1lh - 1rem) / 2);
 }
 
-/* Każda nazwa województwa to niełamliwa całość; łamanie tylko między nazwami. */
 .regionNames {
   position: relative;
 }
 
+/* Nazwa województwa łamie się tylko wtedy, gdy nie mieści się w karcie (długa nazwa, wąski
+   ekran, powiększony tekst); inaczej rozpychałaby całą stronę w bok. */
 .regionName {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Kropka po nazwie, z niełamliwą spacją: „·” zostaje na końcu linii. Pusty tekst zastępczy

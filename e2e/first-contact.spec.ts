@@ -101,9 +101,17 @@ for (const size of [
       // The banner of a guest: the main button, the second one and the way in for an owner.
       const main = page.getByRole("main");
 
-      await expectOnFirstScreen(page, main.getByRole("link", { name: "Załóż konto" }));
+      await expectOnFirstScreen(page, main.getByRole("link", { name: "Znajdź swoją krainę" }));
+      // The first of the two "Załóż konto" links is the button of the banner; the second one
+      // stands in "Jak to działa".
+      const signUp = main.getByRole("link", { name: "Załóż konto" }).first();
+
+      await expectOnFirstScreen(page, signUp);
       await shot(page, `start-goscia-${size.name}`);
-      await expect(main.getByRole("link", { name: "Zobacz kolekcje" })).toBeVisible();
+      await expect(main.getByRole("link", { name: "Znajdź swoją krainę" })).toHaveAttribute(
+        "href",
+        "/search",
+      );
       await expect(main.getByText("Masz już konto?")).toBeVisible();
       await expect(main.getByRole("link", { name: "Zaloguj się" })).toHaveAttribute(
         "href",
@@ -121,7 +129,7 @@ for (const size of [
         await expect(header.getByRole("link", { name: "Załóż konto" })).toBeHidden();
       }
 
-      await main.getByRole("link", { name: "Załóż konto" }).click();
+      await signUp.click();
       await expect(page).toHaveURL(/\/login\/zaloz-konto$/);
       await expect(page).toHaveTitle("Załóż konto — Krajozbiór");
       // Nothing of an existing account is said before the code.
@@ -245,6 +253,28 @@ for (const size of [
     });
   });
 }
+
+test.describe("pierwszy ekran gościa na 360 × 740", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test("hasło i „Znajdź swoją krainę” widać bez przewijania", async ({ page }) => {
+    await page.goto("/");
+
+    const main = page.getByRole("main");
+
+    await expectOnFirstScreen(page, main.getByRole("heading", { level: 1 }));
+    await expectOnFirstScreen(page, main.getByRole("link", { name: "Znajdź swoją krainę" }));
+    await expect(main.getByRole("heading", { level: 2, name: "Jak to działa" })).toBeVisible();
+    expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+
+    // The button opens the list at its top, with the choice of the voivodeship on the screen.
+    await main.getByRole("link", { name: "Znajdź swoją krainę" }).click();
+    await expect(page).toHaveURL(/\/search$/);
+    await expect(
+      page.getByRole("main").getByRole("combobox", { name: "Województwo" }),
+    ).toBeInViewport();
+  });
+});
 
 test.describe("„Załóż konto” adresem, który ma już konto", () => {
   test.skip(!password, "DEMO_ACCOUNT_PASSWORD and a migrated, seeded database are required");

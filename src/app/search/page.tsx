@@ -235,7 +235,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     return (
       <div className={`content-width-wide ${styles.page}`}>
         <h1>Szukaj miejsc i kolekcji</h1>
-        <SearchForm id="search" phrase={formPhrase} withRegion />
+        <SearchForm id="search" phrase={formPhrase} />
         <p role="alert" className={`${styles.notice} ${styles.noticeDanger}`}>
           {outcome.status === "busy"
             ? "Wyszukiwarka jest teraz zajęta. Spróbuj za chwilę."
@@ -293,7 +293,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               : `${found}.`
           }
         />
-        <SearchForm id="search" phrase={outcome.phrase} region={region} withRegion />
+        <SearchForm id="search" phrase={outcome.phrase} region={region} />
         {outcome.moreCollections || outcome.morePlaces ? (
           <p role="status" className={styles.notice}>
             Pokazujemy pierwszych {SEARCH_RESULT_LIMIT} wyników. Doprecyzuj wyszukiwanie.
@@ -348,7 +348,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     <div className={`content-width-wide ${styles.page}`}>
       <h1>{heading}</h1>
       <ResultAnnouncer message={`${heading}: ${count}.`} />
-      <SearchForm id="search" phrase={formPhrase} region={region} withRegion />
+      <SearchForm id="search" phrase={formPhrase} region={region} />
       {message === null ? null : (
         <p role="alert" className={`${styles.notice} ${styles.noticeDanger}`}>
           {message}
