@@ -1,5 +1,5 @@
 /*
- * Wiersz „Dojazd” na stronie miejsca: przycisk z trasą, pod nim mały odnośnik do opinii. Oba mają
+ * Wiersz „Trasa” na stronie miejsca: przycisk z trasą, pod nim mały odnośnik do opinii. Oba mają
  * cel dotykowy co najmniej 44 px. Tylko tokeny z tokens.css.
  */
 .body {
@@ -9,8 +9,9 @@
   justify-items: start;
 }
 
+/* Zdanie o rezerwacie stoi wyraźnie nad przyciskiem, nie przyklejone do niego. */
 .note {
-  margin: 0;
+  margin: 0 0 var(--space-sm);
 }
 
 .reviews {
