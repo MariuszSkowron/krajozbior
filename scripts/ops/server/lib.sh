@@ -829,7 +829,7 @@ kz_media_space_ok() {
 KZ_MEDIA_PROBLEM=""
 kz_media_archive() {
   local kind="${1:-daily}" mode=incr file head first size files after before most attempt code old_left=0
-  local locked=0 marked=1 loss
+  local locked=0 marked=1 loss chain
   KZ_MEDIA_PROBLEM="nieudana"
   # Longer than the confirmation of a loss can take. Without any lock the backup goes on.
   kz_media_lock 600 || locked=$?
@@ -868,7 +868,10 @@ kz_media_archive() {
   [ "$kind" = "weekly" ] && mode=full
   # The state file is tied to the newest full archive by the host marker media-chain-head: no
   # marker, or one that names another file, means the state does not belong to the chain on disk.
-  first="$(kz_media_latest_chain | head -n 1)"
+  # Not `| head -n 1`: it can end before the chain is written out, and with pipefail the broken pipe
+  # (141) would look like a failed archive.
+  chain="$(kz_media_latest_chain)"
+  first="${chain%%$'\n'*}"
   head="$(kz_state_get media-chain-head)"
   [ -n "$first" ] || mode=full
   [ -n "$head" ] && [ "$head" = "$(basename "${first:-none}")" ] || mode=full

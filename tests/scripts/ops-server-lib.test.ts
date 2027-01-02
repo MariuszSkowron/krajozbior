@@ -3542,6 +3542,26 @@ describe("media archive of the photo volume (E4-0b2)", () => {
     expect(last).not.toContain(list(box.backups)[0]);
   });
 
+  // Reading only the first name of the chain broke the pipe at random (status 141, seen in CI). An
+  // output longer than the buffer of a pipe makes it happen every time.
+  bashIt("a long chain does not end the archive with a broken pipe", () => {
+    const box = mediaBox();
+    const full = archiveName(1, "full");
+
+    writeFileSync(join(box.backups, full), "x");
+    writeFileSync(join(box.state, "media-file-count"), "3\n");
+    const result = runLib(
+      [
+        WITH_STUBS,
+        `kz_media_latest_chain() { printf '%s\\n' "$KZ_BACKUPS/${full}"; printf '%0200000d\\n' 0; }`,
+        "kz_media_archive daily",
+      ].join("\n"),
+      box.env,
+    );
+
+    expect(result.status, result.stdout).toBe(0);
+  });
+
   bashIt("a chain over the age limit does not grow: the next daily archive is a full one", () => {
     const box = mediaBox();
     const old = archiveName(40, "full");
