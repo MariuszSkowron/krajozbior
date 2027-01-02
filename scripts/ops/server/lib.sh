@@ -978,6 +978,12 @@ kz_media_archive() {
       rm -f "$KZ_STATE/media-chain-head" || true
     fi
   fi
+  # Newest archive saved without a warning, full or incremental: the copy on the owner's computer
+  # counts as a good one only when its last archive has this name.
+  if [ -z "$KZ_MEDIA_PROBLEM" ]; then
+    kz_media_state_set media-last-good "$(basename "$file")" ||
+      kz_step "nie udalo sie zapisac, ze to archiwum zdjec jest dobre"
+  fi
   if [ "$marked" = 1 ] && [ "$old_left" = 0 ]; then kz_media_rotate || old_left=1; fi
   if [ "$old_left" = 1 ]; then
     KZ_MEDIA_PROBLEM="${KZ_MEDIA_PROBLEM:-zapisana}; nie udalo sie usunac starych archiwow"

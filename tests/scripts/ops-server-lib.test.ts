@@ -3942,6 +3942,83 @@ describe("media archive of the photo volume (E4-0b2)", () => {
         expect([good(empty), reference(empty)]).toEqual([full(7), "5"]);
       });
 
+      // The marker media-last-good: the copy on the owner's computer counts as a good one only when its
+      // last archive has this name.
+      describe("the newest archive saved without a warning (media-last-good)", () => {
+        const lastGood = (box: ReturnType<typeof mediaBox>) =>
+          readFileSync(join(box.state, "media-last-good"), "utf8").trim();
+
+        bashIt("a good full archive and good incremental ones move it", () => {
+          const box = mediaBox();
+
+          expect(nights(box, "weekly", [0], 10).status).toEqual([0]);
+          expect(lastGood(box)).toBe(full(0));
+          expect(nights(box, "daily", [1], 10).status).toEqual([0]);
+          expect(lastGood(box)).toBe(incr(1));
+          expect(nights(box, "daily", [2], 10).status).toEqual([0]);
+          expect(lastGood(box)).toBe(incr(2));
+        });
+
+        bashIt(
+          "a loss in an incremental archive keeps the previous name, night after night",
+          () => {
+            const box = mediaBox();
+
+            expect(nights(box, "weekly", [0], 10).status).toEqual([0]);
+            expect(nights(box, "daily", [1], 10).status).toEqual([0]);
+            expect(nights(box, "daily", [2], 5).status).toEqual([1]);
+            // The good chain is still the newest one, so it alone does not show the loss.
+            expect([good(box), lastGood(box)]).toEqual([full(0), incr(1)]);
+            expect(nights(box, "daily", [3], 5).status).toEqual([1]);
+            expect(nights(box, "weekly", [7], 5).status).toEqual([1]);
+            expect(lastGood(box)).toBe(incr(1));
+          },
+        );
+
+        bashIt("an empty volume and a failed count keep the previous name", () => {
+          const empty = mediaBox();
+
+          expect(nights(empty, "weekly", [0], 10).status).toEqual([0]);
+          expect(nights(empty, "daily", [1], 0).status).toEqual([1]);
+          expect(lastGood(empty)).toBe(full(0));
+
+          const unknown = mediaBox();
+
+          expect(nights(unknown, "weekly", [0], 10).status).toEqual([0]);
+          // Only the first of the two counts succeeds.
+          expect(nights(unknown, "daily", [1], 10, { COUNT_SEQ: "10" }).status).toEqual([1]);
+          expect(lastGood(unknown)).toBe(full(0));
+        });
+
+        bashIt("old archives that cannot be deleted do not take the marker away", () => {
+          const box = mediaBox();
+          const rm =
+            'case "$*" in *krajozbior-media-*.tar.age) exit 1 ;; esac\nexec /usr/bin/rm "$@"\n';
+
+          expect(nights(box, "weekly", [0], 10).status).toEqual([0]);
+          // Night 40: the rotation after the archive fails. Night 80: the one before it fails too.
+          for (const number of [40, 80]) {
+            const night = nights(box, "weekly", [number], 10, {}, { rm });
+
+            expect(night.status).toEqual([1]);
+            expect(night.stdout).toContain("nie udalo sie usunac starych archiwow");
+            expect(lastGood(box)).toBe(full(number));
+          }
+        });
+
+        bashIt("a marker that cannot be saved keeps the old name", () => {
+          const box = mediaBox();
+          const mv = 'case "$*" in *media-last-good) exit 1 ;; esac\nexec /usr/bin/mv "$@"\n';
+
+          expect(nights(box, "weekly", [0], 10).status).toEqual([0]);
+          const night = nights(box, "daily", [1], 10, {}, { mv });
+
+          expect(night.status).toEqual([0]);
+          expect(night.stdout).toContain("nie udalo sie zapisac, ze to archiwum zdjec jest dobre");
+          expect(lastGood(box)).toBe(full(0));
+        });
+      });
+
       describe("the owner confirms that photos were deleted on purpose", () => {
         bashIt("deletes no copy; the next archive is a full one and takes over", () => {
           const box = mediaBox();
