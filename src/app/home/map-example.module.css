@@ -31,6 +31,14 @@
   list-style: none;
 }
 
+/* 320 px: przy większym odstępie kafelek jest o włos za wąski na „w Gorzanowie” i ostatnia litera
+   spada do nowego wiersza. */
+@media (max-width: 22.49rem) {
+  .tiles {
+    column-gap: var(--space-xs);
+  }
+}
+
 @media (min-width: 64rem) {
   .tiles {
     grid-template-columns: repeat(

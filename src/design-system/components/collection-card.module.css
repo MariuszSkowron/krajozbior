@@ -137,6 +137,8 @@
 /* Nazwa województwa łamie się tylko wtedy, gdy nie mieści się w karcie (długa nazwa, wąski
    ekran, powiększony tekst); inaczej rozpychałaby całą stronę w bok. */
 .regionName {
+  display: inline-block;
+  max-width: 100%;
   overflow-wrap: anywhere;
 }
 
