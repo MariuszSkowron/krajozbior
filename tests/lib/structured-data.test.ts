@@ -110,6 +110,7 @@ describe("placeJsonLd", () => {
       description: "Zamek nad Sanem. Z XVI wieku.",
       address: "Lesko, woj. podkarpackie",
       geo: { "@type": "GeoCoordinates", latitude: 49.47, longitude: 22.34 },
+      hasMap: "https://www.google.com/maps/search/?api=1&query=49.47%2C22.34",
       sameAs: ["https://pl.wikipedia.org/wiki/Zamek_w_Lesku", "https://www.wikidata.org/wiki/Q123"],
       image: {
         "@type": "ImageObject",

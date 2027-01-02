@@ -360,6 +360,22 @@ test.describe("place page, R3 layout", () => {
 
       await expect(notice.getByText("Wejście na teren", { exact: true })).toBeVisible();
       expect((await notice.boundingBox())!.y).toBeGreaterThan(addressBox.y);
+
+      // The way to the place (docs#143) stands under the warning; both links are easy to touch.
+      const route = page.getByRole("link", { name: /^Wyznacz trasę do: Zamek układu/ });
+      const reviews = page.getByRole("link", { name: /^Opinie i godziny w Mapach Google/ });
+      const noticeBox = (await notice.boundingBox())!;
+
+      await expect(route).toHaveAttribute(
+        "href",
+        "https://www.google.com/maps/dir/?api=1&destination=54.1%2C18.7",
+      );
+      for (const link of [route, reviews]) {
+        const linkBox = (await link.boundingBox())!;
+
+        expect(linkBox.y).toBeGreaterThanOrEqual(noticeBox.y + noticeBox.height);
+        expect(linkBox.height).toBeGreaterThanOrEqual(44);
+      }
       // The collection is below the facts as a card (the name of the card starts with its kind).
       await expect(page.getByRole("link", { name: /^Kolekcja · .*Kolekcja układu/ })).toBeVisible();
       await shot(page, `gosc-1440-${theme}`);

@@ -62,6 +62,7 @@ import albumStyles from "../../my/collections/collections.module.css";
 import { ReportContentLink } from "../../report-content-link";
 import { PlaceAccessNotice } from "./place-access-notice";
 import { PlaceDescription } from "./place-description";
+import { PlaceDirections } from "./place-directions";
 import { PlaceUnavailableNotice } from "./place-unavailable-notice";
 import { splitPlaceCollections } from "./collection-groups";
 import { PlaceCollections, type CollectionVisitProgress } from "./place-collections";
@@ -524,6 +525,7 @@ export default async function PlacePage({
                 </div>
               )}
               <PlaceAccessNotice restriction={place.accessRestriction} />
+              <PlaceDirections place={place} />
               {place.accessInfo === "" ? null : (
                 <div className={styles.fact}>
                   <dt>Dostęp</dt>
