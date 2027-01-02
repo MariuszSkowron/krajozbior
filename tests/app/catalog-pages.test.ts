@@ -1239,7 +1239,7 @@ describe("public catalog pages", () => {
       const order = [
         "<dt>Adres</dt>",
         "<dt>Wejście na teren</dt>",
-        "<dt>Dojazd</dt>",
+        "<dt>Trasa</dt>",
         "<dt>Dostęp</dt>",
         "<dt>Opis</dt>",
       ].map((dt) => html.indexOf(dt));
@@ -2038,7 +2038,7 @@ describe("public catalog pages", () => {
 
     expect(collectionHtml).not.toContain("Tczew<");
     // Only the way to the place stays: every place has coordinates.
-    expect(placeHtml.match(/<dt>.*?<\/dt>/g)).toEqual(["<dt>Dojazd</dt>"]);
+    expect(placeHtml.match(/<dt>.*?<\/dt>/g)).toEqual(["<dt>Trasa</dt>"]);
   });
 
   // E12-4: the collection as an album: filter of the state, selected place, panel.

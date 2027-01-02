@@ -46,6 +46,21 @@
   }
 }
 
+/* Odkrywca z zapisaną kolekcją (D-90 pkt 3): dwa formularze wyszukiwarki, zawsze jeden ukryty
+   (także dla czytnika ekranu i klawiatury). Na telefonie widać ten pod „Moimi kolekcjami”, na
+   szerszym ekranie ten przy powitaniu. */
+@media (max-width: 47.99rem) {
+  .wideSearch {
+    display: none;
+  }
+}
+
+@media (min-width: 48rem) {
+  .phoneSearch {
+    display: none;
+  }
+}
+
 /* Gość: wyszukiwarka pod banerem, nie szersza niż 46 rem. */
 .guestSearch {
   max-width: 46rem;

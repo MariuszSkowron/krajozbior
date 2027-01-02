@@ -24,8 +24,8 @@ import { formatPlaceCount } from "@/features/catalog/domain/place-count";
 import styles from "./home-sections.module.css";
 import { fetchNearbyCandidates } from "./nearby-client";
 
-// One section "Kolekcje do odkrycia" (D-49 pkt 2, K-34): the recently published collections,
-// visible to everyone. The button "Pokaż najbliższe" sorts the same list by distance. The list
+// One section "Kolekcje do odkrycia" (D-49 pkt 2, K-34): published collections picked anew every
+// day, visible to everyone. The button "Pokaż najbliższe" picks the nearest of all of them. The list
 // of places comes from a public route, fetched only after the click (not sent with the page,
 // and without any position in the request). The distance is counted here: the position
 // of the device is read only after a click, lives for the length of one callback and is never

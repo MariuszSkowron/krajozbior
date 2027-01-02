@@ -371,6 +371,45 @@ test.describe("search", () => {
     await plain.close();
   });
 
+  for (const javaScriptEnabled of [true, false]) {
+    test(`the voivodeship of the home page works alone and with a phrase, JavaScript ${javaScriptEnabled ? "on" : "off"}`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({ javaScriptEnabled });
+      const page = await context.newPage();
+      const search = async (phrase: string, region: string) => {
+        await page.goto("/");
+        if (javaScriptEnabled) {
+          await waitForHydration(page);
+        }
+        await page.getByRole("searchbox", { name: "Szukaj miejsc i kolekcji" }).fill(phrase);
+        await page.getByRole("combobox", { name: "Województwo" }).selectOption(region);
+        await page.getByRole("button", { name: "Szukaj" }).click();
+        await expect(page).toHaveURL(new RegExp(`/search\\?q=${phrase}&region=${region}$`));
+      };
+
+      await search("", "lodzkie");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kolekcje: łódzkie");
+      await expect(page.getByRole("link", { name: /Łódź włókniarzy/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Żuławy/ })).toHaveCount(0);
+
+      await search("lodz", "lodzkie");
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("dla „lodz”");
+      // A place of the collection names it too, so the link is looked up among the collections.
+      await expect(
+        page
+          .getByRole("region", { name: "Kolekcje" })
+          .getByRole("link", { name: /Łódź włókniarzy/ }),
+      ).toBeVisible();
+
+      await search("lodz", "pomorskie");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "Nic nie znaleziono dla „lodz”",
+      );
+      await context.close();
+    });
+  }
+
   test("a very long word of the phrase does not widen the page", async ({ page }) => {
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 800 });

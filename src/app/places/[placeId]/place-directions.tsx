@@ -7,7 +7,7 @@ import {
 import styles from "./place-directions.module.css";
 import pageStyles from "./place-page.module.css";
 
-// Wiersz „Dojazd” listy danych miejsca (D-87): stoi pod adresem i pod ostrzeżeniem o terenie, więc
+// Wiersz „Trasa” listy danych miejsca (D-87): stoi pod adresem i pod ostrzeżeniem o terenie, więc
 // ostrzeżenie czyta się przed wyruszeniem w drogę. Oba odnośniki to zwykłe adresy Map Google: nic
 // nie ładuje się stamtąd przed dotknięciem, a położenie odkrywcy nie jest wysyłane (D-14).
 export function PlaceDirections({
@@ -17,7 +17,7 @@ export function PlaceDirections({
 }>) {
   return (
     <div className={pageStyles.fact} data-testid="place-directions">
-      <dt>Dojazd</dt>
+      <dt>Trasa</dt>
       <dd className={styles.body}>
         {isNatureReserve(place.name) ? (
           <p className={styles.note}>

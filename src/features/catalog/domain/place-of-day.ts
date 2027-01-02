@@ -2,6 +2,8 @@
 // Dzień to dzień kalendarzowy w Polsce (`warsawToday`), więc wynik nie zależy od strefy serwera
 // i nie zmienia się przez całą dobę.
 
+import { fnv1a } from "./fnv1a";
+
 /** Okno „Nowych kolekcji”: kolekcje opublikowane w ostatnich 30 dniach. */
 export const NEW_COLLECTIONS_DAYS = 30;
 /** Najwyżej tyle kart w „Nowych kolekcjach”. */
@@ -17,14 +19,7 @@ export function placeOfDayIndex(dayKey: string, count: number): number | null {
     return null;
   }
 
-  let hash = 0x811c9dc5;
-
-  for (const char of dayKey) {
-    hash ^= char.codePointAt(0) as number;
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-
-  return hash % count;
+  return fnv1a(dayKey) % count;
 }
 
 /** Początek okna „Nowych kolekcji” liczony od `now` (dni po 24 godziny, wystarcza do listy). */
