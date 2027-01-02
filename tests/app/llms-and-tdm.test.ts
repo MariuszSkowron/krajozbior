@@ -50,7 +50,7 @@ describe("/llms.txt", () => {
 
     expect(text).toMatch(/^# Krajozbiór\n\n> Krajozbiór to 89 krain Polski i własna mapa odkrywcy/);
     expect(text).toContain(
-      "Krajozbiór to nie nawigacja, nie geocaching ani przewodnik po opuszczonych miejscach.",
+      "Krajozbiór nie jest nawigacją, geocachingiem ani przewodnikiem po opuszczonych miejscach.",
     );
     expect(text).not.toMatch(/piecząt|paszport/i);
   });

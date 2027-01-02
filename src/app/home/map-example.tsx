@@ -15,6 +15,10 @@ import styles from "./map-example.module.css";
 const TILES = 6;
 const VISITED = 3;
 
+// Jednoliterowy przyimek albo spójnik nie zostaje sam na końcu linii (twarda spacja, tylko przy
+// wyświetlaniu).
+const bindPrepositions = (name: string) => name.replace(/(?<!\S)([aiouwz]) /gi, "$1\u00a0");
+
 export type MapExampleData = Readonly<{
   total: number;
   places: readonly Readonly<{ id: string; name: string; photoId: string }>[];
@@ -43,12 +47,12 @@ export function MapExample({
     <section className={styles.section} aria-labelledby="przyklad-title">
       <h2 id="przyklad-title">{title}</h2>
       <p className={styles.srOnly}>
-        Przykład: {MAP_EXAMPLE.inName} odwiedzono {VISITED} z {data.total} miejsc.
+        Przykład: {MAP_EXAMPLE.name}, {VISITED} z {data.total} odkrytych.
       </p>
       <div className={styles.head} aria-hidden="true">
         <StatusBadge tone="neutral">Przykład</StatusBadge>
         <span>
-          {MAP_EXAMPLE.name} · {VISITED}/{data.total}
+          {MAP_EXAMPLE.name} · {VISITED} z {data.total} odkrytych
         </span>
       </div>
       <ul className={styles.tiles} aria-hidden="true">
@@ -62,7 +66,7 @@ export function MapExample({
               loading="lazy"
               decoding="async"
             />
-            <span className={styles.name}>{place.name}</span>
+            <span className={styles.name}>{bindPrepositions(place.name)}</span>
             {index < VISITED ? (
               <span className={styles.mark}>
                 <VisitMark>Odwiedzone</VisitMark>
@@ -74,7 +78,6 @@ export function MapExample({
       <Link className={styles.link} href={`/collections/${MAP_EXAMPLE.slug}`}>
         {MAP_EXAMPLE.link}
       </Link>
-      <p className={styles.note}>Zapełnia się w Twoim tempie.</p>
     </section>
   );
 }

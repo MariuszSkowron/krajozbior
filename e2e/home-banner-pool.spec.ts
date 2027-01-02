@@ -290,7 +290,7 @@ test.describe("home page: the drawn banner of a guest", () => {
       // The buttons on the white photo: text 4.5:1 on the fill, the boundary 3:1 on the photo.
       for (const part of [
         main.getByRole("link", { name: "Znajdź swoją krainę" }),
-        main.getByRole("link", { name: "Załóż konto" }),
+        main.getByRole("link", { name: "Załóż konto" }).first(),
       ]) {
         const { text, boundary } = await buttonContrast(page, part);
         // The text over what is really drawn under it (fill, blur and photo together).

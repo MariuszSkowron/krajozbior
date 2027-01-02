@@ -409,7 +409,7 @@ describe("home page of a guest", () => {
       "89 krain, od Kaszub po Bieszczady. Wybierz swoją, odkrywaj miejsce po miejscu i zachowaj ślad po każdej wyprawie.",
     );
     expect(html).toMatch(
-      /<a class="button button--primary" href="\/search#krainy">Znajdź swoją krainę<\/a>/,
+      /<a class="button button--primary" href="\/search">Znajdź swoją krainę<\/a>/,
     );
     expect(html).toMatch(
       /<a [^>]*class="button button--outline[^"]*"[^>]*href="\/login\/zaloz-konto"[^>]*>Załóż konto<\/a>/,
@@ -679,15 +679,24 @@ describe("the example map and „Jak to działa” (docs#144)", () => {
     expect(mocks.getCollection).toHaveBeenCalledWith("ziemia-klodzka-n1s2cj", expect.anything());
     expect(section).toContain("Tak rośnie Twoja mapa");
     expect(section.replaceAll("<!-- -->", "")).toContain(
-      "Przykład: w Ziemi Kłodzkiej odwiedzono 3 z 14 miejsc.",
+      "Przykład: Ziemia Kłodzka, 3 z 14 odkrytych.",
     );
-    expect(section.replaceAll("<!-- -->", "")).toContain("Ziemia Kłodzka · 3/14");
+    expect(section.replaceAll("<!-- -->", "")).toContain("Ziemia Kłodzka · 3 z 14 odkrytych");
     expect(section.match(/<li/g)).toHaveLength(6);
     expect(section.match(/Odwiedzone/g)).toHaveLength(3);
     expect(section).toMatch(/<ul [^>]*aria-hidden="true"/);
     expect(section.match(/<a /g)).toHaveLength(1);
     expect(section).toContain('href="/collections/ziemia-klodzka-n1s2cj">Zobacz Ziemię Kłodzką');
-    expect(section).toContain("Zapełnia się w Twoim tempie.");
+    expect(section).not.toContain("w Twoim tempie");
+  });
+
+  it("keeps a one-letter preposition of a tile name on the line of the next word", async () => {
+    const collection = land(6);
+
+    collection.value.places[0]!.name = "Zamek w Gorzanowie";
+    mocks.getCollection.mockResolvedValue(collection);
+
+    expect(example(await render())).toContain("Zamek w\u00a0Gorzanowie");
   });
 
   it("shows a guest the order: search, the example, the steps, the collections", async () => {
@@ -700,8 +709,13 @@ describe("the example map and „Jak to działa” (docs#144)", () => {
 
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeGreaterThan(-1);
-    expect(html).toContain("Masz za sobą lata wycieczek? Dodaj też dawne wizyty.");
-    expect(html).toContain("Mapy doprowadzą Cię na miejsce. Tutaj zostaje to, po co się jechało.");
+    expect(html).toContain("<strong>Wybierz miejsce i ruszaj.</strong>");
+    expect(html).toMatch(
+      /Masz za sobą lata wycieczek\? <a [^>]*href="\/login\/zaloz-konto"[^>]*>Załóż konto<\/a> i dodaj też dawne wizyty\./,
+    );
+    expect(html).toContain(
+      "Mapy Google doprowadzą Cię na miejsce. Ślad po wizycie zostanie tutaj.",
+    );
     expect(html).toContain('href="/o-krajozbiorze"');
     expect(html.match(/<h1/g)).toHaveLength(1);
     // Nothing about stamps or a passport until they exist.
@@ -714,7 +728,7 @@ describe("the example map and „Jak to działa” (docs#144)", () => {
 
     const html = await render();
 
-    expect(example(html)).toContain("Tu zacznie się Twoja mapa");
+    expect(example(html)).toContain("Tak będzie rosła Twoja mapa");
     expect(html.indexOf('role="search"')).toBeLessThan(html.indexOf("przyklad-title"));
     expect(html).not.toContain("jak-title");
   });

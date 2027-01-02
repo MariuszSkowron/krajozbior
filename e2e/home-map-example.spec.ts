@@ -180,7 +180,7 @@ test.describe("the example map on the start page of a guest", () => {
         const section = page.getByRole("region", { name: "Tak rośnie Twoja mapa" });
 
         await expect(
-          section.getByText(`odwiedzono 3 z ${PLACES} miejsc`, { exact: false }),
+          section.getByText(`Przykład: ${MAP_EXAMPLE.name}, 3 z ${PLACES} odkrytych.`),
         ).toHaveCount(1);
         await expect(section.locator("li")).toHaveCount(6);
         await expect(section.getByText("Odwiedzone", { exact: true })).toHaveCount(3);

@@ -70,7 +70,6 @@
 }
 
 .name {
-  hyphens: auto;
   overflow-wrap: anywhere;
   font-size: var(--font-size-sm);
   line-height: 1.3;
@@ -86,10 +85,6 @@
   justify-self: start;
   min-height: var(--size-touch-min);
   font-weight: var(--font-weight-strong);
-}
-
-.note {
-  color: var(--color-text-secondary);
 }
 
 .srOnly {

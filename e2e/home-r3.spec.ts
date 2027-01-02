@@ -283,7 +283,8 @@ test.describe("home page: the R3 look", () => {
         // "Znajdź swoją krainę" is the main button; "Masz już konto? Zaloguj się" is a link under them.
         const primary = main.getByRole("link", { name: "Znajdź swoją krainę" });
         const haveAccount = main.getByText("Masz już konto?");
-        const signUp = main.getByRole("link", { name: "Załóż konto" });
+        // The first one: the button of the banner ("Jak to działa" has a second link).
+        const signUp = main.getByRole("link", { name: "Załóż konto" }).first();
         // The title of the photo in the credit leads to the place; the cards of collections also
         // carry the place name (alt of the cover), so the link is found by target in the credit.
         const placeLink = main
@@ -384,7 +385,7 @@ test.describe("home page: the R3 look", () => {
         const photo = main.locator('img[fetchpriority="high"]');
         const heading = main.getByRole("heading", { level: 1, name: /Zbuduj własną mapę Polski/ });
         const primary = main.getByRole("link", { name: "Znajdź swoją krainę" });
-        const signUp = main.getByRole("link", { name: "Załóż konto" });
+        const signUp = main.getByRole("link", { name: "Załóż konto" }).first();
 
         await expect(photo).toBeVisible();
         await expect(primary).toBeVisible();

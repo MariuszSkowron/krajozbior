@@ -466,7 +466,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
                 zachowaj ślad po każdej wyprawie.
               </p>
               <div className={bannerStyles.actions}>
-                <Link className="button button--primary" href="/search#krainy">
+                <Link className="button button--primary" href="/search">
                   Znajdź swoją krainę
                 </Link>
                 <Link
@@ -514,7 +514,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           <div className={styles.guestSearch}>
             <SearchForm id="home-search" outlineButton />
           </div>
-          <MapExample data={mapExample} title="Tu zacznie się Twoja mapa" />
+          <MapExample data={mapExample} title="Tak będzie rosła Twoja mapa" />
         </>
       ) : (
         <section className={styles.hero} aria-labelledby="start-title">

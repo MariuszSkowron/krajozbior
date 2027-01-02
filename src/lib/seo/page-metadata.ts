@@ -9,7 +9,7 @@ export const SITE_NAME = "Krajozbiór";
 
 /** The description of the site: the home page and every page that has no description of its own. */
 export const SITE_DESCRIPTION =
-  "89 krain Polski w jednym miejscu. Wybierz swoją, odkrywaj miejsce po miejscu i zachowaj ślad po każdej wyprawie. Bezpłatnie.";
+  "89 krain Polski, od Kaszub po Bieszczady. Wybierz swoją, odkrywaj miejsce po miejscu i zachowaj ślad po każdej wyprawie. Bezpłatnie.";
 
 /** The title of the home page: the words people type into a search engine, then the name. */
 export const HOME_TITLE = "Krajozbiór — krainy, zabytki i ciekawe miejsca w Polsce";
