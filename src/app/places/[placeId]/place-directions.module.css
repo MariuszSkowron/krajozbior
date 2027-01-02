@@ -1,0 +1,22 @@
+/*
+ * Wiersz „Dojazd” na stronie miejsca: przycisk z trasą, pod nim mały odnośnik do opinii. Oba mają
+ * cel dotykowy co najmniej 44 px. Tylko tokeny z tokens.css.
+ */
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xs);
+  justify-items: start;
+}
+
+.note {
+  margin: 0;
+}
+
+.reviews {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-accent);
+  font-size: var(--font-size-sm);
+}
