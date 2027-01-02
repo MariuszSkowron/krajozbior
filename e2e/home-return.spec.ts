@@ -271,7 +271,7 @@ test.describe("home page: reasons to return", () => {
       await expect(described.getByText("Opis miejsca testowego.").first()).toBeVisible();
       await expect(described.getByText(/^z kolekcji /).first()).toBeVisible();
       expect(await described.getByRole("listitem").count()).toBeLessThanOrEqual(3);
-      // Right after "Miejsce dnia", and without the place shown there.
+      // Below "Miejsce dnia", and without the place shown there.
       expect((await described.boundingBox())!.y).toBeGreaterThan((await day.boundingBox())!.y);
       await expect(
         described.locator(
@@ -453,6 +453,71 @@ test.describe("home page: reasons to return", () => {
       await tap((await open("Aktualności i wydarzenia")).photo);
       await expect(page).toHaveURL(new RegExp(`/news/${slug}$`));
     });
+  });
+
+  // „Jak to działa” i „Miejsce dnia” u gościa: na komputerze jeden rząd na całą ramę, niżej jedno
+  // pod drugim przed kolekcjami. Ze zmienną HOME_SHOTS_DIR zapisuje zrzuty do ręcznego przeglądu.
+  for (const width of [390, 1280, 1758]) {
+    test(`a guest has the place of the day by „Jak to działa” at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      await waitForHydration(page);
+      await waitForEntrance(page);
+
+      const how = (await region(page, "Jak to działa").boundingBox())!;
+      const day = (await region(page, "Miejsce dnia").boundingBox())!;
+      const collections = (await page.locator("#do-odkrycia").boundingBox())!;
+      // The footer has the same class, so the frame of the page is looked for in `main`.
+      const frame = await page.locator("main .content-width-wide").evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+
+        return {
+          left: box.left + parseFloat(style.paddingLeft),
+          right: box.right - parseFloat(style.paddingRight),
+        };
+      });
+
+      expect(day.y + day.height).toBeLessThanOrEqual(collections.y);
+
+      if (width >= 1024) {
+        expect(Math.abs(day.y - how.y)).toBeLessThanOrEqual(1);
+        expect(how.x).toBeCloseTo(frame.left, 0);
+        expect(day.x).toBeGreaterThanOrEqual(how.x + how.width);
+        expect(day.x + day.width).toBeCloseTo(frame.right, 0);
+      } else {
+        expect(day.y).toBeGreaterThanOrEqual(how.y + how.height);
+      }
+
+      expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+
+      const shots = process.env.HOME_SHOTS_DIR;
+
+      if (shots !== undefined) {
+        // The whole page, cut to the two sections.
+        await page.screenshot({
+          path: `${shots}/gosc-${width}.png`,
+          fullPage: true,
+          clip: {
+            x: 0,
+            y: how.y - 24,
+            width,
+            height: Math.max(how.y + how.height, day.y + day.height) - how.y + 48,
+          },
+        });
+      }
+    });
+  }
+
+  test("nothing sticks out of a guest's start page at 320 with doubled text", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/");
+    await waitForHydration(page);
+    await page.addStyleTag({ content: "html { font-size: 200%; }" });
+    await waitForEntrance(page);
+
+    await expect(region(page, "Miejsce dnia")).toBeVisible();
+    expect(await overflowOf(page)).toBeLessThanOrEqual(0);
   });
 
   test("the place of the day is the same on every request of the day", async ({ page }) => {

@@ -1298,23 +1298,42 @@ describe("home page of a signed-in explorer", () => {
     expect(html).not.toContain("Zapisz pierwszą kolekcję, którą chcesz zbierać");
   });
 
-  it("puts the collections to discover above the place of the day", async () => {
-    mocks.getHomePublicReads.mockResolvedValue({
-      placeOfDay: {
-        id: "pd",
-        name: "Miejsce X",
-        description: "Opis. Drugie zdanie.",
-        collection: { slug: "k", title: "K" },
-        photo: null,
-      },
-      newCollections: [],
-    });
+  it.each([
+    ["a guest, after „Jak to działa”", null, null, "jak-title"],
+    ["a new account, after the example map", { id, role: "user" }, newAlbum, "start-title"],
+    ["an explorer, after their album", { id, role: "user" }, null, "Twój album"],
+  ])(
+    "puts the place of the day once, right above the collections: %s",
+    async (_, actor, album, above) => {
+      mocks.getActor.mockResolvedValue(actor);
 
-    const html = await render();
+      if (album !== null) {
+        mocks.getHomeAlbum.mockResolvedValue({ status: "ok", value: album() });
+      }
 
-    expect(html.indexOf('id="do-odkrycia"')).toBeGreaterThan(-1);
-    expect(html.indexOf('id="do-odkrycia"')).toBeLessThan(html.indexOf("Miejsce X"));
-  });
+      mocks.getHomePublicReads.mockResolvedValue({
+        placeOfDay: {
+          id: "pd",
+          name: "Miejsce X",
+          description: "Opis. Drugie zdanie.",
+          collection: { slug: "k", title: "K" },
+          photo: null,
+        },
+        newCollections: [],
+      });
+
+      const html = await render();
+      const day = html.indexOf('aria-labelledby="miejsce-dnia-title"');
+      const collections = html.indexOf('id="do-odkrycia"');
+
+      expect(html.indexOf(above)).toBeGreaterThan(-1);
+      expect(html.indexOf(above)).toBeLessThan(day);
+      expect(day).toBeLessThan(collections);
+      expect(html.match(/Miejsce dnia/g)).toHaveLength(1);
+      // Nothing with a heading stands between the two.
+      expect(html.slice(day, collections).match(/<h2/g)).toHaveLength(1);
+    },
+  );
 
   const described = (placeId: string, name: string) => ({
     id: placeId,

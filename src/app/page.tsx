@@ -67,6 +67,7 @@ import {
   PlaceOfTheDaySection,
   SaveStartedCollection,
 } from "./home/return-sections";
+import sectionStyles from "./home/home-sections.module.css";
 import styles from "./home.module.css";
 import { SearchForm } from "./search/search-form";
 
@@ -410,6 +411,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   // (D-90 pkt 3). The page then has two forms, and CSS hides one of them by the window width.
   const savedExplorer = album !== null && !newExplorer && favorites.length > 0;
   const heroSearch = <SearchForm id="home-search" outlineButton />;
+  const placeOfDay = <PlaceOfTheDaySection place={publicReads?.placeOfDay ?? null} />;
 
   return (
     <div className={`content-width-wide ${styles.page}`}>
@@ -488,7 +490,10 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             <SearchForm id="home-search" outlineButton />
           </div>
           <MapExample data={mapExample} title="Tak rośnie Twoja mapa" />
-          <HowItWorks />
+          <div className={sectionStyles.pair}>
+            <HowItWorks />
+            {placeOfDay}
+          </div>
         </>
       ) : newExplorer ? (
         <>
@@ -557,12 +562,13 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       )}
       {album === null || newExplorer ? null : <SaveStartedCollection value={album.homeReturn} />}
       {album === null ? null : <RecentVisits visits={album.recentVisits} />}
+      {/* A guest has it above, next to „Jak to działa”. */}
+      {actor === null ? null : placeOfDay}
       <CollectionsToDiscover
         collections={discover}
         nearestPool={lists?.rest ?? null}
         allSaved={allSaved}
       />
-      <PlaceOfTheDaySection place={publicReads?.placeOfDay ?? null} />
       <NewDescriptionsSection places={newDescriptions} />
       <NewCollectionsSection collections={publicReads?.newCollections ?? null} />
       <NewsHighlights cards={news} />
